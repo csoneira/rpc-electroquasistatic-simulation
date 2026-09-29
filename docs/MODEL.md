@@ -1,0 +1,45 @@
+# Model definition
+
+## Scope
+
+This repository contains a numerical proof of concept developed to study whether staggered polymer disk spacers in a multigap resistive plate chamber (MRPC) can redistribute the electric field differently from vertically aligned spacers.
+
+The model is deliberately intermediate in complexity. It goes beyond treating each gas gap independently, because all glass plates participate in a coupled distributed RC network. It does **not** resolve the true 2D/3D field around the circumference of a disk spacer. Values immediately at spacer edges therefore should not be interpreted as quantitative electrostatic singularities.
+
+## Electrical network
+
+Each glass plate is represented by two lateral node chains, one for each face. At lateral cell `i`:
+
+- through-glass conductance: `G_perp = sigma * A_i / t_g`
+- through-glass capacitance: `C_perp = eps0 * epsr_glass * A_i / t_g`
+- neighboring lateral cells are linked by glass conductance/capacitance using the center-to-center distance.
+
+Each gas gap provides a local capacitive link between the facing glass surfaces. In spacer cells the dielectric constant is changed from gas to the spacer value and avalanche current is disabled.
+
+The outermost glass surfaces are held at 0 V and `n_gaps * V_per_gap`. Inner plates are floating and acquire their potentials dynamically from conduction and capacitive charge redistribution.
+
+## Avalanche-current feedback
+
+The nominal field is
+
+`E0 = V_per_gap / gap`.
+
+An effective current-response function is used:
+
+`j(E) = j0 * f(E/E0)`
+
+where `f` is a normalized logistic curve. It is zero-like below threshold and approaches unity near the nominal operating field. `j0` is rate times the model avalanche charge.
+
+The avalanche charge is estimated from a fixed effective Townsend coefficient with a hard space-charge saturation electron count. This was introduced to avoid exponentially unbounded avalanche charge.
+
+## Time integration
+
+The passive RC network uses backward Euler. The field-dependent avalanche source is solved implicitly with Newton iterations and backtracking. This was adopted after exploratory explicit/Picard schemes produced numerical oscillations in the most nonlinear high-rate case.
+
+## Efficiency model
+
+The current efficiency estimator is phenomenological. For each gap it computes an effective Townsend coefficient by scaling the nominal alpha with the same field-response curve used by the current model. It estimates the distance needed for a primary cluster to reach a configurable electron threshold, converts the remaining active length into a Poisson mean number of detectable clusters, and combines all gaps:
+
+`eff = 1 - exp(-sum(mu_gap))`.
+
+This is useful for qualitative comparisons but should not be treated as a detector-performance prediction until calibrated against data or microscopic transport simulations.
