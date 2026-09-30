@@ -1,5 +1,23 @@
 # Full temporal 2D MRPC model
 
+## Canonical and legacy implementations
+
+The canonical implementation described in this document is:
+
+```text
+src/mrpc_sim/model2d_nodal.py
+src/mrpc_sim/mesh2d.py
+src/mrpc_sim/runner2d_nodal_adaptive.py
+scripts/run_corners_2d.py
+configs/default.json → temporal2d
+```
+
+The earlier `src/mrpc_sim/transient2d.py`, `src/mrpc_sim/runner2d.py`, and the
+`transient2d` configuration block are retained only as a tested legacy
+prototype and provenance reference. They are not selected by any current Make
+target or production script. This deliberate retention makes old numerical
+experiments reproducible without obscuring that the nodal model is canonical.
+
 ## Purpose
 
 The temporal 2D pipeline is the direct extension of the original distributed-RC

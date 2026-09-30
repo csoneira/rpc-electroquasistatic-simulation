@@ -64,8 +64,10 @@ def test_sparse_x_mesh_refines_only_near_spacer_features():
     )
     near = np.abs(centers - center) < 0.4e-3
     far = np.abs(centers - center) > 1.5e-3
-    assert dx[near].min() <= 0.050001e-3
-    assert dx[far].max() >= 0.99e-3
+    # Configured spacings are upper bounds: each critical interval is divided
+    # evenly, so its cells may be slightly smaller than the requested target.
+    assert dx[near].max() <= 0.050001e-3
+    assert 0.9e-3 <= dx[far].max() <= 1.000001e-3
 
 
 def test_z_mesh_contains_full_stack_and_interfaces():

@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+"""Legacy cell-centered temporal-2D prototype.
+
+This module is retained as a tested historical/regression implementation.  The
+canonical temporal pipeline is the nodal full-stack model in
+``model2d_nodal.py`` driven by ``runner2d_nodal_adaptive.py``.  Production
+workflows must not select this implementation implicitly.
+"""
+
 from dataclasses import dataclass
 
 import numpy as np

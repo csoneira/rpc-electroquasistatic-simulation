@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+"""Legacy runner for :mod:`mrpc_sim.transient2d`.
+
+No Make target or current command-line workflow imports this runner.  It is
+kept for regression and provenance; the validated temporal pipeline uses
+``runner2d_nodal_adaptive.run_case``.
+"""
+
 from dataclasses import dataclass
 
 import numpy as np
