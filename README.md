@@ -4,7 +4,7 @@ Reduced-order numerical study of electric-field redistribution in a multigap res
 
 This repository consolidates the complete reproducible code path developed during an exploratory detector-design study. It is intentionally structured so that **Codex or another researcher can continue directly from the repository without reconstructing the original chat session**.
 
-> **Status:** proof of concept / reduced-order model. It is useful for mechanism studies, design scans, thesis figures and conference material, but it is not a substitute for a full 2D/3D electrostatic FEM plus microscopic gas-transport simulation.
+> **Status:** the repository now contains a validated nodal full-stack temporal 2D x-z pipeline for comparative spacer-field studies, plus the original reduced-order distributed-RC model as a fast regression/reference path. The 2D model is macroscopic and still does not replace microscopic gas transport.
 
 ## What is modeled
 
@@ -102,6 +102,70 @@ pytest -q
 ```
 
 The current repository tests were passing when the project was prepared.
+
+## Experimental true-2D pipelines
+
+Two true-2D paths are now available alongside the validated 1D reference.
+
+The local static solver:
+
+```bash
+make electrostatics2d
+```
+
+resolves `V(x,z)`, `Ex`, `Ez` and `|E|` around a disk edge or a circular
+fishing line.
+
+The full temporal solver:
+
+```bash
+make transient2d
+make plots2d
+make validate2d
+```
+
+uses one nodal full-stack x-z electroquasistatic model for the complete detector and for the complete simulated time. It does **not** hand off between local 2D and global 1D solvers. Cost is controlled by a static sparse nonuniform mesh: fine around spacer features and coarse in smooth far-field regions. Time-step size adapts, but the physical model does not change between early and late times.
+
+The complete 16-run matrix (2 shapes × 4 operating corners × 2 layouts) has been executed to the configured end times and checked for late-time stationarity, current conservation, time-step convergence and representative mesh convergence. The 1D solver remains a regression/reference path rather than the primary comparative field solver.
+
+See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VALIDATION.md`.
+
+### Final 2D visualization and border-refinement workflow
+
+After `make transient2d`, the current final analysis workflow is:
+
+```bash
+make plots2d
+make figures2d-final
+make gifs2d
+make refine-line-border
+```
+
+`figures2d-final` generates the dense publication-oriented suite: full-stack
+local-field maps, tightly zoomed `|E|`/`Ex`/`Ez` maps, field vectors,
+equipotentials, temporal histories and solved profile evolution.
+
+`gifs2d` reconstructs the local field from the stored temporal 2D voltage
+snapshots and creates spacer-zoom animations through the solved temporal
+checkpoints.
+
+`refine-line-border` is the latest focused analysis. It takes the
+`lowR_hi + fishing_line` temporal equilibrium state and uses its solved
+potential as Dirichlet boundary data for a brute-force local x-z electrostatic
+reconstruction around the middle-gap fishing-line border. The reference patch
+uses 0.0015 mm spacing in x and z (about 601 × 401 nodes over a 0.90 mm ×
+0.60 mm window). This gives much finer border detail without rerunning the
+entire 80 mm detector at micron-scale resolution.
+
+The local border reconstruction is a post-processing equilibrium refinement,
+not a replacement temporal model. Global rate behavior and glass charging are
+still supplied by the validated full temporal 2D calculation. Raw pointwise
+field maxima at the ideal tangent fishing-line/glass contact remain
+mesh-sensitive and should not be interpreted as physical peaks without a
+finite contact/rounding model.
+
+See `docs/FINAL_2D_WORKFLOW.md` and
+`configs/fishing_line_border_refinement.json`.
 
 ## Reproduce the four corners
 
@@ -310,13 +374,13 @@ This is **not** yet a detector-performance prediction.
 
 ## Important limitations
 
-1. The model has one lateral dimension only.
-2. A disk spacer is represented as a strip in x; its true circular boundary is not resolved.
+1. The validated nodal temporal-2D path is the primary comparative spacer-field model; the original 1D distributed-RC solver remains a fast regression/reference model.
+2. The legacy 1D disk spacer is represented as a strip in x; the 2D paths resolve disk-edge or circular fishing-line cross sections explicitly.
 3. The gas is still an effective model, not yet a named mixture with Magboltz tables.
 4. Microscopic electron/ion transport is not simulated.
-5. Spacer-edge electrostatic singularities are not quantitatively resolved.
+5. The ideal tangent fishing-line/glass contact has a mesh-sensitive local field tail. The brute-force local border refinement improves spatial resolution but does not regularize that singular contact.
 6. No reliable mechanical fracture/stress conclusion should be drawn from this model.
-7. A full 2D/3D electrostatic-conduction solver is required before quantitative spacer-edge claims.
+7. Quantitative contact-peak claims require an experimentally justified finite contact patch, rounding/deformation model, and eventually a 3D treatment if out-of-plane geometry matters.
 
 See `docs/MODEL.md` for the model definition and `docs/DEVELOPMENT_NOTES.md` for the numerical history.
 
