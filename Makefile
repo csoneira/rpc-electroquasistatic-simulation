@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install test corners thinner validate mesh plots plots-thinner electrostatics2d transient2d plots2d figures2d-final gifs2d refine-line-border validate2d all
+.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final gifs2d refine-line-border validate2d all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -13,12 +13,16 @@ corners:
 
 thinner:
 	$(PYTHON) scripts/run_corners.py --config configs/thinner_nonuniform.json --out results/thinner_nonuniform --mesh nonuniform
+	$(PYTHON) scripts/benchmark_mesh.py --config configs/thinner_nonuniform.json --out results/thinner_nonuniform/mesh_benchmark.csv --uniform-dx-mm 0.1
 
 validate:
 	$(PYTHON) scripts/validate_equilibrium.py --config configs/default.json
 
 mesh:
 	$(PYTHON) scripts/benchmark_mesh.py --config configs/default.json
+
+mesh-thinner:
+	$(PYTHON) scripts/benchmark_mesh.py --config configs/thinner_nonuniform.json --out results/thinner_nonuniform/mesh_benchmark.csv --uniform-dx-mm 0.1
 
 electrostatics2d:
 	$(PYTHON) scripts/run_2d_spacer_comparison.py --config configs/default.json --out results/electrostatics2d
@@ -45,6 +49,6 @@ plots:
 	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures
 
 plots-thinner:
-	$(PYTHON) scripts/make_plots.py --config configs/thinner_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/thinner_nonuniform --mesh-results results/generated --out results/selected_figures
+	$(PYTHON) scripts/make_plots.py --config configs/thinner_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/thinner_nonuniform --mesh-results results/thinner_nonuniform --out results/selected_figures
 
 all: test corners mesh plots

@@ -12,7 +12,7 @@ warnings.filterwarnings(
     category=UserWarning,
 )
 import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
+from matplotlib.colors import LogNorm, SymLogNorm, TwoSlopeNorm
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import FormatStrFormatter, ScalarFormatter
 
@@ -24,6 +24,23 @@ def _case_labels():
         "highR_cos": "Float glass + cosmic",
         "highR_hi": "Float glass + 10 kHz/cm²",
     }
+
+
+def _selected_case_labels(cfg):
+    labels = _case_labels()
+    selected = cfg["plotting"].get("cases", list(labels))
+    if not isinstance(selected, list) or not selected:
+        raise ValueError("plotting.cases must be a non-empty JSON list.")
+    unknown = [case for case in selected if case not in labels]
+    duplicates = [case for case in selected if selected.count(case) > 1]
+    if unknown or duplicates:
+        details = []
+        if unknown:
+            details.append(f"unknown: {sorted(set(unknown))}")
+        if duplicates:
+            details.append(f"duplicated: {sorted(set(duplicates))}")
+        raise ValueError("Invalid plotting.cases (" + "; ".join(details) + ").")
+    return {case: labels[case] for case in selected}
 
 
 def _expected_equilibrium_time(cfg, case):
@@ -119,6 +136,521 @@ def plot_local_field_maps(profile_csv, outdir, cfg, cases=None, on_figure=None):
             on_figure(filename)
 
 
+def plot_combined_local_field_maps(profile_csv, outdir, cfg, on_figure=None):
+    """Plot every operating case and layout with one shared field scale."""
+    df = pd.read_csv(profile_csv)
+    _validate_equilibrium_times(df, cfg)
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    g = cfg["geometry"]
+    n_gaps = int(g["n_gaps"])
+    n_plates = n_gaps + 1
+    gap_mm = float(g["gap_mm"])
+    glass_mm = float(g["glass_thickness_mm"])
+    spacer_mm = float(g["spacer_width_mm"])
+    domain_mm = float(g["domain_mm"])
+    e0 = float(cfg["electrical"]["voltage_per_gap_V"]) / (gap_mm * 1e-3) / 1e5
+    plate_bottoms = np.array(
+        [plate * (gap_mm + glass_mm) for plate in range(n_plates)]
+    )
+    gap_bottoms = plate_bottoms[:-1] + glass_mm
+    center_mm = domain_mm / 2.0
+    spacer_centers = {
+        "staggered": [
+            center_mm + float(offset) for offset in g["stagger_offsets_mm"]
+        ],
+        "aligned": [center_mm + float(g["aligned_offset_mm"])] * n_gaps,
+    }
+
+    active = df.loc[~df.is_spacer, "E_kVcm"].to_numpy()
+    data_min, data_max = float(active.min()), float(active.max())
+    halfspan = max(abs(data_min - e0), abs(data_max - e0))
+    vmin, vmax = e0 - halfspan, e0 + halfspan
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=e0, vmax=vmax)
+    cmap = cfg["plotting"].get("colormap", "seismic")
+
+    labels = _selected_case_labels(cfg)
+    layouts = ("staggered", "aligned")
+    fig, axes = plt.subplots(
+        len(labels),
+        len(layouts),
+        figsize=(15, 3.5 * len(labels)),
+        sharex=True,
+        sharey=True,
+        squeeze=False,
+    )
+    fig.subplots_adjust(
+        left=0.12, right=0.84, bottom=0.07, top=0.93, hspace=0.22, wspace=0.10
+    )
+    pcm = None
+    for row, (case, label) in enumerate(labels.items()):
+        for col, layout in enumerate(layouts):
+            ax = axes[row, col]
+            panel = df[(df.case == case) & (df.layout == layout)]
+            for gap_idx in range(1, n_gaps + 1):
+                gap_data = panel[panel.gap == gap_idx].sort_values("x_mm")
+                centers = gap_data.x_mm.to_numpy()
+                widths = gap_data.dx_mm.to_numpy()
+                values = gap_data.E_kVcm.to_numpy()
+                mask = gap_data.is_spacer.to_numpy(bool)
+                x_edges = np.r_[centers[0] - widths[0] / 2, centers + widths / 2]
+                z0 = gap_bottoms[gap_idx - 1]
+                pcm = ax.pcolormesh(
+                    x_edges,
+                    [z0, z0 + gap_mm],
+                    np.ma.array(values[np.newaxis, :], mask=mask[np.newaxis, :]),
+                    shading="flat",
+                    cmap=cmap,
+                    norm=norm,
+                    zorder=1,
+                )
+            for bottom in plate_bottoms:
+                ax.add_patch(
+                    Rectangle(
+                        (0, bottom),
+                        domain_mm,
+                        glass_mm,
+                        facecolor="0.82",
+                        edgecolor="0.45",
+                        linewidth=0.6,
+                        zorder=2,
+                    )
+                )
+            for gap_idx, spacer_center in enumerate(spacer_centers[layout]):
+                ax.add_patch(
+                    Rectangle(
+                        (spacer_center - spacer_mm / 2, gap_bottoms[gap_idx]),
+                        spacer_mm,
+                        gap_mm,
+                        facecolor="0.30",
+                        edgecolor="0.15",
+                        linewidth=0.6,
+                        zorder=3,
+                    )
+                )
+            ax.set_aspect(
+                "equal" if cfg["plotting"].get("equal_aspect", False) else "auto",
+                adjustable="box",
+            )
+            ax.grid(True, alpha=0.18)
+            ax.set_xlim(0, domain_mm)
+            ax.set_ylim(0, plate_bottoms[-1] + glass_mm)
+            if row == 0:
+                ax.set_title(layout.capitalize())
+            if col == 0:
+                ax.set_ylabel(f"{label}\nz [mm]")
+            if row == len(labels) - 1:
+                ax.set_xlabel("x [mm]")
+
+    ticks = np.linspace(vmin, vmax, 7)
+    ticks[3] = e0
+    color_ax = fig.add_axes([0.875, 0.15, 0.022, 0.70])
+    colorbar = fig.colorbar(pcm, cax=color_ax, ticks=ticks)
+    colorbar.set_label("Local |E| [kV/cm]")
+    relative_ax = color_ax.twinx()
+    relative_ax.set_ylim(color_ax.get_ylim())
+    relative_ax.set_yticks(ticks)
+    relative_ax.set_yticklabels([f"{100 * (tick / e0 - 1):+.3g}%" for tick in ticks])
+    relative_ax.set_ylabel(r"$100(|E|/E_0-1)$")
+    if cfg["plotting"].get("mark_actual_minmax", True):
+        color_ax.axhline(data_min, color="black", linestyle="--", linewidth=0.9)
+        color_ax.axhline(data_max, color="black", linestyle="--", linewidth=0.9)
+
+    fig.suptitle("Equilibrium local field — shared scale across all cases")
+    filename = "all_cases_local_field_equilibrium_zoom_symmetric_marked.png"
+    fig.savefig(outdir / filename, dpi=220, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+    if on_figure is not None:
+        on_figure(filename)
+
+
+def plot_glass_charge_density(
+    charge_csv, outdir, cfg, variants=None, on_figure=None
+):
+    """Map equilibrium RC-node charge as thin strips on the glass faces."""
+    df = pd.read_csv(charge_csv)
+    _validate_equilibrium_times(df, cfg)
+    labels = _selected_case_labels(cfg)
+    df = df[df.case.isin(labels)]
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    g = cfg["geometry"]
+    n_gaps = int(g["n_gaps"])
+    n_plates = n_gaps + 1
+    gap_mm = float(g["gap_mm"])
+    glass_mm = float(g["glass_thickness_mm"])
+    spacer_mm = float(g["spacer_width_mm"])
+    domain_mm = float(g["domain_mm"])
+    plate_bottoms = np.array(
+        [plate * (gap_mm + glass_mm) for plate in range(n_plates)]
+    )
+    gap_bottoms = plate_bottoms[:-1] + glass_mm
+    center_mm = domain_mm / 2.0
+    spacer_centers = {
+        "staggered": [
+            center_mm + float(offset) for offset in g["stagger_offsets_mm"]
+        ],
+        "aligned": [center_mm + float(g["aligned_offset_mm"])] * n_gaps,
+    }
+
+    values = df.surface_charge_density_nC_cm2.to_numpy(float)
+    halfspan = max(float(np.max(np.abs(values))), np.finfo(float).eps)
+    cmap = cfg["plotting"].get("colormap", "seismic")
+    layouts = ("staggered", "aligned")
+    surface_band_mm = min(
+        float(cfg["plotting"].get("charge_surface_band_mm", 0.02)),
+        glass_mm / 3,
+    )
+    zoom_margin_mm = float(cfg["plotting"].get("charge_zoom_margin_mm", 3.0))
+    linthresh = float(
+        cfg["plotting"].get(
+            "charge_symlog_linthresh_nC_cm2", max(halfspan * 1e-3, 1e-9)
+        )
+    )
+    requested = set(variants or {"glass_charge_density_equilibrium"})
+    specifications = (
+        (
+            "glass_charge_density_equilibrium",
+            "glass_charge_density_equilibrium.png",
+            TwoSlopeNorm(vmin=-halfspan, vcenter=0.0, vmax=halfspan),
+            False,
+            "linear",
+        ),
+        (
+            "glass_charge_density_equilibrium_zoom",
+            "glass_charge_density_equilibrium_zoom.png",
+            TwoSlopeNorm(vmin=-halfspan, vcenter=0.0, vmax=halfspan),
+            True,
+            "linear, spacer-focused zoom",
+        ),
+        (
+            "glass_charge_density_equilibrium_symlog",
+            "glass_charge_density_equilibrium_symlog.png",
+            SymLogNorm(
+                linthresh=linthresh,
+                linscale=1.0,
+                vmin=-halfspan,
+                vmax=halfspan,
+                base=10,
+            ),
+            False,
+            f"symmetric log, linear below ±{linthresh:.3g} nC/cm²",
+        ),
+    )
+
+    for figure_id, filename, norm, zoomed, scale_label in specifications:
+        if figure_id not in requested:
+            continue
+        fig, axes = plt.subplots(
+            len(labels),
+            2,
+            figsize=(15, 3.5 * len(labels)),
+            sharex="col",
+            sharey=True,
+            squeeze=False,
+        )
+        fig.subplots_adjust(
+            left=0.12,
+            right=0.86,
+            bottom=0.09,
+            top=0.91,
+            hspace=0.25,
+            wspace=0.10,
+        )
+        pcm = None
+        for row, (case, label) in enumerate(labels.items()):
+            for col, layout in enumerate(layouts):
+                ax = axes[row, col]
+                panel = df[(df.case == case) & (df.layout == layout)]
+                for plate in range(1, n_plates + 1):
+                    plate_bottom = plate_bottoms[plate - 1]
+                    ax.add_patch(
+                        Rectangle(
+                            (0, plate_bottom),
+                            domain_mm,
+                            glass_mm,
+                            facecolor="0.82",
+                            edgecolor="0.30",
+                            linewidth=0.6,
+                            zorder=1,
+                        )
+                    )
+                    for face, z_edges in (
+                        (
+                            "lower",
+                            [plate_bottom, plate_bottom + surface_band_mm],
+                        ),
+                        (
+                            "upper",
+                            [
+                                plate_bottom + glass_mm - surface_band_mm,
+                                plate_bottom + glass_mm,
+                            ],
+                        ),
+                    ):
+                        surface = panel[
+                            (panel.plate == plate) & (panel.face == face)
+                        ].sort_values("x_mm")
+                        centers = surface.x_mm.to_numpy()
+                        widths = surface.dx_mm.to_numpy()
+                        x_edges = np.r_[
+                            centers[0] - widths[0] / 2,
+                            centers + widths / 2,
+                        ]
+                        pcm = ax.pcolormesh(
+                            x_edges,
+                            z_edges,
+                            surface.surface_charge_density_nC_cm2.to_numpy()[
+                                np.newaxis, :
+                            ],
+                            shading="flat",
+                            cmap=cmap,
+                            norm=norm,
+                            zorder=2,
+                        )
+                for gap_idx, spacer_center in enumerate(spacer_centers[layout]):
+                    ax.add_patch(
+                        Rectangle(
+                            (spacer_center - spacer_mm / 2, gap_bottoms[gap_idx]),
+                            spacer_mm,
+                            gap_mm,
+                            facecolor="0.30",
+                            edgecolor="0.15",
+                            linewidth=0.6,
+                            zorder=3,
+                        )
+                    )
+                ax.set_aspect(
+                    "equal"
+                    if cfg["plotting"].get("equal_aspect", False)
+                    else "auto",
+                    adjustable="box",
+                )
+                ax.grid(True, alpha=0.18)
+                if zoomed:
+                    centers = spacer_centers[layout]
+                    ax.set_xlim(
+                        min(centers) - spacer_mm / 2 - zoom_margin_mm,
+                        max(centers) + spacer_mm / 2 + zoom_margin_mm,
+                    )
+                else:
+                    ax.set_xlim(0, domain_mm)
+                ax.set_ylim(0, plate_bottoms[-1] + glass_mm)
+                if row == 0:
+                    ax.set_title(layout.capitalize())
+                if col == 0:
+                    ax.set_ylabel(f"{label}\nz [mm]")
+                if row == len(labels) - 1:
+                    ax.set_xlabel("x [mm]")
+
+        color_ax = fig.add_axes([0.89, 0.16, 0.022, 0.68])
+        colorbar = fig.colorbar(pcm, cax=color_ax)
+        colorbar.set_label(r"RC-node surface charge density [nC/cm$^2$]")
+        fig.suptitle(
+            "Equilibrium charge on glass-face nodes "
+            f"— {scale_label}; colored bands are schematic surfaces"
+        )
+        fig.savefig(
+            outdir / filename, dpi=220, facecolor="white", bbox_inches="tight"
+        )
+        plt.close(fig)
+        if on_figure is not None:
+            on_figure(filename)
+
+
+def plot_glass_current_density(
+    current_csv, outdir, cfg, variants=None, on_figure=None
+):
+    """Plot reduced-order conductive-current vectors inside the glass plates."""
+    df = pd.read_csv(current_csv)
+    _validate_equilibrium_times(df, cfg)
+    labels = _selected_case_labels(cfg)
+    df = df[df.case.isin(labels)]
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    g = cfg["geometry"]
+    n_gaps = int(g["n_gaps"])
+    n_plates = n_gaps + 1
+    gap_mm = float(g["gap_mm"])
+    glass_mm = float(g["glass_thickness_mm"])
+    spacer_mm = float(g["spacer_width_mm"])
+    domain_mm = float(g["domain_mm"])
+    plate_bottoms = np.array(
+        [plate * (gap_mm + glass_mm) for plate in range(n_plates)]
+    )
+    gap_bottoms = plate_bottoms[:-1] + glass_mm
+    center_mm = domain_mm / 2.0
+    spacer_centers = {
+        "staggered": [
+            center_mm + float(offset) for offset in g["stagger_offsets_mm"]
+        ],
+        "aligned": [center_mm + float(g["aligned_offset_mm"])] * n_gaps,
+    }
+    layouts = ("staggered", "aligned")
+    z_samples = max(3, int(cfg["plotting"].get("current_map_z_samples", 7)))
+    arrow_columns = max(4, int(cfg["plotting"].get("current_quiver_columns", 24)))
+    zoom_margin_mm = float(
+        cfg["plotting"].get(
+            "current_zoom_margin_mm",
+            cfg["plotting"].get("charge_zoom_margin_mm", 3.0),
+        )
+    )
+
+    magnitudes = []
+    for _, row in df.iterrows():
+        for jx in (row.Jx_lower_A_m2, row.Jx_upper_A_m2):
+            magnitudes.append(np.hypot(jx, row.Jz_A_m2))
+    magnitudes = np.asarray(magnitudes)
+    positive = magnitudes[magnitudes > 0]
+    if not len(positive):
+        raise ValueError("Glass-current result contains no non-zero current density.")
+    vmin = max(float(np.min(positive)), float(np.max(positive)) * 1e-12)
+    vmax = float(np.max(positive))
+    if np.isclose(vmin, vmax):
+        vmin = vmax / 10.0
+    norm = LogNorm(vmin=vmin, vmax=vmax)
+    requested = set(variants or {"glass_current_density_equilibrium"})
+    specifications = (
+        (
+            "glass_current_density_equilibrium",
+            "glass_current_density_equilibrium.png",
+            False,
+        ),
+        (
+            "glass_current_density_equilibrium_zoom",
+            "glass_current_density_equilibrium_zoom.png",
+            True,
+        ),
+    )
+
+    for figure_id, filename, zoomed in specifications:
+        if figure_id not in requested:
+            continue
+        fig, axes = plt.subplots(
+            len(labels),
+            2,
+            figsize=(15, 3.5 * len(labels)),
+            sharex="col",
+            sharey=True,
+            squeeze=False,
+        )
+        fig.subplots_adjust(
+            left=0.12,
+            right=0.86,
+            bottom=0.09,
+            top=0.90,
+            hspace=0.25,
+            wspace=0.10,
+        )
+        pcm = None
+        for row_idx, (case, label) in enumerate(labels.items()):
+            for col, layout in enumerate(layouts):
+                ax = axes[row_idx, col]
+                panel = df[(df.case == case) & (df.layout == layout)]
+                x_limits = (0.0, domain_mm)
+                if zoomed:
+                    centers = spacer_centers[layout]
+                    x_limits = (
+                        min(centers) - spacer_mm / 2 - zoom_margin_mm,
+                        max(centers) + spacer_mm / 2 + zoom_margin_mm,
+                    )
+                for plate in range(1, n_plates + 1):
+                    plate_data = panel[panel.plate == plate].sort_values("x_mm")
+                    x = plate_data.x_mm.to_numpy(float)
+                    widths = plate_data.dx_mm.to_numpy(float)
+                    x_edges = np.r_[x[0] - widths[0] / 2, x + widths / 2]
+                    jx_lower = plate_data.Jx_lower_A_m2.to_numpy(float)
+                    jx_upper = plate_data.Jx_upper_A_m2.to_numpy(float)
+                    jz = plate_data.Jz_A_m2.to_numpy(float)
+                    fractions = np.linspace(0.0, 1.0, z_samples)
+                    z_edges = plate_bottoms[plate - 1] + np.linspace(
+                        0.0, glass_mm, z_samples + 1
+                    )
+                    jx_grid = np.array(
+                        [(1.0 - f) * jx_lower + f * jx_upper for f in fractions]
+                    )
+                    jz_grid = np.broadcast_to(jz, jx_grid.shape)
+                    magnitude = np.hypot(jx_grid, jz_grid)
+                    pcm = ax.pcolormesh(
+                        x_edges,
+                        z_edges,
+                        np.maximum(magnitude, vmin),
+                        shading="flat",
+                        cmap="viridis",
+                        norm=norm,
+                        zorder=1,
+                    )
+
+                    visible = np.flatnonzero(
+                        (x >= x_limits[0]) & (x <= x_limits[1])
+                    )
+                    if len(visible):
+                        stride = max(1, int(np.ceil(len(visible) / arrow_columns)))
+                        sample = visible[::stride]
+                        for fraction in (0.2, 0.5, 0.8):
+                            jx_arrow = (
+                                (1.0 - fraction) * jx_lower[sample]
+                                + fraction * jx_upper[sample]
+                            )
+                            jz_arrow = jz[sample]
+                            arrow_mag = np.hypot(jx_arrow, jz_arrow)
+                            nonzero = arrow_mag > 0
+                            if np.any(nonzero):
+                                ax.quiver(
+                                    x[sample][nonzero],
+                                    np.full(np.count_nonzero(nonzero), plate_bottoms[plate - 1] + fraction * glass_mm),
+                                    jx_arrow[nonzero] / arrow_mag[nonzero],
+                                    jz_arrow[nonzero] / arrow_mag[nonzero],
+                                    angles="uv",
+                                    scale_units="inches",
+                                    scale=5.5,
+                                    width=0.0022,
+                                    color="white",
+                                    edgecolor="black",
+                                    linewidth=0.25,
+                                    pivot="middle",
+                                    zorder=3,
+                                )
+                for gap_idx, spacer_center in enumerate(spacer_centers[layout]):
+                    ax.add_patch(
+                        Rectangle(
+                            (spacer_center - spacer_mm / 2, gap_bottoms[gap_idx]),
+                            spacer_mm,
+                            gap_mm,
+                            facecolor="0.38",
+                            edgecolor="0.12",
+                            linewidth=0.7,
+                            zorder=4,
+                        )
+                    )
+                ax.set_xlim(*x_limits)
+                ax.set_ylim(0, plate_bottoms[-1] + glass_mm)
+                ax.set_aspect("auto")
+                ax.grid(True, alpha=0.18)
+                if row_idx == 0:
+                    ax.set_title(layout.capitalize())
+                if col == 0:
+                    ax.set_ylabel(f"{label}\nz [mm]")
+                if row_idx == len(labels) - 1:
+                    ax.set_xlabel("x [mm]")
+
+        color_ax = fig.add_axes([0.89, 0.16, 0.022, 0.68])
+        colorbar = fig.colorbar(pcm, cax=color_ax)
+        colorbar.set_label(r"Conductive current-density magnitude $|\mathbf{J}|$ [A/m$^2$]")
+        suffix = "spacer-focused zoom" if zoomed else "full domain"
+        fig.suptitle(
+            "Equilibrium conductive current in glass — "
+            f"{suffix}; arrows show reduced-order $J_x$/$J_z$ direction"
+        )
+        fig.savefig(outdir / filename, dpi=220, facecolor="white", bbox_inches="tight")
+        plt.close(fig)
+        if on_figure is not None:
+            on_figure(filename)
+
+
 def _geometry_values(cfg, layout):
     g = cfg["geometry"]
     n_gaps = int(g["n_gaps"])
@@ -134,6 +666,21 @@ def _geometry_values(cfg, layout):
         [plate * (gap_mm + glass_mm) for plate in range(n_gaps + 1)]
     )
     return g, centers, plate_bottoms
+
+
+def _mean_field_curve_values(x_mm, values, cfg, layout):
+    """Mask spacer footprints when gas-only mean-field display is enabled."""
+    plotted = np.asarray(values, dtype=float).copy()
+    if not cfg["plotting"].get("gas_only_field_curves", False):
+        return plotted
+    g, centers, _ = _geometry_values(cfg, layout)
+    spacer_halfwidth = float(g["spacer_width_mm"]) / 2.0
+    x_mm = np.asarray(x_mm, dtype=float)
+    in_any_spacer = np.zeros(len(x_mm), dtype=bool)
+    for center in centers:
+        in_any_spacer |= np.abs(x_mm - center) <= spacer_halfwidth
+    plotted[in_any_spacer] = np.nan
+    return plotted
 
 
 def _draw_geometry(ax, cfg, layout, xlim=None, show_xlabel=True):
@@ -195,13 +742,14 @@ def _profile_grid(
     xlim=None,
     per_gap=False,
     share_y_across_rows=False,
+    gas_only_field=False,
     on_figure=None,
 ):
-    labels = _case_labels()
+    labels = _selected_case_labels(cfg)
     cases = list(labels)
     layouts = ("staggered", "aligned")
-    fig = plt.figure(figsize=(15, 17))
-    outer = fig.add_gridspec(4, 2, hspace=0.34, wspace=0.32)
+    fig = plt.figure(figsize=(15, 4.25 * len(cases)))
+    outer = fig.add_gridspec(len(cases), 2, hspace=0.34, wspace=0.32)
     figure_shared_y_ax = None
     for row, case in enumerate(cases):
         row_shared_y_ax = None
@@ -219,10 +767,14 @@ def _profile_grid(
                 plotted_values = []
                 for gap_idx in sorted(panel.gap.unique()):
                     s = panel[panel.gap == gap_idx].sort_values("x_mm")
-                    plotted_values.append(s[column].to_numpy())
+                    values = s[column].to_numpy(dtype=float)
+                    if gas_only_field:
+                        values = values.copy()
+                        values[s.is_spacer.to_numpy(bool)] = np.nan
+                    plotted_values.append(values[np.isfinite(values)])
                     ax.plot(
                         s.x_mm,
-                        s[column],
+                        values,
                         linestyle="--",
                         alpha=0.8,
                         marker="o",
@@ -234,10 +786,15 @@ def _profile_grid(
                 ax.legend(fontsize=7, ncol=3, loc="best")
             else:
                 s = panel[panel.gap == 1].sort_values("x_mm")
-                formatter_values = s[column].to_numpy()
+                plotted_values = s[column].to_numpy()
+                if gas_only_field:
+                    plotted_values = _mean_field_curve_values(
+                        s.x_mm, plotted_values, cfg, layout
+                    )
+                formatter_values = plotted_values[np.isfinite(plotted_values)]
                 ax.plot(
                     s.x_mm,
-                    s[column],
+                    plotted_values,
                     linestyle="--",
                     alpha=0.75,
                     marker="o",
@@ -297,6 +854,7 @@ def plot_mean_profiles(
             reference=e0,
             per_gap=True,
             share_y_across_rows=True,
+            gas_only_field=True,
             on_figure=on_figure,
         )
     if plot_reduced:
@@ -308,6 +866,7 @@ def plot_mean_profiles(
             r"$100(\langle|E|\rangle/E_0-1)$ [%]",
             "mean_reduced_field_vs_x_equilibrium_4x2.png",
             reference=0.0,
+            gas_only_field=True,
             on_figure=on_figure,
         )
 
@@ -325,6 +884,7 @@ def plot_efficiency_suite(
         return
     df = pd.read_csv(profile_csv)
     _validate_equilibrium_times(df, cfg)
+    selected_cases = set(_selected_case_labels(cfg))
     Path(outdir).mkdir(parents=True, exist_ok=True)
     if plot_full:
         _profile_grid(
@@ -351,7 +911,7 @@ def plot_efficiency_suite(
             xlim=(left - 6.0, left + 6.0),
             on_figure=on_figure,
         )
-    if plot_highr:
+    if plot_highr and "highR_hi" in selected_cases:
         fig = plt.figure(figsize=(12, 8.5))
         outer = fig.add_gridspec(1, 2, wspace=0.18)
         shared_mu_ax = None
@@ -400,6 +960,7 @@ def _plot_times(s):
 def plot_time_history(
     history_csv,
     outdir,
+    cfg,
     plot_field=True,
     plot_current=True,
     on_figure=None,
@@ -408,8 +969,10 @@ def plot_time_history(
         return
     df = pd.read_csv(history_csv)
     Path(outdir).mkdir(parents=True, exist_ok=True)
-    labels = _case_labels()
+    labels = _selected_case_labels(cfg)
     layout_styles = {"staggered": ("C0", "o"), "aligned": ("C1", "s")}
+    ncols = min(2, len(labels))
+    nrows = int(np.ceil(len(labels) / ncols))
     if plot_field:
         required = {"median_active_E_kVcm", "std_active_E_kVcm"}
         missing = required - set(df.columns)
@@ -419,7 +982,12 @@ def plot_time_history(
                 "scripts/run_corners.py (missing: " + ", ".join(sorted(missing)) + ")"
             )
         fig, axes = plt.subplots(
-            2, 2, figsize=(12.5, 8.5), sharex=False, sharey=True
+            nrows,
+            ncols,
+            figsize=(6.25 * ncols, 4.25 * nrows),
+            sharex=False,
+            sharey=True,
+            squeeze=False,
         )
         for ax, case in zip(axes.flat, labels):
             for layout, (color, marker) in layout_styles.items():
@@ -453,13 +1021,20 @@ def plot_time_history(
             ax.set_xlabel("time [s]")
             ax.set_ylabel("Active |E| [kV/cm]")
             ax.legend(fontsize=7, ncol=2)
+        for ax in axes.flat[len(labels):]:
+            ax.set_visible(False)
         fig.suptitle("Field evolution (bands: mean ± one spatial standard deviation)")
         fig.tight_layout()
         _save_figure(fig, outdir, "field_statistics_vs_time.png", on_figure)
 
     if plot_current:
         fig, axes = plt.subplots(
-            2, 2, figsize=(12.5, 8.5), sharex=False, sharey=True
+            nrows,
+            ncols,
+            figsize=(6.25 * ncols, 4.25 * nrows),
+            sharex=False,
+            sharey=True,
+            squeeze=False,
         )
         for ax, case in zip(axes.flat, labels):
             for layout, (color, marker) in layout_styles.items():
@@ -479,22 +1054,31 @@ def plot_time_history(
             ax.set_xlabel("time [s]")
             ax.set_ylabel("Mean |j| [nA/cm²/gap]")
             ax.legend(fontsize=8)
+        for ax in axes.flat[len(labels):]:
+            ax.set_visible(False)
         fig.tight_layout()
         _save_figure(fig, outdir, "mean_current_vs_time.png", on_figure)
 
 
 def plot_multitime_profiles(snapshot_csv, outdir, cfg, rate, on_figure=None):
     df = pd.read_csv(snapshot_csv)
+    selected_cases = set(_selected_case_labels(cfg))
     if rate == "highrate":
-        cases = ("lowR_hi", "highR_hi")
+        cases = tuple(
+            case for case in ("lowR_hi", "highR_hi") if case in selected_cases
+        )
         filename = "highrate_multitime_field_2x2.png"
     elif rate == "cosmic":
-        cases = ("lowR_cos", "highR_cos")
+        cases = tuple(
+            case for case in ("lowR_cos", "highR_cos") if case in selected_cases
+        )
         filename = "cosmic_multitime_field_2x2.png"
     else:
         raise ValueError("rate must be 'highrate' or 'cosmic'")
-    fig = plt.figure(figsize=(13, 9))
-    outer = fig.add_gridspec(2, 2, hspace=0.30, wspace=0.18)
+    if not cases:
+        return
+    fig = plt.figure(figsize=(13, 4.5 * len(cases)))
+    outer = fig.add_gridspec(len(cases), 2, hspace=0.30, wspace=0.18)
     for row, case in enumerate(cases):
         shared_y_ax = None
         for col, layout in enumerate(("staggered", "aligned")):
@@ -508,9 +1092,15 @@ def plot_multitime_profiles(snapshot_csv, outdir, cfg, rate, on_figure=None):
             colors = plt.cm.viridis(np.linspace(0.05, 0.95, len(times)))
             for time_s, color in zip(times, colors):
                 s = sub[sub.time_s == time_s].sort_values("x_mm")
-                ax.plot(
+                mean_field = _mean_field_curve_values(
                     s.x_mm,
                     s.mean_E_over_gaps_kVcm,
+                    cfg,
+                    layout,
+                )
+                ax.plot(
+                    s.x_mm,
+                    mean_field,
                     color=color,
                     marker="o",
                     markersize=2,
@@ -524,15 +1114,24 @@ def plot_multitime_profiles(snapshot_csv, outdir, cfg, rate, on_figure=None):
             ax.set_ylabel("Mean |E| [kV/cm]")
             ax.tick_params(labelbottom=False)
             ax.legend(fontsize=6, ncol=2)
-            _draw_geometry(geometry_ax, cfg, layout, show_xlabel=row == 1)
+            _draw_geometry(
+                geometry_ax, cfg, layout, show_xlabel=row == len(cases) - 1
+            )
     _save_figure(fig, outdir, filename, on_figure)
 
 
-def plot_cosmic_stationarity(snapshot_csv, outdir, on_figure=None):
+def plot_cosmic_stationarity(snapshot_csv, outdir, cfg, on_figure=None):
     df = pd.read_csv(snapshot_csv)
-    final_reference_time = df[df.case.isin(("lowR_cos", "highR_cos"))].time_s.max()
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharey=True)
-    for ax, case in zip(axes, ("lowR_cos", "highR_cos")):
+    selected_cases = set(_selected_case_labels(cfg))
+    cases = tuple(
+        case for case in ("lowR_cos", "highR_cos") if case in selected_cases
+    )
+    if not cases:
+        return
+    fig, axes = plt.subplots(
+        1, len(cases), figsize=(6 * len(cases), 4.8), sharey=True, squeeze=False
+    )
+    for ax, case in zip(axes.flat, cases):
         for layout, color in (("staggered", "C0"), ("aligned", "C1")):
             sub = df[(df.case == case) & (df.layout == layout)].copy()
             final_time = sub.time_s.max()
@@ -555,9 +1154,7 @@ def plot_cosmic_stationarity(snapshot_csv, outdir, on_figure=None):
         ax.set_title(_case_labels()[case])
         ax.set_xlabel("time [s]")
         ax.legend(fontsize=7)
-    axes[0].set_ylabel(
-        f"Difference from {final_reference_time:g} s field [kV/cm]"
-    )
+    axes.flat[0].set_ylabel("Difference from each case's final field [kV/cm]")
     fig.tight_layout()
     _save_figure(fig, outdir, "cosmic_stationarity_validation.png", on_figure)
 
@@ -565,6 +1162,7 @@ def plot_cosmic_stationarity(snapshot_csv, outdir, on_figure=None):
 def plot_requested_vs_achieved(summary_csv, outdir, cfg, on_figure=None):
     df = pd.read_csv(summary_csv)
     _validate_equilibrium_times(df, cfg)
+    df = df[df.case.isin(_selected_case_labels(cfg))]
     e0 = float(cfg["electrical"]["voltage_per_gap_V"]) / (
         float(cfg["geometry"]["gap_mm"]) * 1e-3
     ) / 1e5
@@ -613,10 +1211,26 @@ def plot_mesh_validation(mesh_profile_csv, outdir, cfg, selected, on_figure=None
             )
             - 1
         )
-        layout_data[layout] = (uniform, nonuniform, relative)
+        layout_data[layout] = (
+            uniform,
+            nonuniform,
+            relative,
+            _mean_field_curve_values(
+                uniform.x_mm, uniform.mean_E_kVcm, cfg, layout
+            ),
+            _mean_field_curve_values(
+                nonuniform.x_mm, nonuniform.mean_E_kVcm, cfg, layout
+            ),
+            _mean_field_curve_values(nonuniform.x_mm, relative, cfg, layout),
+        )
+
+    uniform_dx_mm = float(
+        df.loc[df.mesh == "uniform", "dx_mm"].median()
+    )
 
     def limits(values, fraction=0.05):
         values = np.concatenate([np.asarray(value) for value in values])
+        values = values[np.isfinite(values)]
         span = np.ptp(values)
         margin = fraction * span if span else max(abs(values[0]) * fraction, 1e-9)
         return float(values.min() - margin), float(values.max() + margin)
@@ -625,12 +1239,19 @@ def plot_mesh_validation(mesh_profile_csv, outdir, cfg, selected, on_figure=None
         [part.dx_mm for data in layout_data.values() for part in data[:2]]
     )
     field_ylim = limits(
-        [part.mean_E_kVcm for data in layout_data.values() for part in data[:2]]
+        [field for data in layout_data.values() for field in data[3:5]]
     )
-    relative_ylim = limits([data[2] for data in layout_data.values()])
+    relative_ylim = limits([data[5] for data in layout_data.values()])
 
     for layout in ("staggered", "aligned"):
-        uniform, nonuniform, relative = layout_data[layout]
+        (
+            uniform,
+            nonuniform,
+            relative,
+            uniform_field,
+            nonuniform_field,
+            relative_field,
+        ) = layout_data[layout]
         definitions = (
             (
                 f"mesh_resolution_{layout}",
@@ -646,8 +1267,18 @@ def plot_mesh_validation(mesh_profile_csv, outdir, cfg, selected, on_figure=None
                 "Mean |E| [kV/cm]",
                 field_ylim,
                 lambda ax: (
-                    ax.plot(uniform.x_mm, uniform.mean_E_kVcm, label="Uniform 0.1 mm"),
-                    ax.plot(nonuniform.x_mm, nonuniform.mean_E_kVcm, "o--", markersize=2.2, label="Nonuniform"),
+                    ax.plot(
+                        uniform.x_mm,
+                        uniform_field,
+                        label=f"Uniform {uniform_dx_mm:g} mm",
+                    ),
+                    ax.plot(
+                        nonuniform.x_mm,
+                        nonuniform_field,
+                        "o--",
+                        markersize=2.2,
+                        label="Configured nonuniform",
+                    ),
                 ),
             ),
             (
@@ -656,7 +1287,7 @@ def plot_mesh_validation(mesh_profile_csv, outdir, cfg, selected, on_figure=None
                 relative_ylim,
                 lambda ax: ax.plot(
                     nonuniform.x_mm,
-                    relative,
+                    relative_field,
                     "o--",
                     markersize=2.2,
                 ),

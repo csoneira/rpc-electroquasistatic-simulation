@@ -195,7 +195,7 @@ python3 scripts/make_plots.py \
 ```
 
 The canonical figure directory combines the fine-nonuniform scientific results
-with the mesh-validation data from the standard run. This keeps all 21 fresh
+with the mesh-validation data from the standard run. This keeps all 27 fresh
 figures together in `results/selected_figures/` without duplicate filenames.
 
 `configs/figure_selection_fine_nonuniform.json` is the canonical figure manifest. Move a figure ID between
@@ -221,6 +221,8 @@ Generated numerical outputs include:
 
 - `equilibrium_local_field_per_gap.csv`
 - `equilibrium_summary.csv`
+- `equilibrium_glass_charge_density.csv`
+- `equilibrium_glass_current_density.csv`
 - `time_history.csv`
 - `time_snapshots_local_field_per_gap.csv`
 - `mesh_benchmark.csv`
@@ -228,7 +230,13 @@ Generated numerical outputs include:
 
 Generated figures include:
 
-- four corrected-equilibrium local gas-field maps with symmetric color limits;
+- four corrected-equilibrium local gas-field maps with symmetric color limits,
+  plus one combined eight-panel map sharing a single scale across all four cases;
+- equilibrium distributed-RC surface-charge maps using thin schematic face
+  bands: full-domain linear, spacer-focused linear zoom, and signed symmetric-log;
+- equilibrium conductive-current maps in the glass, with full-domain and
+  spacer-focused views, logarithmic magnitude coloring, and reduced-order
+  lateral/through-thickness direction arrows;
 - equilibrium field per gap and across-gap mean reduced field versus x, sharing x with glass/spacer maps;
 - full-domain and left-spacer efficiency versus x, sharing x with stack maps;
 - float-glass/high-rate detectable-cluster mean and efficiency;
@@ -239,7 +247,7 @@ Generated figures include:
 - cosmic stationarity relative to each case's configured final spatial field;
 - mesh resolution, mean-field comparison, and relative mesh error for both layouts.
 
-The default manifest enables all 21 figures. These are genuine regenerated
+The default manifest enables all 27 figures. These are genuine regenerated
 plots: the multitime profiles use stored solver checkpoints rather than
 interpolation between initial and final states.
 
@@ -286,7 +294,7 @@ python3 scripts/make_plots.py \
   --out results/selected_figures
 ```
 
-The fine-run figure manifest enables all 21 outputs. Fifteen use the fine
+The fine-run figure manifest enables all 27 outputs. Twenty-one use the fine
 nonuniform simulation, while the six mesh-comparison figures use the standard
 benchmark profiles selected through `--mesh-results`.
 
@@ -294,11 +302,12 @@ benchmark profiles selected through `--mesh-results`.
 
 `configs/thinner_nonuniform.json` halves the fine-nonuniform cell widths again:
 
+- 0.01 mm within 0.25 mm of each spacer border;
 - 0.025 mm close to spacers;
 - 0.0625 mm in the intermediate region;
 - 0.125 mm far from spacers.
 
-The refinement-zone sizes, geometry, physics, end times, and stationarity gate
+The broader refinement-zone sizes, geometry, physics, end times, and stationarity gate
 are unchanged. Run the simulation and then replace the canonical figure set with
 the thinner-mesh results using:
 
@@ -308,18 +317,25 @@ make plots-thinner
 ```
 
 The numerical tables are written to `results/thinner_nonuniform/`. The plotting
-step combines those scientific results with the existing standard mesh benchmark
-and writes all 21 figures to `results/selected_figures/`.
+step uses a benchmark generated from that same edge-refined configuration and
+writes the selected figures to `results/selected_figures/`. `make thinner`
+recomputes both the four-corner results and this matching benchmark. Its uniform
+convergence reference remains explicitly fixed at 0.1 mm; the configured
+nonuniform curve contains the 0.01 mm spacer-edge cells.
 
 ## Plot conventions
 
 The plotting code follows the conventions established during the study:
 
 - every scientific plot has gridlines;
+- `plotting.cases` selects and orders the four-corner cases included in plots;
+  the thinner configuration currently selects only `lowR_cos` and `lowR_hi`;
 - ordinary result plots show equilibrium only;
 - time-overlaid curves are reserved for explicit time-evolution studies;
 - aligned and staggered configurations are compared side by side;
 - aligned and staggered panels share y-limits within each directly comparable row;
+- `plotting.gas_only_field_curves=true` hides each per-gap field curve inside
+  that gap's spacer and hides mean-field curves wherever any gap has a spacer;
 - local field uses the diverging `seismic` colormap;
 - blue means below nominal, red means above nominal;
 - white corresponds to `E = E0` and therefore 0% reduced deviation;
@@ -382,7 +398,9 @@ This is **not** yet a detector-performance prediction.
 6. No reliable mechanical fracture/stress conclusion should be drawn from this model.
 7. Quantitative contact-peak claims require an experimentally justified finite contact patch, rounding/deformation model, and eventually a 3D treatment if out-of-plane geometry matters.
 
-See `docs/MODEL.md` for the model definition and `docs/DEVELOPMENT_NOTES.md` for the numerical history.
+See `docs/TUTORIAL.md` for a didactic derivation and output-variable guide,
+`docs/MODEL.md` for the compact model definition, and
+`docs/DEVELOPMENT_NOTES.md` for the numerical history.
 
 ## Project structure
 

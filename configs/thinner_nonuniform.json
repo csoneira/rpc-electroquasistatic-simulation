@@ -20,6 +20,8 @@
     "fine_dx_mm": 0.025,
     "medium_dx_mm": 0.0625,
     "coarse_dx_mm": 0.125,
+    "spacer_edge_dx_mm": 0.01,
+    "spacer_edge_halfwidth_mm": 0.25,
     "fine_halfwidth_mm": 2.0,
     "medium_halfwidth_mm": 5.0
   },
@@ -45,9 +47,16 @@
     "equilibrium_checkpoints_s": [300.0, 500.0, 1000.0, 3000.0, 10000.0, 20000.0, 30000.0, 50000.0]
   },
   "plotting": {
+    "cases": ["lowR_cos", "lowR_hi"],
     "equal_aspect": false,
     "colormap": "seismic",
     "symmetric_about_nominal": true,
-    "mark_actual_minmax": true
+    "mark_actual_minmax": true,
+    "gas_only_field_curves": true,
+    "charge_surface_band_mm": 0.02,
+    "charge_zoom_margin_mm": 3.0,
+    "current_zoom_margin_mm": 3.0,
+    "current_map_z_samples": 7,
+    "current_quiver_columns": 24
   }
 }

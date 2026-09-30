@@ -75,10 +75,75 @@ def snapshots_to_table(result):
     return pd.DataFrame(rows)
 
 
+def glass_charge_to_table(result):
+    """Return equilibrium capacitive node charge per glass-face area."""
+    m = result.model
+    node_charge_c = np.asarray(m.C @ result.V).ravel()
+    rows = []
+    for plate in range(m.n_plates):
+        for face, face_name in ((0, "lower"), (1, "upper")):
+            for ix, x_mm in enumerate(m.x * 1e3):
+                charge_c = node_charge_c[m.node(plate, face, ix)]
+                sigma_c_m2 = charge_c / m.cell_area[ix]
+                rows.append(
+                    {
+                        "case": result.case,
+                        "label": result.label,
+                        "layout": result.layout,
+                        "equilibrium_time_s": result.end_time_s,
+                        "plate": plate + 1,
+                        "face": face_name,
+                        "x_mm": x_mm,
+                        "dx_mm": m.dx[ix] * 1e3,
+                        "node_charge_C": charge_c,
+                        "surface_charge_density_nC_cm2": sigma_c_m2 * 1e5,
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def glass_current_to_table(result):
+    """Return the equilibrium conductive current-density components in glass.
+
+    The distributed-RC model has two lateral conductor chains per plate and a
+    through-thickness branch joining them.  ``Jx_lower`` and ``Jx_upper`` are
+    obtained from the voltage gradients on those chains; ``Jz`` is the
+    through-glass branch current divided by cell area.  These are reduced-order
+    x-z components per unit area, not a 2D/3D field-solver reconstruction.
+    """
+    m = result.model
+    sigma_s_m = 1.0 / m.rho
+    rows = []
+    for plate in range(m.n_plates):
+        lower_v = m.surface(result.V, plate, 0)
+        upper_v = m.surface(result.V, plate, 1)
+        edge_order = 2 if m.nx > 2 else 1
+        jx_lower = -sigma_s_m * np.gradient(lower_v, m.x, edge_order=edge_order)
+        jx_upper = -sigma_s_m * np.gradient(upper_v, m.x, edge_order=edge_order)
+        jz = -sigma_s_m * (upper_v - lower_v) / m.glass_t
+        for ix, x_mm in enumerate(m.x * 1e3):
+            rows.append(
+                {
+                    "case": result.case,
+                    "label": result.label,
+                    "layout": result.layout,
+                    "equilibrium_time_s": result.end_time_s,
+                    "plate": plate + 1,
+                    "x_mm": x_mm,
+                    "dx_mm": m.dx[ix] * 1e3,
+                    "Jx_lower_A_m2": jx_lower[ix],
+                    "Jx_upper_A_m2": jx_upper[ix],
+                    "Jz_A_m2": jz[ix],
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def save_results(results, cfg, outdir):
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     profiles, summaries, histories, snapshots = [], [], [], []
+    glass_charges, glass_currents = [], []
     for case_results in results.values():
         for result in case_results.values():
             p, s = result_to_tables(result, cfg)
@@ -89,9 +154,17 @@ def save_results(results, cfg, outdir):
             h.insert(0, "case", result.case)
             histories.append(h)
             snapshots.append(snapshots_to_table(result))
+            glass_charges.append(glass_charge_to_table(result))
+            glass_currents.append(glass_current_to_table(result))
     pd.concat(profiles, ignore_index=True).to_csv(outdir / "equilibrium_local_field_per_gap.csv", index=False)
     pd.concat(summaries, ignore_index=True).to_csv(outdir / "equilibrium_summary.csv", index=False)
     pd.concat(histories, ignore_index=True).to_csv(outdir / "time_history.csv", index=False)
     pd.concat(snapshots, ignore_index=True).to_csv(
         outdir / "time_snapshots_local_field_per_gap.csv", index=False
+    )
+    pd.concat(glass_charges, ignore_index=True).to_csv(
+        outdir / "equilibrium_glass_charge_density.csv", index=False
+    )
+    pd.concat(glass_currents, ignore_index=True).to_csv(
+        outdir / "equilibrium_glass_current_density.csv", index=False
     )

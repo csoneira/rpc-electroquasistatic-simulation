@@ -16,6 +16,13 @@ Each glass plate is represented by two lateral node chains, one for each face. A
 
 Each gas gap provides a local capacitive link between the facing glass surfaces. In spacer cells the dielectric constant is changed from gas to the spacer value and avalanche current is disabled.
 
+At equilibrium, the current diagnostic evaluates the conductive branches
+already present in this network. On each lower and upper glass-face chain,
+`Jx = -sigma * dV/dx`; through each plate, `Jz = -sigma * dV/dz`. The plotted
+interior is a linear interpolation between the two face-chain values. It is a
+visualization of the reduced-order x-z circuit currents, not a reconstruction
+of radial current around a finite disk spacer.
+
 The outermost glass surfaces are held at 0 V and `n_gaps * V_per_gap`. Inner plates are floating and acquire their potentials dynamically from conduction and capacitive charge redistribution.
 
 ## Avalanche-current feedback
