@@ -71,8 +71,8 @@ Default x resolution:
 
 Default z resolution:
 
-- 0.0125 mm in every gas gap;
-- 0.05 mm in glass.
+- 0.025 mm in every gas gap;
+- 0.07 mm in glass.
 
 Thus the solver does not use a different model far from spacers; it simply uses
 fewer cells there. Disk spacers refine around both vertical edges. Fishing lines
