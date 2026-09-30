@@ -54,8 +54,8 @@ def _gap_bounds(cfg):
 
 
 def _load_equilibrium(path):
-    data = np.load(path, allow_pickle=False)
-    return {key: data[key] for key in data.files}
+    with np.load(path, allow_pickle=False) as data:
+        return {key: data[key] for key in data.files}
 
 
 def _draw_spacers(ax, cfg, shape, layout):
@@ -78,7 +78,7 @@ def _draw_spacers(ax, cfg, shape, layout):
             )
         else:
             diameter = float(
-                cfg["transient2d"][
+                cfg["temporal2d"][
                     "fishing_line_diameter_mm"
                 ]
             )
@@ -94,6 +94,13 @@ def _draw_spacers(ax, cfg, shape, layout):
             )
 
 
+def _gas_field(data):
+    return np.ma.array(
+        data["E_elem_V_m"] / 1e5,
+        mask=data["region_elem"] != 1,
+    )
+
+
 def _field_panel(
     ax,
     data,
@@ -105,21 +112,23 @@ def _field_panel(
     ylim=None,
     equal_aspect=False,
 ):
-    x = data["x_m"] * 1e3
-    z = data["z_m"] * 1e3
-    field = np.ma.array(
-        data["E_V_m"] / 1e5,
-        mask=data["material"] != 1,
-    )
+    x = data["x_elem_m"] * 1e3
+    z = data["z_elem_m"] * 1e3
+    field = _gas_field(data)
     pcm = ax.pcolormesh(
         x,
         z,
         field,
-        shading="auto",
+        shading="nearest",
         cmap="seismic",
         norm=norm,
     )
-    _draw_spacers(ax, cfg, shape, layout)
+    _draw_spacers(
+        ax,
+        cfg,
+        shape,
+        layout,
+    )
     ax.grid(True, alpha=0.18)
     ax.set_xlabel("x [mm]")
     ax.set_ylabel("z [mm]")
@@ -142,31 +151,48 @@ def main():
     )
     parser.add_argument(
         "--results",
-        default=REPO_ROOT / "results/transient2d",
+        default=REPO_ROOT / "results/temporal2d",
     )
     parser.add_argument(
         "--out",
-        default=REPO_ROOT / "results/transient2d/figures",
+        default=REPO_ROOT / "results/temporal2d/figures",
     )
     args = parser.parse_args()
 
     cfg = load_config(args.config)
     results = Path(args.results)
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
-    summary = pd.read_csv(results / "summary_2d.csv")
+    summary = pd.read_csv(
+        results / "summary_2d.csv"
+    )
     E0 = (
-        float(cfg["electrical"]["voltage_per_gap_V"])
-        / (float(cfg["geometry"]["gap_mm"]) * 1e-3)
+        float(
+            cfg["electrical"][
+                "voltage_per_gap_V"
+            ]
+        )
+        / (
+            float(
+                cfg["geometry"]["gap_mm"]
+            )
+            * 1e-3
+        )
         / 1e5
     )
 
-    for shape in summary["spacer_shape"].unique():
+    for shape in summary["shape"].unique():
         for case in summary["case"].unique():
             data = {}
             all_gas = []
-            for layout in ("staggered", "aligned"):
+            for layout in (
+                "staggered",
+                "aligned",
+            ):
                 d = _load_equilibrium(
                     results
                     / shape
@@ -175,13 +201,21 @@ def main():
                     / "equilibrium_2d.npz"
                 )
                 data[layout] = d
-                all_gas.append(
-                    (d["E_V_m"] / 1e5)[d["material"] == 1]
+                values = (
+                    d["E_elem_V_m"][
+                        d["region_elem"] == 1
+                    ]
+                    / 1e5
                 )
+                all_gas.append(values)
 
             values = np.concatenate(all_gas)
-            lo = float(np.percentile(values, 1.0))
-            hi = float(np.percentile(values, 99.0))
+            lo = float(
+                np.percentile(values, 1.0)
+            )
+            hi = float(
+                np.percentile(values, 99.0)
+            )
             span = max(
                 abs(lo - E0),
                 abs(hi - E0),
@@ -211,22 +245,29 @@ def main():
                     layout,
                     norm,
                 )
-                ax.set_title(layout.capitalize())
+                ax.set_title(
+                    layout.capitalize()
+                )
             cb = fig.colorbar(
                 pcm,
                 ax=axes,
                 fraction=0.025,
                 pad=0.02,
             )
-            cb.set_label("Local |E| [kV/cm]")
+            cb.set_label(
+                "Local |E| [kV/cm]"
+            )
             fig.suptitle(
                 f"{CASE_LABELS[case]} — "
                 f"{shape.replace('_', ' ')} — "
-                "transient 2D equilibrium"
+                "temporal 2D equilibrium"
             )
             fig.savefig(
                 out
-                / f"{shape}_{case}_equilibrium_fullstack_2d.png",
+                / (
+                    f"{shape}_{case}_"
+                    "equilibrium_fullstack_2d.png"
+                ),
                 dpi=240,
                 bbox_inches="tight",
                 facecolor="white",
@@ -234,7 +275,9 @@ def main():
             plt.close(fig)
 
             middle_gap = 1
-            z0, z1 = _gap_bounds(cfg)[middle_gap]
+            z0, z1 = _gap_bounds(cfg)[
+                middle_gap
+            ]
             fig, axes = plt.subplots(
                 1,
                 2,
@@ -245,7 +288,10 @@ def main():
                 axes,
                 ("staggered", "aligned"),
             ):
-                xc = _centers(cfg, layout)[middle_gap]
+                xc = _centers(
+                    cfg,
+                    layout,
+                )[middle_gap]
                 if shape == "disk":
                     edge = (
                         xc
@@ -264,7 +310,7 @@ def main():
                     radius = (
                         0.5
                         * float(
-                            cfg["transient2d"][
+                            cfg["temporal2d"][
                                 "fishing_line_diameter_mm"
                             ]
                         )
@@ -282,10 +328,15 @@ def main():
                     layout,
                     norm,
                     xlim=xlim,
-                    ylim=(z0 - 0.04, z1 + 0.04),
+                    ylim=(
+                        z0 - 0.04,
+                        z1 + 0.04,
+                    ),
                     equal_aspect=True,
                 )
-                ax.set_title(layout.capitalize())
+                ax.set_title(
+                    layout.capitalize()
+                )
 
             cb = fig.colorbar(
                 pcm,
@@ -293,7 +344,9 @@ def main():
                 fraction=0.035,
                 pad=0.02,
             )
-            cb.set_label("Local |E| [kV/cm]")
+            cb.set_label(
+                "Local |E| [kV/cm]"
+            )
             fig.suptitle(
                 f"{CASE_LABELS[case]} — "
                 f"{shape.replace('_', ' ')} — "
@@ -301,7 +354,10 @@ def main():
             )
             fig.savefig(
                 out
-                / f"{shape}_{case}_middle_gap_detail_2d.png",
+                / (
+                    f"{shape}_{case}_"
+                    "middle_gap_detail_2d.png"
+                ),
                 dpi=270,
                 bbox_inches="tight",
                 facecolor="white",
@@ -324,18 +380,26 @@ def main():
                 )
                 ax.plot(
                     history["time_s"],
-                    history["mean_active_E_kVcm"],
+                    history[
+                        "mean_effective_gap_E_kVcm"
+                    ],
                     "o--",
                     markersize=2.5,
                     alpha=0.75,
-                    label=f"{layout.capitalize()} mean",
+                    label=(
+                        f"{layout.capitalize()} mean"
+                    ),
                 )
                 ax.plot(
                     history["time_s"],
-                    history["median_active_E_kVcm"],
+                    history[
+                        "median_effective_gap_E_kVcm"
+                    ],
                     linestyle=":",
                     alpha=0.75,
-                    label=f"{layout.capitalize()} median",
+                    label=(
+                        f"{layout.capitalize()} median"
+                    ),
                 )
 
             ax.axhline(
@@ -352,17 +416,20 @@ def main():
             ax.grid(True, alpha=0.28)
             ax.set_xlabel("time [s]")
             ax.set_ylabel(
-                "Active-gas |E| [kV/cm]"
+                "Effective gap |E| [kV/cm]"
             )
             ax.set_title(
                 f"{CASE_LABELS[case]} — "
                 f"{shape.replace('_', ' ')} — "
-                "transient 2D"
+                "temporal 2D"
             )
             ax.legend(fontsize=8)
             fig.savefig(
                 out
-                / f"{shape}_{case}_field_vs_time_2d.png",
+                / (
+                    f"{shape}_{case}_"
+                    "field_vs_time_2d.png"
+                ),
                 dpi=230,
                 bbox_inches="tight",
                 facecolor="white",
@@ -370,7 +437,7 @@ def main():
             plt.close(fig)
 
     print(
-        f"Saved transient 2D figures to {out}"
+        f"Saved temporal 2D figures to {out}"
     )
 
 
