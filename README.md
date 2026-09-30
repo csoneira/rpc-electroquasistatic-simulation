@@ -4,7 +4,7 @@ Reduced-order numerical study of electric-field redistribution in a multigap res
 
 This repository consolidates the complete reproducible code path developed during an exploratory detector-design study. It is intentionally structured so that **Codex or another researcher can continue directly from the repository without reconstructing the original chat session**.
 
-> **Status:** proof of concept / reduced-order model. It is useful for mechanism studies, design scans, thesis figures and conference material, but it is not a substitute for a full 2D/3D electrostatic FEM plus microscopic gas-transport simulation.
+> **Status:** the validated reference path is still the reduced-order distributed-RC model. The repository now also contains experimental true-2D static and full temporal x-z solvers for spacer-field studies. The 2D temporal path is not yet the validated reference and does not replace microscopic gas transport.
 
 ## What is modeled
 
@@ -102,6 +102,40 @@ pytest -q
 ```
 
 The current repository tests were passing when the project was prepared.
+
+## Experimental true-2D pipelines
+
+Two true-2D paths are now available alongside the validated 1D reference.
+
+The local static solver:
+
+```bash
+make electrostatics2d
+```
+
+resolves `V(x,z)`, `Ex`, `Ez` and `|E|` around a disk edge or a circular
+fishing line.
+
+The full temporal solver:
+
+```bash
+make transient2d
+make plots2d
+```
+
+uses one full-stack x-z electroquasistatic equation for the complete detector and
+for the complete simulated time. It does **not** hand off between a local 2D
+solver and a global 1D solver. Computational cost is controlled instead with a
+static nonuniform mesh: fine around spacer boundaries, intermediate nearby and
+coarse in smooth regions far from spacers. Time-step size may adapt, but the
+physical model does not change between early and late times.
+
+The full temporal 2D matrix supports both disk and fishing-line spacer profiles,
+both aligned and staggered layouts, and the same four resistivity/rate operating
+corners as the reference pipeline.
+
+See `docs/ELECTROSTATICS_2D.md` and `docs/TRANSIENT_2D.md` for scope,
+numerics and validation status.
 
 ## Reproduce the four corners
 
@@ -310,8 +344,8 @@ This is **not** yet a detector-performance prediction.
 
 ## Important limitations
 
-1. The model has one lateral dimension only.
-2. A disk spacer is represented as a strip in x; its true circular boundary is not resolved.
+1. The validated reference model has one lateral dimension only; the experimental transient-2D path resolves x-z continuously but is not yet the validated reference.
+2. The legacy 1D disk spacer is represented as a strip in x; the new 2D paths resolve disk-edge or circular fishing-line cross sections explicitly.
 3. The gas is still an effective model, not yet a named mixture with Magboltz tables.
 4. Microscopic electron/ion transport is not simulated.
 5. Spacer-edge electrostatic singularities are not quantitatively resolved.
