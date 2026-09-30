@@ -44,6 +44,13 @@
     "equilibrium_max_snapshot_change_kVcm": 0.001,
     "equilibrium_checkpoints_s": [300.0, 500.0, 1000.0, 3000.0, 10000.0, 20000.0, 30000.0, 50000.0]
   },
+  "electrostatics2d": {
+    "dx_mm": 0.005,
+    "dz_mm": 0.0025,
+    "disk_edge_halfwidth_mm": 0.75,
+    "fishing_line_halfwidth_mm": 0.475,
+    "fishing_line_diameter_mm": 0.25
+  },
   "plotting": {
     "equal_aspect": false,
     "colormap": "seismic",
