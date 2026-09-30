@@ -1,0 +1,181 @@
+from copy import deepcopy
+
+import numpy as np
+
+from mrpc_sim.config import load_config
+from mrpc_sim.mesh2d import (
+    build_temporal_2d_x_mesh,
+    build_temporal_2d_z_mesh,
+)
+from mrpc_sim.model2d_nodal import (
+    REGION_GAS,
+    REGION_SPACER,
+    RPC2DNodalTemporal,
+)
+from mrpc_sim.runner2d_nodal_adaptive import run_case
+
+
+def _small_cfg():
+    cfg = deepcopy(
+        load_config("configs/default.json")
+    )
+    cfg["geometry"]["domain_mm"] = 8.0
+    cfg["geometry"]["stagger_offsets_mm"] = [
+        0.0,
+        -2.0,
+        2.0,
+    ]
+    cfg["temporal2d"]["mesh"].update(
+        {
+            "x_fine_dx_mm": 0.05,
+            "x_medium_dx_mm": 0.2,
+            "x_coarse_dx_mm": 1.0,
+            "x_fine_halfwidth_mm": 0.4,
+            "x_medium_halfwidth_mm": 1.0,
+            "z_gap_dz_mm": 0.025,
+            "z_glass_dz_mm": 0.07,
+        }
+    )
+    cfg["temporal2d"][
+        "adaptive_time"
+    ].update(
+        {
+            "dt_max_s": 0.02,
+            "max_gap_field_change_fraction": 0.02,
+        }
+    )
+    return cfg
+
+
+def test_sparse_x_mesh_refines_only_near_spacer_features():
+    cfg = _small_cfg()
+    x_nodes, _, dx = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "fishing_line",
+    )
+    centers = 0.5 * (
+        x_nodes[:-1] + x_nodes[1:]
+    )
+    center = (
+        0.5
+        * cfg["geometry"]["domain_mm"]
+        * 1e-3
+    )
+    near = np.abs(centers - center) < 0.4e-3
+    far = np.abs(centers - center) > 1.5e-3
+    assert dx[near].min() <= 0.050001e-3
+    assert dx[far].max() >= 0.99e-3
+
+
+def test_z_mesh_contains_full_stack_and_interfaces():
+    cfg = _small_cfg()
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    total = (
+        4 * 0.35 + 3 * 0.25
+    ) * 1e-3
+    assert np.isclose(z_nodes[0], 0.0)
+    assert np.isclose(z_nodes[-1], total)
+
+    expected_interfaces_mm = [
+        0.35,
+        0.60,
+        0.95,
+        1.20,
+        1.55,
+        1.80,
+    ]
+    for z_mm in expected_interfaces_mm:
+        assert np.min(
+            np.abs(
+                z_nodes - z_mm * 1e-3
+            )
+        ) < 1e-12
+
+
+def test_fishing_line_is_true_2d_material_region():
+    cfg = _small_cfg()
+    x_nodes, _, _ = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "fishing_line",
+    )
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "fishing_line",
+        2.1e8,
+        0.0,
+        cfg,
+    )
+    assert np.any(
+        model.region_elem == REGION_SPACER
+    )
+    assert np.any(
+        model.region_elem == REGION_GAS
+    )
+    V = model.initial_state()
+    Ex, _, _ = model.field_elements(V)
+    assert (
+        np.max(
+            np.abs(
+                Ex[model.gas_elem]
+            )
+        )
+        > 0.0
+    )
+
+
+def test_zero_avalanche_capacitive_state_is_stationary():
+    cfg = _small_cfg()
+    x_nodes, _, _ = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "fishing_line",
+    )
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "fishing_line",
+        1.0e30,
+        0.0,
+        cfg,
+    )
+    V0 = model.initial_state()
+    V1 = model.implicit_step(
+        V0,
+        1e-3,
+    )
+    assert np.allclose(
+        V1,
+        V0,
+        rtol=1e-8,
+        atol=1e-6,
+    )
+
+
+def test_short_temporal_run_uses_same_full_2d_model():
+    cfg = _small_cfg()
+    result = run_case(
+        cfg,
+        "lowR_hi",
+        "aligned",
+        "fishing_line",
+        end_time_s=0.02,
+        checkpoints=[0.02],
+    )
+    assert result.model.N > 0
+    assert len(result.history) >= 2
+    assert np.all(
+        np.isfinite(result.V)
+    )
+    assert (
+        result.history.iloc[-1][
+            "time_s"
+        ]
+        == 0.02
+    )
