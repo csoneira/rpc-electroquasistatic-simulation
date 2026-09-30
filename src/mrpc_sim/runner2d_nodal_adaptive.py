@@ -42,7 +42,7 @@ def build_model(
         layout,
         shape,
     )
-    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg, shape)
     model = RPC2DNodalTemporal(
         x_nodes,
         z_nodes,

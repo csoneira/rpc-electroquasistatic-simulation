@@ -70,6 +70,23 @@ def test_sparse_x_mesh_refines_only_near_spacer_features():
     assert 0.9e-3 <= dx[far].max() <= 1.000001e-3
 
 
+def test_shape_specific_mesh_override_keeps_disk_normal_and_refines_line():
+    cfg = load_config("configs/temporal2d_mixed_resolution.json")
+    disk_x, _, disk_dx = build_temporal_2d_x_mesh(cfg, "aligned", "disk")
+    line_x, _, line_dx = build_temporal_2d_x_mesh(
+        cfg, "aligned", "fishing_line"
+    )
+    disk_z, _, disk_dz = build_temporal_2d_z_mesh(cfg, "disk")
+    line_z, _, line_dz = build_temporal_2d_z_mesh(cfg, "fishing_line")
+
+    assert np.isclose(disk_dx.min(), 0.025e-3)
+    assert line_dx.min() <= 0.010001e-3
+    assert np.isclose(disk_dz.min(), 0.025e-3)
+    assert line_dz.min() <= 0.010001e-3
+    assert len(line_x) > len(disk_x)
+    assert len(line_z) > len(disk_z)
+
+
 def test_z_mesh_contains_full_stack_and_interfaces():
     cfg = _small_cfg()
     z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)

@@ -3,6 +3,15 @@ from __future__ import annotations
 import numpy as np
 
 
+def _mesh_config(cfg: dict, spacer_shape: str | None = None) -> dict:
+    mesh = dict(cfg["temporal2d"]["mesh"])
+    if spacer_shape is not None:
+        mesh.update(
+            cfg["temporal2d"].get("mesh_by_shape", {}).get(spacer_shape, {})
+        )
+    return mesh
+
+
 def _subdivide_critical_intervals(
     critical_m,
     feature_m,
@@ -72,7 +81,7 @@ def build_temporal_2d_x_mesh(
     """
 
     g = cfg["geometry"]
-    m = cfg["temporal2d"]["mesh"]
+    m = _mesh_config(cfg, spacer_shape)
     domain_mm = float(g["domain_mm"])
     center_mm = 0.5 * domain_mm
 
@@ -156,11 +165,11 @@ def build_temporal_2d_x_mesh(
     )
 
 
-def build_temporal_2d_z_mesh(cfg: dict):
+def build_temporal_2d_z_mesh(cfg: dict, spacer_shape: str | None = None):
     """Build a layer-conforming z mesh across the complete stack."""
 
     g = cfg["geometry"]
-    m = cfg["temporal2d"]["mesh"]
+    m = _mesh_config(cfg, spacer_shape)
     n_gaps = int(g["n_gaps"])
     glass_mm = float(g["glass_thickness_mm"])
     gap_mm = float(g["gap_mm"])
