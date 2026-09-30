@@ -5,8 +5,9 @@ This directory stores compact numerical reference data from the exploratory stud
 The full figures and large per-cell CSVs are reproducible from the source code with:
 
 ```bash
-python scripts/run_corners.py --config configs/default.json --out results/generated
-python scripts/make_plots.py --config configs/default.json --results results/generated --out results/generated/figures
+python3 scripts/run_corners.py --config configs/default.json --out results/generated
+python3 scripts/benchmark_mesh.py --config configs/default.json --out results/generated/mesh_benchmark.csv
+python3 scripts/make_plots.py --config configs/default.json --results results/generated --out results/selected_figures
 ```
 
 The compact files committed here are intended as regression and sanity-check targets, not immutable physical truth.

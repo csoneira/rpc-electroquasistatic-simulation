@@ -1,0 +1,27 @@
+{
+  "plot": [
+    "lowR_cos_local_field",
+    "lowR_hi_local_field",
+    "highR_cos_local_field",
+    "highR_hi_local_field",
+    "field_per_gap_vs_x_equilibrium_4x2",
+    "mean_reduced_field_vs_x_equilibrium_4x2",
+    "efficiency_vs_x_four_corners",
+    "efficiency_vs_x_zoom_left_group",
+    "highR_high_mu_and_efficiency",
+    "field_statistics_vs_time",
+    "mean_current_vs_time",
+    "highrate_multitime_field_2x2",
+    "cosmic_multitime_field_2x2",
+    "median_effective_field_vs_nominal",
+    "cosmic_stationarity_validation",
+    "mesh_resolution_staggered",
+    "mesh_resolution_aligned",
+    "mean_field_compare_staggered",
+    "mean_field_compare_aligned",
+    "relative_deviation_staggered",
+    "relative_deviation_aligned"
+  ],
+  "non-plot": [
+  ]
+}

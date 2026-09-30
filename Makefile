@@ -1,15 +1,18 @@
-PYTHON ?= python
+PYTHON ?= python3
 
-.PHONY: install test corners validate mesh plots all
+.PHONY: install test corners thinner validate mesh plots plots-thinner all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
 
 test:
-	$(PYTHON) -m pytest -q
+	PYTHONPATH=src $(PYTHON) -m pytest -q
 
 corners:
 	$(PYTHON) scripts/run_corners.py --config configs/default.json
+
+thinner:
+	$(PYTHON) scripts/run_corners.py --config configs/thinner_nonuniform.json --out results/thinner_nonuniform --mesh nonuniform
 
 validate:
 	$(PYTHON) scripts/validate_equilibrium.py --config configs/default.json
@@ -18,6 +21,9 @@ mesh:
 	$(PYTHON) scripts/benchmark_mesh.py --config configs/default.json
 
 plots:
-	$(PYTHON) scripts/make_plots.py --config configs/default.json
+	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures
 
-all: test corners plots
+plots-thinner:
+	$(PYTHON) scripts/make_plots.py --config configs/thinner_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/thinner_nonuniform --mesh-results results/generated --out results/selected_figures
+
+all: test corners mesh plots

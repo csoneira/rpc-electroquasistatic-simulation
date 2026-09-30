@@ -77,16 +77,21 @@ A uniform 0.1 mm mode is retained for validation. In the hardest float-glass/hig
 The exploratory work showed that one end time does not fit every operating corner.
 
 - **High-rate cases:** 300 s is sufficient for the present model and parameters.
-- **Cosmic-rate cases:** the validated reference uses 10,000 s. With extremely small deposited current, floating-plate charge redistribution can remain transient long after 300 s.
+- **Low-R cosmic cases:** the validated reference uses 10,000 s.
+- **Float-glass cosmic cases:** the validated reference uses 50,000 s. The staggered layout still showed measurable local relaxation at 10,000 s even though its global mean was already close to nominal.
 
-For future parameter scans, a direct stationary nonlinear solve or explicit stationarity criterion is preferable to integrating every point blindly to 10,000 s.
+Before equilibrium figures are created, the plotting workflow compares the last
+two solved spatial snapshots. It rejects the result if any active-cell field
+changes by more than 0.001 kV/cm.
+
+For future parameter scans, a direct stationary nonlinear solve is preferable to integrating every point blindly to a fixed long time.
 
 ## Installation
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
+python3 -m pip install --upgrade pip
 pip install -e .[dev]
 ```
 
@@ -101,25 +106,50 @@ The current repository tests were passing when the project was prepared.
 ## Reproduce the four corners
 
 ```bash
-python scripts/run_corners.py \
+python3 scripts/run_corners.py \
   --config configs/default.json \
   --out results/generated
+```
+
+Generate the uniform-versus-nonuniform mesh comparison used by the mesh figures:
+
+```bash
+python3 scripts/benchmark_mesh.py \
+  --config configs/default.json \
+  --out results/generated/mesh_benchmark.csv
 ```
 
 Then create the figures:
 
 ```bash
-python scripts/make_plots.py \
-  --config configs/default.json \
-  --results results/generated \
-  --out results/generated/figures
+python3 scripts/make_plots.py \
+  --config configs/fine_nonuniform.json \
+  --results results/fine_nonuniform \
+  --mesh-results results/generated \
+  --selection configs/figure_selection_fine_nonuniform.json \
+  --out results/selected_figures
 ```
+
+The canonical figure directory combines the fine-nonuniform scientific results
+with the mesh-validation data from the standard run. This keeps all 21 fresh
+figures together in `results/selected_figures/` without duplicate filenames.
+
+`configs/figure_selection_fine_nonuniform.json` is the canonical figure manifest. Move a figure ID between
+its `plot` and `non-plot` lists, then rerun the command. Only IDs in `plot` are
+generated. Figures are first rendered in a staging directory. After a successful
+run, the figures previously in `results/selected_figures/` replace the contents
+of `results/selected_figures/LAST/`, and the newly generated figures are moved
+into the destination root. Thus the root contains only the latest successful
+execution and `LAST/` contains exactly the preceding execution. Every known
+figure ID must occur exactly once across the two manifest lists; misspellings,
+missing IDs and duplicates produce a clear error.
 
 Equivalent Make targets are available:
 
 ```bash
 make test
 make corners
+make mesh
 make plots
 ```
 
@@ -128,20 +158,31 @@ Generated numerical outputs include:
 - `equilibrium_local_field_per_gap.csv`
 - `equilibrium_summary.csv`
 - `time_history.csv`
+- `time_snapshots_local_field_per_gap.csv`
+- `mesh_benchmark.csv`
+- `mesh_benchmark_profiles.csv`
 
 Generated figures include:
 
-- local gas-field maps;
-- mean field versus x;
-- reduced field `100*(<|E|>/E0 - 1)` versus x;
-- approximate efficiency versus x;
-- mean field versus time;
-- mean avalanche current versus time.
+- four corrected-equilibrium local gas-field maps with symmetric color limits;
+- equilibrium field per gap and across-gap mean reduced field versus x, sharing x with glass/spacer maps;
+- full-domain and left-spacer efficiency versus x, sharing x with stack maps;
+- float-glass/high-rate detectable-cluster mean and efficiency;
+- mean and median field versus time with a mean ± spatial-standard-deviation band;
+- mean avalanche current versus time;
+- solved multitime spatial field profiles for cosmic and high-rate cases;
+- median achieved effective field versus the requested nominal field;
+- cosmic stationarity relative to each case's configured final spatial field;
+- mesh resolution, mean-field comparison, and relative mesh error for both layouts.
+
+The default manifest enables all 21 figures. These are genuine regenerated
+plots: the multitime profiles use stored solver checkpoints rather than
+interpolation between initial and final states.
 
 ## Validate slow cosmic relaxation
 
 ```bash
-python scripts/validate_equilibrium.py \
+python3 scripts/validate_equilibrium.py \
   --config configs/default.json
 ```
 
@@ -150,11 +191,61 @@ This explicitly checks the cosmic cases at late checkpoints. The float-glass/sta
 ## Benchmark the mesh
 
 ```bash
-python scripts/benchmark_mesh.py \
+python3 scripts/benchmark_mesh.py \
   --config configs/default.json
 ```
 
 This compares the locally refined mesh against the original uniform 0.1 mm mesh on the float-glass/high-rate corner.
+
+## Finer nonuniform run
+
+`configs/fine_nonuniform.json` halves all three lateral cell widths while
+retaining the same spacer-centered refinement zones:
+
+- 0.05 mm close to spacers;
+- 0.125 mm in the intermediate region;
+- 0.25 mm far from spacers.
+
+Run it separately so the default reference results are preserved:
+
+```bash
+python3 scripts/run_corners.py \
+  --config configs/fine_nonuniform.json \
+  --out results/fine_nonuniform \
+  --mesh nonuniform
+
+python3 scripts/make_plots.py \
+  --config configs/fine_nonuniform.json \
+  --selection configs/figure_selection_fine_nonuniform.json \
+  --results results/fine_nonuniform \
+  --mesh-results results/generated \
+  --out results/selected_figures
+```
+
+The fine-run figure manifest enables all 21 outputs. Fifteen use the fine
+nonuniform simulation, while the six mesh-comparison figures use the standard
+benchmark profiles selected through `--mesh-results`.
+
+## Thinner nonuniform run
+
+`configs/thinner_nonuniform.json` halves the fine-nonuniform cell widths again:
+
+- 0.025 mm close to spacers;
+- 0.0625 mm in the intermediate region;
+- 0.125 mm far from spacers.
+
+The refinement-zone sizes, geometry, physics, end times, and stationarity gate
+are unchanged. Run the simulation and then replace the canonical figure set with
+the thinner-mesh results using:
+
+```bash
+make thinner
+make plots-thinner
+```
+
+The numerical tables are written to `results/thinner_nonuniform/`. The plotting
+step combines those scientific results with the existing standard mesh benchmark
+and writes all 21 figures to `results/selected_figures/`.
 
 ## Plot conventions
 
@@ -164,6 +255,7 @@ The plotting code follows the conventions established during the study:
 - ordinary result plots show equilibrium only;
 - time-overlaid curves are reserved for explicit time-evolution studies;
 - aligned and staggered configurations are compared side by side;
+- aligned and staggered panels share y-limits within each directly comparable row;
 - local field uses the diverging `seismic` colormap;
 - blue means below nominal, red means above nominal;
 - white corresponds to `E = E0` and therefore 0% reduced deviation;

@@ -10,3 +10,8 @@ build/
 dist/
 *.egg-info/
 results/generated/
+results/selected_figures/
+results/fine_nonuniform/
+results/fine_nonuniform_figures/
+results/thinner_nonuniform/
+chat_summary.md

@@ -9,7 +9,7 @@ Read `README.md`, `docs/MODEL.md`, and `docs/DEVELOPMENT_NOTES.md` before modify
 3. Default geometry: 3 gaps, 0.25 mm gas gap, 0.35 mm glass, one spacer group in an 80 mm lateral domain.
 4. Default staggered offsets, relative to the group center, are `[0, -17.5, +17.5]` mm for gaps 1, 2, 3. Aligned spacers are all at the center.
 5. Use the static nonuniform mesh by default: 0.1 mm close to spacers, 0.25 mm intermediate, 0.5 mm far away. Keep a uniform 0.1 mm mode for convergence checks.
-6. High-rate cases are routinely integrated to 300 s. Cosmic cases require a longer equilibrium check; the current reference uses 10,000 s because float-glass/staggered remained transient at 300 s.
+6. High-rate cases are routinely integrated to 300 s. Cosmic cases require a longer equilibrium check: the current reference uses 10,000 s for Low-R glass and 50,000 s for float glass. Equilibrium plotting rejects data when the last two solved snapshots differ by more than 0.001 kV/cm in any active cell.
 7. Plots should have gridlines.
 8. Ordinary result plots show only the equilibrium state. Time-overlaid curves are reserved for explicit time-evolution / short-vs-long comparisons.
 9. Local-field maps use a diverging `seismic` palette centered at the nominal field. The relative scale is `100*(E/E0 - 1)` in percent. The default presentation is `equal_aspect=false` (zoomed z-axis); keep the flag easy to change.

@@ -1,0 +1,23 @@
+from mrpc_sim.config import load_config
+from mrpc_sim.runner import case_end_time, run_case
+
+
+def test_case_specific_equilibrium_times():
+    cfg = load_config("configs/default.json")
+    assert case_end_time(cfg, "lowR_cos") == 10000.0
+    assert case_end_time(cfg, "highR_cos") == 50000.0
+    assert case_end_time(cfg, "lowR_hi") == 300.0
+
+
+def test_run_case_records_field_statistics_and_solved_snapshots():
+    cfg = load_config("configs/default.json")
+    result = run_case(cfg, "lowR_hi", "staggered", end_time_s=0.02)
+
+    assert {
+        "mean_active_E_kVcm",
+        "median_active_E_kVcm",
+        "std_active_E_kVcm",
+    } <= set(result.history.columns)
+    assert len(result.history) > 2
+    assert sorted(result.snapshots) == [0.0, 0.01, 0.02]
+    assert all(state.shape == result.V.shape for state in result.snapshots.values())

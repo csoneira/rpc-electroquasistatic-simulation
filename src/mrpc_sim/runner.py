@@ -17,6 +17,7 @@ class RunResult:
     model: RPC1DVariableMesh
     V: np.ndarray
     history: pd.DataFrame
+    snapshots: dict[float, np.ndarray]
     end_time_s: float
 
 
@@ -54,6 +55,35 @@ def choose_dt(t, rho_ohm_m, epsr_glass):
         return 250.0
 
 
+def default_snapshot_times(end_time_s: float) -> list[float]:
+    """Solved spatial checkpoints used by explicit time-evolution figures."""
+    candidates = [
+        0.0,
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0,
+        300.0,
+        1000.0,
+        3000.0,
+        10000.0,
+        20000.0,
+        30000.0,
+        50000.0,
+    ]
+    return sorted({t for t in candidates if t <= end_time_s} | {float(end_time_s)})
+
+
+def case_end_time(cfg: dict, case: str) -> float:
+    simulation = cfg["simulation"]
+    overrides = simulation.get("case_end_times_s", {})
+    if case in overrides:
+        return float(overrides[case])
+    key = "cosmic_end_s" if case.endswith("cos") else "high_rate_end_s"
+    return float(simulation[key])
+
+
 def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
     label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
     rho_ohm_m = rho_ohm_cm / 100.0
@@ -73,13 +103,33 @@ def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
     return label, RPC1DVariableMesh(x_edges, layout, rho_ohm_m, j0, cfg)
 
 
-def run_case(cfg: dict, case: str, layout: str, end_time_s: float | None = None, mesh_kind="nonuniform", checkpoints=None):
+def run_case(
+    cfg: dict,
+    case: str,
+    layout: str,
+    end_time_s: float | None = None,
+    mesh_kind="nonuniform",
+    checkpoints=None,
+    progress=None,
+):
+    if progress is not None:
+        progress(0.0)
     label, model = _build_model(cfg, case, layout, mesh_kind)
     if end_time_s is None:
-        end_time_s = float(cfg["simulation"]["cosmic_end_s"] if case.endswith("cos") else cfg["simulation"]["high_rate_end_s"])
-    checkpoints = sorted(set([0.0, end_time_s] + list(checkpoints or [])))
+        end_time_s = case_end_time(cfg, case)
+    checkpoints = sorted(
+        set(
+            [0.0, end_time_s]
+            + list(
+                default_snapshot_times(end_time_s)
+                if checkpoints is None
+                else checkpoints
+            )
+        )
+    )
     V = model.initial_state()
     rows = []
+    snapshots = {0.0: V.copy()}
     t = 0.0
     next_cp = 0
 
@@ -90,6 +140,8 @@ def run_case(cfg: dict, case: str, layout: str, end_time_s: float | None = None,
         rows.append({
             "time_s": time_s,
             "mean_active_E_kVcm": float(np.mean(E[active])),
+            "median_active_E_kVcm": float(np.median(E[active])),
+            "std_active_E_kVcm": float(np.std(E[active])),
             "min_active_E_kVcm": float(np.min(E[active])),
             "max_active_E_kVcm": float(np.max(E[active])),
             "mean_abs_j_nAcm2": float(np.mean(np.abs(J[active])) / 1e-9),
@@ -102,16 +154,39 @@ def run_case(cfg: dict, case: str, layout: str, end_time_s: float | None = None,
         dt = min(choose_dt(t, model.rho, model.epsr_glass), target - t)
         V = model.implicit_step(V, dt)
         t += dt
+        record(t)
+        if progress is not None:
+            progress(t / end_time_s if end_time_s else 1.0)
         if next_cp < len(checkpoints) and t >= checkpoints[next_cp] - 1e-12:
-            record(checkpoints[next_cp])
+            snapshots[checkpoints[next_cp]] = V.copy()
             next_cp += 1
-    return RunResult(case, label, layout, model, V, pd.DataFrame(rows), end_time_s)
+    return RunResult(
+        case,
+        label,
+        layout,
+        model,
+        V,
+        pd.DataFrame(rows),
+        snapshots,
+        end_time_s,
+    )
 
 
-def run_four_corners(cfg: dict, mesh_kind="nonuniform"):
+def run_four_corners(cfg: dict, mesh_kind="nonuniform", progress=None):
     out = {}
+    total_runs = len(case_definitions(cfg)) * 2
+    completed = 0
     for case in case_definitions(cfg):
         out[case] = {}
         for layout in ("staggered", "aligned"):
-            out[case][layout] = run_case(cfg, case, layout, mesh_kind=mesh_kind)
+            label = f"{case}/{layout}"
+
+            def report(fraction, base=completed, current_label=label):
+                if progress is not None:
+                    progress((base + fraction) / total_runs, current_label)
+
+            out[case][layout] = run_case(
+                cfg, case, layout, mesh_kind=mesh_kind, progress=report
+            )
+            completed += 1
     return out

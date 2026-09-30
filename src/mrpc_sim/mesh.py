@@ -31,16 +31,17 @@ def build_nonuniform_mesh(domain_mm: float, spacer_centers_mm, cfg_mesh: dict, s
                 critical.add(float(pos))
     critical = sorted(critical)
 
-    edges = [0.0]
-    x = 0.0
-    while x < L - 1e-15:
-        dmin = float(np.min(np.abs(centers - x)))
-        step = fine if dmin <= fine_hw else medium if dmin <= med_hw else coarse
-        next_critical = min([c for c in critical if c > x] + [L])
-        step = min(step, next_critical - x)
-        x = min(L, x + step)
-        if x - edges[-1] > 1e-15:
-            edges.append(x)
+    # Subdivide every critical interval independently.  Classifying a marching
+    # point at a refinement boundary is vulnerable to floating-point drift and
+    # previously produced isolated half-width remainder cells at spacer edges.
+    edges = [critical[0]]
+    for left, right in zip(critical[:-1], critical[1:]):
+        midpoint = 0.5 * (left + right)
+        dmin = float(np.min(np.abs(centers - midpoint)))
+        target = fine if dmin <= fine_hw else medium if dmin <= med_hw else coarse
+        interval = right - left
+        n_cells = max(1, int(np.ceil(interval / target - 1e-12)))
+        edges.extend(np.linspace(left, right, n_cells + 1)[1:])
 
     edges = np.asarray(edges)
     return edges, 0.5 * (edges[:-1] + edges[1:]), np.diff(edges)

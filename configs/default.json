@@ -37,7 +37,12 @@
   "simulation": {
     "high_rate_end_s": 300.0,
     "cosmic_end_s": 10000.0,
-    "equilibrium_checkpoints_s": [300.0, 500.0, 1000.0, 3000.0, 10000.0]
+    "case_end_times_s": {
+      "lowR_cos": 10000.0,
+      "highR_cos": 50000.0
+    },
+    "equilibrium_max_snapshot_change_kVcm": 0.001,
+    "equilibrium_checkpoints_s": [300.0, 500.0, 1000.0, 3000.0, 10000.0, 20000.0, 30000.0, 50000.0]
   },
   "plotting": {
     "equal_aspect": false,
