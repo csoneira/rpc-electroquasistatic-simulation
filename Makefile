@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install test corners thinner validate mesh plots plots-thinner all
+.PHONY: install test corners thinner validate mesh plots plots-thinner electrostatics2d all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -19,6 +19,9 @@ validate:
 
 mesh:
 	$(PYTHON) scripts/benchmark_mesh.py --config configs/default.json
+
+electrostatics2d:
+	$(PYTHON) scripts/run_2d_spacer_comparison.py --config configs/default.json --out results/electrostatics2d
 
 plots:
 	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures
