@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install test corners thinner validate mesh plots plots-thinner electrostatics2d transient2d plots2d all
+.PHONY: install test corners thinner validate mesh plots plots-thinner electrostatics2d transient2d plots2d validate2d all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -24,10 +24,13 @@ electrostatics2d:
 	$(PYTHON) scripts/run_2d_spacer_comparison.py --config configs/default.json --out results/electrostatics2d
 
 transient2d:
-	$(PYTHON) scripts/run_corners_2d.py --config configs/default.json --out results/transient2d
+	$(PYTHON) scripts/run_corners_2d.py --config configs/default.json --out results/temporal2d
 
 plots2d:
-	$(PYTHON) scripts/make_plots_2d.py --config configs/default.json --results results/transient2d --out results/transient2d/figures
+	$(PYTHON) scripts/make_plots_2d.py --config configs/default.json --results results/temporal2d --out results/temporal2d/figures
+
+validate2d:
+	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_electrostatics2d.py tests/test_temporal2d_nodal.py
 
 plots:
 	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures
