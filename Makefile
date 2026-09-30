@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final gifs2d refine-line-border validate2d all
+.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final gifs2d refine-line-border validate2d all2d-very-fine all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -44,6 +44,14 @@ refine-line-border:
 
 validate2d:
 	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_electrostatics2d.py tests/test_temporal2d_nodal.py
+
+all2d-very-fine: validate2d
+	$(PYTHON) scripts/run_2d_spacer_comparison.py --config configs/temporal2d_very_fine.json --out results/electrostatics2d_very_fine
+	$(PYTHON) scripts/run_corners_2d.py --config configs/temporal2d_very_fine.json --out results/temporal2d_very_fine
+	$(PYTHON) scripts/make_plots_2d.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/figures
+	$(PYTHON) scripts/make_final_2d_figure_suite.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/final_figures
+	$(PYTHON) scripts/make_2d_spacer_gifs.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/gifs
+	$(PYTHON) scripts/refine_fishing_line_border.py --config configs/temporal2d_very_fine.json --settings configs/fishing_line_border_refinement.json --results results/temporal2d_very_fine --out results/fishing_line_border_refinement_very_fine
 
 plots:
 	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures

@@ -76,6 +76,19 @@ Run it with:
 make refine-line-border
 ```
 
+For a substantially finer complete rerun, including validation, static 2D
+comparison, all 16 temporal cases, all figure suites, GIFs, and the local
+fishing-line border refinement, use:
+
+```bash
+make PYTHON=.venv/bin/python all2d-very-fine
+```
+
+This uses `configs/temporal2d_very_fine.json` and writes to separate
+`*_very_fine` result directories. The temporal meshes contain roughly
+45,000–127,000 unknowns per case, depending on spacer shape and layout, so this
+workflow is intentionally much more expensive than the validated default.
+
 or explicitly:
 
 ```bash

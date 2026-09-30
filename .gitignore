@@ -14,4 +14,10 @@ results/selected_figures/
 results/fine_nonuniform/
 results/fine_nonuniform_figures/
 results/thinner_nonuniform/
+results/electrostatics2d/
+results/temporal2d/
+results/fishing_line_border_refinement/
+results/electrostatics2d_very_fine/
+results/temporal2d_very_fine/
+results/fishing_line_border_refinement_very_fine/
 chat_summary.md
