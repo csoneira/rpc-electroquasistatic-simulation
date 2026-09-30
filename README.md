@@ -4,7 +4,7 @@ Reduced-order numerical study of electric-field redistribution in a multigap res
 
 This repository consolidates the complete reproducible code path developed during an exploratory detector-design study. It is intentionally structured so that **Codex or another researcher can continue directly from the repository without reconstructing the original chat session**.
 
-> **Status:** the validated reference path is still the reduced-order distributed-RC model. The repository now also contains experimental true-2D static and full temporal x-z solvers for spacer-field studies. The 2D temporal path is not yet the validated reference and does not replace microscopic gas transport.
+> **Status:** the repository now contains a validated nodal full-stack temporal 2D x-z pipeline for comparative spacer-field studies, plus the original reduced-order distributed-RC model as a fast regression/reference path. The 2D model is macroscopic and still does not replace microscopic gas transport.
 
 ## What is modeled
 
@@ -121,21 +121,14 @@ The full temporal solver:
 ```bash
 make transient2d
 make plots2d
+make validate2d
 ```
 
-uses one full-stack x-z electroquasistatic equation for the complete detector and
-for the complete simulated time. It does **not** hand off between a local 2D
-solver and a global 1D solver. Computational cost is controlled instead with a
-static nonuniform mesh: fine around spacer boundaries, intermediate nearby and
-coarse in smooth regions far from spacers. Time-step size may adapt, but the
-physical model does not change between early and late times.
+uses one nodal full-stack x-z electroquasistatic model for the complete detector and for the complete simulated time. It does **not** hand off between local 2D and global 1D solvers. Cost is controlled by a static sparse nonuniform mesh: fine around spacer features and coarse in smooth far-field regions. Time-step size adapts, but the physical model does not change between early and late times.
 
-The full temporal 2D matrix supports both disk and fishing-line spacer profiles,
-both aligned and staggered layouts, and the same four resistivity/rate operating
-corners as the reference pipeline.
+The complete 16-run matrix (2 shapes × 4 operating corners × 2 layouts) has been executed to the configured end times and checked for late-time stationarity, current conservation, time-step convergence and representative mesh convergence. The 1D solver remains a regression/reference path rather than the primary comparative field solver.
 
-See `docs/ELECTROSTATICS_2D.md` and `docs/TRANSIENT_2D.md` for scope,
-numerics and validation status.
+See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VALIDATION.md`.
 
 ## Reproduce the four corners
 
