@@ -20,6 +20,8 @@ CONFIG_PARAMETER_PATHS = {
     "epsilon_r_glass": ("electrical", "epsilon_r_glass"),
     "epsilon_r_spacer": ("electrical", "epsilon_r_spacer"),
     "epsilon_r_gas": ("electrical", "epsilon_r_gas"),
+    "sigma_gas_S_m": ("electrical", "sigma_gas_S_m"),
+    "sigma_spacer_S_m": ("electrical", "sigma_spacer_S_m"),
     "fishing_line_diameter_mm": (
         "temporal2d",
         "fishing_line_diameter_mm",
