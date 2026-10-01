@@ -249,6 +249,50 @@ An empirical or externally calculated charge curve can be supplied directly:
 The implementation uses piecewise-linear interpolation and holds the endpoint
 values outside the tabulated range. This makes the extrapolation rule explicit.
 
+### `alice_250um_empirical`
+
+The first measurement-anchored closure is tabulated against **absolute effective
+field**, not against `E/E0`:
+
+```math
+q_{\rm dep}=q_{\rm ALICE}(|E_{\rm eff}|).
+```
+
+Its source is A.N. Akindinov et al., *Operation of the Multigap Resistive Plate
+Chamber using a gas mixture free of flammable components*, Nucl. Instrum. Meth.
+A 532 (2004) 562-565, DOI `10.1016/j.nima.2004.04.249`. The digitized
+standard-mixture curve corresponds to a 10-gap MRPC with 250 um gas gaps and
+the mixture 90% C2F4H2 + 5% SF6 + 5% iso-C4H10.
+
+The digitized total-charge points and the repository mapping are:
+
+| five-gap HV [kV] | intended E per gap [kV/cm] | measured total 10-gap charge [pC] | modeled q_dep per gap [pC] |
+|---:|---:|---:|---:|
+| 11.5 | 92 | 1.731894 | 0.173189 |
+| 12.0 | 96 | 1.981941 | 0.198194 |
+| 12.5 | 100 | 2.147570 | 0.214757 |
+| 13.0 | 104 | 2.855422 | 0.285542 |
+| 13.5 | 108 | 3.828307 | 0.382831 |
+| 14.0 | 112 | 5.030107 | 0.503011 |
+
+The final column is **not directly reported by the experiment**. It is the
+repository's explicit macroscopic mapping assumption
+
+```math
+q_{\rm dep, gap}=Q_{\rm total, 10gap}/10.
+```
+
+The raw digitized x coordinates are retained in
+`configs/test_physics_charge_models.json`; the closure itself uses the
+intended experimental half-kV setpoints, giving exact absolute-field points
+92, 96, 100, 104, 108 and 112 kV/cm.
+
+Interpolation is piecewise linear in absolute kV/cm. Values outside the measured
+92-112 kV/cm interval are held at the nearest endpoint rather than extrapolated.
+Internally the solver still supplies `E/E0`; the closure reconstructs the
+absolute field using the point's configured gap width and per-gap voltage and
+returns the Jacobian derivative with respect to `E/E0`.
+
 ## Reference charge
 
 For the `constant` and `normalized_logistic` closures, a reference charge is
@@ -278,13 +322,17 @@ touching the solver:
 ## Adding a new q(E) model
 
 A new phenomenological or microscopic closure should not modify the field
-solver. Add one function in `src/mrpc_sim/rate_loading.py` returning
+solver. Add one function in `src/mrpc_sim/rate_loading.py` returning the charge
+and its derivative with respect to the solver coordinate:
 
 ```text
-q_dep(E/E0), dq_dep/d(E/E0)
+q_dep, dq_dep/d(E/E0)
 ```
 
-and register it in `CHARGE_MODELS`.
+and register it in `CHARGE_MODELS`. The closure itself may be parameterized by
+`E/E0` or by absolute field. Absolute-field models must reconstruct
+`|E_eff|` from the supplied ratio and the configured nominal field, as the
+ALICE 250 um closure does.
 
 The derivative is required only for the Newton Jacobian. It does not represent a
 new piece of physics.
