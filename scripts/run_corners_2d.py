@@ -152,14 +152,18 @@ def _save_result(result, run_dir: Path):
         index=False,
     )
 
-    Eeff = (
-        np.abs(
-            model.gap_effective_fields(
-                result.V
-            )
+    Eeff_V_m = np.abs(
+        model.gap_effective_fields(
+            result.V
         )
-        / 1e5
     )
+    Eeff = Eeff_V_m / 1e5
+    q_dep = deposited_charge_per_event_C(
+        Eeff_V_m,
+        model.E0,
+        model.cfg,
+    )
+    j_source = model.flux_hz_cm2 * q_dep
     profile_rows = []
     for gap in range(model.n_gaps):
         for ix, x in enumerate(
@@ -172,6 +176,16 @@ def _save_result(result, run_dir: Path):
                     "effective_gap_E_kVcm": Eeff[
                         gap, ix
                     ],
+                    "deposited_charge_pC": (
+                        np.nan
+                        if model.blocked_columns[gap, ix]
+                        else float(q_dep[gap, ix] / 1e-12)
+                    ),
+                    "source_current_density_nAcm2": (
+                        0.0
+                        if model.blocked_columns[gap, ix]
+                        else float(j_source[gap, ix] / 1e-9)
+                    ),
                     "is_blocked_column": bool(
                         model.blocked_columns[
                             gap, ix
