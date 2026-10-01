@@ -93,6 +93,16 @@ def _save_result(result, run_dir: Path):
     z_elem = 0.5 * (
         model.z[:-1] + model.z[1:]
     )
+    Eeff_V_m = np.abs(
+        model.gap_effective_fields(
+            result.V
+        )
+    )
+    Eeff = Eeff_V_m / 1e5
+    q_dep = deposited_charge_per_event_C(
+        Eeff_V_m / model.E0,
+        model.cfg,
+    )
 
     np.savez_compressed(
         run_dir / "equilibrium_2d.npz",
@@ -153,16 +163,6 @@ def _save_result(result, run_dir: Path):
         index=False,
     )
 
-    Eeff_V_m = np.abs(
-        model.gap_effective_fields(
-            result.V
-        )
-    )
-    Eeff = Eeff_V_m / 1e5
-    q_dep = deposited_charge_per_event_C(
-        Eeff_V_m / model.E0,
-        model.cfg,
-    )
     profile_rows = []
     for gap in range(model.n_gaps):
         for ix, x in enumerate(
