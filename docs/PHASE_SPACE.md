@@ -32,6 +32,8 @@ remains constant for the whole scan.
 | Scan parameter | Meaning | Reference value |
 |---|---|---:|
 | `rate_Hz_cm2` | uniform incident particle rate | 0.013 or 10,000 Hz/cm² |
+| `baseline_rate_Hz_cm2` | separately recorded physical-event baseline; informational, included in total rate | 0.013 Hz/cm² |
+| `noise_rate_Hz_cm2` | separately recorded RPC dark-count contribution; informational, included in total rate | 0.1 Hz/cm² reference |
 | `rho_ohm_cm` | glass bulk resistivity | 2.1e10 or 1.3e12 ohm cm |
 | `layout` | spacer alignment across gaps | `aligned`, `staggered` |
 | `spacer_shape` | x-z material representation | `disk`, `fishing_line` |
@@ -62,6 +64,7 @@ question explicitly concerns only one layout.
 | `width_test_fixed_reduced_field` | 4 coupled gap/HV pairs × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 120 kV/cm nominal field | 32 |
 | `minitrasgo_rpc` | aligned and staggered layouts | cosmic rate, float glass, two 1 mm gaps, three 2 mm electrodes, 12 kV total, 1 mm fishing line | 2 |
 | `minitrasgo_hv_scan` | 5 total-HV values × 2 layouts | miniTRASGO geometry, cosmic rate, float glass, fishing line | 10 |
+| `minitrasgo_noise_scan` | 11 dark-rate values × 2 layouts | miniTRASGO geometry, 12 kV total, cosmic baseline, float glass, fishing line | 22 |
 | `hv_scan` | 5 voltages × 2 layouts | 10 kHz/cm², Low-R glass, disk, reference widths | 10 |
 
 `rate_test` uses 0.013, 0.1, 1, 10, 100, 1,000, and 10,000 Hz/cm². It uses a
@@ -116,6 +119,35 @@ The near-spacer statistics operate on field magnitude and absolute deviations,
 not signed changes. Consequently, large positive and negative perturbations
 cannot cancel each other as they would in a signed mean.
 
+### miniTRASGO noise-rate case
+
+`minitrasgo_noise_scan` records the cosmic and dark-count contributions
+separately. The cosmic baseline stays at 0.013 Hz/cm². The noise coordinate is
+0, 0.1, 0.2, ..., 1.0 Hz/cm²: zero through ten times the supplied
+0.1 Hz/cm² reference. The solver's effective source rate is explicitly coupled
+to their sum:
+
+```text
+rate_Hz_cm2 = baseline_rate_Hz_cm2 + noise_rate_Hz_cm2
+```
+
+This produces 11 rate levels for both aligned and staggered layouts, or 22
+points. The catalog rejects a point if the stored total does not equal the two
+components.
+
+The current macroscopic model has only one avalanche-current source channel.
+It therefore assumes each dark count has the same modeled deposited avalanche
+charge as an incident event and that dark counts are uniform over the chamber.
+This scan can quantify the consequences of that hypothesis, but it does not yet
+model a distinct dark-pulse charge spectrum, localized defects, afterpulsing,
+streamers, or electronics noise that does not deposit charge in the RPC.
+
+When eventually executed, `noise_rate_response.png` will show the median
+effective field, modeled equilibrium avalanche-current density, and mean
+electrode current versus the dark-count coordinate. Electrode current is
+reported in amperes per metre of modeled chamber depth because the x-z solver
+uses a unit out-of-plane depth.
+
 ## Running a scan
 
 List the available labels and point counts:
@@ -165,6 +197,7 @@ make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_reduced_field
 make PYTHON=.venv/bin/python scan2d SCAN=hv_scan
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_rpc
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_hv_scan
+make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_noise_scan
 ```
 
 The scan command performs both stages: it solves/resumes every numerical point

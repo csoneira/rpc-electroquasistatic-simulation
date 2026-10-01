@@ -173,6 +173,16 @@ deviation, and P95 absolute fractional deviation quantify the distribution of
 `|E|` without cancellation between field excesses and deficits. These are
 post-processing diagnostics and do not alter the temporal solve.
 
+The optional miniTRASGO dark-count phase-space coordinate separates a fixed
+0.013 Hz/cm² cosmic baseline from a 0–1 Hz/cm² noise rate while coupling the
+solver input to their sum. This adds provenance and scan semantics only. Until
+a dark-pulse charge distribution is implemented, one noise count uses the same
+avalanche charge and spatially uniform source law as one incident event. That
+approximation must accompany any interpretation of the noise scan.
+The noise-specific response figure reports electrode current per metre of the
+model's unit out-of-plane depth; it must not be presented as total current for a
+real chamber until multiplied or integrated over an explicitly defined depth.
+
 This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase

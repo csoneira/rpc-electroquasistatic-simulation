@@ -87,6 +87,26 @@
         "far_from_all_spacers_margin_mm": 5.0
       }
     },
+    "minitrasgo_noise_scan": {
+      "description": "miniTRASGO dark-count scan from zero through ten times the 0.1 Hz/cm2 reference noise rate, added to the 0.013 Hz/cm2 cosmic baseline.",
+      "base_config": "minitrasgo_rpc.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "baseline_rate_Hz_cm2": 0.013,
+        "rho_ohm_cm": 1300000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": ["aligned", "staggered"]
+      },
+      "coupled_axes": {
+        "noise_rate_Hz_cm2": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+        "rate_Hz_cm2": [0.013, 0.113, 0.213, 0.313, 0.413, 0.513, 0.613, 0.713, 0.813, 0.913, 1.013]
+      }
+    },
     "hv_scan": {
       "description": "Per-gap HV scan from half nominal through 20 percent above nominal for the reference Low-R, 10 kHz/cm2 disk-spacer chamber.",
       "base_config": "default.json",

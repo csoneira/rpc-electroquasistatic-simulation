@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from .config import load_config
 
 
@@ -28,7 +30,13 @@ OPERATING_PARAMETERS = {
     "layout",
     "spacer_shape",
 }
-SUPPORTED_PARAMETERS = OPERATING_PARAMETERS | set(CONFIG_PARAMETER_PATHS)
+AUXILIARY_PARAMETERS = {
+    "baseline_rate_Hz_cm2",
+    "noise_rate_Hz_cm2",
+}
+SUPPORTED_PARAMETERS = (
+    OPERATING_PARAMETERS | AUXILIARY_PARAMETERS | set(CONFIG_PARAMETER_PATHS)
+)
 REQUIRED_PARAMETERS = OPERATING_PARAMETERS | {
     "gap_mm",
     "glass_thickness_mm",
@@ -130,6 +138,23 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
         ):
             if float(parameters[positive]) <= 0:
                 raise ValueError(f"{positive} must be positive")
+        for nonnegative in ("baseline_rate_Hz_cm2", "noise_rate_Hz_cm2"):
+            if nonnegative in parameters and float(parameters[nonnegative]) < 0:
+                raise ValueError(f"{nonnegative} must be nonnegative")
+        if AUXILIARY_PARAMETERS <= set(parameters):
+            expected_rate = float(parameters["baseline_rate_Hz_cm2"]) + float(
+                parameters["noise_rate_Hz_cm2"]
+            )
+            if not np.isclose(
+                float(parameters["rate_Hz_cm2"]),
+                expected_rate,
+                rtol=1e-12,
+                atol=1e-15,
+            ):
+                raise ValueError(
+                    "rate_Hz_cm2 must equal baseline_rate_Hz_cm2 + "
+                    "noise_rate_Hz_cm2"
+                )
         points.append(
             {
                 "point_id": f"p{index:04d}",

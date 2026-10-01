@@ -74,6 +74,11 @@ def _conservation(model, voltage) -> dict[str, float]:
             (np.max(gap_currents) - np.min(gap_currents))
             / max(np.mean(np.abs(gap_currents)), 1e-30)
         ),
+        "bottom_electrode_current_A_per_m_depth": abs(bottom_current),
+        "top_electrode_current_A_per_m_depth": abs(top_current),
+        "mean_electrode_current_A_per_m_depth": float(
+            0.5 * (abs(bottom_current) + abs(top_current))
+        ),
     }
 
 
@@ -133,6 +138,7 @@ def _save_point_result(result, parameters: dict, run_dir: Path) -> dict:
         run_dir / "equilibrium_gap_profiles_2d.csv", index=False
     )
     gas = model.gas_field_values(result.V) / 1e5
+    _, source_j = model.source_vector(result.V)
     summary = {
         "point_id": result.case,
         **parameters,
@@ -149,6 +155,9 @@ def _save_point_result(result, parameters: dict, run_dir: Path) -> dict:
         "gas_p95_kVcm": float(np.percentile(gas, 95)),
         "gas_p99_kVcm": float(np.percentile(gas, 99)),
         "gas_raw_max_kVcm": float(np.max(gas)),
+        "mean_abs_avalanche_j_nAcm2": float(
+            np.mean(np.abs(source_j[active])) / 1e-9
+        ),
         "last_step_change_fraction": float(
             result.history.iloc[-1]["max_gap_field_change_fraction"]
         ),
@@ -942,6 +951,71 @@ def _plot_field_distributions_vs_nominal(
     return path
 
 
+def _plot_noise_response(
+    summary: pd.DataFrame, definition: dict, figures: Path
+) -> Path | None:
+    all_axes = {
+        **definition.get("axes", {}),
+        **definition.get("coupled_axes", {}),
+    }
+    if "noise_rate_Hz_cm2" not in all_axes:
+        return None
+    group_columns = [
+        name
+        for name in all_axes
+        if name not in {"noise_rate_Hz_cm2", "rate_Hz_cm2"}
+    ]
+    grouped = (
+        summary.groupby(group_columns, dropna=False, sort=False)
+        if group_columns
+        else [((), summary)]
+    )
+    figure, axes = plt.subplots(3, 1, figsize=(9.2, 10.8), sharex=True)
+    for key, group in grouped:
+        ordered = group.sort_values("noise_rate_Hz_cm2")
+        x = ordered["noise_rate_Hz_cm2"]
+        label = _group_label(group_columns, key)
+        line = axes[0].plot(
+            x,
+            ordered["eff_median_kVcm"],
+            "o-",
+            linewidth=1.5,
+            label=label,
+        )[0]
+        color = line.get_color()
+        axes[1].plot(
+            x,
+            ordered["mean_abs_avalanche_j_nAcm2"],
+            "o-",
+            color=color,
+            linewidth=1.5,
+            label=label,
+        )
+        axes[2].plot(
+            x,
+            ordered["mean_electrode_current_A_per_m_depth"] * 1e6,
+            "o-",
+            color=color,
+            linewidth=1.5,
+            label=label,
+        )
+    axes[0].set_ylabel("Median effective gap |E| [kV/cm]")
+    axes[1].set_ylabel(r"Mean modeled avalanche |j| [nA/cm$^2$]")
+    axes[2].set_ylabel(r"Mean electrode current [$\mu$A/m depth]")
+    axes[2].set_xlabel(r"RPC dark-count rate [Hz/cm$^2$]")
+    for axis in axes:
+        axis.grid(True, alpha=0.28)
+        axis.legend()
+    figure.suptitle(
+        f"{definition['description']}\n"
+        "Noise events use the same uniform avalanche-charge law as incident events"
+    )
+    path = figures / "noise_rate_response.png"
+    figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+    return path
+
+
 def _format_values(values) -> str:
     return ", ".join(str(value) for value in values)
 
@@ -1239,6 +1313,9 @@ def main() -> None:
     )
     if field_distribution_path is not None:
         written_figures.append(field_distribution_path)
+    noise_response_path = _plot_noise_response(summary, definition, figures_root)
+    if noise_response_path is not None:
+        written_figures.append(noise_response_path)
     written_figures.extend(
         _plot_layout_comparisons(points_root, points, base_cfg, figures_root)
     )

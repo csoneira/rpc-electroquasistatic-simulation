@@ -135,10 +135,11 @@ See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VA
 The temporal 2D solver can also run arbitrary named scans instead of only the
 four historical rate/resistivity corners. The supplied catalog has `rate_test`,
 `width_test_fixed_hv`, `width_test_fixed_reduced_field`, `hv_scan`, the dedicated
-`minitrasgo_rpc` geometry, and `minitrasgo_hv_scan`; every scan writes its
-numerical data and figures under its own `results/scans/<label>/` directory and
-resumes exact completed points automatically. Independent axes form a Cartesian
-product, while coupled axes allow quantities such as gap width and HV to move
+`minitrasgo_rpc` geometry, `minitrasgo_hv_scan`, and
+`minitrasgo_noise_scan`; every scan writes its numerical data and figures under
+its own `results/scans/<label>/` directory and resumes exact completed points
+automatically. Independent axes form a Cartesian product, while coupled axes
+allow quantities such as gap width/HV or noise/total source rate to move
 together.
 
 ```bash

@@ -24,6 +24,7 @@ def test_reference_scan_catalog_has_expected_point_counts():
         "width_test_fixed_reduced_field": 32,
         "minitrasgo_rpc": 2,
         "minitrasgo_hv_scan": 10,
+        "minitrasgo_noise_scan": 22,
         "hv_scan": 10,
     }
     assert set(catalog["scans"]) == set(expected)
@@ -143,6 +144,21 @@ def test_minitrasgo_hv_scan_covers_requested_total_voltage_range():
         "staggered",
     }
     assert definition["analysis"]["near_spacer_margin_mm"] == 1.0
+
+
+def test_minitrasgo_noise_scan_adds_dark_rate_to_cosmic_baseline():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    _, points = expand_scan(catalog, "minitrasgo_noise_scan")
+    assert len(points) == 22
+    assert {
+        point["parameters"]["noise_rate_Hz_cm2"] for point in points
+    } == {index / 10 for index in range(11)}
+    for point in points:
+        parameters = point["parameters"]
+        assert parameters["rate_Hz_cm2"] == pytest.approx(
+            parameters["baseline_rate_Hz_cm2"]
+            + parameters["noise_rate_Hz_cm2"]
+        )
 
 
 def test_confirmation_flag_prints_both_variable_sets_and_aborts(tmp_path):
