@@ -25,19 +25,35 @@ of radial current around a finite disk spacer.
 
 The outermost glass surfaces are held at 0 V and `n_gaps * V_per_gap`. Inner plates are floating and acquire their potentials dynamically from conduction and capacitive charge redistribution.
 
-## Avalanche-current feedback
+## Rate loading and deposited charge
 
 The nominal field is
 
 `E0 = V_per_gap / gap`.
 
-An effective current-response function is used:
+The rate-loading law is factored as
 
-`j(E) = j0 * f(E/E0)`
+`j = flux * q_dep(E_eff)`.
 
-where `f` is a normalized logistic curve. It is zero-like below threshold and approaches unity near the nominal operating field. `j0` is rate times the model avalanche charge.
+Here the incident flux is a prescribed operating-point input and
+`q_dep(E_eff)` is the mean charge transferred/deposited on the gas-facing
+resistive surfaces by one incident particle.
 
-The avalanche charge is estimated from a fixed effective Townsend coefficient with a hard space-charge saturation electron count. This was introduced to avoid exponentially unbounded avalanche charge.
+Within the rate-loading chain, `q_dep(E_eff)` is the strong detector-response
+closure. The conversion `j = flux * q_dep` is an averaging identity, while
+the resulting field sag and redistribution are computed by the RC/EQS solver.
+
+The historical normalized logistic function remains available only as one model
+for `q_dep(E)/q_ref`; it is no longer described as a separate phenomenological
+`j(E)` law. The code also supports a constant-charge baseline and tabulated
+empirical charge curves through `src/mrpc_sim/rate_loading.py`.
+
+The default reference charge is still obtained from the existing simplified
+avalanche estimate using a fixed effective Townsend coefficient, primary-cluster
+assumptions and a hard space-charge saturation electron count. That reference
+charge can instead be supplied directly from measurement or another model.
+
+See `docs/RATE_LOADING_CLOSURE.md` for the robustness/assumption hierarchy.
 
 ## Time integration
 
@@ -57,4 +73,6 @@ Named scans use the same nodal temporal 2D equations at every point. They may
 vary incident rate, glass resistivity, spacer layout/shape, gas-gap and glass
 thickness, per-gap voltage, spacer size, and material permittivities. The scan
 layer changes configuration and operating-point inputs; it does not substitute
-a different solver or alter the avalanche/current law. See `PHASE_SPACE.md`.
+a different solver. Rate-loading studies may deliberately select a different
+`q_dep(E)` closure while leaving the field solver unchanged. See
+`PHASE_SPACE.md`.
