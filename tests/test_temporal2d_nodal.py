@@ -147,6 +147,33 @@ def test_fishing_line_is_true_2d_material_region():
     )
 
 
+
+def test_canonical_source_is_flux_times_q_dep():
+    cfg = _small_cfg()
+    cfg["rate_loading"]["deposited_charge_model"] = "constant"
+    flux = 4321.0
+    x_nodes, _, _ = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "disk",
+    )
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "disk",
+        2.1e8,
+        flux,
+        cfg,
+    )
+    V = model.initial_state()
+    _, jmap = model.source_vector(V)
+    active = ~model.blocked_columns
+    q_from_source = np.abs(jmap[active]) / flux
+    assert np.allclose(q_from_source, q_from_source[0])
+    assert np.all(jmap[model.blocked_columns] == 0.0)
+
 def test_zero_avalanche_capacitive_state_is_stationary():
     cfg = _small_cfg()
     x_nodes, _, _ = build_temporal_2d_x_mesh(
