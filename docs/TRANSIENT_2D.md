@@ -135,11 +135,15 @@ For every shape/case/layout the pipeline stores:
 
 - `time_history_2d.csv`;
 - `equilibrium_gap_profiles_2d.csv`;
-- `equilibrium_2d.npz` with V, Ex, Ez, |E| and the material map;
+- `equilibrium_2d.npz` with V, Ex, Ez, |E|, material map, incident flux,
+  selected deposited-charge model, and reference charge scale;
 - `time_snapshots_2d.npz` with solved potential snapshots.
 
 The top-level `summary_2d.csv` also stores runtime, mesh size, effective-field
-statistics, current-conservation diagnostics and late-time step diagnostics.
+statistics, current-conservation diagnostics, incident flux, selected q(E)
+model, reference q0, and final mean/median deposited charge. A complete
+`resolved_config_snapshot.json` is written so that the selected q(E) closure
+and all of its parameters are preserved with the result.
 
 ## Running
 
