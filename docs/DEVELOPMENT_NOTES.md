@@ -141,7 +141,9 @@ fixed at 0.1 mm through `benchmark_mesh.py --uniform-dx-mm 0.1`.
 The adaptive nodal runner now accepts an explicit incident rate and glass
 resistivity in addition to the historical four case names. A generic scan layer
 maps named JSON coordinates into independent resolved configurations and saves
-each point under `results/scans/<label>/`. The initial catalog provides rate,
+each point under `results/scans/<label>/`. Independent axes use a Cartesian
+product; equal-length coupled axes permit gap width and per-gap HV to move
+together. The initial catalog provides rate, fixed-HV width, fixed-nominal-field
 width, and per-gap-HV studies, always retaining aligned and staggered layouts.
 
 This is orchestration and provenance work only. It does not change the field-

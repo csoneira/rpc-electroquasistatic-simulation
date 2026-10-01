@@ -132,11 +132,13 @@ See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VA
 
 ### Configurable 2D phase-space scans
 
-The temporal 2D solver can also run arbitrary named Cartesian scans instead of
-only the four historical rate/resistivity corners. The supplied catalog has
-`rate_test`, `width_test`, and `hv_scan`; every scan writes its numerical data
-and figures under its own `results/scans/<label>/` directory and resumes exact
-completed points automatically.
+The temporal 2D solver can also run arbitrary named scans instead of only the
+four historical rate/resistivity corners. The supplied catalog has `rate_test`,
+`width_test_fixed_hv`, `width_test_fixed_reduced_field`, and `hv_scan`; every scan writes
+its numerical data and figures under its own `results/scans/<label>/` directory
+and resumes exact completed points automatically. Independent axes form a
+Cartesian product, while coupled axes allow quantities such as gap width and HV
+to move together.
 
 ```bash
 make PYTHON=.venv/bin/python scan2d-list

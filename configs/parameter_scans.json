@@ -17,8 +17,8 @@
         "layout": ["aligned", "staggered"]
       }
     },
-    "width_test": {
-      "description": "Cartesian scan of gas-gap and glass thickness from the reference value through four times that value, at 10 kHz/cm2 with Low-R glass.",
+    "width_test_fixed_hv": {
+      "description": "Width scan at fixed 3 kV per gap: nominal field changes as gas-gap width changes.",
       "base_config": "default.json",
       "end_time_s": 300,
       "fixed": {
@@ -31,6 +31,24 @@
         "gap_mm": [0.25, 0.5, 0.75, 1.0],
         "glass_thickness_mm": [0.35, 0.7, 1.05, 1.4],
         "layout": ["aligned", "staggered"]
+      }
+    },
+    "width_test_fixed_reduced_field": {
+      "description": "Width scan at fixed nominal field of 120 kV/cm (and thus fixed E/N for unchanged gas density): per-gap HV scales with gas-gap width.",
+      "base_config": "default.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "disk"
+      },
+      "axes": {
+        "glass_thickness_mm": [0.35, 0.7, 1.05, 1.4],
+        "layout": ["aligned", "staggered"]
+      },
+      "coupled_axes": {
+        "gap_mm": [0.25, 0.5, 0.75, 1.0],
+        "voltage_per_gap_V": [3000, 6000, 9000, 12000]
       }
     },
     "hv_scan": {

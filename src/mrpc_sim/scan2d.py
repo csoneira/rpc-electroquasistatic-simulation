@@ -54,26 +54,66 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
 
     fixed = definition.get("fixed", {})
     axes = definition.get("axes", {})
-    if not isinstance(fixed, dict) or not isinstance(axes, dict) or not axes:
-        raise ValueError(f"Scan '{label}' needs fixed and non-empty axes objects.")
-    overlap = set(fixed) & set(axes)
-    unknown = (set(fixed) | set(axes)) - SUPPORTED_PARAMETERS
-    empty = [name for name, values in axes.items() if not isinstance(values, list) or not values]
-    if overlap or unknown or empty:
+    coupled = definition.get("coupled_axes", {})
+    if (
+        not isinstance(fixed, dict)
+        or not isinstance(axes, dict)
+        or not isinstance(coupled, dict)
+        or (not axes and not coupled)
+    ):
+        raise ValueError(
+            f"Scan '{label}' needs fixed/axes objects and at least one axis."
+        )
+    groups = (set(fixed), set(axes), set(coupled))
+    overlap = (groups[0] & groups[1]) | (groups[0] & groups[2]) | (
+        groups[1] & groups[2]
+    )
+    unknown = set().union(*groups) - SUPPORTED_PARAMETERS
+    empty = [
+        name
+        for name, values in axes.items()
+        if not isinstance(values, list) or not values
+    ]
+    coupled_empty = [
+        name
+        for name, values in coupled.items()
+        if not isinstance(values, list) or not values
+    ]
+    coupled_lengths = (
+        {len(values) for values in coupled.values()}
+        if not coupled_empty
+        else set()
+    )
+    if overlap or unknown or empty or coupled_empty or len(coupled_lengths) > 1:
         details = []
         if overlap:
-            details.append(f"fixed/axes overlap: {sorted(overlap)}")
+            details.append(f"fixed/axes/coupled overlap: {sorted(overlap)}")
         if unknown:
             details.append(f"unsupported: {sorted(unknown)}")
         if empty:
             details.append(f"empty/non-list axes: {sorted(empty)}")
+        if coupled_empty:
+            details.append(f"empty/non-list coupled axes: {sorted(coupled_empty)}")
+        if len(coupled_lengths) > 1:
+            details.append("coupled axes have different lengths")
         raise ValueError(f"Invalid scan '{label}' ({'; '.join(details)}).")
 
     names = list(axes)
+    independent_values = list(product(*(axes[name] for name in names)))
+    if not names:
+        independent_values = [()]
+    coupled_names = list(coupled)
+    coupled_values = (
+        list(zip(*(coupled[name] for name in coupled_names)))
+        if coupled_names
+        else [()]
+    )
     points = []
-    for index, values in enumerate(product(*(axes[name] for name in names)), start=1):
+    combinations = product(independent_values, coupled_values)
+    for index, (values, linked_values) in enumerate(combinations, start=1):
         parameters = dict(fixed)
         parameters.update(dict(zip(names, values)))
+        parameters.update(dict(zip(coupled_names, linked_values)))
         missing = REQUIRED_PARAMETERS - set(parameters)
         if missing:
             raise ValueError(f"Scan '{label}' point is missing {sorted(missing)}.")

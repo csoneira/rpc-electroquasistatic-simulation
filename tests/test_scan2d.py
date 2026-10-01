@@ -11,7 +11,12 @@ CATALOG_PATH = "configs/parameter_scans.json"
 
 def test_reference_scan_catalog_has_expected_point_counts():
     catalog = load_scan_catalog(CATALOG_PATH)
-    expected = {"rate_test": 28, "width_test": 32, "hv_scan": 10}
+    expected = {
+        "rate_test": 28,
+        "width_test_fixed_hv": 32,
+        "width_test_fixed_reduced_field": 32,
+        "hv_scan": 10,
+    }
     assert set(catalog["scans"]) == set(expected)
     for label, count in expected.items():
         _, points = expand_scan(catalog, label)
@@ -51,7 +56,47 @@ def test_point_configuration_is_independent_and_maps_geometry_and_hv():
     assert base == original
 
 
+def test_fixed_field_width_scan_couples_gap_and_voltage():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(
+        catalog, "width_test_fixed_reduced_field"
+    )
+    assert set(definition["coupled_axes"]) == {
+        "gap_mm",
+        "voltage_per_gap_V",
+    }
+    assert len(points) == 32
+    fields = {
+        point["parameters"]["voltage_per_gap_V"]
+        / point["parameters"]["gap_mm"]
+        / 100.0
+        for point in points
+    }
+    assert fields == {120.0}
+    assert {
+        (
+            point["parameters"]["gap_mm"],
+            point["parameters"]["voltage_per_gap_V"],
+        )
+        for point in points
+    } == {
+        (0.25, 3000),
+        (0.5, 6000),
+        (0.75, 9000),
+        (1.0, 12000),
+    }
+
+
 def test_unknown_scan_label_is_rejected_with_available_labels():
     catalog = load_scan_catalog(CATALOG_PATH)
     with pytest.raises(ValueError, match="Available scans"):
         expand_scan(catalog, "not_a_scan")
+
+
+def test_coupled_axes_must_have_equal_lengths():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    catalog["scans"]["width_test_fixed_reduced_field"]["coupled_axes"][
+        "voltage_per_gap_V"
+    ].pop()
+    with pytest.raises(ValueError, match="different lengths"):
+        expand_scan(catalog, "width_test_fixed_reduced_field")

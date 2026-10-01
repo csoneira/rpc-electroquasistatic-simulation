@@ -244,10 +244,12 @@ def _group_label(columns: list[str], key) -> str:
 
 
 def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> None:
-    axes = definition["axes"]
+    axes = definition.get("axes", {})
+    coupled = definition.get("coupled_axes", {})
+    all_axes = {**axes, **coupled}
     numeric_axes = [
         name
-        for name, values in axes.items()
+        for name, values in all_axes.items()
         if all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in values)
     ]
     metrics = (
@@ -256,6 +258,8 @@ def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> N
     )
     for axis_name in numeric_axes:
         group_columns = [name for name in axes if name != axis_name]
+        if axis_name not in coupled:
+            group_columns.extend(coupled)
         figure, plot_axes = plt.subplots(2, 1, figsize=(9.2, 8.2), sharex=True)
         grouped = (
             summary.groupby(group_columns, dropna=False, sort=False)
@@ -274,7 +278,7 @@ def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> N
                     markersize=4,
                     label=_group_label(group_columns, key),
                 )
-            values = np.asarray(axes[axis_name], dtype=float)
+            values = np.asarray(all_axes[axis_name], dtype=float)
             if np.all(values > 0) and np.max(values) / np.min(values) >= 100:
                 metric_axis.set_xscale("log")
             metric_axis.grid(True, alpha=0.28)

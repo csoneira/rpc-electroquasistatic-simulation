@@ -25,7 +25,9 @@ only constructs arbitrary, explicitly recorded operating points.
 
 The following names may appear under either `fixed` or `axes` in
 `configs/parameter_scans.json`. Every value under `axes` participates in a
-Cartesian product. A value under `fixed` remains constant for the whole scan.
+Cartesian product. Values listed under `coupled_axes` move together by list
+position and then combine with the independent axes. A value under `fixed`
+remains constant for the whole scan.
 
 | Scan parameter | Meaning | Reference value |
 |---|---|---:|
@@ -56,7 +58,8 @@ question explicitly concerns only one layout.
 | Label | Swept coordinates | Fixed coordinates | Points |
 |---|---|---|---:|
 | `rate_test` | 7 rates × 2 resistivities × 2 layouts | disk, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 28 |
-| `width_test` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
+| `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
+| `width_test_fixed_reduced_field` | 4 coupled gap/HV pairs × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 120 kV/cm nominal field | 32 |
 | `hv_scan` | 5 voltages × 2 layouts | 10 kHz/cm², Low-R glass, disk, reference widths | 10 |
 
 `rate_test` uses 0.013, 0.1, 1, 10, 100, 1,000, and 10,000 Hz/cm². It uses a
@@ -64,12 +67,17 @@ conservative 50,000 s endpoint because the high-resistivity, low-rate region is
 the slowest to relax. This is scientifically safer than applying the 300 s
 high-rate endpoint everywhere, but it makes the complete scan expensive.
 
-`width_test` independently varies the gap from 0.25 to 1.0 mm and the glass
-from 0.35 to 1.4 mm. It keeps 3,000 V per gap fixed. Therefore the nominal field
-`E0 = voltage_per_gap / gap` changes when gap thickness changes. A constant-field
-width study should instead pair each gap width with a corresponding voltage;
-the present Cartesian schema does not encode coupled/zip axes, so such points
-should be written as separate named scans or added as a future schema feature.
+Both width scans vary the gap from 0.25 to 1.0 mm and the glass from 0.35 to
+1.4 mm. `width_test_fixed_hv` keeps 3,000 V per gap fixed, so the nominal field
+`E0 = voltage_per_gap / gap` falls as gap thickness increases.
+
+`width_test_fixed_reduced_field` instead couples gap width and per-gap voltage as
+`(0.25 mm, 3 kV)`, `(0.50 mm, 6 kV)`, `(0.75 mm, 9 kV)`, and
+`(1.00 mm, 12 kV)`. Every point therefore has the same nominal field of
+120 kV/cm. Gas composition, pressure, and temperature are not changed, so the
+gas number density is implicitly fixed and this also keeps the nominal reduced
+field `E/N` fixed. It does not imply that the solved local field remains
+spatially uniform or unchanged after resistive and spacer perturbations.
 
 `hv_scan` varies the requested per-gap voltage from 1.5 to 3.6 kV. This changes
 the nominal field and the response of the existing field-dependent avalanche
@@ -93,7 +101,8 @@ Run by label:
 
 ```bash
 make PYTHON=.venv/bin/python scan2d SCAN=rate_test
-make PYTHON=.venv/bin/python scan2d SCAN=width_test
+make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_hv
+make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_reduced_field
 make PYTHON=.venv/bin/python scan2d SCAN=hv_scan
 ```
 
@@ -156,6 +165,19 @@ Edit `configs/parameter_scans.json` and add another object under `scans`:
 The runner snapshots both the named definition and each fully resolved base
 configuration next to the results, so later edits to the catalog do not erase
 the provenance of existing calculations.
+
+For quantities that must change together, use equal-length `coupled_axes`
+lists. For example, this maintains 120 kV/cm while changing gap width:
+
+```json
+"coupled_axes": {
+  "gap_mm": [0.25, 0.5, 0.75, 1.0],
+  "voltage_per_gap_V": [3000, 6000, 9000, 12000]
+}
+```
+
+Coupled lists with different lengths, duplicate parameters across `fixed`,
+`axes`, and `coupled_axes`, or missing required coordinates are rejected.
 
 ## Coordinates not currently scanned
 
