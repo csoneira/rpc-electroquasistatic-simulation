@@ -34,7 +34,7 @@ The intended reader has a bachelor's-level background in physics and mathematics
 docs/RC_CIRCUIT_FORMALIZATION_TUTORIAL.md
 ```
 
-is an especially useful prerequisite because the final field discretization will lead back to the matrix equation
+It is an especially useful prerequisite because the final field discretization will lead back to the matrix equation
 
 ```math
 \mathbf C\dot{\mathbf V}+\mathbf G\mathbf V
