@@ -24,7 +24,7 @@ from which the field is reconstructed as
 \mathbf E(x,z,t)=-\nabla V(x,z,t).
 ```
 
-The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. A phenomenological avalanche current is coupled to the field and deposited on the gas-facing interfaces. The resulting nonlinear, time-dependent field problem is solved on a nonuniform two-dimensional mesh.
+The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. The detector-rate closure is written explicitly as \(j=\Phi q_{\rm dep}(E_{\rm eff})\): the incident flux \(\Phi\) is an external operating-point input, while the deposited charge per event \(q_{\rm dep}(E)\) contains the strong detector-response phenomenology. The resulting interface current is coupled to the field and deposited on the gas-facing interfaces. The nonlinear, time-dependent field problem is then solved on a nonuniform two-dimensional mesh.
 
 This tutorial develops that statement from first principles.
 
@@ -71,7 +71,7 @@ The model is:
 - based on one scalar potential degree of freedom per mesh node;
 - conservative in the nodal/current-balance sense;
 - sparse;
-- nonlinear because the avalanche current depends on the gap field;
+- nonlinear when the selected deposited-charge closure $q_{\rm dep}(E)$ depends on the gap field;
 - solved implicitly in time with Newton iterations and backtracking.
 
 It is **not**:
@@ -620,27 +620,58 @@ The present nodal mesh places every horizontal glass/gap interface on an explici
 
 ---
 
-# 14. Where the avalanche current enters
+# 14. Where the detector-rate phenomenology enters
 
-The passive EQS field equation does not by itself describe gas avalanches.
+The passive EQS field equation does not by itself determine how much charge one
+incident particle transfers to the resistive electrodes.
 
-The present model adds a phenomenological current law
-
-```math
-j=j_0 f\!\left(\frac{|E_{\rm eff}|}{E_0}\right),
-```
-
-where
+For the present operating points, the incident flux is taken to be a uniform,
+time-independent scalar $\Phi$. The mean loading current density is then
 
 ```math
-E_{\rm eff}(x)
+\boxed{
+j(x,t)
 =
-\frac{V_{\rm upper}(x)-V_{\rm lower}(x)}{d_{\rm gap}}.
+\Phi\,
+q_{\rm dep}\!\left(|E_{\rm eff}(x,t)|\right)
+}
 ```
 
-The function $f$ is a normalized logistic response. The current is zeroed in columns blocked by spacer material.
+with
 
-Most importantly, this current is deposited with equal and opposite signs on the two gas-facing interface rows.
+```math
+E_{\rm eff}(x,t)
+=
+\frac{
+V_{\rm upper}(x,t)-V_{\rm lower}(x,t)
+}{
+d_{\rm gap}
+}.
+```
+
+This factorization is conceptually important:
+
+- $\Phi$ is an externally specified operating condition;
+- $j=\Phi q_{\rm dep}$ is the conversion from mean charge per event to mean
+  current density;
+- $q_{\rm dep}(E_{\rm eff})$ is the **only strong detector-response
+  phenomenological closure in the canonical rate-feedback chain**.
+
+The historical sigmoid is retained only as one possible way of specifying that
+closure,
+
+```math
+q_{\rm dep}(E)
+=
+q_0 f(E/E_0).
+```
+
+It is not a fundamental current law. A constant charge, an empirical table, a
+Garfield/Magboltz-derived curve, or another registered function can replace it
+without changing the EQS solver.
+
+The current is zeroed in columns blocked by spacer material and deposited with
+equal and opposite signs on the two gas-facing interface rows.
 
 Thus the model is not saying
 
@@ -648,9 +679,19 @@ Thus the model is not saying
 \mathbf J_{\rm gas}=\sigma_{\rm avalanche}\mathbf E
 ```
 
-throughout the gas volume. Instead, it says that the macroscopic effect of the avalanche/rate process is represented by an interface current source whose magnitude depends on the effective gap field.
+throughout the gas volume. It represents only the net macroscopic charge
+transfer that loads the resistive electrode surfaces.
 
-That is a deliberate phenomenological closure of the field problem.
+The feedback loop is therefore
+
+```text
+Phi -> q_dep(E_eff) -> j = Phi*q_dep
+    -> interface loading -> EQS field redistribution
+    -> E_eff -> q_dep(E_eff)
+```
+
+The uncertainty is intentionally concentrated in the first detector-response
+arrow, $q_{\rm dep}(E_{\rm eff})$.
 
 ---
 
@@ -693,7 +734,7 @@ and
 \end{cases}
 ```
 
-The outer electrodes impose Dirichlet potentials. Lateral boundaries are insulating. Avalanche current is imposed at the gas-facing interfaces.
+The outer electrodes impose Dirichlet potentials. Lateral boundaries are insulating. The interface loading current is derived from $j=\Phi q_{\rm dep}(E_{\rm eff})$ and imposed at the gas-facing interfaces.
 
 The rest of the simulation problem is now numerical analysis: how do we represent and solve this PDE efficiently and accurately?
 
@@ -1260,7 +1301,7 @@ The new-time solution satisfies
 \boxed{\mathbf F(\mathbf V_f^{n+1})=0.}
 ```
 
-Because the avalanche current depends on the field and therefore on the voltages, this is a nonlinear algebraic system.
+If the selected deposited-charge closure $q_{\rm dep}(E)$ depends on field, the source depends on the voltages and the algebraic system is nonlinear. For the constant-q baseline, the source Jacobian vanishes.
 
 ---
 
@@ -1295,9 +1336,9 @@ The Jacobian is
 \frac{\partial\mathbf I_f}{\partial\mathbf V_f}.
 ```
 
-The code computes the source derivative analytically from the derivative of the logistic response.
+The source Jacobian is expressed through $dq_{\rm dep}/d|E|$. Built-in closures may provide an analytic derivative. Arbitrary registered or empirical closures can omit it; in that case the code evaluates a numerical derivative of $q_{\rm dep}(E)$ for the Newton Jacobian.
 
-This is better than a finite-difference numerical Jacobian because it is faster, sparser, and less sensitive to perturbation-size choices.
+This preserves the same nonlinear solver while allowing the deposited-charge phenomenology to be exchanged independently of the EQS implementation.
 
 ---
 
@@ -1760,7 +1801,8 @@ A faithful reproduction would nevertheless require care because the MRPC model c
 
 - nearly/ideally insulating gas and spacer domains;
 - finite-conductivity glass;
-- a field-dependent avalanche law;
+- a deposited-charge closure $q_{\rm dep}(E_{\rm eff})$;
+- the source relation $j=\Phi q_{\rm dep}$;
 - equal-and-opposite interface current deposition;
 - source suppression in spacer-blocked columns;
 - a specific capacitive initial condition.
@@ -1864,7 +1906,7 @@ Suppose both models use
 - identical geometry;
 - identical material properties;
 - identical boundary conditions;
-- identical avalanche current law;
+- identical incident flux and deposited-charge closure $q_{\rm dep}(E)$;
 - identical source suppression;
 - equivalent initial conditions.
 
@@ -2091,9 +2133,9 @@ No penalty method is used; the fixed values are imposed exactly through the part
 
 ```text
 V
- -> gap effective fields
- -> normalized field response
- -> j(E)
+ -> gap effective fields E_eff
+ -> q_dep(E_eff)
+ -> j = flux * q_dep
  -> zero blocked columns
  -> convert current density to nodal current
  -> +I on lower interface
@@ -2107,18 +2149,31 @@ In mathematical form,
 \mapsto
 \mathbf E_{\rm eff}
 \mapsto
+q_{\rm dep}(\mathbf E_{\rm eff})
+\mapsto
 \mathbf j
+=
+\Phi q_{\rm dep}
 \mapsto
 \mathbf I(\mathbf V).
 ```
 
-This function is the main coupling between detector-rate phenomenology and the passive electroquasistatic field solver.
+This function makes the phenomenology boundary explicit. The EQS solver does
+not contain an independent empirical $j(E)$ law; it consumes the current
+obtained from the externally imposed flux and the selected $q_{\rm dep}(E)$
+closure.
 
 ---
 
 # 64. Code map: the source Jacobian
 
-`_source_jac(V)` differentiates the current-response law with respect to the effective gap field and then with respect to the two interface voltages.
+`_source_jac(V)` differentiates the source
+
+```math
+j=\Phi q_{\rm dep}(|E_{\rm eff}|)
+```
+
+with respect to the two interface voltages.
 
 For one $x$ position in one gap,
 
@@ -2140,9 +2195,19 @@ Therefore
 =-\frac{1}{d}.
 ```
 
-The local derivative naturally produces another two-node Laplacian pattern.
+The scalar source sensitivity is controlled by
 
-This analytic Jacobian is what makes Newton convergence efficient.
+```math
+\Phi\frac{dq_{\rm dep}}{d|E|}.
+```
+
+A constant-q model therefore contributes no nonlinear source Jacobian. Built-in
+field-dependent closures can provide analytic derivatives; arbitrary custom
+closures can use the generic numerical derivative supplied by
+`deposited_charge_derivative_C_per_V_m()`.
+
+The resulting voltage derivative again has the familiar two-node
+Laplacian-like pattern.
 
 ---
 
@@ -2919,9 +2984,9 @@ The current project has made substantial progress in numerical verification. Phy
 
 The present numerical field solver is more sophisticated than the avalanche closure and the ideal contact model.
 
-The most obvious physical limitations include
+The rate-feedback model now isolates its strongest detector-response uncertainty in $q_{\rm dep}(E_{\rm eff})$. The most obvious remaining physical limitations include
 
-- phenomenological rather than transport-derived avalanche current;
+- phenomenological or empirical rather than transport-derived deposited-charge closure $q_{\rm dep}(E_{\rm eff})$;
 - no explicit electron/ion transport;
 - no surface conduction model;
 - zero gas/spacer bulk conductivity;
