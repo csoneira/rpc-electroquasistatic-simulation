@@ -18,8 +18,9 @@ resistivities:
 | layout | aligned and staggered |
 
 The generic scan runner removes that restriction. It still uses the same
-canonical full-stack temporal 2D solver and the same avalanche/current law; it
-only constructs arbitrary, explicitly recorded operating points.
+canonical full-stack temporal 2D solver and the selected deposited-charge
+closure `q_dep(E_eff)`; it only constructs arbitrary, explicitly recorded
+operating points. Current density is always formed as `j = flux*q_dep`.
 
 ## First-class scan coordinates
 
@@ -87,8 +88,8 @@ field `E/N` fixed. It does not imply that the solved local field remains
 spatially uniform or unchanged after resistive and spacer perturbations.
 
 `hv_scan` varies the requested per-gap voltage from 1.5 to 3.6 kV. This changes
-the nominal field and the response of the existing field-dependent avalanche
-law. It does not change that law or recalibrate its parameters.
+the nominal field and therefore the argument of the selected deposited-charge
+closure `q_dep(E_eff)`. It does not silently change or recalibrate that closure.
 
 ### Physics-regression cases
 
