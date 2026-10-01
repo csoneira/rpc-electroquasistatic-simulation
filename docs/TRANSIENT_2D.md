@@ -35,9 +35,12 @@ The governing semi-discrete equation is
 C dV/dt + G V = I_load(V)
 ```
 
-where C and G are the sparse finite-volume capacitance and glass-conduction
-matrices. Gas and polymer spacer are ideal dielectrics in the present model.
-The loading source is factored explicitly as
+where C and G are the sparse finite-volume capacitance and bulk-conduction
+matrices. Glass, gas, and spacer all carry their configured linear dielectric
+and Ohmic bulk response. The default gas and spacer conductivities are small but
+finite (\`1e-17 S/m\` and \`1e-16 S/m\`, respectively); they are conservative model
+inputs rather than material-calibrated measurements. The loading source remains
+a separate interface process and is factored explicitly as
 
 ```text
 j = flux * q_dep(E_eff)
@@ -109,7 +112,9 @@ supported. See `docs/RATE_LOADING_CLOSURE.md` and
 ## Time integration
 
 The model uses backward Euler with Newton iterations and backtracking. The
-physical model is unchanged throughout a run.
+physical model is unchanged throughout a run. Finite gas/spacer leakage enters
+the same linear G matrix as glass conduction; it does not add unknowns or alter
+the Newton structure of the nonlinear rate-loading source.
 
 The adaptive controller changes only the time-step size:
 
@@ -240,7 +245,9 @@ a macroscopic detector model rather than a microscopic avalanche simulation.
 
 - the deposited-charge closure q_dep(E_eff) is the strong rate-loading phenomenology;
 - gas transport is not yet derived from a named Magboltz/Garfield++ gas mixture;
-- spacer and gas bulk conductivities are zero;
+- gas and spacer bulk conductivities are constant configurable effective
+  values, not yet calibrated to a specified gas mixture, spacer polymer,
+  humidity, temperature, or irradiation history;
 - the fishing-line/glass tangency is geometrically sharp;
 - mechanical stress/strain is not included.
 
