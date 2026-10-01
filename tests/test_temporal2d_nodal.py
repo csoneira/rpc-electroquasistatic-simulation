@@ -177,6 +177,39 @@ def test_zero_avalanche_capacitive_state_is_stationary():
     )
 
 
+def test_constant_q_source_is_exactly_flux_times_charge():
+    cfg = _small_cfg()
+    cfg["deposited_charge"]["model"] = "constant"
+    cfg["deposited_charge"]["reference_q_source"] = "fixed_pC"
+    cfg["deposited_charge"]["reference_q_pC"] = 2.5
+
+    x_nodes, _, _ = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "disk",
+    )
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    flux = 1234.0
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "disk",
+        2.1e8,
+        flux,
+        cfg,
+    )
+    V = model.initial_state()
+    _, jmap = model.source_vector(V)
+    expected = flux * 2.5e-12
+
+    assert np.allclose(
+        np.abs(jmap[~model.blocked_columns]),
+        expected,
+    )
+    assert np.all(jmap[model.blocked_columns] == 0.0)
+
+
 def test_short_temporal_run_uses_same_full_2d_model():
     cfg = _small_cfg()
     result = run_case(
