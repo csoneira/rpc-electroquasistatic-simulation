@@ -1,0 +1,41 @@
+name: Long-time bulk leakage check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  long-time:
+    name: highR cosmic staggered disk to 1e6 s
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Run matched long-time comparison
+        run: |
+          mkdir -p long_time
+          python scripts/compare_bulk_leakage_long_time.py \
+            --end-time-s 1000000 \
+            --out long_time/highR_cos_staggered_disk_long_time.csv
+
+      - name: Upload long-time comparison
+        uses: actions/upload-artifact@v7
+        with:
+          name: bulk-leakage-long-time-highR-cos-staggered-disk
+          path: long_time/highR_cos_staggered_disk_long_time.csv
+          retention-days: 14
