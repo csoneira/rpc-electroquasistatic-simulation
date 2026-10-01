@@ -15,6 +15,7 @@ from .runner import (
     case_end_time,
     default_snapshot_times,
 )
+from .physics import avalanche_charge_per_gap_C
 
 
 @dataclass
@@ -37,6 +38,25 @@ def build_model(
     shape: str,
 ):
     label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
+    rate_hz_cm2 = j0 / avalanche_charge_per_gap_C(cfg)
+    return label, build_operating_point_model(
+        cfg,
+        rho_ohm_cm,
+        rate_hz_cm2,
+        layout,
+        shape,
+    )
+
+
+def build_operating_point_model(
+    cfg: dict,
+    rho_ohm_cm: float,
+    rate_hz_cm2: float,
+    layout: str,
+    shape: str,
+):
+    """Build the canonical model for an arbitrary scan operating point."""
+    j0 = float(rate_hz_cm2) * avalanche_charge_per_gap_C(cfg)
     x_nodes, _, _ = build_temporal_2d_x_mesh(
         cfg,
         layout,
@@ -52,7 +72,7 @@ def build_model(
         j0,
         cfg,
     )
-    return label, model
+    return model
 
 
 def _control(cfg: dict):
@@ -106,17 +126,48 @@ def run_case(
     The adaptive controller changes only dt; there is no physical-model switch.
     """
 
-    label, model = build_model(
-        cfg,
-        case,
-        layout,
-        shape,
-    )
+    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
+    rate_hz_cm2 = j0 / avalanche_charge_per_gap_C(cfg)
     if end_time_s is None:
         end_time_s = case_end_time(
             cfg,
             case,
         )
+
+    return run_operating_point(
+        cfg,
+        point_id=case,
+        label=label,
+        rho_ohm_cm=rho_ohm_cm,
+        rate_hz_cm2=rate_hz_cm2,
+        layout=layout,
+        shape=shape,
+        end_time_s=end_time_s,
+        checkpoints=checkpoints,
+        progress=progress,
+    )
+
+
+def run_operating_point(
+    cfg: dict,
+    point_id: str,
+    label: str,
+    rho_ohm_cm: float,
+    rate_hz_cm2: float,
+    layout: str,
+    shape: str,
+    end_time_s: float,
+    checkpoints=None,
+    progress=None,
+):
+    """Run one arbitrary point in the configurable 2D phase space."""
+    model = build_operating_point_model(
+        cfg,
+        rho_ohm_cm,
+        rate_hz_cm2,
+        layout,
+        shape,
+    )
 
     checkpoints = sorted(
         set(
@@ -290,7 +341,7 @@ def run_case(
             next_checkpoint += 1
 
     return RunResult2DNodal(
-        case=case,
+        case=point_id,
         label=label,
         layout=layout,
         spacer_shape=shape,
