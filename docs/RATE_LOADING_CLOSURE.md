@@ -227,6 +227,11 @@ width   = 0.045
 so existing results can be reproduced while the physical meaning is made
 explicit.
 
+The older `avalanche.current_response_*` configuration keys are retained for
+backward compatibility and for the separate exploratory efficiency model.
+Canonical rate loading reads the explicit `rate_loading.normalized_logistic`
+parameters when present.
+
 ### `tabulated`
 
 An empirical or externally calculated charge curve can be supplied directly:
