@@ -439,8 +439,13 @@ This is **not** yet a detector-performance prediction.
 6. No reliable mechanical fracture/stress conclusion should be drawn from this model.
 7. Quantitative contact-peak claims require an experimentally justified finite contact patch, rounding/deformation model, and eventually a 3D treatment if out-of-plane geometry matters.
 
-See `docs/TUTORIAL.md` for a didactic derivation and output-variable guide,
-`docs/MODEL.md` for the compact model definition, and
+For the detailed theory sequence, begin with
+`docs/RC_CIRCUIT_FORMALIZATION_TUTORIAL.md` (Part I: circuits and distributed
+RC networks), then continue with
+`docs/MAXWELL_2D_ELECTROQUASISTATIC_TUTORIAL.md` (Part II: Maxwell equations,
+electroquasistatics, numerical discretization, and the canonical 2D solver).
+See `docs/TUTORIAL.md` for the shorter didactic derivation and output-variable
+guide, `docs/MODEL.md` for the compact model definition, and
 `docs/DEVELOPMENT_NOTES.md` for the numerical history.
 
 ## Project structure
@@ -453,7 +458,9 @@ See `docs/TUTORIAL.md` for a didactic derivation and output-variable guide,
 │   └── default.json
 ├── docs/
 │   ├── DEVELOPMENT_NOTES.md
-│   └── MODEL.md
+│   ├── MAXWELL_2D_ELECTROQUASISTATIC_TUTORIAL.md
+│   ├── MODEL.md
+│   └── RC_CIRCUIT_FORMALIZATION_TUTORIAL.md
 ├── scripts/
 │   ├── benchmark_mesh.py
 │   ├── make_plots.py
