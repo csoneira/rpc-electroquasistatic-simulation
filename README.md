@@ -166,14 +166,17 @@ together.
 
 Physics-regression presets are also available. `test_physics_fast` is a small
 one-gap, one-point fishing-line run intended for quick checks after model
-changes. `test_physics_charge_models` duplicates that same operating point for
-the constant and normalized-logistic deposited-charge closures and generates a
-direct `q_dep` versus field comparison. The plotted model list comes from the
-scan axis, so a newly registered third closure can be added to both simulation
-and figure by adding its name there. `test_physics_complete` retains the
-original narrow three-gap chamber and covers both rate/resistivity corners with
-staggered fishing lines. Their full point-level field, current, profile, and
-temporal diagnostics use the same scan plotting pipeline.
+changes. `test_physics_charge_models` is now a dedicated 250 um one-gap
+regression that crosses three deposited-charge closures with six per-gap HV
+values from 2.3 to 2.8 kV, corresponding to 92-112 kV/cm. The third closure,
+`alice_250um_empirical`, is a piecewise-linear absolute-field model derived
+from digitized ALICE-TOF 10-gap total-charge measurements and an explicit
+repository mapping `q_dep,gap = Q_total/10`. Aggregate figures compare all
+closures versus absolute field and show `q_dep(E0)` versus nominal HV.
+`test_physics_complete` retains the original narrow three-gap chamber and
+covers both rate/resistivity corners with staggered fishing lines. Their full
+point-level field, current, profile, and temporal diagnostics use the same scan
+plotting pipeline.
 
 ```bash
 make PYTHON=.venv/bin/python scan2d-list
@@ -449,7 +452,11 @@ belongs only to `q_dep(E_eff)`, the mean deposited/transferred charge per event.
 The historical normalized logistic response is retained as one optional model
 for `q_dep(E)/q_ref`, not as a separate current law. A field-independent
 constant-charge model and directly tabulated empirical `q_dep(E/E0)` curves
-are also supported. The reference charge can come from the existing simplified
+are also supported. In addition, `alice_250um_empirical` is tabulated directly
+against absolute effective field in kV/cm so an HV scan does not collapse every
+nominal operating point to the same `E/E0 = 1` charge. Its measured field
+range is 92-112 kV/cm and endpoint extrapolation is clamped. The reference
+charge for the simpler closures can come from the existing simplified
 Townsend/saturation estimate or be supplied directly in pC.
 
 See `src/mrpc_sim/rate_loading.py` and `docs/RATE_LOADING_CLOSURE.md`.
