@@ -17,6 +17,8 @@
     "epsilon_r_glass": 7,
     "epsilon_r_spacer": 3.2,
     "epsilon_r_gas": 1,
+    "sigma_gas_S_m": 1e-17,
+    "sigma_spacer_S_m": 1e-16,
     "rho_low_ohm_cm": 21000000000,
     "rho_high_ohm_cm": 1300000000000
   },
