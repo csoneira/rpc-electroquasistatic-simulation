@@ -30,6 +30,10 @@ class RPC2DNodalTemporal:
     q_dep(E_eff) is the detector-response phenomenology. The resulting current
     is deposited directly on the exact gas-facing interface nodes and the EQS
     solver determines the subsequent voltage and field redistribution.
+
+    Glass, gas, and spacer all participate in the passive EQS conductance matrix.
+    Gas/spacer bulk conductivities are configurable and remain distinct from the
+    rate-loading interface source.
     """
 
     def __init__(
@@ -73,6 +77,17 @@ class RPC2DNodalTemporal:
         self.epsr_glass = float(e["epsilon_r_glass"])
         self.epsr_gas = float(e["epsilon_r_gas"])
         self.epsr_spacer = float(e["epsilon_r_spacer"])
+        self.sigma_gas = float(e.get("sigma_gas_S_m", 0.0))
+        self.sigma_spacer = float(e.get("sigma_spacer_S_m", 0.0))
+        if (
+            not np.isfinite(self.sigma_gas)
+            or not np.isfinite(self.sigma_spacer)
+            or self.sigma_gas < 0.0
+            or self.sigma_spacer < 0.0
+        ):
+            raise ValueError(
+                "gas/spacer bulk conductivities must be finite and non-negative"
+            )
         self.V_per_gap = float(e["voltage_per_gap_V"])
         self.V_HV = self.n_gaps * self.V_per_gap
         self.E0 = self.V_per_gap / self.gap
@@ -139,6 +154,7 @@ class RPC2DNodalTemporal:
             else:
                 self.gap_index_elem[j, :] = gap
                 self.epsr_elem[j, :] = self.epsr_gas
+                self.sigma_elem[j, :] = self.sigma_gas
                 center = self.spacer_centers[gap]
                 if self.spacer_shape == "disk":
                     spacer = np.abs(xc - center) <= 0.5 * self.spacer_width
@@ -160,6 +176,7 @@ class RPC2DNodalTemporal:
                 self.region_elem[j, spacer] = REGION_SPACER
                 self.gap_index_elem[j, spacer] = -1
                 self.epsr_elem[j, spacer] = self.epsr_spacer
+                self.sigma_elem[j, spacer] = self.sigma_spacer
 
         self.gas_elem = self.region_elem == REGION_GAS
         self.spacer_elem = self.region_elem == REGION_SPACER
