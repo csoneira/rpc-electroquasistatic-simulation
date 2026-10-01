@@ -21,7 +21,10 @@ The charge model is intentionally pluggable.  The built-in options are:
 - "normalized_logistic": reproduces the historical sigmoid response, but as a
   model for q_dep(E), not as a direct j(E) law;
 - "tabulated": piecewise-linear interpolation of user-provided empirical
-  q_dep(E/E0) data.
+  q_dep(E/E0) data;
+- "alice_250um_empirical": piecewise-linear interpolation in absolute effective
+  field |E_eff| [kV/cm] through digitized ALICE-TOF 250 um MRPC total-charge
+  measurements mapped to a per-gap deposited-charge closure.
 
 To add another phenomenological or microscopic closure, implement one function
 returning q_dep and dq_dep/d(E/E0), then register it in CHARGE_MODELS.
@@ -157,10 +160,93 @@ def _tabulated_charge(
     return values, deriv
 
 
+def _absolute_field_table_charge(
+    E_over_E0: np.ndarray,
+    cfg: dict,
+    *,
+    block_name: str,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Piecewise-linear q_dep(|E_eff|) table in absolute field units.
+
+    The nonlinear solver parameterizes the closure by E/E0, so the derivative
+    returned here is dq_dep/d(E/E0), not dq_dep/dE.  Endpoint extrapolation is
+    deliberately clamped and therefore has zero derivative.
+    """
+
+    table = cfg.get("rate_loading", {}).get(block_name, {})
+    field_table = np.asarray(table.get("E_kVcm", []), dtype=float)
+    q = np.asarray(table.get("q_pC_per_gap", []), dtype=float) * 1e-12
+
+    if (
+        field_table.ndim != 1
+        or q.ndim != 1
+        or len(field_table) != len(q)
+        or len(field_table) < 2
+    ):
+        raise ValueError(
+            f"rate_loading.{block_name} requires equally sized E_kVcm and "
+            "q_pC_per_gap arrays with at least two points"
+        )
+    if np.any(np.diff(field_table) <= 0.0):
+        raise ValueError(
+            f"rate_loading.{block_name}.E_kVcm must increase strictly"
+        )
+    if np.any(q < 0.0):
+        raise ValueError(
+            f"rate_loading.{block_name}.q_pC_per_gap must be non-negative"
+        )
+
+    gap_mm = float(cfg["geometry"]["gap_mm"])
+    voltage_per_gap_V = float(cfg["electrical"]["voltage_per_gap_V"])
+    if gap_mm <= 0.0 or voltage_per_gap_V <= 0.0:
+        raise ValueError("gap_mm and voltage_per_gap_V must be positive")
+
+    nominal_field_kVcm = voltage_per_gap_V / gap_mm / 100.0
+    field_kVcm = E_over_E0 * nominal_field_kVcm
+    values = np.interp(
+        field_kVcm,
+        field_table,
+        q,
+        left=q[0],
+        right=q[-1],
+    )
+
+    slopes_C_per_kVcm = np.diff(q) / np.diff(field_table)
+    idx = np.searchsorted(field_table, field_kVcm, side="right") - 1
+    idx = np.clip(idx, 0, len(slopes_C_per_kVcm) - 1)
+    dq_dratio = slopes_C_per_kVcm[idx] * nominal_field_kVcm
+    dq_dratio = np.where(
+        (field_kVcm <= field_table[0]) | (field_kVcm >= field_table[-1]),
+        0.0,
+        dq_dratio,
+    )
+    return values, dq_dratio
+
+
+def _alice_250um_empirical_charge(
+    E_over_E0: np.ndarray,
+    cfg: dict,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Digitized ALICE-TOF 250 um MRPC charge closure versus absolute field.
+
+    The configured table stores the intended experimental field setpoints and
+    the corresponding total 10-gap charge divided by ten.  That division is a
+    macroscopic per-gap mapping assumption for this repository, not a quantity
+    directly reported by the experiment.
+    """
+
+    return _absolute_field_table_charge(
+        E_over_E0,
+        cfg,
+        block_name="alice_250um_empirical",
+    )
+
+
 CHARGE_MODELS: dict[str, ChargeModel] = {
     "constant": _constant_charge,
     "normalized_logistic": _normalized_logistic_charge,
     "tabulated": _tabulated_charge,
+    "alice_250um_empirical": _alice_250um_empirical_charge,
 }
 
 
