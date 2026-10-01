@@ -18,8 +18,9 @@ resistivities:
 | layout | aligned and staggered |
 
 The generic scan runner removes that restriction. It still uses the same
-canonical full-stack temporal 2D solver and the same avalanche/current law; it
-only constructs arbitrary, explicitly recorded operating points.
+canonical full-stack temporal 2D solver. The source loading is always interpreted
+as `j = flux * q_dep(E_eff)`; a scan may change the operating-point flux, while
+the selected deposited-charge closure remains an explicit configuration choice.
 
 ## First-class scan coordinates
 
@@ -87,8 +88,9 @@ field `E/N` fixed. It does not imply that the solved local field remains
 spatially uniform or unchanged after resistive and spacer perturbations.
 
 `hv_scan` varies the requested per-gap voltage from 1.5 to 3.6 kV. This changes
-the nominal field and the response of the existing field-dependent avalanche
-law. It does not change that law or recalibrate its parameters.
+the nominal field and therefore the argument presented to the selected
+`q_dep(E_eff)` closure. It does not silently replace or recalibrate that
+closure.
 
 ### Physics-regression cases
 
@@ -159,9 +161,9 @@ This produces 11 rate levels for both aligned and staggered layouts, or 22
 points. The catalog rejects a point if the stored total does not equal the two
 components.
 
-The current macroscopic model has only one avalanche-current source channel.
-It therefore assumes each dark count has the same modeled deposited avalanche
-charge as an incident event and that dark counts are uniform over the chamber.
+The current macroscopic model has only one deposited-charge source channel.
+It therefore assumes each dark count uses the same q_dep(E_eff) closure as an
+incident event and that dark counts are uniform over the chamber.
 This scan can quantify the consequences of that hypothesis, but it does not yet
 model a distinct dark-pulse charge spectrum, localized defects, afterpulsing,
 streamers, or electronics noise that does not deposit charge in the RPC.
@@ -335,7 +337,7 @@ Several potentially important degrees of freedom remain outside the current
 first-class scan schema:
 
 - gas mixture, pressure, temperature, and Magboltz/Garfield++ transport data;
-- field-current-law and avalanche-model parameters;
+- deposited-charge closure q_dep(E), including empirical or microscopic inputs;
 - number of gaps and independently varying plate/gap dimensions;
 - spacer conductivity, finite contact radius, and true 3D disk geometry;
 - irradiation nonuniformity in x or z;
@@ -345,5 +347,6 @@ Some are ordinary future configuration mappings; others require a new physical
 model. In particular, the current solver is a macroscopic 2D x-z
 electroquasistatic/conduction model, not microscopic gas transport, full 3D
 electrostatics, or mechanics. Adding a JSON axis does not create missing
-physics. Any change to the field-current or avalanche laws must be explicit and
-documented rather than silently introduced through a scan.
+physics. Any change to q_dep(E) must be explicit and documented rather than silently
+introduced through a scan. The electrical solver itself continues to use the
+same EQS equations.
