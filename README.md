@@ -10,11 +10,22 @@ This repository consolidates the complete reproducible code path developed durin
 
 All gas gaps and glass plates are treated together as one coupled distributed RC system. The two outer glass surfaces are fixed HV electrodes. Internal glass plates float electrically and acquire their potentials through capacitive coupling, resistive conduction and deposited avalanche charge.
 
-The central feedback loop is
+The central rate-loading/field loop is
 
 ```text
-field -> avalanche/current -> glass charge redistribution -> field
+constant incident flux
+        -> q_dep(E_eff)
+        -> j = flux * q_dep
+        -> glass/interface loading
+        -> 2D electroquasistatic redistribution
+        -> E_eff feedback into q_dep
 ```
+
+Within this chain, the **strong detector-response phenomenology is isolated in
+the mean deposited charge per event `q_dep(E_eff)`**. The relation
+`j = flux * q_dep` is an averaging identity, not an independently fitted
+`j(E)` law. The field response downstream of the current source is computed
+by the RC/EQS solver. See `docs/RATE_LOADING_CLOSURE.md`.
 
 The present implementation includes:
 
@@ -22,7 +33,7 @@ The present implementation includes:
 - aligned and fully staggered spacer layouts;
 - low-resistivity glass and ordinary float-glass corners;
 - cosmic-rate and 10 kHz/cm² high-rate corners;
-- field-dependent avalanche current;
+- pluggable deposited-charge closures `q_dep(E_eff)` feeding `j = flux*q_dep`;
 - nonlinear backward-Euler/Newton time integration;
 - static nonuniform lateral mesh;
 - equilibrium local-field maps;
@@ -403,7 +414,7 @@ At lateral cell i:
 
 Each gas gap contributes a local capacitive link between facing glass surfaces. In spacer cells, the dielectric constant is changed to the spacer value and avalanche current is disabled.
 
-### Avalanche/current feedback
+### Rate loading and deposited-charge closure
 
 The nominal field is
 
@@ -411,13 +422,22 @@ The nominal field is
 E0 = V_per_gap / gap
 ```
 
-and the local current is represented phenomenologically as
+and the loading is always constructed as
 
 ```text
-j(E) = j0 * f(E/E0)
+j = flux * q_dep(E_eff)
 ```
 
-where `f` is a normalized logistic response. The avalanche charge estimate uses an effective Townsend coefficient and a hard space-charge saturation electron count.
+The incident flux is prescribed by the operating point. The field dependence
+belongs only to `q_dep(E_eff)`, the mean deposited/transferred charge per event.
+
+The historical normalized logistic response is retained as one optional model
+for `q_dep(E)/q_ref`, not as a separate current law. A field-independent
+constant-charge model and directly tabulated empirical `q_dep(E/E0)` curves
+are also supported. The reference charge can come from the existing simplified
+Townsend/saturation estimate or be supplied directly in pC.
+
+See `src/mrpc_sim/rate_loading.py` and `docs/RATE_LOADING_CLOSURE.md`.
 
 ### Efficiency model
 
@@ -490,7 +510,7 @@ The current choices are deliberate. In particular:
 - keep both aligned and staggered geometries in comparisons;
 - use the nonuniform mesh by default;
 - retain uniform 0.1 mm mode for convergence checks;
-- do not silently alter the avalanche/current law or efficiency model;
+- keep the rate-loading factorization `j = flux*q_dep(E_eff)` explicit; do not hide a new field dependence inside an independent `j(E)` law;
 - document physical-model changes in both the README and development notes.
 
 ## High-value next steps
