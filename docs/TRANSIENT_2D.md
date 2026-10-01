@@ -38,7 +38,7 @@ C dV/dt + G V = I_load(V)
 where C and G are the sparse finite-volume capacitance and bulk-conduction
 matrices. Glass, gas, and spacer all carry their configured linear dielectric
 and Ohmic bulk response. The default gas and spacer conductivities are small but
-finite (\`1e-17 S/m\` and \`1e-16 S/m\`, respectively); they are conservative model
+finite (`1e-17 S/m` and `1e-16 S/m`, respectively); they are conservative model
 inputs rather than material-calibrated measurements. The loading source remains
 a separate interface process and is factored explicitly as
 
