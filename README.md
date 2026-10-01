@@ -142,6 +142,13 @@ automatically. Independent axes form a Cartesian product, while coupled axes
 allow quantities such as gap width/HV or noise/total source rate to move
 together.
 
+Two physics-regression presets are also available. `test_physics_fast` is a
+small one-gap, one-point fishing-line run intended for quick checks after model
+changes. `test_physics_complete` retains the original narrow three-gap chamber
+and covers both rate/resistivity corners with staggered fishing lines. Their
+full point-level field, current, profile, and temporal diagnostics use the same
+scan plotting pipeline.
+
 ```bash
 make PYTHON=.venv/bin/python scan2d-list
 make PYTHON=.venv/bin/python scan2d SCAN=rate_test

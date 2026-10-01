@@ -1030,6 +1030,8 @@ def _print_execution_plan(
 ) -> None:
     print("\nPHYSICAL PHASE SPACE")
     print(f"  scan: {scan}")
+    if definition.get("display_name"):
+        print(f"  name: {definition['display_name']}")
     print(f"  description: {definition['description']}")
     print(f"  selected points: {len(points)}")
     print(f"  base configuration: {definition.get('base_config', 'default.json')}")

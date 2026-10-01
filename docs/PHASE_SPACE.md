@@ -59,6 +59,8 @@ question explicitly concerns only one layout.
 
 | Label | Swept coordinates | Fixed coordinates | Points |
 |---|---|---|---:|
+| `test_physics_fast` | one aligned point | 1 gap, 1 mm gas, two 2 mm Low-R plates, 6 kV, 10 kHz/cm², 1 mm fishing line, 20 mm domain | 1 |
+| `test_physics_complete` | 2 rates × 2 resistivities | original 3-gap narrow geometry, 3 kV/gap, staggered 0.25 mm fishing lines | 4 |
 | `rate_test` | 7 rates × 2 resistivities × 2 layouts | disk, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 28 |
 | `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
 | `width_test_fixed_reduced_field` | 4 coupled gap/HV pairs × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 120 kV/cm nominal field | 32 |
@@ -87,6 +89,28 @@ spatially uniform or unchanged after resistive and spacer perturbations.
 `hv_scan` varies the requested per-gap voltage from 1.5 to 3.6 kV. This changes
 the nominal field and the response of the existing field-dependent avalanche
 law. It does not change that law or recalibrate its parameters.
+
+### Physics-regression cases
+
+`test_physics_fast` (display name **TEST PHYSICS FAST**) is intentionally one
+small point rather than a scientific phase-space comparison. It uses one 1 mm
+gas gap between two 2 mm Low-R glass plates, a centered 1 mm fishing line,
+6 kV, 10 kHz/cm², a reduced 20 mm lateral domain, and a coarser 0.05–1 mm
+lateral / 0.05–0.1 mm vertical mesh. Its endpoint is 300 s. The one-gap geometry
+has no inter-gap alignment degree of freedom, so only the `aligned` label is
+calculated; a `staggered` duplicate would be physically identical.
+
+`test_physics_complete` (display name **TEST PHYSICS COMPLETE**) returns to the
+reference narrow chamber: three 0.25 mm gas gaps, four 0.35 mm glass plates,
+3 kV per gap, 80 mm domain, and 0.25 mm fishing lines. It deliberately fixes the
+staggered layout and crosses cosmic/high rate with Low-R/float-glass
+resistivity, giving four points. The conservative 50,000 s endpoint is applied
+to all four so the slow float-glass cosmic corner is not shortened.
+
+Both presets use the normal six-figure point suite, emphasizing the complete
+time evolution, final full-stack/local fields, glass currents, and per-gap
+profiles. They are regression workflows for detecting unintended changes in
+the existing physics—not independent validation that the physics is correct.
 
 ### miniTRASGO geometry case
 
@@ -198,6 +222,8 @@ make PYTHON=.venv/bin/python scan2d SCAN=hv_scan
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_rpc
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_hv_scan
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_noise_scan
+make PYTHON=.venv/bin/python scan2d SCAN=test_physics_fast
+make PYTHON=.venv/bin/python scan2d SCAN=test_physics_complete
 ```
 
 The scan command performs both stages: it solves/resumes every numerical point

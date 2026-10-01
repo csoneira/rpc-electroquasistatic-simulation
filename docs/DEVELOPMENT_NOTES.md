@@ -183,6 +183,15 @@ The noise-specific response figure reports electrode current per metre of the
 model's unit out-of-plane depth; it must not be presented as total current for a
 real chamber until multiplied or integrated over an explicitly defined depth.
 
+Two explicit physics-regression scan presets are available but are not part of
+the validated reference results. `TEST PHYSICS FAST` reduces the problem to one
+1 mm gap in a 20 mm domain with Low-R glass, high rate, and a centered fishing
+line so time evolution and all final diagnostics can be checked quickly.
+`TEST PHYSICS COMPLETE` uses the reference three-gap narrow geometry and the
+four rate/resistivity corners, but restricts geometry to staggered fishing-line
+spacers. The complete preset uses 50,000 s for every point to cover the slowest
+cosmic float-glass relaxation. Neither preset changes any physical law.
+
 This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase

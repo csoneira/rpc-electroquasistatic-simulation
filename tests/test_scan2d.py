@@ -19,6 +19,8 @@ CATALOG_PATH = "configs/parameter_scans.json"
 def test_reference_scan_catalog_has_expected_point_counts():
     catalog = load_scan_catalog(CATALOG_PATH)
     expected = {
+        "test_physics_fast": 1,
+        "test_physics_complete": 4,
         "rate_test": 28,
         "width_test_fixed_hv": 32,
         "width_test_fixed_reduced_field": 32,
@@ -159,6 +161,44 @@ def test_minitrasgo_noise_scan_adds_dark_rate_to_cosmic_baseline():
             parameters["baseline_rate_Hz_cm2"]
             + parameters["noise_rate_Hz_cm2"]
         )
+
+
+def test_fast_physics_regression_uses_small_one_gap_model():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "test_physics_fast")
+    _, cfg = resolve_base_config(CATALOG_PATH, definition)
+    assert definition["display_name"] == "TEST PHYSICS FAST"
+    assert definition["end_time_s"] == 300
+    assert len(points) == 1
+    assert cfg["geometry"]["n_gaps"] == 1
+    assert cfg["geometry"]["domain_mm"] == 20.0
+    assert cfg["geometry"]["gap_mm"] == 1.0
+    assert cfg["geometry"]["glass_thickness_mm"] == 2.0
+    assert cfg["electrical"]["voltage_per_gap_V"] == 6000
+    assert cfg["temporal2d"]["fishing_line_diameter_mm"] == 1.0
+    assert points[0]["parameters"]["layout"] == "aligned"
+    assert points[0]["parameters"]["rho_ohm_cm"] == 2.1e10
+    assert points[0]["parameters"]["rate_Hz_cm2"] == 10000
+
+
+def test_complete_physics_regression_covers_original_four_corners():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "test_physics_complete")
+    assert definition["display_name"] == "TEST PHYSICS COMPLETE"
+    assert definition["end_time_s"] == 50000
+    assert len(points) == 4
+    assert {point["parameters"]["layout"] for point in points} == {"staggered"}
+    assert {point["parameters"]["spacer_shape"] for point in points} == {
+        "fishing_line"
+    }
+    assert {point["parameters"]["rate_Hz_cm2"] for point in points} == {
+        0.013,
+        10000,
+    }
+    assert {point["parameters"]["rho_ohm_cm"] for point in points} == {
+        2.1e10,
+        1.3e12,
+    }
 
 
 def test_confirmation_flag_prints_both_variable_sets_and_aborts(tmp_path):

@@ -1,6 +1,40 @@
 {
   "version": 1,
   "scans": {
+    "test_physics_fast": {
+      "display_name": "TEST PHYSICS FAST",
+      "description": "Fast one-point physics regression: one 1 mm gas gap, two 2 mm Low-R glass plates, 6 kV, 10 kHz/cm2 and one centered 1 mm fishing line in a 20 mm domain.",
+      "base_config": "test_physics_fast.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": ["aligned"]
+      }
+    },
+    "test_physics_complete": {
+      "display_name": "TEST PHYSICS COMPLETE",
+      "description": "Complete fishing-line physics regression on the original narrow three-gap RPC: staggered layout, both glass resistivities and both cosmic/high rates.",
+      "base_config": "default.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "layout": "staggered",
+        "spacer_shape": "fishing_line",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.35,
+        "voltage_per_gap_V": 3000
+      },
+      "axes": {
+        "rate_Hz_cm2": [0.013, 10000],
+        "rho_ohm_cm": [21000000000, 1300000000000]
+      }
+    },
     "rate_test": {
       "description": "Rate scan for both reference glass resistivities and both layouts, using disk spacers and the reference geometry/HV.",
       "base_config": "default.json",
