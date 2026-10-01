@@ -3,58 +3,86 @@
     "n_gaps": 3,
     "gap_mm": 0.25,
     "glass_thickness_mm": 0.35,
-    "spacer_width_mm": 2.0,
-    "domain_mm": 80.0,
-    "stagger_offsets_mm": [0.0, -17.5, 17.5],
-    "aligned_offset_mm": 0.0
+    "spacer_width_mm": 2,
+    "domain_mm": 80,
+    "stagger_offsets_mm": [
+      0,
+      -17.5,
+      17.5
+    ],
+    "aligned_offset_mm": 0
   },
   "electrical": {
-    "voltage_per_gap_V": 3000.0,
-    "epsilon_r_glass": 7.0,
+    "voltage_per_gap_V": 3000,
+    "epsilon_r_glass": 7,
     "epsilon_r_spacer": 3.2,
-    "epsilon_r_gas": 1.0,
-    "rho_low_ohm_cm": 2.1e10,
-    "rho_high_ohm_cm": 1.3e12
+    "epsilon_r_gas": 1,
+    "rho_low_ohm_cm": 21000000000,
+    "rho_high_ohm_cm": 1300000000000
   },
   "mesh": {
     "fine_dx_mm": 0.05,
     "medium_dx_mm": 0.125,
     "coarse_dx_mm": 0.25,
-    "fine_halfwidth_mm": 2.0,
-    "medium_halfwidth_mm": 5.0
+    "fine_halfwidth_mm": 2,
+    "medium_halfwidth_mm": 5
   },
   "avalanche": {
-    "rate_high_Hz_cm2": 10000.0,
+    "rate_high_Hz_cm2": 10000,
     "rate_cosmic_Hz_cm2": 0.013,
-    "alpha_eff_cm_inv_at_nominal": 1400.0,
-    "primary_cluster_density_mm_inv": 10.0,
+    "alpha_eff_cm_inv_at_nominal": 1400,
+    "primary_cluster_density_mm_inv": 10,
     "mean_primary_electrons_per_cluster": 2.3,
-    "space_charge_saturation_electrons": 1.6e7,
+    "space_charge_saturation_electrons": 16000000,
     "current_response_E50_over_E0": 0.85,
     "current_response_width_over_E0": 0.045,
-    "efficiency_threshold_electrons": 1.0e6
+    "efficiency_threshold_electrons": 1000000
   },
   "simulation": {
-    "high_rate_end_s": 300.0,
-    "cosmic_end_s": 10000.0,
+    "high_rate_end_s": 300,
+    "cosmic_end_s": 10000,
     "case_end_times_s": {
-      "lowR_cos": 10000.0,
-      "highR_cos": 50000.0
+      "lowR_cos": 10000,
+      "highR_cos": 50000
     },
     "equilibrium_max_snapshot_change_kVcm": 0.001,
-    "equilibrium_checkpoints_s": [300.0, 500.0, 1000.0, 3000.0, 10000.0, 20000.0, 30000.0, 50000.0]
+    "equilibrium_checkpoints_s": [
+      300,
+      500,
+      1000,
+      3000,
+      10000,
+      20000,
+      30000,
+      50000
+    ]
   },
   "plotting": {
-    "cases": ["lowR_cos", "lowR_hi", "highR_cos", "highR_hi"],
+    "cases": [
+      "lowR_cos",
+      "lowR_hi",
+      "highR_cos",
+      "highR_hi"
+    ],
     "equal_aspect": false,
     "colormap": "seismic",
     "symmetric_about_nominal": true,
     "mark_actual_minmax": true,
     "gas_only_field_curves": true,
     "charge_surface_band_mm": 0.02,
-    "charge_zoom_margin_mm": 3.0,
-    "current_zoom_margin_mm": 3.0,
+    "charge_zoom_margin_mm": 3,
+    "current_zoom_margin_mm": 3,
     "current_map_z_samples": 7,
     "current_quiver_columns": 24
+  },
+  "rate_loading": {
+    "deposited_charge_model": "normalized_logistic",
+    "reference_charge": {
+      "source": "toy_avalanche"
+    },
+    "normalized_logistic": {
+      "E50_over_E0": 0.85,
+      "width_over_E0": 0.045
+    }
   }
 }
