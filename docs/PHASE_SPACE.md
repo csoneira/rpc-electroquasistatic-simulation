@@ -46,6 +46,7 @@ remains constant for the whole scan.
 | `epsilon_r_gas` | relative gas permittivity | configured in the base file |
 | `epsilon_r_glass` | relative glass permittivity | configured in the base file |
 | `epsilon_r_spacer` | relative spacer permittivity | configured in the base file |
+| `deposited_charge_model` | registered `q_dep(E_eff)` closure | `constant`, `normalized_logistic`, or another registered model |
 
 The required coordinates are rate, resistivity, layout, spacer shape, gas-gap
 thickness, glass thickness, and voltage per gap. They must be present either as
@@ -61,6 +62,7 @@ question explicitly concerns only one layout.
 | Label | Swept coordinates | Fixed coordinates | Points |
 |---|---|---|---:|
 | `test_physics_fast` | one aligned point | 1 gap, 1 mm gas, two 2 mm Low-R plates, 6 kV, 10 kHz/cm², 1 mm fishing line, 20 mm domain | 1 |
+| `test_physics_charge_models` | 2 deposited-charge closures | otherwise identical to `test_physics_fast` | 2 |
 | `test_physics_complete` | 2 rates × 2 resistivities | original 3-gap narrow geometry, 3 kV/gap, staggered 0.25 mm fishing lines | 4 |
 | `rate_test` | 7 rates × 2 resistivities × 2 layouts | disk, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 28 |
 | `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
@@ -100,6 +102,16 @@ gas gap between two 2 mm Low-R glass plates, a centered 1 mm fishing line,
 lateral / 0.05–0.1 mm vertical mesh. Its endpoint is 300 s. The one-gap geometry
 has no inter-gap alignment degree of freedom, so only the `aligned` label is
 calculated; a `staggered` duplicate would be physically identical.
+
+`test_physics_charge_models` (display name **TEST PHYSICS CHARGE MODELS**)
+holds every FAST geometry, operating-point, mesh, and runtime coordinate fixed
+while changing only `deposited_charge_model`. It currently compares `constant`
+and `normalized_logistic`. Its aggregate
+`deposited_charge_models_q_vs_E.png` evaluates the configured closures directly
+over 0–1.25 times the nominal field. Both the solver points and plot are driven
+by the same model-name axis. After a third closure is registered in
+`src/mrpc_sim/rate_loading.py` and configured in the base file, adding its name
+to that axis includes it in both places automatically.
 
 `test_physics_complete` (display name **TEST PHYSICS COMPLETE**) returns to the
 reference narrow chamber: three 0.25 mm gas gaps, four 0.35 mm glass plates,
@@ -224,6 +236,7 @@ make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_rpc
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_hv_scan
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_noise_scan
 make PYTHON=.venv/bin/python scan2d SCAN=test_physics_fast
+make PYTHON=.venv/bin/python scan2d SCAN=test_physics_charge_models
 make PYTHON=.venv/bin/python scan2d SCAN=test_physics_complete
 ```
 
@@ -257,6 +270,7 @@ results/scans/<label>/
 │       └── time_snapshots_2d.npz
 └── figures/
     ├── response_vs_<axis>.png
+    ├── deposited_charge_models_q_vs_E.png
     ├── comparisons/p0001_p0002_full_stack_field.png
     ├── comparisons/p0001_p0002_glass_current_zoom.png
     └── points/
@@ -272,6 +286,9 @@ results/scans/<label>/
 The summary contains field percentiles, effective-gap field statistics,
 runtime, mesh size, final-step change, and current-conservation diagnostics.
 Aggregate response plots are produced for every numeric swept coordinate.
+Scans that sweep `deposited_charge_model` also receive the direct closure plot;
+it is independent of the equilibrium outputs and shows precisely the charge
+functions supplied to the loading-current construction.
 
 The glass-current figures evaluate the equilibrium conductive current already
 represented by the solved model, `J = sigma E`, inside glass elements only.

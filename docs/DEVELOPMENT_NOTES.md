@@ -187,10 +187,15 @@ The noise-specific response figure reports electrode current per metre of the
 model's unit out-of-plane depth; it must not be presented as total current for a
 real chamber until multiplied or integrated over an explicitly defined depth.
 
-Two explicit physics-regression scan presets are available but are not part of
+Three explicit physics-regression scan presets are available but are not part of
 the validated reference results. `TEST PHYSICS FAST` reduces the problem to one
 1 mm gap in a 20 mm domain with Low-R glass, high rate, and a centered fishing
 line so time evolution and all final diagnostics can be checked quickly.
+`TEST PHYSICS CHARGE MODELS` holds that complete FAST setup fixed and changes
+only the registered deposited-charge closure. It currently compares constant
+and normalized-logistic charge, with a scan-level `q_dep(E)` figure generated
+from the same model-name axis. This axis-driven implementation is intended to
+accept a future third registered closure without special-case plotting code.
 `TEST PHYSICS COMPLETE` uses the reference three-gap narrow geometry and the
 four rate/resistivity corners, but restricts geometry to staggered fishing-line
 spacers. The complete preset uses 50,000 s for every point to cover the slowest
