@@ -114,6 +114,17 @@ pytest -q
 
 The current repository tests were passing when the project was prepared.
 
+### Continuous physics regression
+
+GitHub Actions runs `.github/workflows/physical-fast.yml` on pushes, pull
+requests, and manual dispatches. The job runs the ordinary tests, the focused
+2D validation, and then forces a fresh complete 300 s `test_physics_fast`
+calculation in the runner's temporary directory. A dedicated checker verifies
+finite outputs, convergence and conservation limits, zero loading under the
+spacer, and `j = flux*q_dep` in every active column. The resulting data and
+figures are retained as a short-lived workflow artifact and are never committed
+as reference results.
+
 ## Experimental true-2D pipelines
 
 Two true-2D paths are now available alongside the validated 1D reference.

@@ -205,3 +205,15 @@ This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase
 space and its current limitations are documented in `docs/PHASE_SPACE.md`.
+
+## Continuous PHYSICAL FAST regression
+
+The GitHub Actions workflow `physical-fast.yml` executes the full configured
+300 s `test_physics_fast` point after the ordinary and focused 2D tests. It
+always forces a new solve under the runner's temporary directory. The reusable
+`scripts/check_physics_fast_ci.py` checker requires finite CSV/NPZ/PNG outputs,
+the intended geometry and operating point, stationarity and conservation below
+explicit tolerances, exact zero source in spacer-blocked columns, and numerical
+agreement with `j = flux*q_dep` in every active column. CI artifacts retain the
+generated diagnostic tree for 14 days without treating it as tracked science
+output.
