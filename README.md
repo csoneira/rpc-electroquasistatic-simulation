@@ -301,7 +301,7 @@ Generated figures include:
 - full-domain and left-spacer efficiency versus x, sharing x with stack maps;
 - float-glass/high-rate detectable-cluster mean and efficiency;
 - mean and median field versus time with a mean ± spatial-standard-deviation band;
-- mean avalanche current versus time;
+- mean derived interface-loading current versus time;
 - solved multitime spatial field profiles for cosmic and high-rate cases;
 - median achieved effective field versus the requested nominal field;
 - cosmic stationarity relative to each case's configured final spatial field;
@@ -420,7 +420,7 @@ At lateral cell i:
 - through-glass capacitance: `C_perp = eps0*epsr_glass*A_i/t_g`;
 - neighboring cells are coupled laterally through the glass using their center-to-center distance.
 
-Each gas gap contributes a local capacitive link between facing glass surfaces. In spacer cells, the dielectric constant is changed to the spacer value and avalanche current is disabled.
+Each gas gap contributes a local capacitive link between facing glass surfaces. In spacer cells, the dielectric constant is changed to the spacer value and the interface-loading source is disabled.
 
 ### Rate loading and deposited-charge closure
 
