@@ -312,11 +312,15 @@ the mean field used in mesh-comparison figures.
 - RC-node charge and glass-face charge density;
 - resistive/capacitive redistribution in `x` and through the glass.
 
-**Phenomenological estimates:**
+**Phenomenological/model closures:**
 
-- field-dependent avalanche current;
-- avalanche charge magnitude;
-- efficiency.
+- `q_dep(E_eff)`: the core deposited-charge-per-event closure used by the
+  rate-loading feedback; this is the strong detector-response phenomenology;
+- efficiency: a separate exploratory post-processing estimate.
+
+The mean source current density itself is **not** an independent phenomenological
+law: once flux and `q_dep` are specified, it is derived as
+`j = flux * q_dep`.
 
 **Not included:**
 
