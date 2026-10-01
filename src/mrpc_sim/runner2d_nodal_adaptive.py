@@ -10,6 +10,7 @@ from .mesh2d import (
     build_temporal_2d_z_mesh,
 )
 from .model2d_nodal import RPC2DNodalTemporal
+from .rate_loading import deposited_charge_per_event_C
 from .runner import (
     case_definitions,
     case_end_time,
@@ -196,13 +197,15 @@ def run_operating_point(
         accepted_dt_s=0.0,
         change_fraction=0.0,
     ):
-        E = (
-            np.abs(
-                model.gap_effective_fields(V)
-            )
-            / 1e5
+        E_abs_V_m = np.abs(
+            model.gap_effective_fields(V)
         )
+        E = E_abs_V_m / 1e5
         active = ~model.blocked_columns
+        q_dep = deposited_charge_per_event_C(
+            E_abs_V_m / model.E0,
+            model.cfg,
+        )
         _, j = model.source_vector(V)
         rows.append(
             {
@@ -221,6 +224,12 @@ def run_operating_point(
                 ),
                 "max_effective_gap_E_kVcm": float(
                     np.max(E[active])
+                ),
+                "incident_flux_Hz_cm2": float(
+                    model.flux_Hz_cm2
+                ),
+                "mean_q_dep_pC": float(
+                    np.mean(q_dep[active]) * 1e12
                 ),
                 "mean_abs_j_nAcm2": float(
                     np.mean(
