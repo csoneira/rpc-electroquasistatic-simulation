@@ -67,6 +67,26 @@
         "layout": ["aligned", "staggered"]
       }
     },
+    "minitrasgo_hv_scan": {
+      "description": "miniTRASGO total-HV scan from 6 to 14.4 kV for the two-gap float-glass RPC with 1 mm fishing-line spacers at cosmic rate.",
+      "base_config": "minitrasgo_rpc.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "rate_Hz_cm2": 0.013,
+        "rho_ohm_cm": 1300000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0
+      },
+      "axes": {
+        "voltage_per_gap_V": [3000, 4500, 6000, 6600, 7200],
+        "layout": ["aligned", "staggered"]
+      },
+      "analysis": {
+        "near_spacer_margin_mm": 1.0,
+        "far_from_all_spacers_margin_mm": 5.0
+      }
+    },
     "hv_scan": {
       "description": "Per-gap HV scan from half nominal through 20 percent above nominal for the reference Low-R, 10 kHz/cm2 disk-spacer chamber.",
       "base_config": "default.json",

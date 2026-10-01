@@ -744,6 +744,204 @@ def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> N
         plt.close(figure)
 
 
+def _spatial_field_distribution_metrics(
+    data: dict[str, np.ndarray],
+    cfg: dict,
+    parameters: dict,
+    analysis: dict,
+) -> dict[str, float]:
+    """Summarize |E| far from and close to spacers without signed averaging."""
+    geometry = cfg["geometry"]
+    n_gaps = int(geometry["n_gaps"])
+    domain_center = 0.5 * float(geometry["domain_mm"])
+    if parameters["layout"] == "aligned":
+        centers = np.full(
+            n_gaps,
+            domain_center + float(geometry["aligned_offset_mm"]),
+        )
+    else:
+        centers = domain_center + np.asarray(
+            geometry["stagger_offsets_mm"], dtype=float
+        )
+    if parameters["spacer_shape"] == "disk":
+        spacer_radius = 0.5 * float(geometry["spacer_width_mm"])
+    else:
+        spacer_radius = 0.5 * float(
+            cfg["temporal2d"]["fishing_line_diameter_mm"]
+        )
+    near_cut = spacer_radius + float(
+        analysis.get("near_spacer_margin_mm", 1.0)
+    )
+    far_cut = spacer_radius + float(
+        analysis.get("far_from_all_spacers_margin_mm", 5.0)
+    )
+
+    field = data["E_elem_V_m"] / 1e5
+    gas = data["region_elem"] == 1
+    x_mm = data["x_elem_m"] * 1e3
+    x_grid = np.broadcast_to(x_mm[None, :], gas.shape)
+    distance_from_all = np.min(
+        np.abs(x_grid[..., None] - centers[None, None, :]), axis=2
+    )
+    relevant_distance = np.full_like(field, np.inf, dtype=float)
+    for gap_index, center in enumerate(centers):
+        in_gap = gas & (data["gap_index_elem"] == gap_index)
+        relevant_distance[in_gap] = np.abs(x_grid[in_gap] - center)
+
+    far_values = field[gas & (distance_from_all >= far_cut)]
+    near_values = field[gas & (relevant_distance <= near_cut)]
+    if not len(far_values) or not len(near_values):
+        raise ValueError(
+            "Far/near spacer analysis selected no gas cells; adjust analysis margins."
+        )
+    nominal = (
+        float(parameters["voltage_per_gap_V"])
+        / float(parameters["gap_mm"])
+        / 100.0
+    )
+    relative_abs_deviation = 100.0 * np.abs(near_values / nominal - 1.0)
+    far_p05, far_p50, far_p95 = np.percentile(far_values, [5, 50, 95])
+    near_p01, near_p05, near_p50, near_p95, near_p99 = np.percentile(
+        near_values, [1, 5, 50, 95, 99]
+    )
+    return {
+        "nominal_E_kVcm": nominal,
+        "total_stack_HV_kV": (
+            float(parameters["voltage_per_gap_V"]) * n_gaps / 1000.0
+        ),
+        "far_field_E_p05_kVcm": float(far_p05),
+        "far_field_E_p50_kVcm": float(far_p50),
+        "far_field_E_p95_kVcm": float(far_p95),
+        "near_spacer_E_p01_kVcm": float(near_p01),
+        "near_spacer_E_p05_kVcm": float(near_p05),
+        "near_spacer_E_p50_kVcm": float(near_p50),
+        "near_spacer_E_p95_kVcm": float(near_p95),
+        "near_spacer_E_p99_kVcm": float(near_p99),
+        "near_spacer_abs_deviation_p50_pct": float(
+            np.percentile(relative_abs_deviation, 50)
+        ),
+        "near_spacer_abs_deviation_p95_pct": float(
+            np.percentile(relative_abs_deviation, 95)
+        ),
+        "near_spacer_relative_rms_pct": float(
+            100.0 * np.sqrt(np.mean((near_values / nominal - 1.0) ** 2))
+        ),
+        "near_spacer_cutoff_mm": near_cut,
+        "far_from_all_spacers_cutoff_mm": far_cut,
+    }
+
+
+def _plot_field_distributions_vs_nominal(
+    summary: pd.DataFrame, definition: dict, figures: Path
+) -> Path | None:
+    all_axes = {
+        **definition.get("axes", {}),
+        **definition.get("coupled_axes", {}),
+    }
+    if (
+        "voltage_per_gap_V" not in all_axes
+        or summary["nominal_E_kVcm"].nunique() < 2
+    ):
+        return None
+    group_columns = [
+        name
+        for name in all_axes
+        if name not in {"voltage_per_gap_V", "gap_mm"}
+    ]
+    grouped = (
+        summary.groupby(group_columns, dropna=False, sort=False)
+        if group_columns
+        else [((), summary)]
+    )
+    groups = list(grouped)
+    figure, axes = plt.subplots(3, 1, figsize=(9.5, 12.0), sharex=True)
+    for key, group in groups:
+        ordered = group.sort_values("nominal_E_kVcm")
+        x = ordered["nominal_E_kVcm"].to_numpy()
+        label = _group_label(group_columns, key)
+        line = axes[0].plot(
+            x,
+            ordered["far_field_E_p50_kVcm"],
+            "o-",
+            linewidth=1.5,
+            label=label,
+        )[0]
+        color = line.get_color()
+        axes[0].fill_between(
+            x,
+            ordered["far_field_E_p05_kVcm"],
+            ordered["far_field_E_p95_kVcm"],
+            color=color,
+            alpha=0.18,
+        )
+        axes[1].plot(
+            x,
+            ordered["near_spacer_E_p50_kVcm"],
+            "o-",
+            color=color,
+            linewidth=1.5,
+            label=label,
+        )
+        axes[1].fill_between(
+            x,
+            ordered["near_spacer_E_p01_kVcm"],
+            ordered["near_spacer_E_p99_kVcm"],
+            color=color,
+            alpha=0.10,
+        )
+        axes[1].fill_between(
+            x,
+            ordered["near_spacer_E_p05_kVcm"],
+            ordered["near_spacer_E_p95_kVcm"],
+            color=color,
+            alpha=0.24,
+        )
+        axes[2].plot(
+            x,
+            ordered["near_spacer_relative_rms_pct"],
+            "o-",
+            color=color,
+            linewidth=1.5,
+            label=f"{label} RMS",
+        )
+        axes[2].plot(
+            x,
+            ordered["near_spacer_abs_deviation_p95_pct"],
+            "s--",
+            color=color,
+            linewidth=1.2,
+            label=f"{label} P95 |deviation|",
+        )
+
+    nominal = summary["nominal_E_kVcm"].to_numpy()
+    reference = np.linspace(float(np.min(nominal)), float(np.max(nominal)), 100)
+    axes[0].plot(reference, reference, "k--", linewidth=1.0, label="Ideal E = E0")
+    axes[1].plot(reference, reference, "k--", linewidth=1.0, label="Nominal E0")
+    axes[0].set_ylabel("Far-field |E| [kV/cm]")
+    axes[0].set_title("Far from every spacer: median with P05–P95 band")
+    axes[1].set_ylabel("Near-spacer |E| [kV/cm]")
+    axes[1].set_title(
+        "Near spacers: |E| median; dark P05–P95 and light P01–P99 bands"
+    )
+    axes[2].set_ylabel("Near-spacer deviation from E0 [%]")
+    axes[2].set_xlabel("Nominal field E0 [kV/cm]")
+    axes[2].set_title("RMS and P95 absolute local deviation")
+    for axis in axes:
+        axis.grid(True, alpha=0.28)
+        axis.legend(fontsize=7, ncol=2)
+    near = float(summary["near_spacer_cutoff_mm"].iloc[0])
+    far = float(summary["far_from_all_spacers_cutoff_mm"].iloc[0])
+    figure.suptitle(
+        f"{definition['description']}\n"
+        f"Near: distance ≤ {near:g} mm from its gap spacer; "
+        f"far: distance ≥ {far:g} mm from every spacer center"
+    )
+    path = figures / "field_distribution_vs_nominal.png"
+    figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+    return path
+
+
 def _format_values(values) -> str:
     return ", ".join(str(value) for value in values)
 
@@ -1007,7 +1205,18 @@ def main() -> None:
             summary["runtime_s"] = time.perf_counter() - start
             _json_dump(spec_path, spec)
             _json_dump(run_dir / "resolved_config.json", cfg)
-            _json_dump(summary_path, summary)
+
+        with np.load(run_dir / "equilibrium_2d.npz", allow_pickle=False) as source:
+            equilibrium_data = {name: source[name] for name in source.files}
+        summary.update(
+            _spatial_field_distribution_metrics(
+                equilibrium_data,
+                cfg,
+                parameters,
+                definition.get("analysis", {}),
+            )
+        )
+        _json_dump(summary_path, summary)
 
         summaries.append(summary)
         frame = pd.DataFrame(summaries).sort_values("point_id")
@@ -1025,6 +1234,11 @@ def main() -> None:
 
     summary = pd.DataFrame(summaries).sort_values("point_id")
     _plot_responses(summary, definition, figures_root)
+    field_distribution_path = _plot_field_distributions_vs_nominal(
+        summary, definition, figures_root
+    )
+    if field_distribution_path is not None:
+        written_figures.append(field_distribution_path)
     written_figures.extend(
         _plot_layout_comparisons(points_root, points, base_cfg, figures_root)
     )

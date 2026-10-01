@@ -61,6 +61,7 @@ question explicitly concerns only one layout.
 | `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
 | `width_test_fixed_reduced_field` | 4 coupled gap/HV pairs × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 120 kV/cm nominal field | 32 |
 | `minitrasgo_rpc` | aligned and staggered layouts | cosmic rate, float glass, two 1 mm gaps, three 2 mm electrodes, 12 kV total, 1 mm fishing line | 2 |
+| `minitrasgo_hv_scan` | 5 total-HV values × 2 layouts | miniTRASGO geometry, cosmic rate, float glass, fishing line | 10 |
 | `hv_scan` | 5 voltages × 2 layouts | 10 kHz/cm², Low-R glass, disk, reference widths | 10 |
 
 `rate_test` uses 0.013, 0.1, 1, 10, 100, 1,000, and 10,000 Hz/cm². It uses a
@@ -98,6 +99,22 @@ Both aligned and staggered variants are retained. The staggered reference puts
 the two line centers symmetrically at -17.5 and +17.5 mm relative to the domain
 center; these offsets and the retained 80 mm lateral domain are explicit
 modeling choices, not claimed miniTRASGO construction dimensions.
+
+`minitrasgo_hv_scan` uses the same physical case at total stack voltages of
+6, 9, 12, 13.2, and 14.4 kV, corresponding to nominal per-gap fields of
+30, 45, 60, 66, and 72 kV/cm. Each voltage is calculated for aligned and
+staggered fishing lines. Its aggregate `field_distribution_vs_nominal.png`
+answers two distinct questions:
+
+- Far-field response uses gas elements at least 5.5 mm from every fishing-line
+  center and plots median `|E|` with a P05–P95 band against nominal field.
+- Near-spacer response uses gas elements within 1.5 mm of the relevant line
+  center. It plots the median with nested P05–P95 and P01–P99 bands, then plots
+  RMS deviation and the P95 absolute deviation from nominal.
+
+The near-spacer statistics operate on field magnitude and absolute deviations,
+not signed changes. Consequently, large positive and negative perturbations
+cannot cancel each other as they would in a signed mean.
 
 ## Running a scan
 
@@ -147,7 +164,13 @@ make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_hv
 make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_reduced_field
 make PYTHON=.venv/bin/python scan2d SCAN=hv_scan
 make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_rpc
+make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_hv_scan
 ```
+
+The scan command performs both stages: it solves/resumes every numerical point
+and then generates the point suites, aligned/staggered comparisons, and the
+aggregate nominal-field distribution plot. No separate plotting command is
+required.
 
 Completed points resume automatically when their saved specification exactly
 matches the requested point. Use `--force` only when every selected point must

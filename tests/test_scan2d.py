@@ -23,6 +23,7 @@ def test_reference_scan_catalog_has_expected_point_counts():
         "width_test_fixed_hv": 32,
         "width_test_fixed_reduced_field": 32,
         "minitrasgo_rpc": 2,
+        "minitrasgo_hv_scan": 10,
         "hv_scan": 10,
     }
     assert set(catalog["scans"]) == set(expected)
@@ -129,6 +130,21 @@ def test_minitrasgo_case_resolves_two_gap_geometry_and_12kv_total():
     }
 
 
+def test_minitrasgo_hv_scan_covers_requested_total_voltage_range():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "minitrasgo_hv_scan")
+    assert len(points) == 10
+    assert {
+        point["parameters"]["voltage_per_gap_V"] * 2 / 1000
+        for point in points
+    } == {6.0, 9.0, 12.0, 13.2, 14.4}
+    assert {point["parameters"]["layout"] for point in points} == {
+        "aligned",
+        "staggered",
+    }
+    assert definition["analysis"]["near_spacer_margin_mm"] == 1.0
+
+
 def test_confirmation_flag_prints_both_variable_sets_and_aborts(tmp_path):
     completed = subprocess.run(
         [
@@ -182,3 +198,7 @@ def test_short_scan_generates_complete_point_figure_suite(tmp_path):
     }
     assert {path.name for path in (figures / "points").glob("*.png")} == expected
     assert (figures / "INDEX.md").is_file()
+    summary = (tmp_path / "minitrasgo_rpc" / "data" / "scan_summary.csv").read_text()
+    assert "far_field_E_p50_kVcm" in summary
+    assert "near_spacer_E_p99_kVcm" in summary
+    assert "near_spacer_relative_rms_pct" in summary

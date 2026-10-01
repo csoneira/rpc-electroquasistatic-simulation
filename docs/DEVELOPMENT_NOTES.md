@@ -166,6 +166,13 @@ shared-scale comparison maps. This plot expansion is resume-safe and does not
 repeat a completed temporal solve. Glass-current maps use the model's ohmic
 relation `J = sigma E` in glass elements and do not add a new current law.
 
+The miniTRASGO HV scan adds equilibrium spatial-distribution metrics rather
+than relying on a single mean field. Far-field P05/P50/P95 values are measured
+away from every spacer. Near-spacer P01/P05/P50/P95/P99 values, RMS fractional
+deviation, and P95 absolute fractional deviation quantify the distribution of
+`|E|` without cancellation between field excesses and deficits. These are
+post-processing diagnostics and do not alter the temporal solve.
+
 This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase
