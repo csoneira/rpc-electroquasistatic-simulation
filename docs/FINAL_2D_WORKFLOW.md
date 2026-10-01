@@ -54,10 +54,10 @@ make currents2d
 ```
 
 Their logarithmic color scale shows current-density magnitude. Normalized arrows
-show direction. In glass the map uses the solved ohmic current
-`J = sigma E`; in gas it shows the phenomenological avalanche-current channel
-used by the temporal source law. Spacer material carries no current in the
-present model, and equilibrium displacement current is zero.
+show direction. All material regions include the passive bulk current
+`J = sigma E`. Active gas additionally includes the separate rate-loading
+current channel `j = flux*q_dep(E_eff)`. Spacer material therefore carries its
+configured weak bulk leakage current. Equilibrium displacement current is zero.
 
 ## 3. Temporal GIFs
 
