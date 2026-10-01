@@ -20,6 +20,7 @@ def test_reference_scan_catalog_has_expected_point_counts():
     catalog = load_scan_catalog(CATALOG_PATH)
     expected = {
         "test_physics_fast": 1,
+        "test_physics_charge_models": 2,
         "test_physics_complete": 4,
         "rate_test": 28,
         "width_test_fixed_hv": 32,
@@ -181,6 +182,40 @@ def test_fast_physics_regression_uses_small_one_gap_model():
     assert points[0]["parameters"]["rate_Hz_cm2"] == 10000
 
 
+def test_fast_charge_model_scan_changes_only_the_charge_closure():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "test_physics_charge_models")
+    _, base_cfg = resolve_base_config(CATALOG_PATH, definition)
+    assert definition["display_name"] == "TEST PHYSICS CHARGE MODELS"
+    assert definition["end_time_s"] == 300
+    assert len(points) == 2
+    assert {
+        point["parameters"]["deposited_charge_model"] for point in points
+    } == {"constant", "normalized_logistic"}
+    without_model = [
+        {
+            name: value
+            for name, value in point["parameters"].items()
+            if name != "deposited_charge_model"
+        }
+        for point in points
+    ]
+    assert without_model[0] == without_model[1]
+    resolved = [config_for_point(base_cfg, point["parameters"]) for point in points]
+    assert {
+        cfg["rate_loading"]["deposited_charge_model"] for cfg in resolved
+    } == {"constant", "normalized_logistic"}
+
+
+def test_unregistered_charge_model_scan_is_rejected():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    catalog["scans"]["test_physics_charge_models"]["axes"][
+        "deposited_charge_model"
+    ].append("future_unregistered_model")
+    with pytest.raises(ValueError, match="registered model"):
+        expand_scan(catalog, "test_physics_charge_models")
+
+
 def test_complete_physics_regression_covers_original_four_corners():
     catalog = load_scan_catalog(CATALOG_PATH)
     definition, points = expand_scan(catalog, "test_physics_complete")
@@ -259,3 +294,30 @@ def test_short_scan_generates_complete_point_figure_suite(tmp_path):
     assert "far_field_E_p50_kVcm" in summary
     assert "near_spacer_E_p99_kVcm" in summary
     assert "near_spacer_relative_rms_pct" in summary
+
+
+def test_charge_model_scan_generates_q_vs_e_comparison(tmp_path):
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_parameter_scan_2d.py",
+            "test_physics_charge_models",
+            "--out-root",
+            str(tmp_path),
+            "--end-time-s",
+            "0.002",
+        ],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    root = tmp_path / "test_physics_charge_models"
+    assert (
+        root / "figures" / "deposited_charge_models_q_vs_E.png"
+    ).is_file()
+    points = (root / "data" / "scan_points.csv").read_text()
+    assert "constant" in points
+    assert "normalized_logistic" in points
+    assert "deposited_charge_models_q_vs_E.png" in (
+        root / "figures" / "INDEX.md"
+    ).read_text()

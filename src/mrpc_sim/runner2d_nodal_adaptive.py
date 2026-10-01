@@ -10,12 +10,12 @@ from .mesh2d import (
     build_temporal_2d_z_mesh,
 )
 from .model2d_nodal import RPC2DNodalTemporal
+from .rate_loading import deposited_charge_per_event_C
 from .runner import (
     case_definitions,
     case_end_time,
     default_snapshot_times,
 )
-from .physics import avalanche_charge_per_gap_C
 
 
 @dataclass
@@ -37,12 +37,11 @@ def build_model(
     layout: str,
     shape: str,
 ):
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
-    rate_hz_cm2 = j0 / avalanche_charge_per_gap_C(cfg)
+    label, rho_ohm_cm, flux_hz_cm2 = case_definitions(cfg)[case]
     return label, build_operating_point_model(
         cfg,
         rho_ohm_cm,
-        rate_hz_cm2,
+        flux_hz_cm2,
         layout,
         shape,
     )
@@ -55,8 +54,11 @@ def build_operating_point_model(
     layout: str,
     shape: str,
 ):
-    """Build the canonical model for an arbitrary scan operating point."""
-    j0 = float(rate_hz_cm2) * avalanche_charge_per_gap_C(cfg)
+    """Build the canonical model for an arbitrary scan operating point.
+
+    The operating point specifies incident flux directly. Conversion to loading
+    current is deferred to the deposited-charge closure through j = flux*q(E).
+    """
     x_nodes, _, _ = build_temporal_2d_x_mesh(
         cfg,
         layout,
@@ -69,7 +71,7 @@ def build_operating_point_model(
         layout,
         shape,
         rho_ohm_cm / 100.0,
-        j0,
+        float(rate_hz_cm2),
         cfg,
     )
     return model
@@ -126,8 +128,7 @@ def run_case(
     The adaptive controller changes only dt; there is no physical-model switch.
     """
 
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
-    rate_hz_cm2 = j0 / avalanche_charge_per_gap_C(cfg)
+    label, rho_ohm_cm, rate_hz_cm2 = case_definitions(cfg)[case]
     if end_time_s is None:
         end_time_s = case_end_time(
             cfg,
@@ -196,13 +197,15 @@ def run_operating_point(
         accepted_dt_s=0.0,
         change_fraction=0.0,
     ):
-        E = (
-            np.abs(
-                model.gap_effective_fields(V)
-            )
-            / 1e5
+        E_abs_V_m = np.abs(
+            model.gap_effective_fields(V)
         )
+        E = E_abs_V_m / 1e5
         active = ~model.blocked_columns
+        q_dep = deposited_charge_per_event_C(
+            E_abs_V_m / model.E0,
+            model.cfg,
+        )
         _, j = model.source_vector(V)
         rows.append(
             {
@@ -221,6 +224,12 @@ def run_operating_point(
                 ),
                 "max_effective_gap_E_kVcm": float(
                     np.max(E[active])
+                ),
+                "incident_flux_Hz_cm2": float(
+                    model.flux_Hz_cm2
+                ),
+                "mean_q_dep_pC": float(
+                    np.mean(q_dep[active]) * 1e12
                 ),
                 "mean_abs_j_nAcm2": float(
                     np.mean(

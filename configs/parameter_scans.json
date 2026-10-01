@@ -18,6 +18,29 @@
         "layout": ["aligned"]
       }
     },
+    "test_physics_charge_models": {
+      "display_name": "TEST PHYSICS CHARGE MODELS",
+      "description": "FAST physics regression duplicated across deposited-charge closures: identical one-gap geometry and operating point, comparing constant and normalized-logistic q_dep(E).",
+      "base_config": "test_physics_fast.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000,
+        "layout": "aligned"
+      },
+      "axes": {
+        "deposited_charge_model": ["constant", "normalized_logistic"]
+      },
+      "analysis": {
+        "charge_curve_E_over_E0_min": 0.0,
+        "charge_curve_E_over_E0_max": 1.25,
+        "charge_curve_samples": 501
+      }
+    },
     "test_physics_complete": {
       "display_name": "TEST PHYSICS COMPLETE",
       "description": "Complete fishing-line physics regression on the original narrow three-gap RPC: staggered layout, both glass resistivities and both cosmic/high rates.",

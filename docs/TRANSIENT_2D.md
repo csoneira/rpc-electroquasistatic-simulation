@@ -32,13 +32,20 @@ accepted time step.
 The governing semi-discrete equation is
 
 ```text
-C dV/dt + G V = I_avalanche(V)
+C dV/dt + G V = I_load(V)
 ```
 
 where C and G are the sparse finite-volume capacitance and glass-conduction
 matrices. Gas and polymer spacer are ideal dielectrics in the present model.
-Avalanche current is deposited with equal and opposite signs on the exact
-gas-facing interface nodes.
+The loading source is factored explicitly as
+
+```text
+j = flux * q_dep(E_eff)
+```
+
+and is deposited with equal and opposite signs on the exact gas-facing
+interface nodes. The incident flux is an operating-point input. The
+deposited-charge law `q_dep(E_eff)` is the detector-response closure.
 
 ## Uniform numerical treatment
 
@@ -70,12 +77,17 @@ are supported by the same solver:
 Aligned and staggered layouts use the same positions as the existing 1D
 pipeline.
 
-## Avalanche feedback
+## Rate loading and deposited-charge closure
 
-The established phenomenological current law is retained:
+The rate-loading chain is written explicitly as
 
 ```text
-j(E) = j0 f(|E|/E0)
+constant incident flux
+        -> q_dep(E_eff)
+        -> j = flux * q_dep
+        -> interface current loading
+        -> EQS voltage/field redistribution
+        -> E_eff feedback into q_dep
 ```
 
 The effective gap field is evaluated from the potential difference between the
@@ -83,9 +95,16 @@ two glass-facing interface rows for every x node. Columns intersecting spacer
 material do not generate avalanche current. The resulting current is deposited
 on the lower and upper glass-facing interface nodes.
 
-This preserves the established rate-feedback law while allowing the electric
-potential and field inside the full detector stack to redistribute in two
-dimensions.
+Within this chain, `q_dep(E_eff)` is the only strong detector-response
+phenomenology. The relation `j = flux * q_dep` is an averaging identity, and
+the downstream field redistribution is computed by the electroquasistatic
+model rather than imposed by a fitted rate-to-field law.
+
+The historical normalized logistic response remains available, but it is now
+interpreted strictly as one option for `q_dep(E)/q_ref`. A constant-charge
+baseline and directly tabulated empirical `q_dep(E/E0)` curves are also
+supported. See `docs/RATE_LOADING_CLOSURE.md` and
+`src/mrpc_sim/rate_loading.py`.
 
 ## Time integration
 
@@ -106,10 +125,15 @@ This is numerical adaptivity only, not a change of physical regime.
 
 For every shape/case/layout the pipeline stores:
 
-- `time_history_2d.csv`;
-- `equilibrium_gap_profiles_2d.csv`;
-- `equilibrium_2d.npz` with V, Ex, Ez, |E| and the material map;
+- `time_history_2d.csv`, including incident flux, mean deposited charge per
+  event, and mean loading current density;
+- `equilibrium_gap_profiles_2d.csv`, including `q_dep_pC_per_event`;
+- `equilibrium_2d.npz` with V, Ex, Ez, |E|, material map, final
+  `q_dep_C_per_event`, incident flux, and the selected deposited-charge model;
 - `time_snapshots_2d.npz` with solved potential snapshots.
+
+The run root also stores `rate_loading_config_snapshot.json` so the selected
+closure and its parameters are preserved with the numerical results.
 
 The top-level `summary_2d.csv` also stores runtime, mesh size, effective-field
 statistics, current-conservation diagnostics and late-time step diagnostics.
@@ -214,7 +238,7 @@ model.
 The calculation is genuinely two-dimensional and time dependent, but it remains
 a macroscopic detector model rather than a microscopic avalanche simulation.
 
-- the avalanche source law is phenomenological;
+- the deposited-charge closure q_dep(E_eff) is the strong rate-loading phenomenology;
 - gas transport is not yet derived from a named Magboltz/Garfield++ gas mixture;
 - spacer and gas bulk conductivities are zero;
 - the fishing-line/glass tangency is geometrically sharp;

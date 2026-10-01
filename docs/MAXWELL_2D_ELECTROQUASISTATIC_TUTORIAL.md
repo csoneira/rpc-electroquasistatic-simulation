@@ -24,7 +24,8 @@ from which the field is reconstructed as
 \mathbf E(x,z,t)=-\nabla V(x,z,t).
 ```
 
-The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. A phenomenological avalanche current is coupled to the field and deposited on the gas-facing interfaces. The resulting nonlinear, time-dependent field problem is solved on a nonuniform two-dimensional mesh.
+The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. Rate loading is coupled through the explicit factorization
+`j = flux * q_dep(E_eff)`: the incident flux is prescribed, while the mean deposited charge per event `q_dep(E_eff)` is the detector-response closure. The resulting interface current is deposited on the gas-facing surfaces and the nonlinear, time-dependent field problem is solved on a nonuniform two-dimensional mesh.
 
 This tutorial develops that statement from first principles.
 
@@ -34,7 +35,7 @@ The intended reader has a bachelor's-level background in physics and mathematics
 docs/RC_CIRCUIT_FORMALIZATION_TUTORIAL.md
 ```
 
-is an especially useful prerequisite because the final field discretization will lead back to the matrix equation
+and is an especially useful prerequisite because the final field discretization will lead back to the matrix equation
 
 ```math
 \mathbf C\dot{\mathbf V}+\mathbf G\mathbf V
@@ -71,7 +72,7 @@ The model is:
 - based on one scalar potential degree of freedom per mesh node;
 - conservative in the nodal/current-balance sense;
 - sparse;
-- nonlinear because the avalanche current depends on the gap field;
+- nonlinear when the selected deposited-charge closure q_dep(E_eff) depends on the gap field;
 - solved implicitly in time with Newton iterations and backtracking.
 
 It is **not**:
@@ -620,37 +621,74 @@ The present nodal mesh places every horizontal glass/gap interface on an explici
 
 ---
 
-# 14. Where the avalanche current enters
+# 14. Where the rate-loading phenomenology enters
 
-The passive EQS field equation does not by itself describe gas avalanches.
+The passive EQS field equation does not by itself determine how much charge one
+incident particle transfers across an active gas gap. The present model therefore
+separates the rate-loading problem into two steps.
 
-The present model adds a phenomenological current law
+First, the incident flux is prescribed as a constant operating-point input,
+$\Phi$. Second, a deposited-charge closure supplies the mean transferred charge
+per event,
 
 ```math
-j=j_0 f\!\left(\frac{|E_{\rm eff}|}{E_0}\right),
+\bar q_{\rm dep}
+=
+\bar q_{\rm dep}\!\left(|E_{\rm eff}|\right),
 ```
 
 where
 
 ```math
-E_{\rm eff}(x)
+E_{\rm eff}(x,t)
 =
-\frac{V_{\rm upper}(x)-V_{\rm lower}(x)}{d_{\rm gap}}.
+\frac{V_{\rm upper}(x,t)-V_{\rm lower}(x,t)}{d_{\rm gap}}.
 ```
 
-The function $f$ is a normalized logistic response. The current is zeroed in columns blocked by spacer material.
+The mean loading current density then follows from the averaging identity
 
-Most importantly, this current is deposited with equal and opposite signs on the two gas-facing interface rows.
+```math
+\boxed{
+j(x,t)=
+\Phi\,
+\bar q_{\rm dep}\!\left(|E_{\rm eff}(x,t)|\right).
+}
+```
 
-Thus the model is not saying
+This factorization is important. The field dependence is assigned to
+$\bar q_{\rm dep}(E)$, not introduced as an independent empirical $j(E)$ law.
+
+The historical normalized logistic response is retained only as one optional
+model,
+
+```math
+\bar q_{\rm dep}(E)
+=
+q_{\rm ref}\,
+f_{\rm sigmoid}(E/E_0).
+```
+
+A constant-charge baseline and directly tabulated empirical $q(E)$ curves are
+also supported. Changing the deposited-charge closure changes the
+detector-response phenomenology without changing the EQS solver.
+
+The resulting current is zeroed in columns blocked by spacer material and is
+deposited with equal and opposite signs on the two gas-facing interface rows.
+
+Thus the canonical model is not saying
 
 ```math
 \mathbf J_{\rm gas}=\sigma_{\rm avalanche}\mathbf E
 ```
 
-throughout the gas volume. Instead, it says that the macroscopic effect of the avalanche/rate process is represented by an interface current source whose magnitude depends on the effective gap field.
+throughout the gas volume. It represents the macroscopic net charge transfer as
+an interface source. Within the **rate-loading chain**, the strong
+detector-response phenomenology is concentrated in
+$\bar q_{\rm dep}(E_{\rm eff})$; $j=\Phi\bar q$ is rate bookkeeping, and the
+subsequent voltage/field redistribution is computed by the electroquasistatic
+model.
 
-That is a deliberate phenomenological closure of the field problem.
+See `docs/RATE_LOADING_CLOSURE.md` for the explicit robustness hierarchy.
 
 ---
 
@@ -1107,9 +1145,10 @@ The nonlinear current source uses $E_{\rm eff}$, whereas local field maps used f
 
 ---
 
-# 30. The phenomenological avalanche-response function
+# 30. The deposited-charge closure q(E)
 
-The current-response function is implemented in `physics.py` as a normalized logistic curve.
+The rate-loading phenomenology is implemented in
+`src/mrpc_sim/rate_loading.py`.
 
 Let
 
@@ -1117,22 +1156,36 @@ Let
 u=\frac{|E_{\rm eff}|}{E_0}.
 ```
 
-A logistic function
+The solver first evaluates a mean deposited charge per event,
+
+```math
+q_{\rm dep}=q_{\rm dep}(u),
+```
+
+and only then constructs the current density through
+
+```math
+j=\Phi q_{\rm dep}.
+```
+
+The default historical option uses a logistic factor
 
 ```math
 L(u)=
-\frac{1}{1+\exp[-(u-u_{50})/w]}
+\frac{1}{1+\exp[-(u-u_{50})/w]},
 ```
 
-is normalized so that the response at the nominal field is unity, then clipped to the interval $[0,1]$.
-
-The source magnitude is
+normalized so that the factor is unity at the nominal field and clipped to
+$[0,1]$:
 
 ```math
-j=j_0 f(u).
+q_{\rm dep}(u)=q_{\rm ref}f(u).
 ```
 
-This should be interpreted as a compact rate-feedback model, not as a first-principles electron-transport calculation.
+This sigmoid is therefore one optional model for deposited charge, not a
+first-principles current law. The code also provides a constant-charge baseline
+and a tabulated empirical charge model. New charge closures can be added without
+changing the electroquasistatic solver.
 
 ---
 
@@ -1260,7 +1313,7 @@ The new-time solution satisfies
 \boxed{\mathbf F(\mathbf V_f^{n+1})=0.}
 ```
 
-Because the avalanche current depends on the field and therefore on the voltages, this is a nonlinear algebraic system.
+When the selected q_dep(E_eff) closure is field dependent, the loading current depends on the voltages and this is a nonlinear algebraic system. With the constant-charge closure, the loading source is field independent and this particular nonlinearity disappears.
 
 ---
 
@@ -1295,7 +1348,7 @@ The Jacobian is
 \frac{\partial\mathbf I_f}{\partial\mathbf V_f}.
 ```
 
-The code computes the source derivative analytically from the derivative of the logistic response.
+The code computes the source derivative analytically from the derivative of the selected q_dep(E_eff) closure. For the constant-charge model this derivative is zero; for the historical sigmoid or a tabulated model it is provided by the charge-closure layer.
 
 This is better than a finite-difference numerical Jacobian because it is faster, sparser, and less sensitive to perturbation-size choices.
 
@@ -1444,7 +1497,7 @@ Then
 |\mathbf E|=\sqrt{E_x^2+E_z^2}.
 ```
 
-This postprocessed local field is distinct from the whole-gap effective field used by the avalanche source law.
+This postprocessed local field is distinct from the whole-gap effective field used by the deposited-charge closure and interface loading source.
 
 ---
 
@@ -1864,7 +1917,7 @@ Suppose both models use
 - identical geometry;
 - identical material properties;
 - identical boundary conditions;
-- identical avalanche current law;
+- identical deposited-charge closure q_dep(E_eff) and incident flux;
 - identical source suppression;
 - equivalent initial conditions.
 
@@ -2091,9 +2144,9 @@ No penalty method is used; the fixed values are imposed exactly through the part
 
 ```text
 V
- -> gap effective fields
- -> normalized field response
- -> j(E)
+ -> gap effective fields E_eff
+ -> deposited charge q_dep(E_eff)
+ -> j = flux * q_dep
  -> zero blocked columns
  -> convert current density to nodal current
  -> +I on lower interface
@@ -2112,13 +2165,13 @@ In mathematical form,
 \mathbf I(\mathbf V).
 ```
 
-This function is the main coupling between detector-rate phenomenology and the passive electroquasistatic field solver.
+This function is the main coupling between detector-rate phenomenology and the passive electroquasistatic field solver. The phenomenological part is q_dep(E_eff); multiplication by the prescribed flux is not an additional response model.
 
 ---
 
 # 64. Code map: the source Jacobian
 
-`_source_jac(V)` differentiates the current-response law with respect to the effective gap field and then with respect to the two interface voltages.
+`_source_jac(V)` differentiates the deposited-charge closure, and therefore `j = flux*q_dep`, with respect to the effective gap field and then with respect to the two interface voltages.
 
 For one $x$ position in one gap,
 
@@ -2434,7 +2487,7 @@ A microscopic avalanche simulation would require additional equations or stochas
 - induced signals on readout electrodes;
 - gas-mixture-dependent transport coefficients.
 
-The current model replaces this complexity with a phenomenological current-response law.
+The current model replaces this microscopic complexity with the macroscopic deposited-charge closure q_dep(E_eff), followed by the identity j = flux*q_dep.
 
 Therefore the present simulation should be described as a **macroscopic electroquasistatic rate/field model**, not a microscopic detector simulation.
 
@@ -2805,8 +2858,8 @@ The following must match:
 - lateral insulation;
 - spacer geometry;
 - aligned/staggered positions;
-- $j_0$;
-- logistic current-response function;
+- incident flux $\Phi$;
+- deposited-charge closure $q_{\rm dep}(E_{\rm eff})$;
 - definition of $E_{\rm eff}$;
 - blocked-column source rule;
 - equal/opposite interface injection;
@@ -2837,9 +2890,10 @@ Compare passive RC relaxation.
 
 Check current balance and steady voltage drop.
 
-## Test E — nonlinear avalanche law in a uniform geometry
+## Test E — deposited-charge loading closure in a uniform geometry
 
-Compare the equilibrium effective field and transient.
+Compare a prescribed constant-q case first, then a field-dependent q_dep(E)
+case, checking the equilibrium effective field and transient.
 
 ## Test F — disk spacer
 
@@ -2921,7 +2975,7 @@ The present numerical field solver is more sophisticated than the avalanche clos
 
 The most obvious physical limitations include
 
-- phenomenological rather than transport-derived avalanche current;
+- phenomenological rather than transport-derived deposited charge q_dep(E_eff);
 - no explicit electron/ion transport;
 - no surface conduction model;
 - zero gas/spacer bulk conductivity;

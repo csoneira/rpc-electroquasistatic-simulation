@@ -14,7 +14,7 @@ relative to the domain/group center. The aligned reference places all three spac
 
 1. A uniform 0.1 mm lateral mesh was used first.
 2. The model was upgraded from prescribed plate potentials to floating internal plates coupled by glass resistivity/capacitance.
-3. Avalanche current was made dependent on local field, creating two-way `E <-> j(E)` feedback.
+3. The deposited charge per event was made field dependent, creating two-way `E <-> q_dep(E) -> j = flux*q_dep` feedback. The historical sigmoid was originally implemented in compressed `j(E)` form; it is now explicitly interpreted as a model for `q_dep(E)`.
 4. A Newton-implicit nonlinear update replaced less stable exploratory source updates.
 5. Time integrations to 10,000 s showed that high-rate cases are effectively stationary by a few hundred seconds, but cosmic-rate staggered cases can relax much more slowly because the deposited current is tiny.
 6. A static nonuniform mesh was implemented: 0.1 mm near spacers, 0.25 mm intermediate, 0.5 mm in smooth regions. In the float-glass/high-rate benchmark this reduced lateral cells from 800 to roughly 200-300 while preserving the overall solution and cutting runtime substantially.
@@ -187,10 +187,15 @@ The noise-specific response figure reports electrode current per metre of the
 model's unit out-of-plane depth; it must not be presented as total current for a
 real chamber until multiplied or integrated over an explicitly defined depth.
 
-Two explicit physics-regression scan presets are available but are not part of
+Three explicit physics-regression scan presets are available but are not part of
 the validated reference results. `TEST PHYSICS FAST` reduces the problem to one
 1 mm gap in a 20 mm domain with Low-R glass, high rate, and a centered fishing
 line so time evolution and all final diagnostics can be checked quickly.
+`TEST PHYSICS CHARGE MODELS` holds that complete FAST setup fixed and changes
+only the registered deposited-charge closure. It currently compares constant
+and normalized-logistic charge, with a scan-level `q_dep(E)` figure generated
+from the same model-name axis. This axis-driven implementation is intended to
+accept a future third registered closure without special-case plotting code.
 `TEST PHYSICS COMPLETE` uses the reference three-gap narrow geometry and the
 four rate/resistivity corners, but restricts geometry to staggered fishing-line
 spacers. The complete preset uses 50,000 s for every point to cover the slowest
@@ -200,3 +205,15 @@ This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase
 space and its current limitations are documented in `docs/PHASE_SPACE.md`.
+
+## Continuous PHYSICAL FAST regression
+
+The GitHub Actions workflow `physical-fast.yml` executes the full configured
+300 s `test_physics_fast` point after the ordinary and focused 2D tests. It
+always forces a new solve under the runner's temporary directory. The reusable
+`scripts/check_physics_fast_ci.py` checker requires finite CSV/NPZ/PNG outputs,
+the intended geometry and operating point, stationarity and conservation below
+explicit tolerances, exact zero source in spacer-blocked columns, and numerical
+agreement with `j = flux*q_dep` in every active column. CI artifacts retain the
+generated diagnostic tree for 14 days without treating it as tracked science
+output.

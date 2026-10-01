@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.config import load_config
-from mrpc_sim.physics import current_response
+from mrpc_sim.rate_loading import current_density_A_cm2
 from mrpc_sim.runner import case_definitions
 
 
@@ -86,7 +86,7 @@ def equilibrium_current_components(
     jx = np.zeros_like(data["Ex_elem_V_m"], dtype=float)
     jz = np.zeros_like(data["Ez_elem_V_m"], dtype=float)
 
-    _, rho_ohm_cm, j0_a_cm2 = case_definitions(cfg)[case]
+    _, rho_ohm_cm, flux_hz_cm2 = case_definitions(cfg)[case]
     conductivity_s_m = 1.0 / (rho_ohm_cm / 100.0)
     glass = region == 0
     jx[glass] = conductivity_s_m * data["Ex_elem_V_m"][glass]
@@ -104,9 +104,12 @@ def equilibrium_current_components(
         effective_field = (voltage[upper] - voltage[lower]) / gap_m
         node_current = (
             np.sign(effective_field)
-            * j0_a_cm2
+            * current_density_A_cm2(
+                flux_hz_cm2,
+                np.abs(effective_field) / e0_v_m,
+                cfg,
+            )
             * 1e4
-            * current_response(np.abs(effective_field) / e0_v_m, cfg)
         )
         if shape == "disk":
             blocked_halfwidth = 0.5 * float(

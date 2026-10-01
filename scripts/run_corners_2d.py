@@ -15,6 +15,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.config import load_config
 from mrpc_sim.progress import ProgressBar
+from mrpc_sim.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.runner import case_definitions
 from mrpc_sim.runner2d_nodal_adaptive import run_case
 
@@ -92,6 +93,16 @@ def _save_result(result, run_dir: Path):
     z_elem = 0.5 * (
         model.z[:-1] + model.z[1:]
     )
+    Eeff_V_m = np.abs(
+        model.gap_effective_fields(
+            result.V
+        )
+    )
+    Eeff = Eeff_V_m / 1e5
+    q_dep = deposited_charge_per_event_C(
+        Eeff_V_m / model.E0,
+        model.cfg,
+    )
 
     np.savez_compressed(
         run_dir / "equilibrium_2d.npz",
@@ -109,6 +120,14 @@ def _save_result(result, run_dir: Path):
         region_elem=model.region_elem,
         gap_index_elem=model.gap_index_elem,
         blocked_columns=model.blocked_columns,
+        q_dep_C_per_event=q_dep,
+        incident_flux_Hz_cm2=model.flux_Hz_cm2,
+        deposited_charge_model=model.cfg.get(
+            "rate_loading", {}
+        ).get(
+            "deposited_charge_model",
+            "normalized_logistic",
+        ),
         spacer_shape=result.spacer_shape,
         layout=result.layout,
         case=result.case,
@@ -144,14 +163,6 @@ def _save_result(result, run_dir: Path):
         index=False,
     )
 
-    Eeff = (
-        np.abs(
-            model.gap_effective_fields(
-                result.V
-            )
-        )
-        / 1e5
-    )
     profile_rows = []
     for gap in range(model.n_gaps):
         for ix, x in enumerate(
@@ -164,6 +175,9 @@ def _save_result(result, run_dir: Path):
                     "effective_gap_E_kVcm": Eeff[
                         gap, ix
                     ],
+                    "q_dep_pC_per_event": float(
+                        q_dep[gap, ix] * 1e12
+                    ),
                     "is_blocked_column": bool(
                         model.blocked_columns[
                             gap, ix
@@ -291,6 +305,15 @@ def main():
                     model,
                     result.V,
                 )
+                Eeff_abs_V_m = np.abs(
+                    model.gap_effective_fields(
+                        result.V
+                    )
+                )
+                q_dep = deposited_charge_per_event_C(
+                    Eeff_abs_V_m / model.E0,
+                    model.cfg,
+                )
 
                 summaries.append(
                     {
@@ -306,6 +329,19 @@ def main():
                         "nx_nodes": model.nx,
                         "nz_nodes": model.nz,
                         "unknowns": model.N,
+                        "incident_flux_Hz_cm2": float(
+                            model.flux_Hz_cm2
+                        ),
+                        "deposited_charge_model": cfg.get(
+                            "rate_loading", {}
+                        ).get(
+                            "deposited_charge_model",
+                            "normalized_logistic",
+                        ),
+                        "mean_q_dep_pC": float(
+                            np.mean(q_dep[active])
+                            * 1e12
+                        ),
                         "eff_mean_kVcm": float(
                             np.mean(Eeff[active])
                         ),
@@ -365,6 +401,15 @@ def main():
     ).open("w", encoding="utf-8") as f:
         json.dump(
             cfg["temporal2d"],
+            f,
+            indent=2,
+        )
+
+    with (
+        out / "rate_loading_config_snapshot.json"
+    ).open("w", encoding="utf-8") as f:
+        json.dump(
+            cfg.get("rate_loading", {}),
             f,
             indent=2,
         )

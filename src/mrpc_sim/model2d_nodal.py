@@ -4,7 +4,11 @@ import numpy as np
 from scipy.sparse import lil_matrix, coo_matrix, csc_matrix
 from scipy.sparse.linalg import spsolve
 
-from .physics import EPS0, current_response, current_response_derivative
+from .physics import EPS0
+from .rate_loading import (
+    current_density_A_cm2,
+    current_density_derivative_A_cm2_per_ratio,
+)
 
 REGION_GLASS = 0
 REGION_GAS = 1
@@ -16,8 +20,16 @@ class RPC2DNodalTemporal:
 
     The z mesh contains every material interface as an explicit node. A single
     potential degree of freedom is shared by glass/gas/spacer at the interface,
-    enforcing potential continuity. Avalanche current is deposited directly on
-    the exact gas-facing interface nodes.
+    enforcing potential continuity.
+
+    Rate loading is deliberately factored as
+
+        j = flux * q_dep(E_eff).
+
+    The incident flux is an operating-point input. The deposited-charge closure
+    q_dep(E_eff) is the detector-response phenomenology. The resulting current
+    is deposited directly on the exact gas-facing interface nodes and the EQS
+    solver determines the subsequent voltage and field redistribution.
     """
 
     def __init__(
@@ -27,7 +39,7 @@ class RPC2DNodalTemporal:
         layout,
         spacer_shape,
         rho_ohm_m,
-        j0_A_cm2,
+        flux_Hz_cm2,
         cfg,
     ):
         self.cfg = cfg
@@ -41,7 +53,9 @@ class RPC2DNodalTemporal:
         self.layout = layout
         self.spacer_shape = spacer_shape
         self.rho = float(rho_ohm_m)
-        self.j0_A_cm2 = float(j0_A_cm2)
+        # Uniform incident particle flux. The detector-response closure is
+        # q_dep(E); current density is always j = flux * q_dep(E).
+        self.flux_Hz_cm2 = float(flux_Hz_cm2)
         self.depth = 1.0
 
         g = cfg["geometry"]
@@ -378,12 +392,10 @@ class RPC2DNodalTemporal:
         )
         E = self.gap_effective_fields(V)
         for g in range(self.n_gaps):
-            jmag = (
-                self.j0_A_cm2
-                * current_response(
-                    np.abs(E[g]) / self.E0,
-                    self.cfg,
-                )
+            jmag = current_density_A_cm2(
+                self.flux_Hz_cm2,
+                np.abs(E[g]) / self.E0,
+                self.cfg,
             )
             jmag[self.blocked_columns[g]] = 0
             signed = np.sign(E[g]) * jmag
@@ -407,13 +419,13 @@ class RPC2DNodalTemporal:
         cols = []
         vals = []
         for g in range(self.n_gaps):
-            fp = current_response_derivative(
+            dj_dratio = current_density_derivative_A_cm2_per_ratio(
+                self.flux_Hz_cm2,
                 np.abs(E[g]) / self.E0,
                 self.cfg,
             )
             coeff = (
-                self.j0_A_cm2
-                * fp
+                dj_dratio
                 / (self.E0 * self.gap)
                 * 1e4
                 * self.wx

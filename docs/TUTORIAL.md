@@ -4,9 +4,9 @@ This document explains what the simulation represents, how it is solved, and
 what every main output variable means. The central idea is:
 
 ```text
-applied voltage → gas field → avalanche current → charge on glass
-                ↑                                  ↓
-                └──── resistive/capacitive feedback ┘
+applied voltage → gas field → q_dep(E) → j = flux*q_dep → charge on glass
+                ↑                                      ↓
+                └──────── resistive/capacitive feedback ┘
 ```
 
 The model is a **one-dimensional distributed electrical network**. It is more
@@ -92,7 +92,7 @@ All links are assembled into two sparse matrices:
 The code uses a unit depth of 1 m perpendicular to the 1D domain. Current and
 charge **densities** do not depend on this bookkeeping depth.
 
-## 4. Gas field and avalanche-current feedback
+## 4. Gas field and deposited-charge feedback
 
 For gap `g` and lateral cell `i`, the signed field is calculated directly from
 the two facing surface voltages:
@@ -107,22 +107,25 @@ The nominal field is
 E0 = V_per_gap / d_gap.
 ```
 
-The avalanche current density is phenomenological:
+The rate-loading source is factored as
 
 ```text
-j(E) = j0 f(|E|/E0),
+j = flux * q_dep(|E|),
 ```
 
-where `f` is a normalized logistic response and
+where `flux` is the prescribed incident particle rate and `q_dep(E)` is the
+mean charge transferred/deposited on the gas-facing resistive surfaces per
+event.
 
-```text
-j0 = event rate × estimated avalanche charge per gap.
-```
+The strong detector-response phenomenology is therefore `q_dep(E)`, not an
+independent current law. The historical normalized logistic curve is retained
+only as one optional model for `q_dep(E)/q_ref`. A constant-charge baseline and
+tabulated empirical `q_dep(E)` curves are also supported.
 
-The avalanche-charge estimate uses an effective Townsend coefficient, primary
-cluster density, mean primary electrons, and a hard space-charge saturation
-electron count. These are model parameters, not Magboltz-derived transport
-tables for a specified gas mixture.
+The default reference charge still comes from the simplified avalanche estimate
+using an effective Townsend coefficient, primary-cluster assumptions, and a
+hard space-charge saturation electron count. These are model parameters, not
+Magboltz-derived transport tables for a specified gas mixture.
 
 ### Electron and ion signs
 
@@ -151,8 +154,9 @@ equation is
 C_ff dV_f/dt + G_ff V_f + G_fb V_b − I_f(V) = 0.
 ```
 
-The source `I(V)` is nonlinear because the avalanche current depends on the
-field, which itself depends on `V`.
+The source `I(V)` is nonlinear when the selected `q_dep(E)` closure depends
+on field, because the field itself depends on `V`. With the constant-charge
+closure this source nonlinearity disappears.
 
 For one backward-Euler step from `n` to `n+1`:
 
@@ -163,9 +167,8 @@ C_ff (V_f^(n+1) − V_f^n)/Δt
 − I_f(V^(n+1)) = 0.
 ```
 
-The code solves this nonlinear algebraic equation with Newton iterations. Its
-Jacobian includes the derivative of the logistic current response, and
-backtracking reduces a Newton step when the residual would increase.
+The code solves this nonlinear algebraic equation with Newton iterations. Its Jacobian includes the derivative of the selected deposited-charge closure,
+and backtracking reduces a Newton step when the residual would increase.
 
 Time steps are short initially and become longer as the solution relaxes. The
 reference end times are:
@@ -202,7 +205,7 @@ The following values are derived after solving `V(t)`.
 | `E_kVcm` | `abs(E_g,i)` | Field magnitude in one gas gap and cell |
 | `mean_E_over_gaps_kVcm` | mean of the three gap fields at one `x` | Across-gap spatial profile |
 | `mean_reduced_deviation_percent` | `100*(mean_E/E0 - 1)` | Mean-field departure from nominal |
-| `j` | `j0*f(abs(E)/E0)` | Phenomenological avalanche current density |
+| `j` | `flux*q_dep(abs(E))` | Mean loading current density from rate × deposited charge |
 | `efficiency` | `1-exp(-sum(mu_gap))` | Qualitative detectable-avalanche probability |
 | `Q` | `C @ V` | Capacitive circuit-node charge |
 | `surface_charge_density_nC_cm2` | `Q/A_i` | RC-node charge per glass-face cell area |
@@ -292,11 +295,13 @@ the mean field used in mesh-comparison figures.
 - RC-node charge and glass-face charge density;
 - resistive/capacitive redistribution in `x` and through the glass.
 
-**Phenomenological estimates:**
+**Phenomenological estimates / closures:**
 
-- field-dependent avalanche current;
-- avalanche charge magnitude;
+- mean deposited charge per event `q_dep(E)`;
+- the default simplified reference-charge estimate;
 - efficiency.
+
+The conversion `j = flux*q_dep` is not an additional phenomenological law.
 
 **Not included:**
 

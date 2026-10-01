@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.progress import ProgressBar
+from mrpc_sim.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
 from mrpc_sim.mesh2d import (
     build_temporal_2d_x_mesh,
@@ -313,7 +314,14 @@ def _draw_stack(ax, cfg: dict, parameters: dict, all_spacers: bool = True) -> No
 
 
 def _point_title(parameters: dict) -> str:
-    return f"{parameters['layout']} / {str(parameters['spacer_shape']).replace('_', ' ')}"
+    title = (
+        f"{parameters['layout']} / "
+        f"{str(parameters['spacer_shape']).replace('_', ' ')}"
+    )
+    if "deposited_charge_model" in parameters:
+        model = str(parameters["deposited_charge_model"]).replace("_", " ")
+        title += f" / {model} q_dep"
+    return title
 
 
 def _plot_full_stack_field(
@@ -828,6 +836,80 @@ def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> N
             facecolor="white",
         )
         plt.close(figure)
+
+
+def _plot_deposited_charge_models(
+    definition: dict,
+    points: list[dict],
+    base_cfg: dict,
+    figures: Path,
+) -> Path | None:
+    """Plot every q_dep(E) closure selected by a charge-model scan."""
+    model_names = list(
+        dict.fromkeys(
+            point["parameters"].get("deposited_charge_model")
+            for point in points
+            if "deposited_charge_model" in point["parameters"]
+        )
+    )
+    if not model_names:
+        return None
+
+    nominal_fields = {
+        float(point["parameters"]["voltage_per_gap_V"])
+        / float(point["parameters"]["gap_mm"])
+        / 100.0
+        for point in points
+    }
+    if len(nominal_fields) != 1:
+        raise ValueError(
+            "A q_dep(E) comparison requires one common nominal field across "
+            "the selected charge-model points."
+        )
+    nominal_kVcm = nominal_fields.pop()
+    analysis = definition.get("analysis", {})
+    ratio_min = float(analysis.get("charge_curve_E_over_E0_min", 0.0))
+    ratio_max = float(analysis.get("charge_curve_E_over_E0_max", 1.25))
+    samples = int(analysis.get("charge_curve_samples", 501))
+    if ratio_min < 0.0 or ratio_max <= ratio_min or samples < 2:
+        raise ValueError("Invalid deposited-charge curve sampling configuration.")
+    ratio = np.linspace(ratio_min, ratio_max, samples)
+    field_kVcm = ratio * nominal_kVcm
+
+    figure, axis = plt.subplots(figsize=(9.2, 5.8))
+    for model_name in model_names:
+        parameters = next(
+            point["parameters"]
+            for point in points
+            if point["parameters"].get("deposited_charge_model") == model_name
+        )
+        cfg = config_for_point(base_cfg, parameters)
+        q_pC = deposited_charge_per_event_C(ratio, cfg) * 1e12
+        axis.plot(
+            field_kVcm,
+            q_pC,
+            linewidth=2.0,
+            label=str(model_name).replace("_", " "),
+        )
+    axis.axvline(
+        nominal_kVcm,
+        color="black",
+        linestyle="--",
+        linewidth=1.0,
+        label=f"Nominal field ({nominal_kVcm:g} kV/cm)",
+    )
+    axis.set_xlabel(r"Effective gap field $|E_{\rm eff}|$ [kV/cm]")
+    axis.set_ylabel(r"Deposited charge $q_{\rm dep}$ [pC/event]")
+    axis.set_title(
+        "Deposited-charge closures used by this scan\n"
+        r"Loading current is constructed afterward as $j=\Phi q_{\rm dep}$"
+    )
+    axis.grid(True, alpha=0.3)
+    axis.legend()
+    path = figures / "deposited_charge_models_q_vs_E.png"
+    figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+    return path
 
 
 def _spatial_field_distribution_metrics(
@@ -1387,6 +1469,14 @@ def main() -> None:
 
     summary = pd.DataFrame(summaries).sort_values("point_id")
     _plot_responses(summary, definition, figures_root)
+    charge_models_path = _plot_deposited_charge_models(
+        definition,
+        points,
+        base_cfg,
+        figures_root,
+    )
+    if charge_models_path is not None:
+        written_figures.append(charge_models_path)
     field_distribution_path = _plot_field_distributions_vs_nominal(
         summary, definition, figures_root
     )

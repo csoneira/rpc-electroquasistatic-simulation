@@ -1,24 +1,91 @@
 # Codex / AI-agent working notes
 
-Read `README.md`, `docs/MODEL.md`, and `docs/DEVELOPMENT_NOTES.md` before modifying the model.
+Read `README.md`, `docs/MODEL.md`, `docs/RATE_LOADING_CLOSURE.md`,
+`docs/TRANSIENT_2D.md`, and `docs/DEVELOPMENT_NOTES.md` before modifying the
+physical model.
 
 ## Non-negotiable conventions
 
-1. Treat this as a proof-of-concept distributed-RC model, not a full FEM or Garfield++ calculation.
-2. Preserve both aligned and staggered spacer configurations in every comparison.
-3. Default geometry: 3 gaps, 0.25 mm gas gap, 0.35 mm glass, one spacer group in an 80 mm lateral domain.
-4. Default staggered offsets, relative to the group center, are `[0, -17.5, +17.5]` mm for gaps 1, 2, 3. Aligned spacers are all at the center.
-5. Use the static nonuniform mesh by default: 0.1 mm close to spacers, 0.25 mm intermediate, 0.5 mm far away. Keep a uniform 0.1 mm mode for convergence checks.
-6. High-rate cases are routinely integrated to 300 s. Cosmic cases require a longer equilibrium check: the current reference uses 10,000 s for Low-R glass and 50,000 s for float glass. Equilibrium plotting rejects data when the last two solved snapshots differ by more than 0.001 kV/cm in any active cell.
-7. Plots should have gridlines.
-8. Ordinary result plots show only the equilibrium state. Time-overlaid curves are reserved for explicit time-evolution / short-vs-long comparisons.
-9. Local-field maps use a diverging `seismic` palette centered at the nominal field. The relative scale is `100*(E/E0 - 1)` in percent. The default presentation is `equal_aspect=false` (zoomed z-axis); keep the flag easy to change.
-10. Never silently change the field-current law, avalanche charge model, primary-cluster model, or efficiency threshold. Document any change in the README and `docs/DEVELOPMENT_NOTES.md`.
+1. The canonical comparative solver is the **full-stack nodal temporal 2D x-z
+   electroquasistatic model** in `model2d_nodal.py`, driven by
+   `runner2d_nodal_adaptive.py`. The original 1D distributed-RC solver is a
+   fast regression/reference model, not the primary detector model.
+2. Do not describe the canonical solver as FEM. It is a nodal
+   finite-volume/distributed-network discretization on a nonuniform Cartesian
+   mesh.
+3. Preserve both aligned and staggered spacer configurations in comparisons.
+4. Default geometry: 3 gaps, 0.25 mm gas gap, 0.35 mm glass, one spacer group in
+   an 80 mm lateral domain. Default staggered offsets relative to the group
+   center are `[0, -17.5, +17.5]` mm; aligned spacers are all centered.
+5. The temporal 2D mesh must retain explicit glass/gas interface node rows.
+   Spatial resolution may change, but the physical model must not switch between
+   local/global or 1D/2D regions during a canonical run.
+6. High-rate cases are routinely integrated to 300 s. Cosmic cases use the
+   validated long-time checks (10,000 s Low-R; 50,000 s float glass unless a
+   later validated policy supersedes them).
+7. Scientific plots should have gridlines. Preserve the established field-map
+   conventions unless a figure has a specific reason to differ.
+8. Raw pointwise field maxima at the ideal tangent fishing-line/glass contact
+   are mesh/contact-model sensitive and must not be presented as physical peak
+   observables without contact regularization.
+
+## Rate-loading convention
+
+The rate-loading chain must remain explicit:
+
+```text
+incident flux Phi
+    -> deposited charge per event q_dep(E_eff)
+    -> j = Phi * q_dep
+    -> equal/opposite interface current loading
+    -> 2D EQS/RC field redistribution
+    -> E_eff feedback into q_dep
+```
+
+The present operating-point flux is uniform and constant in time.
+
+Within this chain, **`q_dep(E_eff)` is the strong detector-response
+phenomenology/closure**. Do not introduce or document an independent empirical
+`j(E)` law. The identity
+
+```text
+j = flux * q_dep
+```
+
+is rate/charge bookkeeping.
+
+All alternative detector-response models belong in
+`src/mrpc_sim/rate_loading.py`. The built-in closure choices include constant
+charge, the historical normalized logistic interpreted as `q_dep(E)/q_ref`,
+and tabulated empirical `q_dep(E/E0)` data.
+
+A new empirical, analytic, Garfield++/Magboltz-informed, or measured charge
+model should be added as another `q_dep(E)` closure without changing the
+electroquasistatic solver.
+
+Never silently change:
+
+- the selected deposited-charge closure;
+- its parameters or reference charge;
+- the incident flux;
+- glass resistivity/permittivity or other material assumptions;
+- spacer source-blocking semantics;
+- the exploratory efficiency model.
+
+Document physical-model changes in the README and the relevant model documents.
 
 ## Priority improvements
 
-- Replace the phenomenological alpha(E) / current law with Magboltz/Garfield++-derived transport for an explicitly specified gas mixture.
-- Implement a direct stationary nonlinear solve to avoid long physical-time integration in ultra-low-current cosmic cases.
-- Validate the nonuniform mesh against progressively finer uniform meshes and quantify local errors around spacer edges.
-- Move from the present 1D lateral network to a proper 2D electrostatic / conduction finite-element model if quantitative spacer-edge fields are required.
-- Add a mechanical stress model only after the electrostatic field representation is upgraded; the present 1D electrical model is not sufficient for fracture claims.
+- Replace or calibrate the present `q_dep(E_eff)` closure using measured charge
+  data or a defensible microscopic/transport calculation.
+- Use a constant-`q` baseline to separate pure electrical rate capability from
+  avalanche-charge feedback.
+- Implement a direct stationary nonlinear solve where useful, while retaining
+  the validated temporal solver for transient studies.
+- Continue formal mesh and time-step convergence checks.
+- Introduce an experimentally justified finite fishing-line contact
+  patch/rounding/deformation model before making quantitative contact-peak
+  claims.
+- Add microscopic transport, signal formation, surface conduction, or mechanics
+  only as explicitly separate model layers rather than hiding them in the
+  electroquasistatic core.

@@ -1,0 +1,67 @@
+name: Physical FAST regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: physical-fast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  physical-fast:
+    name: Unit tests, 2D validation, and PHYSICAL FAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MPLBACKEND: Agg
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Run unit and integration tests
+        run: make PYTHON=python test
+
+      - name: Run focused canonical 2D validation
+        run: make PYTHON=python validate2d
+
+      - name: Force fresh 300 s PHYSICAL FAST simulation
+        run: |
+          python scripts/run_parameter_scan_2d.py \
+            test_physics_fast \
+            --force \
+            --out-root "$RUNNER_TEMP/mrpc-physical-fast"
+
+      - name: Validate PHYSICAL FAST numerical and physics invariants
+        run: |
+          python scripts/check_physics_fast_ci.py \
+            "$RUNNER_TEMP/mrpc-physical-fast/test_physics_fast"
+
+      - name: Upload PHYSICAL FAST data and figures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: physical-fast-${{ github.run_id }}
+          path: ${{ runner.temp }}/mrpc-physical-fast/test_physics_fast
+          if-no-files-found: warn
+          retention-days: 14
+

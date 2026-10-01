@@ -4,7 +4,11 @@ import numpy as np
 from scipy.sparse import lil_matrix, csr_matrix, coo_matrix
 from scipy.sparse.linalg import spsolve
 
-from .physics import EPS0, current_response, current_response_derivative
+from .physics import EPS0
+from .rate_loading import (
+    current_density_A_cm2,
+    current_density_derivative_A_cm2_per_ratio,
+)
 
 
 class RPC1DVariableMesh:
@@ -12,13 +16,13 @@ class RPC1DVariableMesh:
 
     Each glass plate is represented by two lateral node chains (its two faces),
     linked through the bulk resistivity and capacitance. Gas/spacer gaps are
-    capacitive links. Avalanche current is an E-dependent current source between
-    adjacent glass surfaces.
+    capacitive links. Rate loading is factored as j = flux*q_dep(E_eff), with
+    q_dep(E_eff) supplied by the deposited-charge closure.
 
     This is a 1D lateral proof-of-concept model, not a full 2D/3D electrostatic FEM.
     """
 
-    def __init__(self, x_edges_m, layout: str, rho_ohm_m: float, j0_A_cm2: float, cfg: dict):
+    def __init__(self, x_edges_m, layout: str, rho_ohm_m: float, flux_Hz_cm2: float, cfg: dict):
         self.cfg = cfg
         self.x_edges = np.asarray(x_edges_m, dtype=float)
         self.x = 0.5 * (self.x_edges[:-1] + self.x_edges[1:])
@@ -26,7 +30,7 @@ class RPC1DVariableMesh:
         self.nx = len(self.dx)
         self.layout = layout
         self.rho = float(rho_ohm_m)
-        self.j0_A_cm2 = float(j0_A_cm2)
+        self.flux_Hz_cm2 = float(flux_Hz_cm2)
 
         g = cfg["geometry"]
         e = cfg["electrical"]
@@ -135,7 +139,11 @@ class RPC1DVariableMesh:
         jmap = np.zeros((self.n_gaps, self.nx))
         for gap_idx in range(self.n_gaps):
             E = self.gap_field(V, gap_idx)
-            jmag = self.j0_A_cm2 * current_response(np.abs(E) / self.E0, self.cfg)
+            jmag = current_density_A_cm2(
+                self.flux_Hz_cm2,
+                np.abs(E) / self.E0,
+                self.cfg,
+            )
             jmag[self.spacer_mask[gap_idx]] = 0.0
             jsigned = np.sign(E) * jmag
             jmap[gap_idx] = jsigned
@@ -159,8 +167,12 @@ class RPC1DVariableMesh:
         nf = len(self.free_idx)
         for gap_idx in range(self.n_gaps):
             E = self.gap_field(V, gap_idx)
-            fp = current_response_derivative(np.abs(E) / self.E0, self.cfg)
-            a = (self.j0_A_cm2 * fp / (self.E0 * self.gap)) * 1e4 * self.cell_area
+            dj_dratio = current_density_derivative_A_cm2_per_ratio(
+                self.flux_Hz_cm2,
+                np.abs(E) / self.E0,
+                self.cfg,
+            )
+            a = (dj_dratio / (self.E0 * self.gap)) * 1e4 * self.cell_area
             a[self.spacer_mask[gap_idx]] = 0.0
             lo_nodes = ((gap_idx * 2 + 1) * self.nx) + np.arange(self.nx)
             hi_nodes = (((gap_idx + 1) * 2) * self.nx) + np.arange(self.nx)

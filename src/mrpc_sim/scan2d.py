@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from .config import load_config
+from .rate_loading import CHARGE_MODELS
 
 
 CONFIG_PARAMETER_PATHS = {
@@ -22,6 +23,10 @@ CONFIG_PARAMETER_PATHS = {
     "fishing_line_diameter_mm": (
         "temporal2d",
         "fishing_line_diameter_mm",
+    ),
+    "deposited_charge_model": (
+        "rate_loading",
+        "deposited_charge_model",
     ),
 }
 OPERATING_PARAMETERS = {
@@ -129,6 +134,14 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
             raise ValueError("layout must be aligned or staggered")
         if parameters["spacer_shape"] not in {"disk", "fishing_line"}:
             raise ValueError("spacer_shape must be disk or fishing_line")
+        if (
+            "deposited_charge_model" in parameters
+            and parameters["deposited_charge_model"] not in CHARGE_MODELS
+        ):
+            choices = ", ".join(sorted(CHARGE_MODELS))
+            raise ValueError(
+                "deposited_charge_model must be a registered model: " + choices
+            )
         for positive in (
             "rate_Hz_cm2",
             "rho_ohm_cm",

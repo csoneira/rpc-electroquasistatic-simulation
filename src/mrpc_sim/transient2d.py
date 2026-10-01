@@ -14,7 +14,8 @@ import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix
 from scipy.sparse.linalg import spsolve
 
-from .physics import EPS0, current_response
+from .physics import EPS0
+from .rate_loading import current_density_A_cm2
 
 
 def _subdivide_critical_intervals(critical_mm, target_spacing):
@@ -137,7 +138,7 @@ class RPC2DTransient:
     layout: str
     spacer_shape: str
     rho_ohm_m: float
-    j0_A_cm2: float
+    flux_Hz_cm2: float
 
     def __post_init__(self):
         self.x_edges = build_transient2d_x_edges(
@@ -325,12 +326,12 @@ class RPC2DTransient:
         return Ex, Ez, np.hypot(Ex, Ez)
 
     def avalanche_conductivity(self, V: np.ndarray) -> np.ndarray:
-        """Equivalent gas conductivity reproducing the existing j(E) law.
+        """Equivalent gas conductivity for the legacy prototype.
 
-        The phenomenological avalanche current is made local and vectorial by
-        using sigma_av = j(E)/|E| in gas cells. The resulting current vector is
-        parallel to the local 2D electric field. No avalanche conductivity is
-        assigned inside glass or spacer cells.
+        The loading magnitude is evaluated from j = flux*q_dep(E).  This legacy
+        prototype then converts that current density to a local equivalent gas
+        conductivity sigma_av = j/|E|.  The canonical nodal 2D model does not
+        use this bulk-conductivity construction.
         """
 
         _, _, field = self.field_components(V)
@@ -339,9 +340,12 @@ class RPC2DTransient:
             float(t2.get("avalanche_field_floor_over_E0", 0.05)) * self.E0
         )
         current_A_m2 = (
-            self.j0_A_cm2
+            current_density_A_cm2(
+                self.flux_Hz_cm2,
+                field / self.E0,
+                self.cfg,
+            )
             * 1e4
-            * current_response(field / self.E0, self.cfg)
         )
         sigma = np.zeros_like(field)
         sigma[self.gas_mask] = (
@@ -355,11 +359,10 @@ class RPC2DTransient:
     ) -> np.ndarray:
         _, _, field = self.field_components(V)
         j = np.zeros_like(field)
-        j[self.gas_mask] = (
-            self.j0_A_cm2
-            * current_response(
-                field[self.gas_mask] / self.E0, self.cfg
-            )
+        j[self.gas_mask] = current_density_A_cm2(
+            self.flux_Hz_cm2,
+            field[self.gas_mask] / self.E0,
+            self.cfg,
         )
         return j
 
