@@ -2,9 +2,19 @@
 
 ## Scope
 
-This repository contains a numerical proof of concept developed to study whether staggered polymer disk spacers in a multigap resistive plate chamber (MRPC) can redistribute the electric field differently from vertically aligned spacers.
+This repository studies electric-field redistribution in multigap resistive plate
+chambers, especially aligned versus staggered spacer layouts.
 
-The model is deliberately intermediate in complexity. It goes beyond treating each gas gap independently, because all glass plates participate in a coupled distributed RC network. It does **not** resolve the true 2D/3D field around the circumference of a disk spacer. Values immediately at spacer edges therefore should not be interpreted as quantitative electrostatic singularities.
+The **canonical comparative model** is the validated full-stack temporal 2D x-z
+nodal electroquasistatic solver described in `docs/TRANSIENT_2D.md`. The
+original 1D lateral/discrete-stack distributed-RC model is retained as a fast
+regression and mechanism reference; several sections below document that reduced
+representation because it remains useful for understanding the circuit
+formalism.
+
+Neither model is a microscopic avalanche/transport simulation or a 3D
+mechanical/contact model. Pointwise fields at the ideal tangent fishing-line
+contact remain contact-model and mesh sensitive.
 
 ## Electrical network
 
