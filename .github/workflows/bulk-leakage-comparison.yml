@@ -1,7 +1,6 @@
 name: Bulk leakage comparison
 
 on:
-  pull_request:
   workflow_dispatch:
 
 permissions:
