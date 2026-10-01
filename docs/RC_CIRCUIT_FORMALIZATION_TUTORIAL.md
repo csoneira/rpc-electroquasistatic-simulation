@@ -846,7 +846,7 @@ E=\frac{V_\mathrm{top}-V_\mathrm{bottom}}{d}.
 For a uniform incident particle flux $\Phi$, write the mean current density as
 
 ```math
-j(E)=\Phi\,q_{\rm dep}(E),
+j=\Phi\,q_{\rm dep}(E),
 ```
 
 where $q_{\rm dep}(E)$ is the mean charge transferred to the gas-facing
@@ -867,7 +867,7 @@ q_{\rm dep}(E)=q_0 f(E/E_0).
 For local active area $A$, the branch current is
 
 ```math
-I(E)=A\Phi q_{\rm dep}(E).
+I=A\Phi q_{\rm dep}(E).
 ```
 
 Since
