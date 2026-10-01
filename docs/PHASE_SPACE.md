@@ -46,6 +46,8 @@ remains constant for the whole scan.
 | `epsilon_r_gas` | relative gas permittivity | configured in the base file |
 | `epsilon_r_glass` | relative glass permittivity | configured in the base file |
 | `epsilon_r_spacer` | relative spacer permittivity | configured in the base file |
+| `sigma_gas_S_m` | passive gas bulk conductivity | configured in the base file; default 1e-17 S/m |
+| `sigma_spacer_S_m` | passive spacer bulk conductivity | configured in the base file; default 1e-16 S/m |
 | `deposited_charge_model` | registered `q_dep(E_eff)` closure | `constant`, `normalized_logistic`, or another registered model |
 
 The required coordinates are rate, resistivity, layout, spacer shape, gas-gap
