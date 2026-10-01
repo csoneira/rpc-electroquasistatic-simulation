@@ -43,20 +43,20 @@ This distinction is the starting point of all transient RC modeling.
 
 For a general network, the mathematical structure is typically
 
-\[
+$
 \mathbf C\,\dot{\mathbf V}
 +
 \mathbf G\,\mathbf V
 =
 \mathbf I(\mathbf V,t),
-\]
+$
 
 where
 
-- \(\mathbf V\) is the vector of node potentials;
-- \(\mathbf C\) is the capacitance matrix;
-- \(\mathbf G\) is the conductance matrix;
-- \(\mathbf I\) contains externally imposed and possibly nonlinear current injections.
+- $\mathbf V$ is the vector of node potentials;
+- $\mathbf C$ is the capacitance matrix;
+- $\mathbf G$ is the conductance matrix;
+- $\mathbf I$ contains externally imposed and possibly nonlinear current injections.
 
 A large part of this tutorial is devoted to understanding why this equation has exactly this form.
 
@@ -66,59 +66,59 @@ A large part of this tutorial is devoted to understanding why this equation has 
 
 ## 2.1 Ohm's law
 
-For an ideal resistor connecting two nodes with potentials \(V_1\) and \(V_2\), the voltage difference is
+For an ideal resistor connecting two nodes with potentials $V_1$ and $V_2$, the voltage difference is
 
-\[
+$
 \Delta V = V_1-V_2.
-\]
+$
 
 If current is defined positive from node 1 to node 2,
 
-\[
+$
 I = \frac{V_1-V_2}{R}.
-\]
+$
 
 Defining the conductance
 
-\[
+$
 G \equiv \frac{1}{R},
-\]
+$
 
 gives
 
-\[
+$
 I = G(V_1-V_2).
-\]
+$
 
 Conductance is usually more convenient than resistance in matrix formulations because conductances add directly into nodal equations.
 
 The SI units are
 
-\[
+$
 [R]=\Omega,
 \qquad
 [G]=\mathrm S=\Omega^{-1}.
-\]
+$
 
 ## 2.2 Resistance from bulk material properties
 
-For a homogeneous slab of material of length \(\ell\), cross-sectional area \(A\), and resistivity \(\rho\),
+For a homogeneous slab of material of length $\ell$, cross-sectional area $A$, and resistivity $\rho$,
 
-\[
+$
 R = \rho\frac{\ell}{A}.
-\]
+$
 
 The conductivity is
 
-\[
+$
 \sigma = \frac{1}{\rho},
-\]
+$
 
 so the conductance is
 
-\[
+$
 G = \sigma\frac{A}{\ell}.
-\]
+$
 
 This formula is fundamental for distributed detector models. Every “resistor” in a mesh can be derived from a small piece of material rather than chosen arbitrarily.
 
@@ -130,44 +130,44 @@ This formula is fundamental for distributed detector models. Every “resistor�
 
 For an ideal capacitor,
 
-\[
+$
 Q=C\Delta V.
-\]
+$
 
-If \(C\) is constant in time,
+If $C$ is constant in time,
 
-\[
+$
 I = \frac{dQ}{dt}
   = C\frac{d\Delta V}{dt}.
-\]
+$
 
 For a capacitor between nodes 1 and 2,
 
-\[
+$
 I_{1\rightarrow 2}
 =
 C\frac{d}{dt}(V_1-V_2).
-\]
+$
 
 The SI unit of capacitance is the farad:
 
-\[
+$
 [C]=\mathrm F.
-\]
+$
 
 ## 3.2 Parallel-plate capacitance
 
-For two approximately parallel conducting surfaces separated by a dielectric of thickness \(\ell\), relative permittivity \(\epsilon_r\), and area \(A\),
+For two approximately parallel conducting surfaces separated by a dielectric of thickness $\ell$, relative permittivity $\epsilon_r$, and area $A$,
 
-\[
+$
 C = \epsilon_0\epsilon_r\frac{A}{\ell}.
-\]
+$
 
 This is structurally analogous to the conductance formula
 
-\[
+$
 G = \sigma\frac{A}{\ell}.
-\]
+$
 
 That parallel structure is not accidental. It is the reason resistive and capacitive parts of an electroquasistatic discretization can be assembled in nearly identical ways.
 
@@ -177,19 +177,19 @@ That parallel structure is not accidental. It is the reason resistive and capaci
 
 Kirchhoff's current law (KCL) states that charge cannot disappear from an ideal circuit node.
 
-If currents flowing *out of* node \(i\) are taken as positive,
+If currents flowing *out of* node $i$ are taken as positive,
 
-\[
+$
 \sum_k I_{i\rightarrow k} = I_i^{\mathrm{ext}},
-\]
+$
 
-where \(I_i^{\mathrm{ext}}\) is the net externally supplied current leaving the node according to the chosen sign convention.
+where $I_i^{\mathrm{ext}}$ is the net externally supplied current leaving the node according to the chosen sign convention.
 
 Alternatively, if external current injection into the node is taken as positive,
 
-\[
+$
 \sum_k I_{i\rightarrow k}-I_i^{\mathrm{inj}}=0.
-\]
+$
 
 Both conventions are valid. What matters is that the convention is used consistently.
 
@@ -199,57 +199,57 @@ For numerical implementations, KCL is usually the central equation. Kirchhoff's 
 
 # 5. The simplest RC transient
 
-Consider a voltage source \(V_s\), a resistor \(R\), and a capacitor \(C\) in series. Let \(V_C(t)\) be the capacitor voltage.
+Consider a voltage source $V_s$, a resistor $R$, and a capacitor $C$ in series. Let $V_C(t)$ be the capacitor voltage.
 
 KCL gives
 
-\[
+$
 \frac{V_s-V_C}{R}
 =
 C\frac{dV_C}{dt}.
-\]
+$
 
 Rearranging,
 
-\[
+$
 RC\frac{dV_C}{dt}+V_C=V_s.
-\]
+$
 
 Define the time constant
 
-\[
+$
 \tau=RC.
-\]
+$
 
 Then
 
-\[
+$
 \tau\frac{dV_C}{dt}+V_C=V_s.
-\]
+$
 
-For constant \(V_s\) and initial voltage \(V_C(0)=V_0\),
+For constant $V_s$ and initial voltage $V_C(0)=V_0$,
 
-\[
+$
 V_C(t)=V_s+(V_0-V_s)e^{-t/\tau}.
-\]
+$
 
 The exponential behavior is the prototype for all linear RC relaxation.
 
 At
 
-\[
+$
 t=\tau,
-\]
+$
 
 the deviation from equilibrium has decreased to
 
-\[
+$
 e^{-1}\approx 0.368
-\]
+$
 
 of its original value.
 
-At approximately \(5\tau\), less than 1% remains.
+At approximately $5\tau$, less than 1% remains.
 
 ---
 
@@ -261,76 +261,76 @@ Each location can have its own potential, and neighboring locations exchange cha
 
 For a linear network, one can write
 
-\[
+$
 \mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=\mathbf I.
-\]
+$
 
 Ignoring external forcing for the moment,
 
-\[
+$
 \mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=0.
-\]
+$
 
-If \(\mathbf C\) is invertible on the dynamic subspace,
+If $\mathbf C$ is invertible on the dynamic subspace,
 
-\[
+$
 \dot{\mathbf V}
 =-\mathbf C^{-1}\mathbf G\mathbf V.
-\]
+$
 
 The decay rates are associated with eigenvalues of
 
-\[
+$
 \mathbf C^{-1}\mathbf G.
-\]
+$
 
-Thus a large RC network contains a spectrum of time constants rather than one universal \(RC\).
+Thus a large RC network contains a spectrum of time constants rather than one universal $RC$.
 
 ---
 
 # 7. Nodal analysis for a resistor network
 
-Suppose node \(i\) is connected to several neighboring nodes \(j\) by conductances \(G_{ij}\).
+Suppose node $i$ is connected to several neighboring nodes $j$ by conductances $G_{ij}$.
 
-The current from \(i\) to \(j\) is
+The current from $i$ to $j$ is
 
-\[
+$
 I_{ij}=G_{ij}(V_i-V_j).
-\]
+$
 
-KCL at node \(i\) gives
+KCL at node $i$ gives
 
-\[
+$
 \sum_j G_{ij}(V_i-V_j)=I_i.
-\]
+$
 
 Expanding,
 
-\[
+$
 \left(\sum_j G_{ij}\right)V_i
 -
 \sum_j G_{ij}V_j
 =I_i.
-\]
+$
 
 This has the matrix form
 
-\[
+$
 \mathbf G\mathbf V=\mathbf I.
-\]
+$
 
 The matrix entries are
 
-\[
+$
 G_{ii}=\sum_{j\neq i}G_{ij},
-\]
+$
 
 and
 
-\[
+$
 G_{ij}=-G_{ij}^{\text{branch}}
 \qquad(i\neq j).
-\]
+$
 
 The diagonal is therefore positive and the off-diagonal branch entries are negative.
 
@@ -342,27 +342,27 @@ This is a graph Laplacian structure.
 
 Now suppose the same pair of nodes is also coupled capacitively.
 
-The capacitor current from node \(i\) to node \(j\) is
+The capacitor current from node $i$ to node $j$ is
 
-\[
+$
 I_{ij}^{(C)}
 =
 C_{ij}(\dot V_i-\dot V_j).
-\]
+$
 
 KCL becomes
 
-\[
+$
 \sum_j C_{ij}(\dot V_i-\dot V_j)
 +
 \sum_j G_{ij}(V_i-V_j)
 =
 I_i.
-\]
+$
 
 After assembly,
 
-\[
+$
 \boxed{
 \mathbf C\dot{\mathbf V}
 +
@@ -370,7 +370,7 @@ After assembly,
 =
 \mathbf I
 }
-\]
+$
 
 This is the standard linear nodal RC equation.
 
@@ -380,25 +380,25 @@ The capacitance matrix has the same Laplacian-like structure as the conductance 
 
 # 9. How one branch contributes to a matrix
 
-Consider one branch between nodes \(i\) and \(j\) with conductance \(g\).
+Consider one branch between nodes $i$ and $j$ with conductance $g$.
 
 The branch contributes
 
-\[
+$
 g(V_i-V_j)
-\]
+$
 
-to the current leaving node \(i\), and
+to the current leaving node $i$, and
 
-\[
+$
 g(V_j-V_i)
-\]
+$
 
-to the current leaving node \(j\).
+to the current leaving node $j$.
 
 Therefore its contribution to the conductance matrix is
 
-\[
+$
 \mathbf G^{(ij)}
 =
 \begin{bmatrix}
@@ -407,11 +407,11 @@ Therefore its contribution to the conductance matrix is
        & -g     & +g     &        \\
        &        &        & \ddots
 \end{bmatrix}.
-\]
+$
 
-The exact same pattern is used for a capacitor, replacing \(g\) by \(c\):
+The exact same pattern is used for a capacitor, replacing $g$ by $c$:
 
-\[
+$
 \mathbf C^{(ij)}
 =
 \begin{bmatrix}
@@ -420,7 +420,7 @@ The exact same pattern is used for a capacitor, replacing \(g\) by \(c\):
        & -c     & +c     &        \\
        &        &        & \ddots
 \end{bmatrix}.
-\]
+$
 
 This simple assembly rule is one of the most useful facts in numerical circuit modeling.
 
@@ -444,60 +444,60 @@ The same construction can be expressed more compactly using graph theory.
 
 Suppose a network has
 
-- \(N\) nodes;
-- \(M\) branches.
+- $N$ nodes;
+- $M$ branches.
 
-Define an oriented incidence matrix \(\mathbf B\in\mathbb R^{M\times N}\). For each branch \(k\) connecting nodes \(i\) and \(j\), choose an arbitrary orientation, for example from \(i\) to \(j\). Then row \(k\) contains
+Define an oriented incidence matrix $\mathbf B\in\mathbb R^{M\times N}$. For each branch $k$ connecting nodes $i$ and $j$, choose an arbitrary orientation, for example from $i$ to $j$. Then row $k$ contains
 
-\[
+$
 B_{ki}=+1,
 \qquad
 B_{kj}=-1.
-\]
+$
 
 The vector of branch voltage differences is
 
-\[
+$
 \mathbf v_b=\mathbf B\mathbf V.
-\]
+$
 
 If the branch conductances are stored in a diagonal matrix
 
-\[
+$
 \mathbf D_G=\operatorname{diag}(g_1,g_2,\ldots,g_M),
-\]
+$
 
 then branch currents are
 
-\[
+$
 \mathbf i_b=\mathbf D_G\mathbf B\mathbf V.
-\]
+$
 
 KCL maps branch currents back to nodes:
 
-\[
+$
 \mathbf I=\mathbf B^T\mathbf i_b.
-\]
+$
 
 Therefore
 
-\[
+$
 \boxed{
 \mathbf G=\mathbf B^T\mathbf D_G\mathbf B
 }
-\]
+$
 
 Similarly,
 
-\[
+$
 \boxed{
 \mathbf C=\mathbf B^T\mathbf D_C\mathbf B
 }
-\]
+$
 
 for branch capacitances.
 
-This immediately explains why \(\mathbf G\) and \(\mathbf C\) are symmetric for reciprocal passive networks and why they have Laplacian structure.
+This immediately explains why $\mathbf G$ and $\mathbf C$ are symmetric for reciprocal passive networks and why they have Laplacian structure.
 
 ---
 
@@ -509,9 +509,9 @@ The matrix formulation has a useful physical interpretation.
 
 For a passive capacitor network,
 
-\[
+$
 U=\frac12\mathbf V^T\mathbf C\mathbf V.
-\]
+$
 
 This is the electrostatic energy stored in the capacitive degrees of freedom.
 
@@ -519,15 +519,15 @@ This is the electrostatic energy stored in the capacitive degrees of freedom.
 
 The instantaneous power dissipated in the resistor network is
 
-\[
+$
 P=\mathbf V^T\mathbf G\mathbf V.
-\]
+$
 
 For a passive network,
 
-\[
+$
 P\ge 0.
-\]
+$
 
 This positivity is one reason symmetric positive-semidefinite conductance matrices are so numerically well behaved.
 
@@ -541,9 +541,9 @@ A realistic detector model typically contains both.
 
 A node connected to an ideal voltage source has prescribed potential:
 
-\[
+$
 V_i=V_i^{\mathrm{fixed}}.
-\]
+$
 
 These are Dirichlet conditions in PDE language.
 
@@ -559,37 +559,37 @@ An internal glass plate in an MRPC is not generally an ideal voltage source. Ass
 
 Partition the node vector into free and fixed components:
 
-\[
+$
 \mathbf V=
 \begin{bmatrix}
 \mathbf V_f\\
 \mathbf V_b
 \end{bmatrix},
-\]
+$
 
-where \(b\) denotes boundary/fixed nodes.
+where $b$ denotes boundary/fixed nodes.
 
 Then
 
-\[
+$
 \mathbf G=
 \begin{bmatrix}
 \mathbf G_{ff} & \mathbf G_{fb}\\
 \mathbf G_{bf} & \mathbf G_{bb}
 \end{bmatrix},
-\]
+$
 
-and similarly for \(\mathbf C\).
+and similarly for $\mathbf C$.
 
 For constant boundary voltages,
 
-\[
+$
 \dot{\mathbf V}_b=0.
-\]
+$
 
 The free-node equation becomes
 
-\[
+$
 \boxed{
 \mathbf C_{ff}\dot{\mathbf V}_f
 +
@@ -599,13 +599,13 @@ The free-node equation becomes
 =
 \mathbf I_f
 }
-\]
+$
 
 If the boundary voltages vary in time, an additional term appears:
 
-\[
+$
 \mathbf C_{fb}\dot{\mathbf V}_b.
-\]
+$
 
 ---
 
@@ -619,24 +619,24 @@ For example, if a high-voltage step is applied much faster than resistive relaxa
 
 Mathematically, the initial state can be obtained by solving the purely capacitive network with the boundary voltages imposed:
 
-\[
+$
 \mathbf C_{ff}\mathbf V_f
 +
 \mathbf C_{fb}\mathbf V_b=0,
-\]
+$
 
 or
 
-\[
+$
 \boxed{
 \mathbf V_f
 =-\mathbf C_{ff}^{-1}\mathbf C_{fb}\mathbf V_b
 }
-\]
+$
 
 when the reduced system is nonsingular.
 
-That state is then used as \(\mathbf V(t=0)\) for the subsequent RC evolution.
+That state is then used as $\mathbf V(t=0)$ for the subsequent RC evolution.
 
 ---
 
@@ -644,36 +644,36 @@ That state is then used as \(\mathbf V(t=0)\) for the subsequent RC evolution.
 
 The linear RC equation is
 
-\[
+$
 \mathbf C\dot{\mathbf V}
 +
 \mathbf G\mathbf V
 =
 \mathbf I(t).
-\]
+$
 
-Approximate the time derivative at step \(n+1\) with backward Euler:
+Approximate the time derivative at step $n+1$ with backward Euler:
 
-\[
+$
 \dot{\mathbf V}^{n+1}
 \approx
 \frac{\mathbf V^{n+1}-\mathbf V^n}{\Delta t}.
-\]
+$
 
 Then
 
-\[
+$
 \mathbf C
 \frac{\mathbf V^{n+1}-\mathbf V^n}{\Delta t}
 +
 \mathbf G\mathbf V^{n+1}
 =
 \mathbf I^{n+1}.
-\]
+$
 
 Collecting terms gives
 
-\[
+$
 \boxed{
 \left(
 \frac{\mathbf C}{\Delta t}+\mathbf G
@@ -684,7 +684,7 @@ Collecting terms gives
 +
 \mathbf I^{n+1}
 }
-\]
+$
 
 For a linear network this is one sparse linear solve per time step.
 
@@ -696,15 +696,15 @@ Backward Euler is first-order accurate in time but unconditionally stable for li
 
 Forward Euler would use
 
-\[
+$
 \dot{\mathbf V}^n
 \approx
 \frac{\mathbf V^{n+1}-\mathbf V^n}{\Delta t}.
-\]
+$
 
 Then
 
-\[
+$
 \mathbf V^{n+1}
 =
 \mathbf V^n
@@ -713,13 +713,13 @@ Then
 \left(
 \mathbf I^n-\mathbf G\mathbf V^n
 \right).
-\]
+$
 
-The problem is stability. If the system contains a very fast RC mode with time constant \(\tau_{\min}\), explicit integration typically requires
+The problem is stability. If the system contains a very fast RC mode with time constant $\tau_{\min}$, explicit integration typically requires
 
-\[
+$
 \Delta t\ll \tau_{\min}.
-\]
+$
 
 A finely discretized spatial RC model can contain very short local time constants together with very long global relaxation times. This is a classic stiff system.
 
@@ -733,24 +733,24 @@ In many detector models, current is not an externally prescribed function of tim
 
 Write
 
-\[
+$
 \mathbf I=\mathbf I(\mathbf V).
-\]
+$
 
 Then the transient equation becomes
 
-\[
+$
 \mathbf C\dot{\mathbf V}
 +
 \mathbf G\mathbf V
 -
 \mathbf I(\mathbf V)
 =0.
-\]
+$
 
 With backward Euler,
 
-\[
+$
 \mathbf F(\mathbf V^{n+1})
 =
 \frac{\mathbf C}{\Delta t}
@@ -760,7 +760,7 @@ With backward Euler,
 -
 \mathbf I(\mathbf V^{n+1})
 =0.
-\]
+$
 
 This is no longer a linear system. It is a nonlinear algebraic equation for every time step.
 
@@ -770,21 +770,21 @@ This is no longer a linear system. It is a nonlinear algebraic equation for ever
 
 Given a nonlinear residual
 
-\[
+$
 \mathbf F(\mathbf V)=0,
-\]
+$
 
 Newton's method forms the Jacobian
 
-\[
+$
 \mathbf J
 =
 \frac{\partial \mathbf F}{\partial \mathbf V}.
-\]
+$
 
 For the implicit RC equation,
 
-\[
+$
 \boxed{
 \mathbf J
 =
@@ -794,35 +794,35 @@ For the implicit RC equation,
 -
 \frac{\partial \mathbf I}{\partial \mathbf V}
 }
-\]
+$
 
-under the convention that \(\mathbf I\) is a positive nodal injection on the right-hand side.
+under the convention that $\mathbf I$ is a positive nodal injection on the right-hand side.
 
 The Newton correction solves
 
-\[
+$
 \mathbf J\,\Delta\mathbf V
 =-\mathbf F.
-\]
+$
 
 Then
 
-\[
+$
 \mathbf V_{k+1}
 =
 \mathbf V_k+\Delta\mathbf V.
-\]
+$
 
-Because detector current laws can be strongly nonlinear, a line search or backtracking factor \(\lambda\) is often useful:
+Because detector current laws can be strongly nonlinear, a line search or backtracking factor $\lambda$ is often useful:
 
-\[
+$
 \mathbf V_{k+1}
 =
 \mathbf V_k+
 \lambda\Delta\mathbf V,
 \qquad
 0<\lambda\le 1.
-\]
+$
 
 The step is reduced if the residual fails to decrease.
 
@@ -832,41 +832,41 @@ The step is reduced if the residual fails to decrease.
 
 Suppose a gas gap has effective field
 
-\[
+$
 E=\frac{V_\mathrm{top}-V_\mathrm{bottom}}{d}.
-\]
+$
 
 A phenomenological current-density law may be written
 
-\[
+$
 j(E)=j_0 f(E/E_0),
-\]
+$
 
 where
 
-- \(j_0\) sets the high-field current scale;
-- \(E_0\) is the nominal field;
-- \(f\) is a dimensionless response function.
+- $j_0$ sets the high-field current scale;
+- $E_0$ is the nominal field;
+- $f$ is a dimensionless response function.
 
-For local active area \(A\), the branch current is
+For local active area $A$, the branch current is
 
-\[
+$
 I(E)=A\,j(E).
-\]
+$
 
 Since
 
-\[
+$
 E=\frac{\Delta V}{d},
-\]
+$
 
 we have
 
-\[
+$
 \frac{dI}{d(\Delta V)}
 =
 \frac{A}{d}\frac{dj}{dE}.
-\]
+$
 
 This derivative is exactly what enters the Newton Jacobian.
 
@@ -880,23 +880,23 @@ This is a useful interpretation: the Newton linearization of a nonlinear current
 
 For any nonlinear current-voltage relation
 
-\[
+$
 I=I(V),
-\]
+$
 
 the small-signal or differential conductance is
 
-\[
+$
 g_d=\frac{dI}{dV}.
-\]
+$
 
-Around an operating point \(V_0\),
+Around an operating point $V_0$,
 
-\[
+$
 I(V_0+\delta V)
 \approx
 I(V_0)+g_d\,\delta V.
-\]
+$
 
 Newton's method repeatedly constructs and solves exactly this local linearization.
 
@@ -912,23 +912,23 @@ Take a rectangular piece of weakly conducting dielectric material.
 
 For a small mesh cell, current may flow through it in different directions. Each connection to a neighboring cell can be represented by a conductance obtained from geometry.
 
-For conduction along a direction of length \(\ell\), with cross-sectional area \(A\),
+For conduction along a direction of length $\ell$, with cross-sectional area $A$,
 
-\[
+$
 G=\sigma\frac{A}{\ell}.
-\]
+$
 
 The corresponding capacitive coupling is
 
-\[
+$
 C=\epsilon\frac{A}{\ell},
-\]
+$
 
 where
 
-\[
+$
 \epsilon=\epsilon_0\epsilon_r.
-\]
+$
 
 Therefore every geometrical connection can contribute both a resistor and a capacitor between neighboring degrees of freedom.
 
@@ -938,47 +938,47 @@ Therefore every geometrical connection can contribute both a resistor and a capa
 
 Consider a glass plate with
 
-- bulk resistivity \(\rho\);
-- thickness \(t_g\);
-- relative permittivity \(\epsilon_{r,g}\).
+- bulk resistivity $\rho$;
+- thickness $t_g$;
+- relative permittivity $\epsilon_{r,g}$.
 
 ## 21.1 Through-thickness coupling
 
-For a lateral cell of area \(A_i\), the conductance between its two faces is
+For a lateral cell of area $A_i$, the conductance between its two faces is
 
-\[
+$
 G_{\perp,i}
 =
 \sigma\frac{A_i}{t_g}.
-\]
+$
 
 The capacitance is
 
-\[
+$
 C_{\perp,i}
 =
 \epsilon_0\epsilon_{r,g}
 \frac{A_i}{t_g}.
-\]
+$
 
 ## 21.2 Lateral coupling
 
-Suppose neighboring cells have center-to-center separation \(\Delta x\). If the effective cross section for lateral flow is \(A_\parallel\),
+Suppose neighboring cells have center-to-center separation $\Delta x$. If the effective cross section for lateral flow is $A_\parallel$,
 
-\[
+$
 G_\parallel
 =
 \sigma\frac{A_\parallel}{\Delta x},
-\]
+$
 
 and
 
-\[
+$
 C_\parallel
 =
 \epsilon_0\epsilon_{r,g}
 \frac{A_\parallel}{\Delta x}.
-\]
+$
 
 By repeating this construction over the plate, the continuous material becomes a distributed RC network.
 
@@ -988,16 +988,16 @@ By repeating this construction over the plate, the continuous material becomes a
 
 A nonuniform mesh is often preferable because strong field gradients occur only near particular geometric features.
 
-For neighboring cells with centers \(x_i\) and \(x_{i+1}\), use the actual distance
+For neighboring cells with centers $x_i$ and $x_{i+1}$, use the actual distance
 
-\[
+$
 \ell_{i,i+1}=x_{i+1}-x_i.
-\]
+$
 
-For a cell of width \(\Delta x_i\) and unit depth, its face area may be
+For a cell of width $\Delta x_i$ and unit depth, its face area may be
 
-\[
-A_i=\Delta x_i\times 1.\]
+$
+A_i=\Delta x_i\times 1.$
 
 Every conductance and capacitance must use the corresponding local geometry.
 
@@ -1011,31 +1011,31 @@ Whenever a mesh coefficient is derived, check the units.
 
 For conductance,
 
-\[
+$
 \sigma\frac{A}{\ell}
-\]
+$
 
 has units
 
-\[
+$
 \frac{\mathrm S}{\mathrm m}
 \frac{\mathrm m^2}{\mathrm m}
 =\mathrm S.
-\]
+$
 
 For capacitance,
 
-\[
+$
 \epsilon\frac{A}{\ell}
-\]
+$
 
 has units
 
-\[
+$
 \frac{\mathrm F}{\mathrm m}
 \frac{\mathrm m^2}{\mathrm m}
 =\mathrm F.
-\]
+$
 
 Unit checks catch many discretization errors before a solver is ever run.
 
@@ -1047,36 +1047,36 @@ Circuit networks are not separate from field theory. They can be derived as disc
 
 The electric field is
 
-\[
+$
 \mathbf E=-\nabla V.
-\]
+$
 
 The conduction current density is
 
-\[
+$
 \mathbf J_c=\sigma\mathbf E
 =-\sigma\nabla V.
-\]
+$
 
 The displacement current density is
 
-\[
+$
 \mathbf J_d
 =\frac{\partial \mathbf D}{\partial t}
 =
 \epsilon\frac{\partial\mathbf E}{\partial t}
 =-\epsilon\frac{\partial}{\partial t}\nabla V.
-\]
+$
 
 Neglecting magnetic-wave propagation and assuming no unresolved volumetric current source, current continuity gives
 
-\[
+$
 \nabla\cdot(\mathbf J_c+\mathbf J_d)=0.
-\]
+$
 
 Substituting the constitutive laws,
 
-\[
+$
 \boxed{
 \nabla\cdot
 \left(
@@ -1086,16 +1086,16 @@ Substituting the constitutive laws,
 \right)
 =0
 }
-\]
+$
 
 This is the electroquasistatic RC field equation.
 
 It is the continuum analog of
 
-\[
+$
 \mathbf G\mathbf V+
 \mathbf C\dot{\mathbf V}=0.
-\]
+$
 
 ---
 
@@ -1103,46 +1103,46 @@ It is the continuum analog of
 
 Consider a small control volume. Current through one face has two contributions:
 
-\[
+$
 I
 =
 I_c+I_d.
-\]
+$
 
-For a face of area \(A\) separated from the neighboring node by distance \(\ell\),
+For a face of area $A$ separated from the neighboring node by distance $\ell$,
 
-\[
+$
 I_c
 \approx
 \sigma\frac{A}{\ell}(V_i-V_j),
-\]
+$
 
 and
 
-\[
+$
 I_d
 \approx
 \epsilon\frac{A}{\ell}
 (\dot V_i-\dot V_j).
-\]
+$
 
 Define
 
-\[
+$
 G_{ij}=\sigma\frac{A}{\ell},
 \qquad
 C_{ij}=\epsilon\frac{A}{\ell}.
-\]
+$
 
 Then
 
-\[
+$
 I_{ij}
 =
 G_{ij}(V_i-V_j)
 +
 C_{ij}(\dot V_i-\dot V_j).
-\]
+$
 
 That is exactly an RC branch.
 
@@ -1152,45 +1152,45 @@ So the finite-volume discretization of the electroquasistatic PDE naturally prod
 
 # 26. Finite-volume interpretation in two dimensions
 
-Suppose the domain is meshed in \(x\) and \(z\).
+Suppose the domain is meshed in $x$ and $z$.
 
 At every interior node or control volume, impose current conservation:
 
-\[
+$
 \sum_{\text{faces}}
 \left(
 I_c+I_d
 \right)
 =I_{\text{source}}.
-\]
+$
 
 For a face between two neighboring cells,
 
-\[
+$
 G_f
 \sim
 \sigma_f\frac{A_f}{d_f},
-\]
+$
 
-\[
+$
 C_f
 \sim
 \epsilon_f\frac{A_f}{d_f}.
-\]
+$
 
 Here
 
-- \(A_f\) is the face measure;
-- \(d_f\) is the node-to-node distance normal to the face;
-- \(\sigma_f\) and \(\epsilon_f\) are effective interface properties.
+- $A_f$ is the face measure;
+- $d_f$ is the node-to-node distance normal to the face;
+- $\sigma_f$ and $\epsilon_f$ are effective interface properties.
 
 At material interfaces, a harmonic mean is often appropriate for normal transport coefficients:
 
-\[
+$
 k_f
 =
 \frac{2k_1k_2}{k_1+k_2}.
-\]
+$
 
 This preserves the correct series behavior across discontinuous materials.
 
@@ -1200,23 +1200,23 @@ This preserves the correct series behavior across discontinuous materials.
 
 At a material interface, electrostatic potential remains continuous in the absence of an ideal voltage jump:
 
-\[
+$
 V_1=V_2.
-\]
+$
 
 The normal displacement field satisfies the appropriate surface-charge condition,
 
-\[
+$
 \mathbf n\cdot(\mathbf D_2-\mathbf D_1)=\sigma_s.
-\]
+$
 
 If no explicit free surface charge is imposed,
 
-\[
+$
 \mathbf n\cdot\mathbf D_1
 =
 \mathbf n\cdot\mathbf D_2.
-\]
+$
 
 A nodal mesh that places one shared potential degree of freedom at the material interface enforces voltage continuity naturally.
 
@@ -1228,24 +1228,24 @@ This is one of the motivations for the nodal full-stack 2D formulation used in t
 
 There is a useful material timescale independent of geometry:
 
-\[
+$
 \tau_M=\frac{\epsilon}{\sigma}
 =\rho\epsilon.
-\]
+$
 
 This is sometimes called the Maxwell relaxation time.
 
 Using
 
-\[
+$
 \epsilon=\epsilon_0\epsilon_r,
-\]
+$
 
 we obtain
 
-\[
+$
 \tau_M=\rho\epsilon_0\epsilon_r.
-\]
+$
 
 This timescale gives intuition for how rapidly free charge redistributes through a weakly conducting dielectric.
 
@@ -1257,51 +1257,51 @@ It is not necessarily the only time constant of a finite detector geometry, but 
 
 Suppose glass has
 
-\[
+$
 \rho=2.1\times 10^{10}\ \Omega\,\mathrm{cm}.
-\]
+$
 
 Convert to SI:
 
-\[
+$
 1\ \Omega\,\mathrm{cm}=10^{-2}\ \Omega\,\mathrm m,
-\]
+$
 
 so
 
-\[
+$
 \rho=2.1\times10^8\ \Omega\,\mathrm m.
-\]
+$
 
-For \(\epsilon_r=7\),
+For $\epsilon_r=7$,
 
-\[
+$
 \epsilon
 =7\epsilon_0
 \approx
 6.20\times10^{-11}\ \mathrm{F/m}.
-\]
+$
 
 Therefore
 
-\[
+$
 \tau_M
 \approx
 (2.1\times10^8)
 (6.20\times10^{-11})
 \approx
 1.30\times10^{-2}\ \mathrm s.
-\]
+$
 
 So the material-level relaxation time is of order milliseconds to hundredths of a second for this resistivity.
 
-For much more resistive float glass, the material relaxation time scales linearly with \(\rho\).
+For much more resistive float glass, the material relaxation time scales linearly with $\rho$.
 
 This illustrates why detector relaxation can differ dramatically between low-resistivity glass and ordinary float glass.
 
 ---
 
-# 30. Why detector-scale relaxation can be much longer than \(\rho\epsilon\)
+# 30. Why detector-scale relaxation can be much longer than $\rho\epsilon$
 
 The Maxwell time is a local material scale, but a full detector may relax more slowly because of
 
@@ -1314,9 +1314,9 @@ The Maxwell time is a local material scale, but a full detector may relax more s
 
 Therefore one should not assume
 
-\[
+$
 t_{\mathrm{equilibrium}}\approx 5\rho\epsilon
-\]
+$
 
 for a large distributed system.
 
@@ -1326,26 +1326,26 @@ The actual late-time convergence should be measured from the solved state itself
 
 # 31. One-dimensional distributed RC versus full two-dimensional RC
 
-A one-dimensional distributed model may resolve lateral position \(x\) while representing the vertical detector stack by discrete surfaces.
+A one-dimensional distributed model may resolve lateral position $x$ while representing the vertical detector stack by discrete surfaces.
 
 Such a model can be written as a large RC circuit and is computationally efficient.
 
-A full two-dimensional model instead assigns potential degrees of freedom throughout an \(x-z\) mesh:
+A full two-dimensional model instead assigns potential degrees of freedom throughout an $x-z$ mesh:
 
-\[
+$
 V=V(x,z,t).
-\]
+$
 
 Both are RC formulations. The difference is the spatial discretization.
 
 The full 2D model can resolve
 
 - curved dielectric boundaries;
-- nonzero \(E_x\) and \(E_z\);
+- nonzero $E_x$ and $E_z$;
 - field bending inside a gas gap;
 - continuous conduction paths through glass volumes.
 
-The circuit formalism survives the transition because the finite-volume discretization again produces \(\mathbf G\) and \(\mathbf C\) matrices.
+The circuit formalism survives the transition because the finite-volume discretization again produces $\mathbf G$ and $\mathbf C$ matrices.
 
 ---
 
@@ -1378,7 +1378,7 @@ The corresponding macroscopic model contains
 
 The generic detector equation is
 
-\[
+$
 \boxed{
 \mathbf C\dot{\mathbf V}
 +
@@ -1388,14 +1388,14 @@ The generic detector equation is
 +
 \mathbf I_{\mathrm{ext}}
 }
-\]
+$
 
 where
 
-- \(\mathbf C\): displacement-current/electrostatic coupling;
-- \(\mathbf G\): conductive glass coupling;
-- \(\mathbf I_{\mathrm{av}}\): field-dependent avalanche current;
-- \(\mathbf I_{\mathrm{ext}}\): any explicit externally imposed current injection.
+- $\mathbf C$: displacement-current/electrostatic coupling;
+- $\mathbf G$: conductive glass coupling;
+- $\mathbf I_{\mathrm{av}}$: field-dependent avalanche current;
+- $\mathbf I_{\mathrm{ext}}$: any explicit externally imposed current injection.
 
 Fixed high-voltage nodes are handled as boundary conditions rather than ordinary unknowns.
 
@@ -1405,11 +1405,11 @@ This equation is the central mathematical object of the simulation.
 
 # 34. The full temporal 2D MRPC formulation
 
-The current primary simulation in the project uses a full nodal \(x-z\) electroquasistatic model.
+The current primary simulation in the project uses a full nodal $x-z$ electroquasistatic model.
 
 The continuum equation is
 
-\[
+$
 \nabla\cdot
 \left[
 \sigma(x,z)\nabla V
@@ -1419,13 +1419,13 @@ The continuum equation is
 \right]
 =
 S(V),
-\]
+$
 
 where the avalanche contribution is represented through discrete current injection at gas-facing interfaces rather than as an unresolved arbitrary bulk source.
 
 After finite-volume discretization,
 
-\[
+$
 \boxed{
 \mathbf C\dot{\mathbf V}
 +
@@ -1433,7 +1433,7 @@ After finite-volume discretization,
 =
 \mathbf I_{\mathrm{av}}(\mathbf V)
 }
-\]
+$
 
 on the free nodes, together with fixed-potential outer boundaries.
 
@@ -1447,13 +1447,13 @@ A spatial PDE model may look very different from a schematic circuit diagram, bu
 
 Every finite-volume face behaves like a parallel conductive-capacitive branch:
 
-\[
+$
 I_f
 =
 G_f\Delta V
 +
 C_f\frac{d\Delta V}{dt}.
-\]
+$
 
 KCL is then imposed at every nodal control volume.
 
@@ -1467,13 +1467,13 @@ This is one of the most important conceptual bridges in the project.
 
 The external electrodes are held at fixed potentials, for example
 
-\[
+$
 V_{\mathrm{bottom}}=0,
-\]
+$
 
-\[
+$
 V_{\mathrm{top}}=V_{\mathrm{HV}}.
-\]
+$
 
 These constraints remove the global voltage-gauge freedom.
 
@@ -1481,9 +1481,9 @@ The internal plates are not fixed. Their potentials are determined by the dynami
 
 At the lateral edges of the simulated domain, one may use zero-normal-current/zero-normal-gradient conditions when the domain is intended to represent a laterally isolated cross section:
 
-\[
+$
 \mathbf n\cdot\nabla V=0.
-\]
+$
 
 The exact boundary condition must always be interpreted physically, not merely numerically.
 
@@ -1493,43 +1493,43 @@ The exact boundary condition must always be interpreted physically, not merely n
 
 Suppose a gas gap lies between two glass-facing surfaces with potentials
 
-\[
+$
 V_\mathrm{lo},
 \qquad
 V_\mathrm{hi}.
-\]
+$
 
 Define the effective gap field
 
-\[
+$
 E_\mathrm{gap}
 =
 \frac{V_\mathrm{hi}-V_\mathrm{lo}}{d}.
-\]
+$
 
 The avalanche current density is modeled as
 
-\[
+$
 j=j_0 f(|E_\mathrm{gap}|/E_0).
-\]
+$
 
-The current deposited on a local area \(A\) is
+The current deposited on a local area $A$ is
 
-\[
+$
 I=jA.
-\]
+$
 
 Charge conservation requires equal and opposite nodal injections:
 
-\[
+$
 +I
-\]
+$
 
 on one gas-facing surface and
 
-\[
+$
 -I
-\]
+$
 
 on the other.
 
@@ -1545,11 +1545,11 @@ Therefore the avalanche source is disabled where the spacer intersects the relev
 
 Electrostatically, however, the spacer is still present because its dielectric constant differs from that of the gas:
 
-\[
+$
 \epsilon_{r,\mathrm{spacer}}
 \neq
 \epsilon_{r,\mathrm{gas}}.
-\]
+$
 
 Thus two effects must be distinguished:
 
@@ -1564,19 +1564,19 @@ Conflating them would mix two physically different mechanisms.
 
 At equilibrium,
 
-\[
+$
 \dot{\mathbf V}=0.
-\]
+$
 
 Therefore
 
-\[
+$
 \boxed{
 \mathbf G\mathbf V
 =
 \mathbf I(\mathbf V)
 }
-\]
+$
 
 on the free degrees of freedom, including fixed-boundary contributions as appropriate.
 
@@ -1598,9 +1598,9 @@ In the detector, the avalanche source depends on electric field, and the local e
 
 Therefore dielectric properties can influence the nonlinear steady state indirectly through
 
-\[
+$
 V\rightarrow E\rightarrow I_{\mathrm{av}}(E)\rightarrow V.
-\]
+$
 
 This is one reason the coupled problem is more interesting than a textbook resistor network.
 
@@ -1610,7 +1610,7 @@ This is one reason the coupled problem is more interesting than a textbook resis
 
 A spatial RC model may contain thousands or millions of nodes, but each node interacts only with nearby neighbors.
 
-Therefore \(\mathbf G\) and \(\mathbf C\) contain mostly zeros.
+Therefore $\mathbf G$ and $\mathbf C$ contain mostly zeros.
 
 Such matrices should be stored in sparse formats such as
 
@@ -1633,19 +1633,19 @@ Using dense matrices would scale very poorly in memory and computation.
 
 For reciprocal passive RC links, one expects
 
-\[
+$
 \mathbf G^T=\mathbf G,
 \qquad
 \mathbf C^T=\mathbf C.
-\]
+$
 
 Useful checks include
 
-\[
+$
 \max|G_{ij}-G_{ji}|\approx 0,
-\]
+$
 
-and similarly for \(\mathbf C\).
+and similarly for $\mathbf C$.
 
 One should also verify
 
@@ -1661,27 +1661,27 @@ One should also verify
 
 At a converged equilibrium, every free node should satisfy KCL:
 
-\[
+$
 \mathbf r
 =
 \mathbf G\mathbf V
 -
 \mathbf I(\mathbf V)
 \approx 0.
-\]
+$
 
 A useful diagnostic is
 
-\[
+$
 \frac{\|\mathbf r\|_\infty}
 {I_{\mathrm{characteristic}}}.
-\]
+$
 
 External electrode currents should also balance:
 
-\[
+$
 I_{\mathrm{top}}+I_{\mathrm{bottom}}\approx 0
-\]
+$
 
 for a closed steady system.
 
@@ -1693,15 +1693,15 @@ These tests are stronger than merely checking that a nonlinear solver reports �
 
 # 44. Time-step convergence
 
-A stable implicit method does not guarantee an accurate result for arbitrarily large \(\Delta t\).
+A stable implicit method does not guarantee an accurate result for arbitrarily large $\Delta t$.
 
 A proper check is to repeat a representative case with tighter temporal criteria.
 
 For example, compare runs in which the maximum accepted field change per time step is limited to
 
-\[
+$
 2\%,\quad 1\%,\quad 0.5\%.
-\]
+$
 
 If equilibrium observables agree to the required precision while the number of steps changes, that supports temporal convergence.
 
@@ -1755,23 +1755,23 @@ A physically meaningful peak may require specifying
 
 # 47. Local refinement as post-processing
 
-Suppose the full detector simulation provides a converged equilibrium potential distribution \(V_{\mathrm{global}}(x,z)\), but the mesh is too coarse to visualize a small curved boundary.
+Suppose the full detector simulation provides a converged equilibrium potential distribution $V_{\mathrm{global}}(x,z)$, but the mesh is too coarse to visualize a small curved boundary.
 
 A local electrostatic patch can be solved at much finer resolution.
 
 Use the global solution on the patch boundary:
 
-\[
+$
 V_{\mathrm{patch}}|_{\partial\Omega}
 =
 V_{\mathrm{global}}|_{\partial\Omega}.
-\]
+$
 
 Then solve
 
-\[
+$
 \nabla\cdot(\epsilon\nabla V)=0
-\]
+$
 
 inside the patch.
 
@@ -1785,15 +1785,15 @@ It is a refinement of the equilibrium field, not a replacement time-dependent de
 
 The local electrostatic patch has
 
-\[
+$
 \sigma=0
-\]
+$
 
 for the purpose of the reconstruction, so the static equation is purely capacitive/electrostatic:
 
-\[
+$
 \nabla\cdot(\epsilon\nabla V)=0.
-\]
+$
 
 In circuit language, this is analogous to finding the equilibrium voltage distribution of a network of capacitive links subject to fixed boundary potentials.
 
@@ -1805,76 +1805,76 @@ The time dependence has already been resolved globally before the patch is solve
 
 Consider two unknown nodes connected by
 
-- resistor \(R\);
-- capacitor \(C\);
+- resistor $R$;
+- capacitor $C$;
 
-with node 2 also connected to ground through resistor \(R_g\). A current source \(I_s(t)\) injects current into node 1.
+with node 2 also connected to ground through resistor $R_g$. A current source $I_s(t)$ injects current into node 1.
 
 Define
 
-\[
+$
 g=\frac1R,
 \qquad
 g_g=\frac1{R_g}.
-\]
+$
 
 The conductance matrix is
 
-\[
+$
 \mathbf G
 =
 \begin{bmatrix}
 g & -g\\
 -g & g+g_g
 \end{bmatrix}.
-\]
+$
 
 If the only capacitor is between nodes 1 and 2,
 
-\[
+$
 \mathbf C
 =
 \begin{bmatrix}
 C & -C\\
 -C & C
 \end{bmatrix}.
-\]
+$
 
 The current vector is
 
-\[
+$
 \mathbf I
 =
 \begin{bmatrix}
 I_s(t)\\
 0
 \end{bmatrix}.
-\]
+$
 
 Therefore
 
-\[
+$
 \mathbf C\dot{\mathbf V}
 +
 \mathbf G\mathbf V
 =
 \mathbf I.
-\]
+$
 
 Expanded:
 
-\[
+$
 C(\dot V_1-\dot V_2)
 +g(V_1-V_2)
 =I_s,
-\]
+$
 
-\[
+$
 C(\dot V_2-\dot V_1)
 +g(V_2-V_1)
 +g_gV_2
 =0.
-\]
+$
 
 These equations are simply KCL written at the two nodes.
 
@@ -1882,9 +1882,9 @@ These equations are simply KCL written at the two nodes.
 
 # 50. Backward Euler for the two-node example
 
-At time step \(n+1\),
+At time step $n+1$,
 
-\[
+$
 \left(
 \frac{\mathbf C}{\Delta t}+\mathbf G
 \right)
@@ -1893,11 +1893,11 @@ At time step \(n+1\),
 \frac{\mathbf C}{\Delta t}\mathbf V^n
 +
 \mathbf I^{n+1}.
-\]
+$
 
 The effective matrix is
 
-\[
+$
 \mathbf A
 =
 \frac1{\Delta t}
@@ -1910,15 +1910,15 @@ C & -C\\
 g & -g\\
 -g & g+g_g
 \end{bmatrix}.
-\]
+$
 
 At every time step, solve
 
-\[
+$
 \mathbf A\mathbf V^{n+1}
 =
 \mathbf b.
-\]
+$
 
 This is exactly what a much larger sparse detector model does, only with thousands of nodes.
 
@@ -1930,35 +1930,35 @@ Consider one glass slab between an outer electrode and a gas-facing surface.
 
 Let the glass slab have
 
-- area \(A\);
-- thickness \(t_g\);
-- conductivity \(\sigma_g\);
-- permittivity \(\epsilon_g\).
+- area $A$;
+- thickness $t_g$;
+- conductivity $\sigma_g$;
+- permittivity $\epsilon_g$.
 
 Then
 
-\[
+$
 G_g=\sigma_g\frac{A}{t_g},
-\]
+$
 
-\[
+$
 C_g=\epsilon_g\frac{A}{t_g}.
-\]
+$
 
-If the gas-facing node has potential \(V_s\) and the outer electrode is fixed at \(V_H\), then the glass current leaving the surface node toward the electrode is
+If the gas-facing node has potential $V_s$ and the outer electrode is fixed at $V_H$, then the glass current leaving the surface node toward the electrode is
 
-\[
+$
 I_g
 =G_g(V_s-V_H)
 +C_g(\dot V_s-\dot V_H).
-\]
+$
 
-If \(V_H\) is constant,
+If $V_H$ is constant,
 
-\[
+$
 I_g
 =G_g(V_s-V_H)+C_g\dot V_s.
-\]
+$
 
 A gas avalanche current connected to that node would then enter the same KCL equation.
 
@@ -1972,15 +1972,15 @@ A distributed RC model does not mean merely “many resistors and capacitors.”
 
 As mesh spacing tends to zero,
 
-\[
+$
 \Delta x,\Delta z\rightarrow 0,
-\]
+$
 
 the network approaches a continuum field equation.
 
 Thus there is a hierarchy:
 
-\[
+$
 \text{single RC}
 \rightarrow
 \text{multi-node RC network}
@@ -1988,7 +1988,7 @@ Thus there is a hierarchy:
 \text{distributed RC mesh}
 \rightarrow
 \text{electroquasistatic PDE}.
-\]
+$
 
 The mathematics is continuous across the hierarchy.
 
@@ -2009,14 +2009,14 @@ If one needed to model fast wave propagation, impedance matching, signal transmi
 
 A transmission line contains distributed
 
-- resistance \(R'\);
-- inductance \(L'\);
-- capacitance \(C'\);
-- conductance \(G'\).
+- resistance $R'$;
+- inductance $L'$;
+- capacitance $C'$;
+- conductance $G'$.
 
 The full telegrapher's equations include inductance and wave propagation.
 
-The detector charging problem considered here neglects \(L'\), focusing on slow electroquasistatic redistribution.
+The detector charging problem considered here neglects $L'$, focusing on slow electroquasistatic redistribution.
 
 Therefore it is better described as a distributed RC/electroquasistatic problem than as a transmission-line problem.
 
@@ -2030,24 +2030,24 @@ Several sign errors recur in circuit implementations.
 
 If
 
-\[
+$
 \Delta V=V_i-V_j,
-\]
+$
 
-then current from \(i\) to \(j\) should be
+then current from $i$ to $j$ should be
 
-\[
+$
 I_{i\to j}=G\Delta V.
-\]
+$
 
 Swapping the orientation changes the sign.
 
 ## 55.2 Nodal injection convention
 
-Decide whether positive \(I_i\) means
+Decide whether positive $I_i$ means
 
-- current injected into node \(i\), or
-- current leaving node \(i\).
+- current injected into node $i$, or
+- current leaving node $i$.
 
 Document it.
 
@@ -2055,21 +2055,21 @@ Document it.
 
 If the residual is
 
-\[
+$
 \mathbf F
 =\text{passive currents}
 -
 \mathbf I_{\mathrm{source}}(\mathbf V),
-\]
+$
 
 then
 
-\[
+$
 \mathbf J
 =\mathbf J_{\mathrm{passive}}
 -
 \frac{\partial \mathbf I_{\mathrm{source}}}{\partial\mathbf V}.
-\]
+$
 
 The derivative's own branch orientation must also be consistent.
 
@@ -2081,27 +2081,27 @@ Detector simulations frequently mix
 
 - mm and m;
 - cm and m;
-- \(\Omega\,\mathrm{cm}\) and \(\Omega\,\mathrm m\);
+- $\Omega\,\mathrm{cm}$ and $\Omega\,\mathrm m$;
 - A/cm² and A/m²;
 - V/m and kV/cm.
 
 Useful conversions are
 
-\[
+$
 1\ \mathrm{mm}=10^{-3}\ \mathrm m,
-\]
+$
 
-\[
+$
 1\ \Omega\,\mathrm{cm}=10^{-2}\ \Omega\,\mathrm m,
-\]
+$
 
-\[
+$
 1\ \mathrm{A/cm^2}=10^4\ \mathrm{A/m^2},
-\]
+$
 
-\[
+$
 1\ \mathrm{kV/cm}=10^5\ \mathrm{V/m}.
-\]
+$
 
 A robust implementation converts all internal calculations to SI and only converts for input/output.
 
@@ -2111,17 +2111,17 @@ A robust implementation converts all internal calculations to SI and only conver
 
 A network containing only voltage differences is invariant under
 
-\[
+$
 \mathbf V\rightarrow \mathbf V+V_0\mathbf 1.
-\]
+$
 
 That means the absolute voltage is undefined unless at least one reference is imposed.
 
 In matrix language, a pure graph Laplacian has a null vector
 
-\[
+$
 \mathbf G\mathbf 1=0.
-\]
+$
 
 Fixing one or more boundary potentials removes this gauge freedom.
 
@@ -2147,30 +2147,30 @@ It is sometimes useful to nondimensionalize the equations.
 
 Let
 
-\[
+$
 V=V_0\hat V,
 \qquad
  t=\tau_0\hat t.
-\]
+$
 
 Then
 
-\[
+$
 \mathbf C\frac{V_0}{\tau_0}
 \frac{d\hat{\mathbf V}}{d\hat t}
 +
 \mathbf G V_0\hat{\mathbf V}
 =
 \mathbf I_0\hat{\mathbf I}.
-\]
+$
 
 Dividing by a characteristic conductance-current scale can reveal which combinations of parameters control the dynamics.
 
 For a simple homogeneous RC medium, the natural time scale is often
 
-\[
+$
 \tau_0\sim\frac{\epsilon}{\sigma}.
-\]
+$
 
 For a full detector, geometry introduces additional dimensionless ratios.
 
@@ -2195,32 +2195,32 @@ work well together in distributed RC simulations.
 
 # 61. Adaptive time stepping
 
-An adaptive solver changes \(\Delta t\) according to how rapidly the solution evolves.
+An adaptive solver changes $\Delta t$ according to how rapidly the solution evolves.
 
 A practical detector-specific criterion may monitor the maximum fractional field change:
 
-\[
+$
 \eta
 =
 \max
 \frac{|E^{n+1}-E^n|}{E_0}.
-\]
+$
 
 If
 
-\[
+$
 \eta\ll\eta_{\mathrm{target}},
-\]
+$
 
-increase \(\Delta t\).
+increase $\Delta t$.
 
 If
 
-\[
+$
 \eta>\eta_{\mathrm{max}},
-\]
+$
 
-reject the step, reduce \(\Delta t\), and retry.
+reject the step, reduce $\Delta t$, and retry.
 
 This changes only the numerical resolution in time. It should not change the physical model.
 
@@ -2275,7 +2275,7 @@ An RC electroquasistatic model does not automatically include
 
 These require additional models.
 
-The RC formalism describes macroscopic charge redistribution and field evolution under the assumptions encoded in \(\sigma\), \(\epsilon\), boundary conditions, and source terms.
+The RC formalism describes macroscopic charge redistribution and field evolution under the assumptions encoded in $\sigma$, $\epsilon$, boundary conditions, and source terms.
 
 ---
 
@@ -2285,30 +2285,30 @@ The entire chain can be summarized as follows.
 
 Start from
 
-\[
+$
 \mathbf E=-\nabla V.
-\]
+$
 
 Use
 
-\[
+$
 \mathbf J_c=\sigma\mathbf E,
 \qquad
 \mathbf J_d=\epsilon\frac{\partial\mathbf E}{\partial t}.
-\]
+$
 
 Current conservation gives
 
-\[
+$
 \nabla\cdot
 \left(
 \mathbf J_c+\mathbf J_d
 \right)=s.
-\]
+$
 
 Therefore
 
-\[
+$
 \nabla\cdot
 \left(
 \sigma\nabla V
@@ -2316,29 +2316,29 @@ Therefore
 \epsilon\frac{\partial}{\partial t}\nabla V
 \right)
 =-s.
-\]
+$
 
 Discretize each control-volume face:
 
-\[
+$
 I_f
 =G_f(V_i-V_j)
 +C_f(\dot V_i-\dot V_j).
-\]
+$
 
 Apply KCL at every node:
 
-\[
+$
 \mathbf C\dot{\mathbf V}
 +
 \mathbf G\mathbf V
 =
 \mathbf I.
-\]
+$
 
 Apply backward Euler:
 
-\[
+$
 \frac{\mathbf C}{\Delta t}
 (\mathbf V^{n+1}-\mathbf V^n)
 +
@@ -2346,11 +2346,11 @@ Apply backward Euler:
 -
 \mathbf I(\mathbf V^{n+1})
 =0.
-\]
+$
 
 Linearize with Newton:
 
-\[
+$
 \left[
 \frac{\mathbf C}{\Delta t}
 +
@@ -2360,7 +2360,7 @@ Linearize with Newton:
 \right]
 \Delta\mathbf V
 =-\mathbf F.
-\]
+$
 
 This is the full formalization in one chain of equations.
 
@@ -2378,25 +2378,25 @@ Specify material regions, mesh coordinates, thicknesses, and boundary surfaces.
 
 For every spatial element, assign
 
-\[
+$
 \sigma(x,z),
 \qquad
 \epsilon_r(x,z).
-\]
+$
 
 ### Step 3 — Assemble passive matrices
 
 For every neighboring pair of degrees of freedom, compute
 
-\[
+$
 G_f=\sigma_f\frac{A_f}{d_f},
-\]
+$
 
-\[
+$
 C_f=\epsilon_0\epsilon_{r,f}\frac{A_f}{d_f}.
-\]
+$
 
-Add each branch to \(\mathbf G\) and \(\mathbf C\).
+Add each branch to $\mathbf G$ and $\mathbf C$.
 
 ### Step 4 — Mark fixed and free nodes
 
@@ -2408,7 +2408,7 @@ Solve the capacitive partition problem for the free nodes.
 
 ### Step 6 — Define nonlinear source currents
 
-Given \(\mathbf V\), evaluate the gap fields and avalanche-current injections.
+Given $\mathbf V$, evaluate the gap fields and avalanche-current injections.
 
 ### Step 7 — Advance implicitly
 
@@ -2428,9 +2428,9 @@ Check
 
 Compute
 
-\[
+$
 \mathbf E=-\nabla V,
-\]
+$
 
 field statistics, current maps, equilibrium diagnostics, and any local refinement required for visualization.
 
@@ -2507,27 +2507,27 @@ Boundary-node elimination or partitioning is usually applied so only free nodes 
 
 # 69. Interpretation of the capacitance matrix
 
-It is tempting to think of \(\mathbf C\) as simply “a list of capacitors.” A more useful view is that it defines how changes in node potentials alter stored charge.
+It is tempting to think of $\mathbf C$ as simply “a list of capacitors.” A more useful view is that it defines how changes in node potentials alter stored charge.
 
 For a linear network,
 
-\[
+$
 \mathbf Q=\mathbf C\mathbf V
-\]
+$
 
 up to conventions associated with reference nodes and matrix reduction.
 
 Then
 
-\[
+$
 \dot{\mathbf Q}=\mathbf C\dot{\mathbf V}.
-\]
+$
 
 Thus the term
 
-\[
+$
 \mathbf C\dot{\mathbf V}
-\]
+$
 
 is a nodal displacement-current vector.
 
@@ -2537,21 +2537,21 @@ is a nodal displacement-current vector.
 
 Similarly,
 
-\[
+$
 \mathbf G\mathbf V
-\]
+$
 
 is the vector of net passive conductive currents leaving the nodes, again according to the adopted sign convention.
 
 Therefore the RC equation
 
-\[
+$
 \mathbf C\dot{\mathbf V}
 +
 \mathbf G\mathbf V
 =
 \mathbf I
-\]
+$
 
 can be read literally as
 
@@ -2563,7 +2563,7 @@ That is KCL in matrix form.
 
 # 71. Why the matrices depend on geometry but not on voltage in the basic model
 
-For linear isotropic materials with constant \(\sigma\) and \(\epsilon\), the passive matrices depend only on
+For linear isotropic materials with constant $\sigma$ and $\epsilon$, the passive matrices depend only on
 
 - geometry;
 - mesh;
@@ -2575,29 +2575,29 @@ Only the nonlinear avalanche source and its Jacobian need to be recomputed as th
 
 This separation is computationally efficient.
 
-If conductivity or permittivity themselves depended strongly on field, then \(\mathbf G\) and/or \(\mathbf C\) would also become nonlinear.
+If conductivity or permittivity themselves depended strongly on field, then $\mathbf G$ and/or $\mathbf C$ would also become nonlinear.
 
 ---
 
 # 72. Linearization around equilibrium
 
-Suppose \(\mathbf V_*\) is a nonlinear equilibrium satisfying
+Suppose $\mathbf V_*$ is a nonlinear equilibrium satisfying
 
-\[
+$
 \mathbf G\mathbf V_*
 =
 \mathbf I(\mathbf V_*).
-\]
+$
 
 Let
 
-\[
+$
 \mathbf V=\mathbf V_*+\delta\mathbf V.
-\]
+$
 
 To first order,
 
-\[
+$
 \mathbf C\delta\dot{\mathbf V}
 +
 \left(
@@ -2607,13 +2607,13 @@ To first order,
 \right)
 \delta\mathbf V
 =0.
-\]
+$
 
 The local relaxation modes are therefore governed by the generalized eigenvalue problem associated with
 
-\[
+$
 \mathbf G-\mathbf J_I.
-\]
+$
 
 The nonlinear source can modify the effective relaxation times.
 
@@ -2627,7 +2627,7 @@ The resistor network removes stored electrostatic energy as Joule heat.
 
 For a linear unforced passive system,
 
-\[
+$
 \frac{d}{dt}
 \left(
 \frac12\mathbf V^T\mathbf C\mathbf V
@@ -2635,7 +2635,7 @@ For a linear unforced passive system,
 =
 -\mathbf V^T\mathbf G\mathbf V
 \le 0.
-\]
+$
 
 This relation gives a strong physical interpretation of RC relaxation.
 
@@ -2645,49 +2645,49 @@ This relation gives a strong physical interpretation of RC relaxation.
 
 Start with
 
-\[
+$
 \mathbf C\dot{\mathbf V}
 +
 \mathbf G\mathbf V=0.
-\]
+$
 
-Multiply from the left by \(\mathbf V^T\):
+Multiply from the left by $\mathbf V^T$:
 
-\[
+$
 \mathbf V^T\mathbf C\dot{\mathbf V}
 +
 \mathbf V^T\mathbf G\mathbf V=0.
-\]
+$
 
-For symmetric constant \(\mathbf C\),
+For symmetric constant $\mathbf C$,
 
-\[
+$
 \mathbf V^T\mathbf C\dot{\mathbf V}
 =
 \frac{d}{dt}
 \left(
 \frac12\mathbf V^T\mathbf C\mathbf V
 \right).
-\]
+$
 
 Therefore
 
-\[
+$
 \boxed{
 \frac{dU}{dt}
 =-P_R
 }
-\]
+$
 
 with
 
-\[
+$
 U=\frac12\mathbf V^T\mathbf C\mathbf V,
-\]
+$
 
-\[
+$
 P_R=\mathbf V^T\mathbf G\mathbf V.
-\]
+$
 
 This is energy conservation for the passive RC network.
 
@@ -2697,33 +2697,33 @@ This is energy conservation for the passive RC network.
 
 ## Exercise 1 — Single RC charging
 
-A \(10\ \mathrm{k\Omega}\) resistor charges a \(2\ \mu\mathrm F\) capacitor from a \(5\ \mathrm V\) source.
+A $10\ \mathrm{k\Omega}$ resistor charges a $2\ \mu\mathrm F$ capacitor from a $5\ \mathrm V$ source.
 
-1. Compute \(\tau\).
+1. Compute $\tau$.
 2. Compute the capacitor voltage after one time constant.
 3. Compute the initial current.
 
 ### Solution
 
-\[
+$
 \tau=RC
 =(10^4)(2\times10^{-6})
 =2.0\times10^{-2}\ \mathrm s.
-\]
+$
 
-For \(V_C(0)=0\),
+For $V_C(0)=0$,
 
-\[
+$
 V_C(\tau)
 =5(1-e^{-1})
 \approx 3.16\ \mathrm V.
-\]
+$
 
 Initial current:
 
-\[
+$
 I(0)=\frac{5}{10^4}=0.5\ \mathrm{mA}.
-\]
+$
 
 ---
 
@@ -2731,11 +2731,11 @@ I(0)=\frac{5}{10^4}=0.5\ \mathrm{mA}.
 
 A glass slab has
 
-\[
+$
 \rho=10^{10}\ \Omega\,\mathrm{cm},
-\]
+$
 
-thickness \(0.5\ \mathrm{mm}\), and area \(1\ \mathrm{cm^2}\).
+thickness $0.5\ \mathrm{mm}$, and area $1\ \mathrm{cm^2}$.
 
 Find its resistance.
 
@@ -2743,55 +2743,55 @@ Find its resistance.
 
 Convert resistivity:
 
-\[
+$
 \rho=10^8\ \Omega\,\mathrm m.
-\]
+$
 
 Geometry:
 
-\[
+$
 \ell=5\times10^{-4}\ \mathrm m,
-\]
+$
 
-\[
+$
 A=10^{-4}\ \mathrm{m^2}.
-\]
+$
 
 Thus
 
-\[
+$
 R=\rho\frac{\ell}{A}
 =10^8\frac{5\times10^{-4}}{10^{-4}}
 =5\times10^8\ \Omega.
-\]
+$
 
 ---
 
 ## Exercise 3 — Capacitance of the same slab
 
-If \(\epsilon_r=7\), find the capacitance.
+If $\epsilon_r=7$, find the capacitance.
 
 ### Solution
 
-\[
+$
 C
 =\epsilon_0\epsilon_r\frac{A}{\ell}.
-\]
+$
 
 Therefore
 
-\[
+$
 C
 =(8.854\times10^{-12})(7)
 \frac{10^{-4}}{5\times10^{-4}}
 \approx1.24\times10^{-11}\ \mathrm F.
-\]
+$
 
 So
 
-\[
+$
 C\approx12.4\ \mathrm{pF}.
-\]
+$
 
 ---
 
@@ -2799,21 +2799,21 @@ C\approx12.4\ \mathrm{pF}.
 
 Using the previous material parameters, estimate
 
-\[
+$
 \tau_M=\rho\epsilon.
-\]
+$
 
 ### Solution
 
-\[
+$
 \tau_M
 =(10^8)(7\epsilon_0)
 \approx6.20\times10^{-3}\ \mathrm s.
-\]
+$
 
 Notice that
 
-\[
+$
 RC
 =
 \left(
@@ -2824,7 +2824,7 @@ RC
 \right)
 =
 ho\epsilon.
-\]
+$
 
 The geometry cancels for this ideal parallel slab.
 
@@ -2834,27 +2834,27 @@ This is a very important identity.
 
 ## Exercise 5 — Assemble one branch
 
-A conductance \(g\) connects nodes 3 and 7 in a ten-node network.
+A conductance $g$ connects nodes 3 and 7 in a ten-node network.
 
-What entries should be added to \(\mathbf G\)?
+What entries should be added to $\mathbf G$?
 
 ### Solution
 
-\[
+$
 G_{33}\mathrel{+}=g,
-\]
+$
 
-\[
+$
 G_{77}\mathrel{+}=g,
-\]
+$
 
-\[
+$
 G_{37}\mathrel{-}=g,
-\]
+$
 
-\[
+$
 G_{73}\mathrel{-}=g.
-\]
+$
 
 ---
 
@@ -2862,7 +2862,7 @@ G_{73}\mathrel{-}=g.
 
 Given
 
-\[
+$
 C=1\ \mathrm F,
 \quad
 G=2\ \mathrm S,
@@ -2870,27 +2870,27 @@ G=2\ \mathrm S,
 V^n=4\ \mathrm V,
 \quad
 \Delta t=0.1\ \mathrm s,
-\]
+$
 
 with no source current, compute the backward-Euler update.
 
 ### Solution
 
-\[
+$
 \left(\frac C{\Delta t}+G\right)V^{n+1}
 =
 \frac C{\Delta t}V^n.
-\]
+$
 
 Thus
 
-\[
+$
 (10+2)V^{n+1}=40,
-\]
+$
 
-\[
+$
 V^{n+1}=3.333\ \mathrm V.
-\]
+$
 
 ---
 
@@ -2923,32 +2923,32 @@ This illustrates why one must examine the full network topology and boundary con
 
 # 77. Answers to the conceptual questions
 
-1. Both depend on differences between two node potentials. One acts on \(V_i-V_j\), the other on \(\dot V_i-\dot V_j\), so KCL produces the same Laplacian topology.
-2. At equilibrium, \(\dot{\mathbf V}=0\), so displacement current vanishes.
+1. Both depend on differences between two node potentials. One acts on $V_i-V_j$, the other on $\dot V_i-\dot V_j$, so KCL produces the same Laplacian topology.
+2. At equilibrium, $\dot{\mathbf V}=0$, so displacement current vanishes.
 3. Because the nonlinear source current depends on electric field, and the field depends on dielectric geometry.
-4. Because conductance and capacitance are geometric quantities proportional to \(A/\ell\). Keeping old coefficients while changing cell sizes changes the modeled material.
+4. Because conductance and capacitance are geometric quantities proportional to $A/\ell$. Keeping old coefficients while changing cell sizes changes the modeled material.
 5. It remains stable for stiff passive RC modes and allows larger steps during slow relaxation.
 6. It is the incremental conductance of the nonlinear source around the current iterate.
 7. Because their voltages are not imposed by ideal voltage supplies; they arise from charge redistribution.
 8. Each finite-volume face behaves as a conductive-capacitive branch, and KCL is enforced at every node.
 9. Because the mathematical geometry may produce a singular or near-singular field, so decreasing cell size samples increasingly large local values.
-10. Continuous field bending, local \(E_x\), curved dielectric-interface effects, and full-volume lateral redistribution may be lost or approximated.
+10. Continuous field bending, local $E_x$, curved dielectric-interface effects, and full-volume lateral redistribution may be lost or approximated.
 
 ---
 
 # 78. Glossary
 
-**Capacitance matrix \(\mathbf C\)**  
+**Capacitance matrix $\mathbf C$**  
 Matrix mapping potential-rate differences to displacement currents in a nodal RC formulation.
 
-**Conductance matrix \(\mathbf G\)**  
+**Conductance matrix $\mathbf G$**  
 Matrix mapping node potentials to passive conductive currents.
 
 **Dirichlet boundary condition**  
 A prescribed potential.
 
 **Displacement current**  
-Current-like contribution \(\partial\mathbf D/\partial t\) associated with changing electric field.
+Current-like contribution $\partial\mathbf D/\partial t$ associated with changing electric field.
 
 **Distributed RC model**  
 An RC model in which electrical degrees of freedom correspond to spatial positions.
@@ -2960,13 +2960,13 @@ Approximation retaining electric-field charging and conduction while neglecting 
 A node whose potential is not externally prescribed but is determined by charge conservation and coupling.
 
 **Incremental conductance**  
-Local derivative \(dI/dV\) of a nonlinear current law.
+Local derivative $dI/dV$ of a nonlinear current law.
 
 **KCL**  
 Kirchhoff's current law: net current balance at a node.
 
 **Maxwell relaxation time**  
-\(\tau_M=\epsilon/\sigma=\rho\epsilon\).
+$\tau_M=\epsilon/\sigma=\rho\epsilon$.
 
 **Newton method**  
 Iterative nonlinear solver based on a Jacobian linearization.
@@ -3033,30 +3033,30 @@ The most important conceptual idea is that circuit theory and electrostatic fiel
 
 A resistor obeys
 
-\[
+$
 I=G\Delta V.
-\]
+$
 
 A capacitor obeys
 
-\[
+$
 I=C\frac{d\Delta V}{dt}.
-\]
+$
 
 A spatial face in a weakly conducting dielectric obeys both:
 
-\[
+$
 I
 =
 \sigma\frac{A}{\ell}\Delta V
 +
 \epsilon\frac{A}{\ell}
 \frac{d\Delta V}{dt}.
-\]
+$
 
 Assembling every face and enforcing current conservation gives
 
-\[
+$
 \boxed{
 \mathbf C\dot{\mathbf V}
 +
@@ -3064,11 +3064,11 @@ Assembling every face and enforcing current conservation gives
 =
 \mathbf I(\mathbf V,t)
 }
-\]
+$
 
 and in the continuum limit this becomes
 
-\[
+$
 \boxed{
 \nabla\cdot
 \left(
@@ -3078,7 +3078,7 @@ and in the continuum limit this becomes
 \right)
 =0
 }
-\]
+$
 
 apart from explicitly modeled source terms.
 
