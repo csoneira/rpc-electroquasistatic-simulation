@@ -217,7 +217,7 @@ def test_arbitrary_operating_point_uses_requested_rate_and_resistivity():
     assert result.label == "custom operating point"
     assert result.layout == "staggered"
     assert np.isclose(result.model.rho, 4.2e8)
-    assert result.model.j0_A_cm2 > 0.0
+    assert np.isclose(result.model.flux_Hz_cm2, 37.0)
     assert np.all(np.isfinite(result.V))
     assert result.history.iloc[-1]["time_s"] == 0.01
 
