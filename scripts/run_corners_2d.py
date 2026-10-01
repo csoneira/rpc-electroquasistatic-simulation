@@ -14,6 +14,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.config import load_config
+from mrpc_sim.physics import (
+    deposited_charge_model_name,
+    deposited_charge_per_event_C,
+    reference_deposited_charge_C,
+)
 from mrpc_sim.progress import ProgressBar
 from mrpc_sim.runner import case_definitions
 from mrpc_sim.runner2d_nodal_adaptive import run_case
@@ -113,6 +118,9 @@ def _save_result(result, run_dir: Path):
         layout=result.layout,
         case=result.case,
         end_time_s=result.end_time_s,
+        flux_hz_cm2=model.flux_hz_cm2,
+        deposited_charge_model=deposited_charge_model_name(model.cfg),
+        reference_q_C=reference_deposited_charge_C(model.cfg),
     )
 
     times = np.array(
@@ -291,6 +299,17 @@ def main():
                     model,
                     result.V,
                 )
+                Eeff_V_m = np.abs(
+                    model.gap_effective_fields(
+                        result.V
+                    )
+                )
+                q_dep = deposited_charge_per_event_C(
+                    Eeff_V_m,
+                    model.E0,
+                    cfg,
+                )
+                q_active = q_dep[active]
 
                 summaries.append(
                     {
@@ -298,6 +317,18 @@ def main():
                         "case": case,
                         "layout": layout,
                         "end_time_s": result.end_time_s,
+                        "flux_Hz_cm2": model.flux_hz_cm2,
+                        "deposited_charge_model": deposited_charge_model_name(cfg),
+                        "reference_q_pC": (
+                            reference_deposited_charge_C(cfg)
+                            / 1e-12
+                        ),
+                        "mean_final_q_dep_pC": float(
+                            np.mean(q_active) / 1e-12
+                        ),
+                        "median_final_q_dep_pC": float(
+                            np.median(q_active) / 1e-12
+                        ),
                         "runtime_s": runtime,
                         "steps": max(
                             0,
@@ -365,6 +396,17 @@ def main():
     ).open("w", encoding="utf-8") as f:
         json.dump(
             cfg["temporal2d"],
+            f,
+            indent=2,
+        )
+
+    # Preserve the complete resolved configuration because q_dep(E) is an
+    # explicit model closure and must be part of the result provenance.
+    with (
+        out / "resolved_config_snapshot.json"
+    ).open("w", encoding="utf-8") as f:
+        json.dump(
+            cfg,
             f,
             indent=2,
         )
