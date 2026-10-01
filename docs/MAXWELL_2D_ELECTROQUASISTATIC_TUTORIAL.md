@@ -24,7 +24,7 @@ from which the field is reconstructed as
 \mathbf E(x,z,t)=-\nabla V(x,z,t).
 ```
 
-The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. The detector-rate closure is written explicitly as \(j=\Phi q_{\rm dep}(E_{\rm eff})\): the incident flux \(\Phi\) is an external operating-point input, while the deposited charge per event \(q_{\rm dep}(E)\) contains the strong detector-response phenomenology. The resulting interface current is coupled to the field and deposited on the gas-facing interfaces. The nonlinear, time-dependent field problem is then solved on a nonuniform two-dimensional mesh.
+The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. The detector-rate closure is written explicitly as $j=\Phi q_{\rm dep}(E_{\rm eff})$: the incident flux $\Phi$ is an external operating-point input, while the deposited charge per event $q_{\rm dep}(E)$ contains the strong detector-response phenomenology. The resulting interface current is coupled to the field and deposited on the gas-facing interfaces. The nonlinear, time-dependent field problem is then solved on a nonuniform two-dimensional mesh.
 
 This tutorial develops that statement from first principles.
 
