@@ -24,7 +24,11 @@ Each glass plate is represented by two lateral node chains, one for each face. A
 - through-glass capacitance: `C_perp = eps0 * epsr_glass * A_i / t_g`
 - neighboring lateral cells are linked by glass conductance/capacitance using the center-to-center distance.
 
-Each gas gap provides a local capacitive link between the facing glass surfaces. In spacer cells the dielectric constant is changed from gas to the spacer value and avalanche current is disabled.
+In the legacy 1D reference, each gas gap provides a local capacitive link between
+the facing glass surfaces. In the canonical 2D model, gas and spacer are
+ordinary finite-volume material regions with their configured permittivity and
+small finite bulk conductivity. Spacer-intersecting columns still disable the
+separate avalanche/rate-loading source.
 
 At equilibrium, the current diagnostic evaluates the conductive branches
 already present in this network. On each lower and upper glass-face chain,
@@ -34,6 +38,11 @@ visualization of the reduced-order x-z circuit currents, not a reconstruction
 of radial current around a finite disk spacer.
 
 The outermost glass surfaces are held at 0 V and `n_gaps * V_per_gap`. Inner plates are floating and acquire their potentials dynamically from conduction and capacitive charge redistribution.
+
+The canonical passive material law is therefore piecewise
+`J_bulk = sigma_material * E` in glass, gas, and spacer. The small gas/spacer
+bulk currents are distinct from the event-rate loading
+`j = flux * q_dep(E_eff)`, which remains an equal/opposite interface source.
 
 ## Rate loading and deposited charge
 
