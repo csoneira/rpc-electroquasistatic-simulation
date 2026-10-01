@@ -174,8 +174,37 @@ def test_canonical_source_is_flux_times_q_dep():
     assert np.allclose(q_from_source, q_from_source[0])
     assert np.all(jmap[model.blocked_columns] == 0.0)
 
-def test_zero_avalanche_capacitive_state_is_stationary():
+def test_gas_and_spacer_bulk_conductivity_are_assigned():
     cfg = _small_cfg()
+    cfg["electrical"]["sigma_gas_S_m"] = 2.5e-17
+    cfg["electrical"]["sigma_spacer_S_m"] = 7.5e-16
+    x_nodes, _, _ = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "fishing_line",
+    )
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "fishing_line",
+        2.1e8,
+        0.0,
+        cfg,
+    )
+    assert np.all(
+        model.sigma_elem[model.gas_elem] == 2.5e-17
+    )
+    assert np.all(
+        model.sigma_elem[model.spacer_elem] == 7.5e-16
+    )
+
+
+def test_zero_bulk_leakage_recovers_stationary_capacitive_limit():
+    cfg = _small_cfg()
+    cfg["electrical"]["sigma_gas_S_m"] = 0.0
+    cfg["electrical"]["sigma_spacer_S_m"] = 0.0
     x_nodes, _, _ = build_temporal_2d_x_mesh(
         cfg,
         "aligned",
@@ -202,6 +231,30 @@ def test_zero_avalanche_capacitive_state_is_stationary():
         rtol=1e-8,
         atol=1e-6,
     )
+
+
+def test_finite_bulk_leakage_relaxes_zero_avalanche_capacitive_state():
+    cfg = _small_cfg()
+    cfg["electrical"]["sigma_gas_S_m"] = 1.0e-6
+    cfg["electrical"]["sigma_spacer_S_m"] = 2.0e-6
+    x_nodes, _, _ = build_temporal_2d_x_mesh(
+        cfg,
+        "aligned",
+        "fishing_line",
+    )
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "fishing_line",
+        2.1e8,
+        0.0,
+        cfg,
+    )
+    V0 = model.initial_state()
+    V1 = model.implicit_step(V0, 1.0)
+    assert np.max(np.abs(V1 - V0)) > 1e-3
 
 
 def test_short_temporal_run_uses_same_full_2d_model():
