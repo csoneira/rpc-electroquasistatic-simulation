@@ -14,7 +14,7 @@ relative to the domain/group center. The aligned reference places all three spac
 
 1. A uniform 0.1 mm lateral mesh was used first.
 2. The model was upgraded from prescribed plate potentials to floating internal plates coupled by glass resistivity/capacitance.
-3. Avalanche current was made dependent on local field, creating two-way `E <-> j(E)` feedback.
+3. The deposited charge per event was made field dependent, creating two-way `E <-> q_dep(E) -> j = flux*q_dep` feedback. The historical sigmoid was originally implemented in compressed `j(E)` form; it is now explicitly interpreted as a model for `q_dep(E)`.
 4. A Newton-implicit nonlinear update replaced less stable exploratory source updates.
 5. Time integrations to 10,000 s showed that high-rate cases are effectively stationary by a few hundred seconds, but cosmic-rate staggered cases can relax much more slowly because the deposited current is tiny.
 6. A static nonuniform mesh was implemented: 0.1 mm near spacers, 0.25 mm intermediate, 0.5 mm in smooth regions. In the float-glass/high-rate benchmark this reduced lateral cells from 800 to roughly 200-300 while preserving the overall solution and cutting runtime substantially.
