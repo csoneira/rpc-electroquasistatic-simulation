@@ -3,7 +3,7 @@ from copy import deepcopy
 import numpy as np
 
 from mrpc_sim.config import load_config
-from mrpc_sim.physics import current_response, avalanche_charge_per_gap_C
+from mrpc_sim.physics import current_response, toy_avalanche_reference_charge_C
 from mrpc_sim.rate_loading import (
     current_density_A_cm2,
     deposited_charge_per_event_C,
@@ -18,7 +18,7 @@ def test_current_response_nominal_is_unity():
 
 def test_avalanche_charge_positive():
     cfg = load_config("configs/default.json")
-    assert avalanche_charge_per_gap_C(cfg) > 0
+    assert toy_avalanche_reference_charge_C(cfg) > 0
 
 
 def test_rate_loading_is_explicitly_flux_times_deposited_charge():
@@ -33,7 +33,7 @@ def test_rate_loading_is_explicitly_flux_times_deposited_charge():
 def test_default_charge_model_reproduces_historical_sigmoid_as_q_of_E():
     cfg = load_config("configs/default.json")
     ratio = np.array([0.7, 0.85, 1.0])
-    q0 = avalanche_charge_per_gap_C(cfg)
+    q0 = toy_avalanche_reference_charge_C(cfg)
     q = deposited_charge_per_event_C(ratio, cfg)
     assert np.allclose(q / q0, current_response(ratio, cfg))
 
