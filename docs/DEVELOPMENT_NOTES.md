@@ -135,3 +135,16 @@ scientific results. The thinner workflow therefore writes its own benchmark
 profiles under `results/thinner_nonuniform/`; it no longer reuses the standard
 0.1/0.25/0.5 mm nonuniform benchmark. The uniform comparison is independently
 fixed at 0.1 mm through `benchmark_mesh.py --uniform-dx-mm 0.1`.
+
+## Named temporal-2D phase-space scans
+
+The adaptive nodal runner now accepts an explicit incident rate and glass
+resistivity in addition to the historical four case names. A generic scan layer
+maps named JSON coordinates into independent resolved configurations and saves
+each point under `results/scans/<label>/`. The initial catalog provides rate,
+width, and per-gap-HV studies, always retaining aligned and staggered layouts.
+
+This is orchestration and provenance work only. It does not change the field-
+current law, avalanche charge model, primary-cluster model, efficiency
+threshold, or the equations solved at an individual operating point. The phase
+space and its current limitations are documented in `docs/PHASE_SPACE.md`.

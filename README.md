@@ -130,6 +130,23 @@ The complete 16-run matrix (2 shapes × 4 operating corners × 2 layouts) has be
 
 See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VALIDATION.md`.
 
+### Configurable 2D phase-space scans
+
+The temporal 2D solver can also run arbitrary named Cartesian scans instead of
+only the four historical rate/resistivity corners. The supplied catalog has
+`rate_test`, `width_test`, and `hv_scan`; every scan writes its numerical data
+and figures under its own `results/scans/<label>/` directory and resumes exact
+completed points automatically.
+
+```bash
+make PYTHON=.venv/bin/python scan2d-list
+make PYTHON=.venv/bin/python scan2d SCAN=rate_test
+```
+
+The scan catalog is `configs/parameter_scans.json`. See
+`docs/PHASE_SPACE.md` for the complete coordinate list, the fixed and swept
+variables in each supplied scan, interpretation cautions, outputs, and examples.
+
 ### Final 2D visualization and border-refinement workflow
 
 After `make transient2d`, the current final analysis workflow is:

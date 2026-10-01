@@ -1,0 +1,57 @@
+from copy import deepcopy
+
+import pytest
+
+from mrpc_sim.config import load_config
+from mrpc_sim.scan2d import config_for_point, expand_scan, load_scan_catalog
+
+
+CATALOG_PATH = "configs/parameter_scans.json"
+
+
+def test_reference_scan_catalog_has_expected_point_counts():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    expected = {"rate_test": 28, "width_test": 32, "hv_scan": 10}
+    assert set(catalog["scans"]) == set(expected)
+    for label, count in expected.items():
+        _, points = expand_scan(catalog, label)
+        assert len(points) == count
+        assert points[0]["point_id"] == "p0001"
+        assert points[-1]["point_id"] == f"p{count:04d}"
+
+
+def test_rate_scan_sweeps_only_declared_axes():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "rate_test")
+    assert set(definition["axes"]) == {"rate_Hz_cm2", "rho_ohm_cm", "layout"}
+    assert {point["parameters"]["spacer_shape"] for point in points} == {"disk"}
+    assert {point["parameters"]["gap_mm"] for point in points} == {0.25}
+    assert {point["parameters"]["glass_thickness_mm"] for point in points} == {0.35}
+    assert {point["parameters"]["voltage_per_gap_V"] for point in points} == {3000}
+    assert {point["parameters"]["layout"] for point in points} == {
+        "aligned",
+        "staggered",
+    }
+
+
+def test_point_configuration_is_independent_and_maps_geometry_and_hv():
+    base = load_config("configs/default.json")
+    original = deepcopy(base)
+    point = config_for_point(
+        base,
+        {
+            "gap_mm": 0.5,
+            "glass_thickness_mm": 0.7,
+            "voltage_per_gap_V": 2250,
+        },
+    )
+    assert point["geometry"]["gap_mm"] == 0.5
+    assert point["geometry"]["glass_thickness_mm"] == 0.7
+    assert point["electrical"]["voltage_per_gap_V"] == 2250
+    assert base == original
+
+
+def test_unknown_scan_label_is_rejected_with_available_labels():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    with pytest.raises(ValueError, match="Available scans"):
+        expand_scan(catalog, "not_a_scan")

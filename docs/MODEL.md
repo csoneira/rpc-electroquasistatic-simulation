@@ -50,3 +50,11 @@ The current efficiency estimator is phenomenological. For each gap it computes a
 `eff = 1 - exp(-sum(mu_gap))`.
 
 This is useful for qualitative comparisons but should not be treated as a detector-performance prediction until calibrated against data or microscopic transport simulations.
+
+## Parameter scans
+
+Named scans use the same nodal temporal 2D equations at every point. They may
+vary incident rate, glass resistivity, spacer layout/shape, gas-gap and glass
+thickness, per-gap voltage, spacer size, and material permittivities. The scan
+layer changes configuration and operating-point inputs; it does not substitute
+a different solver or alter the avalanche/current law. See `PHASE_SPACE.md`.

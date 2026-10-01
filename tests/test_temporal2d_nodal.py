@@ -12,7 +12,7 @@ from mrpc_sim.model2d_nodal import (
     REGION_SPACER,
     RPC2DNodalTemporal,
 )
-from mrpc_sim.runner2d_nodal_adaptive import run_case
+from mrpc_sim.runner2d_nodal_adaptive import run_case, run_operating_point
 
 
 def _small_cfg():
@@ -198,3 +198,25 @@ def test_short_temporal_run_uses_same_full_2d_model():
         ]
         == 0.02
     )
+
+
+def test_arbitrary_operating_point_uses_requested_rate_and_resistivity():
+    cfg = _small_cfg()
+    result = run_operating_point(
+        cfg,
+        point_id="custom-point",
+        label="custom operating point",
+        rho_ohm_cm=4.2e10,
+        rate_hz_cm2=37.0,
+        layout="staggered",
+        shape="disk",
+        end_time_s=0.01,
+        checkpoints=[0.01],
+    )
+    assert result.case == "custom-point"
+    assert result.label == "custom operating point"
+    assert result.layout == "staggered"
+    assert np.isclose(result.model.rho, 4.2e8)
+    assert result.model.j0_A_cm2 > 0.0
+    assert np.all(np.isfinite(result.V))
+    assert result.history.iloc[-1]["time_s"] == 0.01
