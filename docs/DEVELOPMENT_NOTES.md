@@ -18,6 +18,15 @@ relative to the domain/group center. The aligned reference places all three spac
 4. A Newton-implicit nonlinear update replaced less stable exploratory source updates.
 5. Time integrations to 10,000 s showed that high-rate cases are effectively stationary by a few hundred seconds, but cosmic-rate staggered cases can relax much more slowly because the deposited current is tiny.
 6. A static nonuniform mesh was implemented: 0.1 mm near spacers, 0.25 mm intermediate, 0.5 mm in smooth regions. In the float-glass/high-rate benchmark this reduced lateral cells from 800 to roughly 200-300 while preserving the overall solution and cutting runtime substantially.
+7. The canonical 2D material model was extended from zero gas/spacer bulk
+   conductivity to configurable finite leakage in every material region. The
+   default branch values are `sigma_gas = 1e-17 S/m` and
+   `sigma_spacer = 1e-16 S/m`. These values are conservative effective
+   placeholders rather than measurements for a specified gas mixture/polymer.
+   The event-rate source remains separately factored as
+   `j = flux*q_dep(E_eff)`; passive leakage is added only through the EQS
+   conductance matrix. The historical zero-leakage validation matrix therefore
+   needs to be rerun before quoting its numerical results for the new defaults.
 
 ## Four operating corners
 
