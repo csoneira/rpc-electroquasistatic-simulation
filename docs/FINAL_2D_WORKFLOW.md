@@ -47,6 +47,18 @@ The suite contains, for each shape and operating corner:
 - temporal mean/median field histories;
 - solved middle-gap profile evolution using actual stored checkpoints.
 
+Generate equilibrium current-flow maps zoomed around the middle-gap spacer with:
+
+```bash
+make currents2d
+```
+
+Their logarithmic color scale shows current-density magnitude. Normalized arrows
+show direction. In glass the map uses the solved ohmic current
+`J = sigma E`; in gas it shows the phenomenological avalanche-current channel
+used by the temporal source law. Spacer material carries no current in the
+present model, and equilibrium displacement current is zero.
+
 ## 3. Temporal GIFs
 
 Generate the zoomed temporal spacer animations with:

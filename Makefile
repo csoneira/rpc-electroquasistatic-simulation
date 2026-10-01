@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final gifs2d refine-line-border validate2d all2d-very-fine all
+.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final currents2d gifs2d refine-line-border validate2d all2d-very-fine all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -35,6 +35,9 @@ plots2d:
 
 figures2d-final:
 	$(PYTHON) scripts/make_final_2d_figure_suite.py --config configs/default.json --results results/temporal2d --out results/temporal2d/final_figures
+
+currents2d:
+	$(PYTHON) scripts/make_2d_current_maps.py --config configs/default.json --results results/temporal2d --out results/temporal2d/current_maps
 
 gifs2d:
 	$(PYTHON) scripts/make_2d_spacer_gifs.py --config configs/default.json --results results/temporal2d --out results/temporal2d/gifs
