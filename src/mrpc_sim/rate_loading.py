@@ -146,18 +146,19 @@ def _tabulated_charge(
     if np.any(q < 0.0):
         raise ValueError("rate_loading.tabulated.q_pC must be non-negative")
 
-    values = np.interp(E_over_E0, x, q, left=q[0], right=q[-1])
+    flat_ratio = E_over_E0.reshape(-1)
+    values = np.interp(flat_ratio, x, q, left=q[0], right=q[-1])
 
     slopes = np.diff(q) / np.diff(x)
-    idx = np.searchsorted(x, E_over_E0, side="right") - 1
+    idx = np.searchsorted(x, flat_ratio, side="right") - 1
     idx = np.clip(idx, 0, len(slopes) - 1)
     deriv = slopes[idx]
     deriv = np.where(
-        (E_over_E0 <= x[0]) | (E_over_E0 >= x[-1]),
+        (flat_ratio <= x[0]) | (flat_ratio >= x[-1]),
         0.0,
         deriv,
     )
-    return values, deriv
+    return values.reshape(E_over_E0.shape), deriv.reshape(E_over_E0.shape)
 
 
 def _absolute_field_table_charge(
@@ -203,8 +204,9 @@ def _absolute_field_table_charge(
 
     nominal_field_kVcm = voltage_per_gap_V / gap_mm / 100.0
     field_kVcm = E_over_E0 * nominal_field_kVcm
+    flat_field = field_kVcm.reshape(-1)
     values = np.interp(
-        field_kVcm,
+        flat_field,
         field_table,
         q,
         left=q[0],
@@ -212,15 +214,18 @@ def _absolute_field_table_charge(
     )
 
     slopes_C_per_kVcm = np.diff(q) / np.diff(field_table)
-    idx = np.searchsorted(field_table, field_kVcm, side="right") - 1
+    idx = np.searchsorted(field_table, flat_field, side="right") - 1
     idx = np.clip(idx, 0, len(slopes_C_per_kVcm) - 1)
     dq_dratio = slopes_C_per_kVcm[idx] * nominal_field_kVcm
     dq_dratio = np.where(
-        (field_kVcm <= field_table[0]) | (field_kVcm >= field_table[-1]),
+        (flat_field <= field_table[0]) | (flat_field >= field_table[-1]),
         0.0,
         dq_dratio,
     )
-    return values, dq_dratio
+    return (
+        values.reshape(E_over_E0.shape),
+        dq_dratio.reshape(E_over_E0.shape),
+    )
 
 
 def _alice_250um_empirical_charge(
