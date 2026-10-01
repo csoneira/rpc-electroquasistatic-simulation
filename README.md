@@ -427,7 +427,13 @@ At lateral cell i:
 - through-glass capacitance: `C_perp = eps0*epsr_glass*A_i/t_g`;
 - neighboring cells are coupled laterally through the glass using their center-to-center distance.
 
-Each gas gap contributes a local capacitive link between facing glass surfaces. In spacer cells, the dielectric constant is changed to the spacer value and avalanche current is disabled.
+That description is retained for the legacy 1D reference. In the canonical
+temporal 2D solver, glass, gas, and spacer are finite-volume material regions
+with their own permittivity and bulk conductivity. The default passive leakage
+values are `sigma_gas_S_m = 1e-17` and
+`sigma_spacer_S_m = 1e-16`. They are deliberately small effective inputs, not
+material-calibrated measurements. Spacer-blocked columns still disable the
+separate avalanche/rate-loading source.
 
 ### Rate loading and deposited-charge closure
 
