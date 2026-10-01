@@ -64,6 +64,12 @@ def main():
     )
     parser.add_argument("--config", default="configs/default.json")
     parser.add_argument("--end-time-s", type=float, default=1_000_000.0)
+    parser.add_argument(
+        "--dt-max-s",
+        type=float,
+        default=None,
+        help="Optional adaptive dt cap override; acceptance threshold is unchanged.",
+    )
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -75,6 +81,10 @@ def main():
     checkpoints = sorted(set(checkpoints))
 
     cfg_finite = load_config(args.config)
+    if args.dt_max_s is not None:
+        cfg_finite["temporal2d"].setdefault("adaptive_time", {})[
+            "dt_max_s"
+        ] = float(args.dt_max_s)
     cfg_zero = deepcopy(cfg_finite)
     cfg_zero["electrical"]["sigma_gas_S_m"] = 0.0
     cfg_zero["electrical"]["sigma_spacer_S_m"] = 0.0
