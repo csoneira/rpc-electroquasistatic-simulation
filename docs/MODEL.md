@@ -25,27 +25,49 @@ of radial current around a finite disk spacer.
 
 The outermost glass surfaces are held at 0 V and `n_gaps * V_per_gap`. Inner plates are floating and acquire their potentials dynamically from conduction and capacitive charge redistribution.
 
-## Avalanche-current feedback
+## Rate loading and deposited-charge closure
 
 The nominal field is
 
 `E0 = V_per_gap / gap`.
 
-An effective current-response function is used:
+The canonical source is written as
 
-`j(E) = j0 * f(E/E0)`
+`j = flux * q_dep(E_eff)`.
 
-where `f` is a normalized logistic curve. It is zero-like below threshold and approaches unity near the nominal operating field. `j0` is rate times the model avalanche charge.
+The incident flux is an externally specified uniform operating condition. Once
+`q_dep` is defined as the mean charge transferred to the resistive electrode
+surfaces per incident event and gap, `j = flux * q_dep` is simply charge-flow
+bookkeeping.
 
-The avalanche charge is estimated from a fixed effective Townsend coefficient with a hard space-charge saturation electron count. This was introduced to avoid exponentially unbounded avalanche charge.
+The only strong detector-response phenomenology in this rate-feedback chain is
+therefore the closure `q_dep(E_eff)`, including the choice to parameterize it
+by the effective gap field
+
+`E_eff = (V_upper - V_lower) / gap`.
+
+The historical normalized logistic is retained only as one possible closure,
+
+`q_dep(E) = q0 * f(E/E0)`.
+
+The code also supports constant q, empirical q(E) tables, and arbitrary
+registered q(E) functions. The reference scale q0 can be supplied directly from
+data or obtained from the historical toy avalanche estimate based on a fixed
+effective Townsend coefficient and a saturation electron count.
+
+See `RATE_LOADING_AND_PHENOMENOLOGY.md` for the assumption map and extension
+API.
 
 ## Time integration
 
-The passive RC network uses backward Euler. The field-dependent avalanche source is solved implicitly with Newton iterations and backtracking. This was adopted after exploratory explicit/Picard schemes produced numerical oscillations in the most nonlinear high-rate case.
+The passive RC network uses backward Euler. If q_dep depends on field, the
+source is nonlinear and is solved implicitly with Newton iterations and
+backtracking. This was adopted after exploratory explicit/Picard schemes
+produced numerical oscillations in the most nonlinear high-rate case.
 
 ## Efficiency model
 
-The current efficiency estimator is phenomenological. For each gap it computes an effective Townsend coefficient by scaling the nominal alpha with the same field-response curve used by the current model. It estimates the distance needed for a primary cluster to reach a configurable electron threshold, converts the remaining active length into a Poisson mean number of detectable clusters, and combines all gaps:
+The exploratory efficiency estimator is phenomenological. For each gap it computes an effective Townsend coefficient by scaling the nominal alpha with the historical dimensionless response curve. It estimates the distance needed for a primary cluster to reach a configurable electron threshold, converts the remaining active length into a Poisson mean number of detectable clusters, and combines all gaps:
 
 `eff = 1 - exp(-sum(mu_gap))`.
 
@@ -57,4 +79,6 @@ Named scans use the same nodal temporal 2D equations at every point. They may
 vary incident rate, glass resistivity, spacer layout/shape, gas-gap and glass
 thickness, per-gap voltage, spacer size, and material permittivities. The scan
 layer changes configuration and operating-point inputs; it does not substitute
-a different solver or alter the avalanche/current law. See `PHASE_SPACE.md`.
+a different solver. Alternative deposited-charge closures q_dep(E) can be
+selected explicitly through configuration without changing the EQS solver.
+See `PHASE_SPACE.md` and `RATE_LOADING_AND_PHENOMENOLOGY.md`.
