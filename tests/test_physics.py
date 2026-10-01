@@ -105,3 +105,20 @@ def test_alice_250um_empirical_clamps_outside_measured_field_range():
         [0.1731894317847888, 0.5030107124729517],
     )
     assert np.allclose(dq, 0.0)
+
+
+def test_tabulated_charge_models_preserve_multidimensional_field_shape():
+    cfg = deepcopy(load_config("configs/test_physics_charge_models.json"))
+    cfg["rate_loading"]["deposited_charge_model"] = "alice_250um_empirical"
+    cfg["electrical"]["voltage_per_gap_V"] = 2400
+    ratio = np.array([[92.0 / 96.0, 1.0], [104.0 / 96.0, 112.0 / 96.0]])
+    q, dq = deposited_charge_and_derivative_C(ratio, cfg)
+    assert q.shape == ratio.shape
+    assert dq.shape == ratio.shape
+    assert np.allclose(
+        q / 1e-12,
+        [
+            [0.1731894317847888, 0.19819410680415672],
+            [0.2855421686746987, 0.5030107124729517],
+        ],
+    )
