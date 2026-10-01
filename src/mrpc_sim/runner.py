@@ -6,7 +6,7 @@ import pandas as pd
 
 from .mesh import build_nonuniform_mesh, build_uniform_mesh
 from .model import RPC1DVariableMesh
-from .physics import EPS0, avalanche_charge_per_gap_C
+from .physics import EPS0
 
 
 @dataclass
@@ -22,14 +22,19 @@ class RunResult:
 
 
 def case_definitions(cfg: dict):
+    """Return (label, glass resistivity, incident flux) operating points.
+
+    Current density is intentionally *not* precomputed here.  Every model
+    obtains it from j = flux * q_dep(E), keeping q_dep(E) as the explicit
+    detector-response closure.
+    """
     e = cfg["electrical"]
     a = cfg["avalanche"]
-    q = avalanche_charge_per_gap_C(cfg)
     return {
-        "lowR_cos": ("Low-R + cosmic", float(e["rho_low_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"]) * q),
-        "lowR_hi": ("Low-R + 10 kHz/cm²", float(e["rho_low_ohm_cm"]), float(a["rate_high_Hz_cm2"]) * q),
-        "highR_cos": ("Float glass + cosmic", float(e["rho_high_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"]) * q),
-        "highR_hi": ("Float glass + 10 kHz/cm²", float(e["rho_high_ohm_cm"]), float(a["rate_high_Hz_cm2"]) * q),
+        "lowR_cos": ("Low-R + cosmic", float(e["rho_low_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"])),
+        "lowR_hi": ("Low-R + 10 kHz/cm²", float(e["rho_low_ohm_cm"]), float(a["rate_high_Hz_cm2"])),
+        "highR_cos": ("Float glass + cosmic", float(e["rho_high_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"])),
+        "highR_hi": ("Float glass + 10 kHz/cm²", float(e["rho_high_ohm_cm"]), float(a["rate_high_Hz_cm2"])),
     }
 
 
@@ -85,7 +90,7 @@ def case_end_time(cfg: dict, case: str) -> float:
 
 
 def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
+    label, rho_ohm_cm, flux_hz_cm2 = case_definitions(cfg)[case]
     rho_ohm_m = rho_ohm_cm / 100.0
     g = cfg["geometry"]
     domain_mm = float(g["domain_mm"])
@@ -100,7 +105,7 @@ def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
     else:
         x_edges, _, _ = build_nonuniform_mesh(domain_mm, np.unique(spacer_centers), cfg["mesh"], float(g["spacer_width_mm"]))
 
-    return label, RPC1DVariableMesh(x_edges, layout, rho_ohm_m, j0, cfg)
+    return label, RPC1DVariableMesh(x_edges, layout, rho_ohm_m, flux_hz_cm2, cfg)
 
 
 def run_case(
