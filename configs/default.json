@@ -92,15 +92,20 @@
     "grow_below_field_change_fraction": 0.002
   },
   "plotting": {
-    "cases": ["lowR_cos", "lowR_hi", "highR_cos", "highR_hi"],
+    "cases": [
+      "lowR_cos",
+      "lowR_hi",
+      "highR_cos",
+      "highR_hi"
+    ],
     "equal_aspect": false,
     "colormap": "seismic",
     "symmetric_about_nominal": true,
     "mark_actual_minmax": true,
     "gas_only_field_curves": true,
     "charge_surface_band_mm": 0.02,
-    "charge_zoom_margin_mm": 3.0,
-    "current_zoom_margin_mm": 3.0,
+    "charge_zoom_margin_mm": 3,
+    "current_zoom_margin_mm": 3,
     "current_map_z_samples": 7,
     "current_quiver_columns": 24
   },
@@ -131,6 +136,16 @@
       "shrink_factor": 0.5,
       "max_gap_field_change_fraction": 0.01,
       "grow_below_fraction": 0.001
+    }
+  },
+  "rate_loading": {
+    "deposited_charge_model": "normalized_logistic",
+    "reference_charge": {
+      "source": "toy_avalanche"
+    },
+    "normalized_logistic": {
+      "E50_over_E0": 0.85,
+      "width_over_E0": 0.045
     }
   }
 }
