@@ -20,8 +20,9 @@ class RPC2DNodalTemporal:
 
     The z mesh contains every material interface as an explicit node. A single
     potential degree of freedom is shared by glass/gas/spacer at the interface,
-    enforcing potential continuity. Avalanche current is deposited directly on
-    the exact gas-facing interface nodes.
+    enforcing potential continuity. The externally specified flux is converted
+    to interface loading through j = flux * q_dep(E); the resulting equal-and-
+    opposite current is deposited on the exact gas-facing interface nodes.
     """
 
     def __init__(
