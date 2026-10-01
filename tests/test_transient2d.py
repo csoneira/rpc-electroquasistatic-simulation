@@ -52,7 +52,7 @@ def test_transient2d_initial_state_is_finite():
         layout="aligned",
         spacer_shape="fishing_line",
         rho_ohm_m=2.1e8,
-        j0_A_cm2=3.7e-8,
+        flux_Hz_cm2=10000.0,
     )
     V = model.initial_state()
     assert V.shape == (model.N,)
@@ -67,7 +67,7 @@ def test_transient2d_implicit_step_runs_same_full_model():
         layout="staggered",
         spacer_shape="disk",
         rho_ohm_m=2.1e8,
-        j0_A_cm2=3.7e-8,
+        flux_Hz_cm2=10000.0,
     )
     V0 = model.initial_state()
     V1, info = model.implicit_step(V0, 0.01)
