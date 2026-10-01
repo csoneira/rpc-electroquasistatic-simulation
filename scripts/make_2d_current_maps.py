@@ -78,19 +78,20 @@ def equilibrium_current_components(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return element-centered Jx/Jz for the model's equilibrium currents.
 
-    Glass elements carry ohmic current sigma*E. Gas elements show the modeled
-    avalanche-current channel used by the temporal source law. Spacer elements
-    carry no current. Displacement current is zero at equilibrium.
+    Every material carries its configured passive bulk current sigma*E.
+    Active gas elements additionally include the modeled rate-loading current
+    channel. Displacement current is zero at equilibrium.
     """
     region = data["region_elem"]
-    jx = np.zeros_like(data["Ex_elem_V_m"], dtype=float)
-    jz = np.zeros_like(data["Ez_elem_V_m"], dtype=float)
 
     _, rho_ohm_cm, flux_hz_cm2 = case_definitions(cfg)[case]
-    conductivity_s_m = 1.0 / (rho_ohm_cm / 100.0)
-    glass = region == 0
-    jx[glass] = conductivity_s_m * data["Ex_elem_V_m"][glass]
-    jz[glass] = conductivity_s_m * data["Ez_elem_V_m"][glass]
+    electrical = cfg["electrical"]
+    sigma = np.zeros_like(data["Ex_elem_V_m"], dtype=float)
+    sigma[region == 0] = 1.0 / (rho_ohm_cm / 100.0)
+    sigma[region == 1] = float(electrical.get("sigma_gas_S_m", 0.0))
+    sigma[region == 2] = float(electrical.get("sigma_spacer_S_m", 0.0))
+    jx = sigma * data["Ex_elem_V_m"]
+    jz = sigma * data["Ez_elem_V_m"]
 
     voltage = data["V"]
     x_nodes_mm = data["x_nodes_m"] * 1e3
@@ -127,7 +128,7 @@ def equilibrium_current_components(
         # interface, hence conventional current points in -z for positive dV/dz.
         element_current_z = -0.5 * (node_current[:-1] + node_current[1:])
         gas = (region == 1) & (data["gap_index_elem"] == gap_index)
-        jz[gas] = np.broadcast_to(element_current_z, jz.shape)[gas]
+        jz[gas] += np.broadcast_to(element_current_z, jz.shape)[gas]
 
     return jx, jz
 
@@ -288,8 +289,9 @@ def main() -> None:
     (out / "INDEX.md").write_text(
         "# Equilibrium true-2D middle-gap current maps\n\n"
         "Color is logarithmic current-density magnitude. Arrows show direction "
-        "only and have normalized length. Glass uses ohmic J = sigma E; gas "
-        "uses the modeled avalanche-current source; spacer current is zero.\n\n"
+        "only and have normalized length. All materials include passive "
+        "bulk J = sigma E; active gas additionally includes the modeled "
+        "rate-loading current source.\n\n"
         + "\n".join(f"- `{path.name}`" for path in written)
         + "\n",
         encoding="utf-8",
