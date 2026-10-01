@@ -422,7 +422,7 @@ At lateral cell i:
 
 Each gas gap contributes a local capacitive link between facing glass surfaces. In spacer cells, the dielectric constant is changed to the spacer value and avalanche current is disabled.
 
-### Avalanche/current feedback
+### Rate loading and deposited-charge closure
 
 The nominal field is
 
@@ -430,13 +430,27 @@ The nominal field is
 E0 = V_per_gap / gap
 ```
 
-and the local current is represented phenomenologically as
+and the canonical loading relation is
 
 ```text
-j(E) = j0 * f(E/E0)
+j = flux * q_dep(E_eff)
 ```
 
-where `f` is a normalized logistic response. The avalanche charge estimate uses an effective Townsend coefficient and a hard space-charge saturation electron count.
+The incident flux is an externally specified, spatially uniform and
+time-independent operating condition for the present studies. The strong
+detector-response phenomenology is isolated in `q_dep(E_eff)`, the mean charge
+transferred to the gas-facing resistive-electrode surfaces per incident event
+and gap.
+
+The historical normalized sigmoid is retained only as one possible closure,
+
+```text
+q_dep(E) = q0 * f(E/E0)
+```
+
+with `q0` obtained either from the historical toy avalanche estimate or from a
+direct empirical charge value. Constant-q, empirical-table, and custom q(E)
+closures can be selected without changing the EQS solver.
 
 ### Efficiency model
 
