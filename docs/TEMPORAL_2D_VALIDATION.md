@@ -3,6 +3,15 @@
 This document records the first completed validation ladder for the nodal
 full-stack temporal 2D solver.
 
+> **Rate-loading provenance.** The numerical results quoted below correspond to
+> the historical loading model, now expressed in the clearer factorized form
+> `j = flux * q_dep(E_eff)`, with the toy avalanche estimate setting `q0`
+> and the normalized-logistic closure `q_dep(E)=q0 f(E/E0)`. The refactor to
+> this notation/API is algebraically equivalent to the previously implemented
+> `j0 f(E/E0)` default. Choosing a different q(E) closure changes the physical
+> source model and requires its own scientific validation, although it uses the
+> same verified EQS solver.
+
 ## Validation matrix
 
 The complete matrix was executed:
