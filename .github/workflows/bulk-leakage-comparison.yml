@@ -1,0 +1,106 @@
+name: Bulk leakage comparison
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: ${{ matrix.shape }} / ${{ matrix.case }} / ${{ matrix.layout }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {shape: disk, case: lowR_cos, layout: aligned}
+          - {shape: disk, case: lowR_cos, layout: staggered}
+          - {shape: disk, case: lowR_hi, layout: aligned}
+          - {shape: disk, case: lowR_hi, layout: staggered}
+          - {shape: disk, case: highR_cos, layout: aligned}
+          - {shape: disk, case: highR_cos, layout: staggered}
+          - {shape: disk, case: highR_hi, layout: aligned}
+          - {shape: disk, case: highR_hi, layout: staggered}
+          - {shape: fishing_line, case: lowR_cos, layout: aligned}
+          - {shape: fishing_line, case: lowR_cos, layout: staggered}
+          - {shape: fishing_line, case: lowR_hi, layout: aligned}
+          - {shape: fishing_line, case: lowR_hi, layout: staggered}
+          - {shape: fishing_line, case: highR_cos, layout: aligned}
+          - {shape: fishing_line, case: highR_cos, layout: staggered}
+          - {shape: fishing_line, case: highR_hi, layout: aligned}
+          - {shape: fishing_line, case: highR_hi, layout: staggered}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Run matched zero/finite leakage comparison
+        run: |
+          mkdir -p comparison
+          python scripts/compare_bulk_leakage.py \
+            --case "${{ matrix.case }}" \
+            --layout "${{ matrix.layout }}" \
+            --shape "${{ matrix.shape }}" \
+            --out "comparison/${{ matrix.shape }}_${{ matrix.case }}_${{ matrix.layout }}.csv"
+
+      - name: Upload matched comparison
+        uses: actions/upload-artifact@v7
+        with:
+          name: bulk-leakage-${{ matrix.shape }}-${{ matrix.case }}-${{ matrix.layout }}
+          path: comparison/*.csv
+          retention-days: 14
+
+  merge:
+    name: Merge comparison table
+    if: always()
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bulk-leakage-*
+          path: comparison
+          merge-multiple: true
+
+      - name: Merge CSV files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import csv
+
+          files = sorted(Path("comparison").glob("*.csv"))
+          if not files:
+              raise SystemExit("No comparison CSV files were produced")
+          rows = []
+          fieldnames = None
+          for path in files:
+              with path.open(newline="") as handle:
+                  reader = csv.DictReader(handle)
+                  if fieldnames is None:
+                      fieldnames = reader.fieldnames
+                  rows.extend(reader)
+          with open("bulk_leakage_comparison.csv", "w", newline="") as handle:
+              writer = csv.DictWriter(handle, fieldnames=fieldnames)
+              writer.writeheader()
+              writer.writerows(rows)
+          print(open("bulk_leakage_comparison.csv").read())
+          PY
+
+      - name: Upload merged comparison
+        uses: actions/upload-artifact@v7
+        with:
+          name: bulk-leakage-comparison-summary
+          path: bulk_leakage_comparison.csv
+          retention-days: 14
