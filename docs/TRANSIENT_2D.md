@@ -168,7 +168,12 @@ python3 scripts/run_corners_2d.py \
 
 ## Validation status
 
-The complete validation matrix has been run:
+The numerical validation figures quoted below were obtained for the historical
+zero-gas/spacer-conductivity baseline. They validate the discretization and
+workflow lineage, but they must not be presented as a validation of the new
+finite-leakage defaults until the matrix is rerun on this branch.
+
+The complete historical validation matrix has been run:
 
 ```text
 2 spacer shapes × 4 operating corners × 2 layouts = 16 runs
