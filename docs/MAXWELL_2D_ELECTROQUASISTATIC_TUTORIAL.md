@@ -2,6 +2,9 @@
 
 ## Field theory, finite volumes, finite elements, COMSOL, nonlinear time integration, and the actual Python implementation
 
+> **Part II of a two-part sequence.** Part I is
+> `docs/RC_CIRCUIT_FORMALIZATION_TUTORIAL.md`, which develops RC elements, nodal analysis, distributed RC networks, the matrix equation `C dV/dt + G V = I(V,t)`, and the nonlinear time-integration machinery used here.
+
 **Level:** upper-undergraduate / beginning graduate physics and applied mathematics  
 **Purpose:** to understand, rather than merely use, the final two-dimensional temporal MRPC field model in this repository.
 
@@ -25,7 +28,7 @@ The glass has both permittivity and finite conductivity. The gas and polymer spa
 
 This tutorial develops that statement from first principles.
 
-The intended reader has a bachelor's-level background in physics and mathematics: multivariable calculus, ordinary differential equations, linear algebra, and introductory electromagnetism. Familiarity with elementary RC circuits is helpful. The companion tutorial
+The intended reader has a bachelor's-level background in physics and mathematics: multivariable calculus, ordinary differential equations, linear algebra, and introductory electromagnetism. Part I of this sequence is
 
 ```text
 docs/RC_CIRCUIT_FORMALIZATION_TUTORIAL.md
