@@ -188,23 +188,36 @@ model's unit out-of-plane depth; it must not be presented as total current for a
 real chamber until multiplied or integrated over an explicitly defined depth.
 
 Three explicit physics-regression scan presets are available but are not part of
-the validated reference results. `TEST PHYSICS FAST` reduces the problem to one
-1 mm gap in a 20 mm domain with Low-R glass, high rate, and a centered fishing
-line so time evolution and all final diagnostics can be checked quickly.
-`TEST PHYSICS CHARGE MODELS` holds that complete FAST setup fixed and changes
-only the registered deposited-charge closure. It currently compares constant
-and normalized-logistic charge, with a scan-level `q_dep(E)` figure generated
-from the same model-name axis. This axis-driven implementation is intended to
-accept a future third registered closure without special-case plotting code.
+the validated reference results. `TEST PHYSICS FAST` remains the original one
+1 mm gap / 6 kV Low-R smoke-regression point and is intentionally unchanged.
+
+`TEST PHYSICS CHARGE MODELS` now uses a separate one-gap 0.25 mm configuration
+with a centered 0.25 mm fishing line and crosses three charge closures
+(`constant`, `normalized_logistic`, and `alice_250um_empirical`) with six
+per-gap voltages 2.3, 2.4, 2.5, 2.6, 2.7 and 2.8 kV. These are 92, 96, 100, 104,
+108 and 112 kV/cm, matching the intended setpoints of the digitized ALICE-TOF
+250 um charge curve.
+
+The ALICE closure is the first built-in model whose independent variable is
+absolute effective field rather than `E/E0`. The raw digitized five-gap
+voltages and 10-gap total charges are retained in
+`configs/test_physics_charge_models.json`. The implemented per-gap table divides
+the measured total charge by ten; this is an explicit macroscopic mapping
+assumption of this repository, not a quantity reported by the experiment.
+Interpolation is piecewise linear in kV/cm and is clamped outside 92-112 kV/cm.
+The Newton derivative is converted analytically to `dq/d(E/E0)` using the
+point-specific nominal field.
+
 `TEST PHYSICS COMPLETE` uses the reference three-gap narrow geometry and the
 four rate/resistivity corners, but restricts geometry to staggered fishing-line
 spacers. The complete preset uses 50,000 s for every point to cover the slowest
-cosmic float-glass relaxation. Neither preset changes any physical law.
+cosmic float-glass relaxation.
 
-This is orchestration and provenance work only. It does not change the field-
-current law, avalanche charge model, primary-cluster model, efficiency
-threshold, or the equations solved at an individual operating point. The phase
-space and its current limitations are documented in `docs/PHASE_SPACE.md`.
+This changes the optional deposited-charge closure and its regression phase
+space, but not the electroquasistatic equations or the identity
+`j = flux*q_dep`. The source paper is A.N. Akindinov et al., Nucl. Instrum.
+Meth. A 532 (2004) 562-565, DOI 10.1016/j.nima.2004.04.249. The phase space and
+its current limitations are documented in `docs/PHASE_SPACE.md`.
 
 ## Continuous PHYSICAL FAST regression
 
