@@ -51,6 +51,22 @@
         "voltage_per_gap_V": [3000, 6000, 9000, 12000]
       }
     },
+    "minitrasgo_rpc": {
+      "description": "miniTRASGO-like two-gap RPC: two 1 mm gaps, three 2 mm float-glass electrodes, 12 kV total and 1 mm fishing-line spacers at cosmic rate.",
+      "base_config": "minitrasgo_rpc.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "rate_Hz_cm2": 0.013,
+        "rho_ohm_cm": 1300000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": ["aligned", "staggered"]
+      }
+    },
     "hv_scan": {
       "description": "Per-gap HV scan from half nominal through 20 percent above nominal for the reference Low-R, 10 kHz/cm2 disk-spacer chamber.",
       "base_config": "default.json",

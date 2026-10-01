@@ -220,3 +220,25 @@ def test_arbitrary_operating_point_uses_requested_rate_and_resistivity():
     assert result.model.j0_A_cm2 > 0.0
     assert np.all(np.isfinite(result.V))
     assert result.history.iloc[-1]["time_s"] == 0.01
+
+
+def test_minitrasgo_two_gap_geometry_runs_with_same_solver():
+    cfg = load_config("configs/minitrasgo_rpc.json")
+    result = run_operating_point(
+        cfg,
+        point_id="minitrasgo-smoke",
+        label="miniTRASGO smoke",
+        rho_ohm_cm=1.3e12,
+        rate_hz_cm2=0.013,
+        layout="aligned",
+        shape="fishing_line",
+        end_time_s=0.002,
+        checkpoints=[0.002],
+    )
+    assert result.model.n_gaps == 2
+    assert result.model.n_plates == 3
+    assert result.model.V_HV == 12000
+    assert np.isclose(result.model.gap, 1.0e-3)
+    assert np.isclose(result.model.glass_t, 2.0e-3)
+    assert np.isclose(result.model.fishing_line_diameter, 1.0e-3)
+    assert np.all(np.isfinite(result.V))

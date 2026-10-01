@@ -3,7 +3,12 @@ from copy import deepcopy
 import pytest
 
 from mrpc_sim.config import load_config
-from mrpc_sim.scan2d import config_for_point, expand_scan, load_scan_catalog
+from mrpc_sim.scan2d import (
+    config_for_point,
+    expand_scan,
+    load_scan_catalog,
+    resolve_base_config,
+)
 
 
 CATALOG_PATH = "configs/parameter_scans.json"
@@ -15,6 +20,7 @@ def test_reference_scan_catalog_has_expected_point_counts():
         "rate_test": 28,
         "width_test_fixed_hv": 32,
         "width_test_fixed_reduced_field": 32,
+        "minitrasgo_rpc": 2,
         "hv_scan": 10,
     }
     assert set(catalog["scans"]) == set(expected)
@@ -100,3 +106,22 @@ def test_coupled_axes_must_have_equal_lengths():
     ].pop()
     with pytest.raises(ValueError, match="different lengths"):
         expand_scan(catalog, "width_test_fixed_reduced_field")
+
+
+def test_minitrasgo_case_resolves_two_gap_geometry_and_12kv_total():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "minitrasgo_rpc")
+    _, cfg = resolve_base_config(CATALOG_PATH, definition)
+    assert cfg["geometry"]["n_gaps"] == 2
+    assert cfg["geometry"]["gap_mm"] == 1.0
+    assert cfg["geometry"]["glass_thickness_mm"] == 2.0
+    assert len(cfg["geometry"]["stagger_offsets_mm"]) == 2
+    assert cfg["electrical"]["voltage_per_gap_V"] == 6000
+    assert cfg["geometry"]["n_gaps"] * cfg["electrical"][
+        "voltage_per_gap_V"
+    ] == 12000
+    assert cfg["temporal2d"]["fishing_line_diameter_mm"] == 1.0
+    assert {point["parameters"]["layout"] for point in points} == {
+        "aligned",
+        "staggered",
+    }

@@ -146,6 +146,12 @@ product; equal-length coupled axes permit gap width and per-gap HV to move
 together. The initial catalog provides rate, fixed-HV width, fixed-nominal-field
 width, and per-gap-HV studies, always retaining aligned and staggered layouts.
 
+A dedicated `minitrasgo_rpc.json` inherited configuration exercises the same
+solver with two 1 mm gas gaps, three 2 mm float-glass electrodes, 6 kV per gap
+(12 kV across the stack), and 1 mm fishing-line spacers. Its unspecified rate
+is explicitly set to the reference cosmic value rather than hidden in a case
+name.
+
 This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase

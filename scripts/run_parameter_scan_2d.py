@@ -158,12 +158,18 @@ def _gap_bounds(cfg: dict) -> list[tuple[float, float]]:
     return bounds
 
 
-def _middle_center(cfg: dict, layout: str) -> float:
+def _representative_gap_index(cfg: dict) -> int:
+    return int(cfg["geometry"]["n_gaps"]) // 2
+
+
+def _representative_spacer_center(cfg: dict, layout: str) -> float:
     geometry = cfg["geometry"]
     center = 0.5 * float(geometry["domain_mm"])
     if layout == "aligned":
         return center + float(geometry["aligned_offset_mm"])
-    return center + float(geometry["stagger_offsets_mm"][1])
+    return center + float(
+        geometry["stagger_offsets_mm"][_representative_gap_index(cfg)]
+    )
 
 
 def _plot_point(npz_path: Path, cfg: dict, parameters: dict, path: Path) -> None:
@@ -191,8 +197,9 @@ def _plot_point(npz_path: Path, cfg: dict, parameters: dict, path: Path) -> None
         cmap="seismic",
         norm=norm,
     )
-    z0, z1 = _gap_bounds(cfg)[1]
-    center = _middle_center(cfg, str(parameters["layout"]))
+    gap_index = _representative_gap_index(cfg)
+    z0, z1 = _gap_bounds(cfg)[gap_index]
+    center = _representative_spacer_center(cfg, str(parameters["layout"]))
     shape = str(parameters["spacer_shape"])
     if shape == "disk":
         width = float(cfg["geometry"]["spacer_width_mm"])
@@ -227,7 +234,7 @@ def _plot_point(npz_path: Path, cfg: dict, parameters: dict, path: Path) -> None
     axis.set_xlabel("x [mm]")
     axis.set_ylabel("z [mm]")
     axis.set_title(
-        f"{parameters['layout']} / {shape} — middle-gap equilibrium |E|"
+        f"{parameters['layout']} / {shape} — gap {gap_index + 1} equilibrium |E|"
     )
     colorbar = figure.colorbar(pcm, ax=axis, fraction=0.035, pad=0.03)
     colorbar.set_label("Gas |E| [kV/cm]")
@@ -417,7 +424,7 @@ def main() -> None:
             run_dir / "equilibrium_2d.npz",
             cfg,
             parameters,
-            point_figures / f"{point_id}_middle_gap_field.png",
+            point_figures / f"{point_id}_representative_gap_field.png",
         )
         bar.update((completed + 1) / total, point_id)
 

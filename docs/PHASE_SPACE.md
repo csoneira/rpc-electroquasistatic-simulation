@@ -60,6 +60,7 @@ question explicitly concerns only one layout.
 | `rate_test` | 7 rates × 2 resistivities × 2 layouts | disk, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 28 |
 | `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
 | `width_test_fixed_reduced_field` | 4 coupled gap/HV pairs × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 120 kV/cm nominal field | 32 |
+| `minitrasgo_rpc` | aligned and staggered layouts | cosmic rate, float glass, two 1 mm gaps, three 2 mm electrodes, 12 kV total, 1 mm fishing line | 2 |
 | `hv_scan` | 5 voltages × 2 layouts | 10 kHz/cm², Low-R glass, disk, reference widths | 10 |
 
 `rate_test` uses 0.013, 0.1, 1, 10, 100, 1,000, and 10,000 Hz/cm². It uses a
@@ -83,6 +84,21 @@ spatially uniform or unchanged after resistive and spacer perturbations.
 the nominal field and the response of the existing field-dependent avalanche
 law. It does not change that law or recalibrate its parameters.
 
+### miniTRASGO geometry case
+
+`minitrasgo_rpc` uses a dedicated inherited base configuration rather than
+changing the reference three-gap MRPC. It has two 1 mm gas gaps and therefore
+three 2 mm float-glass electrodes. The stated 12 kV is interpreted as the total
+stack voltage: the model receives 6 kV per gap, giving 60 kV/cm nominally in
+each gap. The fishing-line diameter is 1 mm, matching the gap. Because no rate
+was specified, this supplied case uses the reference cosmic rate of
+0.013 Hz/cm² and the conservative 50,000 s float-glass endpoint.
+
+Both aligned and staggered variants are retained. The staggered reference puts
+the two line centers symmetrically at -17.5 and +17.5 mm relative to the domain
+center; these offsets and the retained 80 mm lateral domain are explicit
+modeling choices, not claimed miniTRASGO construction dimensions.
+
 ## Running a scan
 
 List the available labels and point counts:
@@ -104,6 +120,7 @@ make PYTHON=.venv/bin/python scan2d SCAN=rate_test
 make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_hv
 make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_reduced_field
 make PYTHON=.venv/bin/python scan2d SCAN=hv_scan
+make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_rpc
 ```
 
 Completed points resume automatically when their saved specification exactly
@@ -131,7 +148,7 @@ results/scans/<label>/
 │       └── time_snapshots_2d.npz
 └── figures/
     ├── response_vs_<axis>.png
-    └── points/p0001_middle_gap_field.png
+    └── points/p0001_representative_gap_field.png
 ```
 
 The summary contains field percentiles, effective-gap field statistics,
