@@ -10,6 +10,7 @@ from .mesh2d import (
     build_temporal_2d_z_mesh,
 )
 from .model2d_nodal import RPC2DNodalTemporal
+from .physics import deposited_charge_per_event_C
 from .runner import (
     case_definitions,
     case_end_time,
@@ -55,7 +56,11 @@ def build_operating_point_model(
     layout: str,
     shape: str,
 ):
-    """Build the canonical model for an arbitrary scan operating point."""
+    """Build the canonical model for an arbitrary scan operating point.
+
+    rate_hz_cm2 is the externally imposed uniform incident flux. The model
+    converts it to current only through j = flux * q_dep(E).
+    """
     x_nodes, _, _ = build_temporal_2d_x_mesh(
         cfg,
         layout,
@@ -203,9 +208,24 @@ def run_operating_point(
         )
         active = ~model.blocked_columns
         _, j = model.source_vector(V)
+        E_abs_V_m = np.abs(
+            model.gap_effective_fields(V)
+        )
+        q_dep = deposited_charge_per_event_C(
+            E_abs_V_m,
+            model.E0,
+            cfg,
+        )
         rows.append(
             {
                 "time_s": float(time_s),
+                "flux_Hz_cm2": model.flux_hz_cm2,
+                "mean_q_dep_pC": float(
+                    np.mean(q_dep[active]) / 1e-12
+                ),
+                "median_q_dep_pC": float(
+                    np.median(q_dep[active]) / 1e-12
+                ),
                 "mean_effective_gap_E_kVcm": float(
                     np.mean(E[active])
                 ),
