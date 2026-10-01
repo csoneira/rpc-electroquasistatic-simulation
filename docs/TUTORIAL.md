@@ -266,7 +266,7 @@ Global values recorded at every numerical time step:
 
 - `time_s`;
 - mean, median, standard deviation, minimum, and maximum active field;
-- `mean_abs_j_nAcm2`: mean absolute avalanche current density in gas cells.
+- `mean_abs_j_nAcm2`: mean absolute interface-loading current density derived from `flux*q_dep(E)`.
 
 ### `time_snapshots_local_field_per_gap.csv`
 
