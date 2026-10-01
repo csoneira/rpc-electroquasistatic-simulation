@@ -835,7 +835,7 @@ The step is reduced if the residual fails to decrease.
 
 ---
 
-# 18. Example of a field-dependent branch current
+# 18. Example of a field-dependent deposited-charge closure
 
 Suppose a gas gap has effective field
 
@@ -843,22 +843,31 @@ Suppose a gas gap has effective field
 E=\frac{V_\mathrm{top}-V_\mathrm{bottom}}{d}.
 ```
 
-A phenomenological current-density law may be written
+For a uniform incident particle flux $\Phi$, write the mean current density as
 
 ```math
-j(E)=j_0 f(E/E_0),
+j(E)=\Phi\,q_{\rm dep}(E),
 ```
 
-where
+where $q_{\rm dep}(E)$ is the mean charge transferred to the gas-facing
+resistive-electrode surfaces per incident event and gap.
 
-- $j_0$ sets the high-field current scale;
-- $E_0$ is the nominal field;
-- $f$ is a dimensionless response function.
+This decomposition matters conceptually:
+
+- $\Phi$ is an externally specified operating condition;
+- $j=\Phi q_{\rm dep}$ is charge-flow bookkeeping;
+- the detector-response phenomenology is isolated in $q_{\rm dep}(E)$.
+
+The historical normalized logistic corresponds only to one possible choice,
+
+```math
+q_{\rm dep}(E)=q_0 f(E/E_0).
+```
 
 For local active area $A$, the branch current is
 
 ```math
-I(E)=A\,j(E).
+I(E)=A\Phi q_{\rm dep}(E).
 ```
 
 Since
@@ -872,14 +881,16 @@ we have
 ```math
 \frac{dI}{d(\Delta V)}
 =
-\frac{A}{d}\frac{dj}{dE}.
+\frac{A\Phi}{d}\frac{dq_{\rm dep}}{dE}.
 ```
 
-This derivative is exactly what enters the Newton Jacobian.
+This derivative is exactly what enters the Newton Jacobian when the selected
+$q_{\rm dep}(E)$ closure is field dependent. A constant-q model has zero
+source derivative.
 
-The nonlinear-current Jacobian therefore has the same two-node Laplacian pattern as a conductance branch, although its sign in the total residual depends on the chosen current-source convention.
-
-This is a useful interpretation: the Newton linearization of a nonlinear current source behaves locally like an incremental conductance.
+The nonlinear-source Jacobian therefore has the same two-node Laplacian pattern
+as a conductance branch, although its sign in the total residual depends on the
+chosen current-source convention.
 
 ---
 
@@ -1316,7 +1327,7 @@ The Maxwell time is a local material scale, but a full detector may relax more s
 - long lateral conduction paths;
 - floating internal electrodes;
 - multiple coupled capacitive layers;
-- field-dependent avalanche current;
+- field-dependent deposited charge $q_{\rm dep}(E)$, when that closure is selected;
 - weak current densities at low particle rate;
 - geometry-dependent modes with small eigenvalues.
 
@@ -1376,7 +1387,7 @@ The corresponding macroscopic model contains
 1. conductive links through glass;
 2. capacitive links through glass;
 3. capacitive coupling across gas and spacer regions;
-4. nonlinear avalanche-current sources;
+4. interface loading currents $j=\Phi q_{\rm dep}(E)$;
 5. fixed-potential outer boundaries;
 6. floating internal degrees of freedom.
 
@@ -1402,7 +1413,7 @@ where
 
 - $\mathbf C$: displacement-current/electrostatic coupling;
 - $\mathbf G$: conductive glass coupling;
-- $\mathbf I_{\mathrm{av}}$: field-dependent avalanche current;
+- $\mathbf I_{\mathrm{av}}$: interface loading derived from $j=\Phi q_{\rm dep}(E)$;
 - $\mathbf I_{\mathrm{ext}}$: any explicit externally imposed current injection.
 
 Fixed high-voltage nodes are handled as boundary conditions rather than ordinary unknowns.
@@ -1497,7 +1508,7 @@ The exact boundary condition must always be interpreted physically, not merely n
 
 ---
 
-# 37. Avalanche current as a current source between interfaces
+# 37. Deposited charge and interface current loading
 
 Suppose a gas gap lies between two glass-facing surfaces with potentials
 
@@ -1515,10 +1526,18 @@ E_\mathrm{gap}
 \frac{V_\mathrm{hi}-V_\mathrm{lo}}{d}.
 ```
 
-The avalanche current density is modeled as
+For the present operating point the incident flux $\Phi$ is uniform and
+time independent. The mean deposited charge per event is supplied by the
+closure
 
 ```math
-j=j_0 f(|E_\mathrm{gap}|/E_0).
+q_{\rm dep}=q_{\rm dep}(|E_\mathrm{gap}|),
+```
+
+and therefore
+
+```math
+j=\Phi q_{\rm dep}.
 ```
 
 The current deposited on a local area $A$ is
@@ -1541,7 +1560,9 @@ on one gas-facing surface and
 
 on the other.
 
-This ensures that the source transfers charge between surfaces rather than creating net charge from nothing in the circuit model.
+Thus the strong detector-response assumption is concentrated in
+$q_{\rm dep}(E)$, while the conversion $j=\Phi q$ and equal/opposite source
+deposition are separate, transparent steps.
 
 ---
 
@@ -1607,7 +1628,8 @@ In the detector, the avalanche source depends on electric field, and the local e
 Therefore dielectric properties can influence the nonlinear steady state indirectly through
 
 ```math
-V\rightarrow E\rightarrow I_{\mathrm{av}}(E)\rightarrow V.
+V\rightarrow E\rightarrow q_{\rm dep}(E)
+\rightarrow j=\Phi q_{\rm dep}\rightarrow V.
 ```
 
 This is one reason the coupled problem is more interesting than a textbook resistor network.
