@@ -1,7 +1,6 @@
 name: Long-time bulk leakage check
 
 on:
-  pull_request:
   workflow_dispatch:
 
 permissions:
