@@ -10,11 +10,28 @@ This repository consolidates the complete reproducible code path developed durin
 
 All gas gaps and glass plates are treated together as one coupled distributed RC system. The two outer glass surfaces are fixed HV electrodes. Internal glass plates float electrically and acquire their potentials through capacitive coupling, resistive conduction and deposited avalanche charge.
 
-The central feedback loop is
+The canonical rate-loading chain is intentionally written as
 
 ```text
-field -> avalanche/current -> glass charge redistribution -> field
+uniform incident flux Phi
+    -> deposited charge per event q_dep(E_eff)
+    -> j = Phi * q_dep
+    -> interface current loading
+    -> resistive/dielectric field redistribution
+    -> E_eff
+    -> q_dep(E_eff)
 ```
+
+The important physics boundary is explicit: **q_dep(E_eff) is the only strong
+detector-response phenomenological closure in the canonical rate-feedback
+chain.** The relation `j = Phi * q_dep` is charge bookkeeping, while the
+downstream field response is solved by the electroquasistatic RC/FV model.
+The default historical sigmoid is retained only as one possible encoding of
+`q_dep(E)`; constant-charge, empirical-table, and custom closures are also
+supported.
+
+See `docs/RATE_LOADING_AND_PHENOMENOLOGY.md` for the robustness of each arrow,
+the built-in q(E) choices, and the extension API.
 
 The present implementation includes:
 
@@ -22,7 +39,7 @@ The present implementation includes:
 - aligned and fully staggered spacer layouts;
 - low-resistivity glass and ordinary float-glass corners;
 - cosmic-rate and 10 kHz/cm² high-rate corners;
-- field-dependent avalanche current;
+- explicit incident-flux input and pluggable deposited-charge closure q_dep(E);
 - nonlinear backward-Euler/Newton time integration;
 - static nonuniform lateral mesh;
 - equilibrium local-field maps;
@@ -128,7 +145,9 @@ uses one nodal full-stack x-z electroquasistatic model for the complete detector
 
 The complete 16-run matrix (2 shapes × 4 operating corners × 2 layouts) has been executed to the configured end times and checked for late-time stationarity, current conservation, time-step convergence and representative mesh convergence. The 1D solver remains a regression/reference path rather than the primary comparative field solver.
 
-See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VALIDATION.md`.
+See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md`,
+`docs/RATE_LOADING_AND_PHENOMENOLOGY.md`, and
+`docs/TEMPORAL_2D_VALIDATION.md`.
 
 ### Configurable 2D phase-space scans
 
