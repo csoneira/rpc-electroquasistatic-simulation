@@ -1145,9 +1145,10 @@ The nonlinear current source uses $E_{\rm eff}$, whereas local field maps used f
 
 ---
 
-# 30. The phenomenological avalanche-response function
+# 30. The deposited-charge closure q(E)
 
-The current-response function is implemented in `physics.py` as a normalized logistic curve.
+The rate-loading phenomenology is implemented in
+`src/mrpc_sim/rate_loading.py`.
 
 Let
 
@@ -1155,22 +1156,36 @@ Let
 u=\frac{|E_{\rm eff}|}{E_0}.
 ```
 
-A logistic function
+The solver first evaluates a mean deposited charge per event,
+
+```math
+q_{\rm dep}=q_{\rm dep}(u),
+```
+
+and only then constructs the current density through
+
+```math
+j=\Phi q_{\rm dep}.
+```
+
+The default historical option uses a logistic factor
 
 ```math
 L(u)=
-\frac{1}{1+\exp[-(u-u_{50})/w]}
+\frac{1}{1+\exp[-(u-u_{50})/w]},
 ```
 
-is normalized so that the response at the nominal field is unity, then clipped to the interval $[0,1]$.
-
-The source magnitude is
+normalized so that the factor is unity at the nominal field and clipped to
+$[0,1]$:
 
 ```math
-j=j_0 f(u).
+q_{\rm dep}(u)=q_{\rm ref}f(u).
 ```
 
-This should be interpreted as a compact rate-feedback model, not as a first-principles electron-transport calculation.
+This sigmoid is therefore one optional model for deposited charge, not a
+first-principles current law. The code also provides a constant-charge baseline
+and a tabulated empirical charge model. New charge closures can be added without
+changing the electroquasistatic solver.
 
 ---
 
@@ -1298,7 +1313,7 @@ The new-time solution satisfies
 \boxed{\mathbf F(\mathbf V_f^{n+1})=0.}
 ```
 
-Because the avalanche current depends on the field and therefore on the voltages, this is a nonlinear algebraic system.
+When the selected q_dep(E_eff) closure is field dependent, the loading current depends on the voltages and this is a nonlinear algebraic system. With the constant-charge closure, the loading source is field independent and this particular nonlinearity disappears.
 
 ---
 
@@ -1333,7 +1348,7 @@ The Jacobian is
 \frac{\partial\mathbf I_f}{\partial\mathbf V_f}.
 ```
 
-The code computes the source derivative analytically from the derivative of the logistic response.
+The code computes the source derivative analytically from the derivative of the selected q_dep(E_eff) closure. For the constant-charge model this derivative is zero; for the historical sigmoid or a tabulated model it is provided by the charge-closure layer.
 
 This is better than a finite-difference numerical Jacobian because it is faster, sparser, and less sensitive to perturbation-size choices.
 
@@ -1902,7 +1917,7 @@ Suppose both models use
 - identical geometry;
 - identical material properties;
 - identical boundary conditions;
-- identical avalanche current law;
+- identical deposited-charge closure q_dep(E_eff) and incident flux;
 - identical source suppression;
 - equivalent initial conditions.
 
@@ -2472,7 +2487,7 @@ A microscopic avalanche simulation would require additional equations or stochas
 - induced signals on readout electrodes;
 - gas-mixture-dependent transport coefficients.
 
-The current model replaces this complexity with a phenomenological current-response law.
+The current model replaces this microscopic complexity with the macroscopic deposited-charge closure q_dep(E_eff), followed by the identity j = flux*q_dep.
 
 Therefore the present simulation should be described as a **macroscopic electroquasistatic rate/field model**, not a microscopic detector simulation.
 
@@ -2843,8 +2858,8 @@ The following must match:
 - lateral insulation;
 - spacer geometry;
 - aligned/staggered positions;
-- $j_0$;
-- logistic current-response function;
+- incident flux $\Phi$;
+- deposited-charge closure $q_{\rm dep}(E_{\rm eff})$;
 - definition of $E_{\rm eff}$;
 - blocked-column source rule;
 - equal/opposite interface injection;
@@ -2875,9 +2890,10 @@ Compare passive RC relaxation.
 
 Check current balance and steady voltage drop.
 
-## Test E — nonlinear avalanche law in a uniform geometry
+## Test E — deposited-charge loading closure in a uniform geometry
 
-Compare the equilibrium effective field and transient.
+Compare a prescribed constant-q case first, then a field-dependent q_dep(E)
+case, checking the equilibrium effective field and transient.
 
 ## Test F — disk spacer
 
@@ -2959,7 +2975,7 @@ The present numerical field solver is more sophisticated than the avalanche clos
 
 The most obvious physical limitations include
 
-- phenomenological rather than transport-derived avalanche current;
+- phenomenological rather than transport-derived deposited charge q_dep(E_eff);
 - no explicit electron/ion transport;
 - no surface conduction model;
 - zero gas/spacer bulk conductivity;
