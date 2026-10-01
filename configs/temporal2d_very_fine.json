@@ -5,7 +5,11 @@
     "glass_thickness_mm": 0.35,
     "spacer_width_mm": 2,
     "domain_mm": 80,
-    "stagger_offsets_mm": [0, -17.5, 17.5],
+    "stagger_offsets_mm": [
+      0,
+      -17.5,
+      17.5
+    ],
     "aligned_offset_mm": 0
   },
   "electrical": {
@@ -42,7 +46,16 @@
       "highR_cos": 50000
     },
     "equilibrium_max_snapshot_change_kVcm": 0.001,
-    "equilibrium_checkpoints_s": [300, 500, 1000, 3000, 10000, 20000, 30000, 50000]
+    "equilibrium_checkpoints_s": [
+      300,
+      500,
+      1000,
+      3000,
+      10000,
+      20000,
+      30000,
+      50000
+    ]
   },
   "electrostatics2d": {
     "dx_mm": 0.0025,
@@ -52,7 +65,10 @@
     "fishing_line_diameter_mm": 0.25
   },
   "transient2d": {
-    "spacer_shapes": ["disk", "fishing_line"],
+    "spacer_shapes": [
+      "disk",
+      "fishing_line"
+    ],
     "fishing_line_diameter_mm": 0.25,
     "mesh": {
       "fine_dx_mm": 0.025,
@@ -76,27 +92,35 @@
     "grow_below_field_change_fraction": 0.002
   },
   "plotting": {
-    "cases": ["lowR_cos", "lowR_hi", "highR_cos", "highR_hi"],
+    "cases": [
+      "lowR_cos",
+      "lowR_hi",
+      "highR_cos",
+      "highR_hi"
+    ],
     "equal_aspect": false,
     "colormap": "seismic",
     "symmetric_about_nominal": true,
     "mark_actual_minmax": true,
     "gas_only_field_curves": true,
     "charge_surface_band_mm": 0.02,
-    "charge_zoom_margin_mm": 3.0,
-    "current_zoom_margin_mm": 3.0,
+    "charge_zoom_margin_mm": 3,
+    "current_zoom_margin_mm": 3,
     "current_map_z_samples": 7,
     "current_quiver_columns": 24
   },
   "temporal2d": {
-    "spacer_shapes": ["disk", "fishing_line"],
+    "spacer_shapes": [
+      "disk",
+      "fishing_line"
+    ],
     "fishing_line_diameter_mm": 0.25,
     "mesh": {
       "x_fine_dx_mm": 0.01,
       "x_medium_dx_mm": 0.05,
       "x_coarse_dx_mm": 0.5,
       "x_fine_halfwidth_mm": 0.5,
-      "x_medium_halfwidth_mm": 2.0,
+      "x_medium_halfwidth_mm": 2,
       "z_gap_dz_mm": 0.01,
       "z_glass_dz_mm": 0.025
     },
@@ -112,6 +136,16 @@
       "shrink_factor": 0.5,
       "max_gap_field_change_fraction": 0.005,
       "grow_below_fraction": 0.0005
+    }
+  },
+  "rate_loading": {
+    "deposited_charge_model": "normalized_logistic",
+    "reference_charge": {
+      "source": "toy_avalanche"
+    },
+    "normalized_logistic": {
+      "E50_over_E0": 0.85,
+      "width_over_E0": 0.045
     }
   }
 }
