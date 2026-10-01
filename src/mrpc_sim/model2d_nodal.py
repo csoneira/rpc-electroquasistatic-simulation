@@ -4,7 +4,11 @@ import numpy as np
 from scipy.sparse import lil_matrix, coo_matrix, csc_matrix
 from scipy.sparse.linalg import spsolve
 
-from .physics import EPS0, current_response, current_response_derivative
+from .physics import (
+    EPS0,
+    deposited_charge_derivative_C_per_V_m,
+    deposited_charge_per_event_C,
+)
 
 REGION_GLASS = 0
 REGION_GAS = 1
@@ -27,7 +31,7 @@ class RPC2DNodalTemporal:
         layout,
         spacer_shape,
         rho_ohm_m,
-        j0_A_cm2,
+        flux_hz_cm2,
         cfg,
     ):
         self.cfg = cfg
@@ -41,7 +45,7 @@ class RPC2DNodalTemporal:
         self.layout = layout
         self.spacer_shape = spacer_shape
         self.rho = float(rho_ohm_m)
-        self.j0_A_cm2 = float(j0_A_cm2)
+        self.flux_hz_cm2 = float(flux_hz_cm2)
         self.depth = 1.0
 
         g = cfg["geometry"]
@@ -372,19 +376,24 @@ class RPC2DNodalTemporal:
         return out
 
     def source_vector(self, V):
+        """Return interface source current from j = flux * q_dep(E).
+
+        The incident flux is an external operating-point input. All detector
+        response phenomenology is isolated in q_dep(E); the EQS solver itself
+        only consumes the resulting current density.
+        """
         I = np.zeros(self.N)
         jmap = np.zeros(
             (self.n_gaps, self.nx)
         )
         E = self.gap_effective_fields(V)
         for g in range(self.n_gaps):
-            jmag = (
-                self.j0_A_cm2
-                * current_response(
-                    np.abs(E[g]) / self.E0,
-                    self.cfg,
-                )
+            q_dep = deposited_charge_per_event_C(
+                np.abs(E[g]),
+                self.E0,
+                self.cfg,
             )
+            jmag = self.flux_hz_cm2 * q_dep
             jmag[self.blocked_columns[g]] = 0
             signed = np.sign(E[g]) * jmag
             jmap[g] = signed
@@ -407,14 +416,15 @@ class RPC2DNodalTemporal:
         cols = []
         vals = []
         for g in range(self.n_gaps):
-            fp = current_response_derivative(
-                np.abs(E[g]) / self.E0,
+            dq_dE = deposited_charge_derivative_C_per_V_m(
+                np.abs(E[g]),
+                self.E0,
                 self.cfg,
             )
             coeff = (
-                self.j0_A_cm2
-                * fp
-                / (self.E0 * self.gap)
+                self.flux_hz_cm2
+                * dq_dE
+                / self.gap
                 * 1e4
                 * self.wx
                 * self.depth
