@@ -33,6 +33,20 @@ def case_definitions(cfg: dict):
     }
 
 
+def case_rate_hz_cm2(cfg: dict, case: str) -> float:
+    """Return the externally imposed uniform incident flux for a named corner.
+
+    The canonical temporal-2D model treats flux as an input. Current density is
+    derived later from j = flux * q_dep(E).
+    """
+    a = cfg["avalanche"]
+    if case.endswith("_cos"):
+        return float(a["rate_cosmic_Hz_cm2"])
+    if case.endswith("_hi"):
+        return float(a["rate_high_Hz_cm2"])
+    raise KeyError(f"Unknown standard operating corner: {case}")
+
+
 def choose_dt(t, rho_ohm_m, epsr_glass):
     tau = rho_ohm_m * EPS0 * epsr_glass
     if tau < 0.05:
