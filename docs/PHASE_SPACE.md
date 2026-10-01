@@ -113,6 +113,32 @@ Inspect the full point table without solving it:
 .venv/bin/python scripts/run_parameter_scan_2d.py rate_test --dry-run
 ```
 
+Preview both the physical phase space and the numerical workload, then require
+interactive confirmation before any output is written or point is solved:
+
+```bash
+.venv/bin/python scripts/run_parameter_scan_2d.py minitrasgo_rpc --ask-for-confirm
+```
+
+The preview is deliberately split into two variable sets:
+
+- **Physical phase space:** fixed detector/operating values, independent loop
+  axes, coupled axes, number of points, nominal-field values, and total HV.
+- **Runtime/numerical setup:** physical integration endpoint, configured mesh
+  targets, actual x/z node ranges, nodal unknowns, Newton tolerances, adaptive
+  timestep controls, and output directory.
+
+Pressing Enter or entering `Y` starts the scan; `n` aborts before scan files are
+written. The same confirmation is available through Make:
+
+```bash
+make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_rpc SCAN_FLAGS=--ask-for-confirm
+```
+
+Node and unknown counts describe spatial cost, but they are not presented as a
+false wall-time prediction: accepted timestep count and nonlinear Newton work
+also depend on the physical point.
+
 Run by label:
 
 ```bash

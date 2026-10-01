@@ -152,6 +152,12 @@ solver with two 1 mm gas gaps, three 2 mm float-glass electrodes, 6 kV per gap
 is explicitly set to the reference cosmic value rather than hidden in a case
 name.
 
+The scan CLI can now present the physical phase space and the runtime/numerical
+controls as separate preflight sections with `--ask-for-confirm`. The preflight
+constructs the actual x/z meshes to report node and unknown-count ranges, but
+does not assemble or solve the electrical system. Declining the prompt leaves
+the output tree untouched.
+
 This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase

@@ -18,6 +18,10 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.progress import ProgressBar
 from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
+from mrpc_sim.mesh2d import (
+    build_temporal_2d_x_mesh,
+    build_temporal_2d_z_mesh,
+)
 from mrpc_sim.scan2d import (
     config_for_point,
     expand_scan,
@@ -303,6 +307,137 @@ def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> N
         plt.close(figure)
 
 
+def _format_values(values) -> str:
+    return ", ".join(str(value) for value in values)
+
+
+def _print_execution_plan(
+    scan: str,
+    definition: dict,
+    points: list[dict],
+    base_cfg: dict,
+    end_time_s: float,
+    out: Path,
+) -> None:
+    print("\nPHYSICAL PHASE SPACE")
+    print(f"  scan: {scan}")
+    print(f"  description: {definition['description']}")
+    print(f"  selected points: {len(points)}")
+    print(f"  base configuration: {definition.get('base_config', 'default.json')}")
+    geometry = base_cfg["geometry"]
+    print(
+        "  detector stack: "
+        f"{geometry['n_gaps']} gas gaps / "
+        f"{int(geometry['n_gaps']) + 1} glass plates / "
+        f"{geometry['domain_mm']} mm lateral domain"
+    )
+    print("  fixed variables:")
+    for name, value in definition.get("fixed", {}).items():
+        print(f"    {name}: {value}")
+    print("  independent loop axes (Cartesian product):")
+    axes = definition.get("axes", {})
+    if axes:
+        for name, values in axes.items():
+            print(f"    {name}: [{_format_values(values)}]")
+    else:
+        print("    none")
+    print("  coupled loop axes (values move together by position):")
+    coupled = definition.get("coupled_axes", {})
+    if coupled:
+        for name, values in coupled.items():
+            print(f"    {name}: [{_format_values(values)}]")
+    else:
+        print("    none")
+
+    fields = sorted(
+        {
+            float(point["parameters"]["voltage_per_gap_V"])
+            / float(point["parameters"]["gap_mm"])
+            / 100.0
+            for point in points
+        }
+    )
+    total_hv = sorted(
+        {
+            float(point["parameters"]["voltage_per_gap_V"])
+            * int(geometry["n_gaps"])
+            / 1000.0
+            for point in points
+        }
+    )
+    print(f"  derived nominal E [kV/cm]: [{_format_values(fields)}]")
+    print(f"  derived total stack HV [kV]: [{_format_values(total_hv)}]")
+
+    mesh_records = []
+    mesh_settings = []
+    newton_settings = []
+    adaptive_settings = []
+    for point in points:
+        parameters = point["parameters"]
+        cfg = config_for_point(base_cfg, parameters)
+        shape = str(parameters["spacer_shape"])
+        layout = str(parameters["layout"])
+        x_nodes, _, dx = build_temporal_2d_x_mesh(cfg, layout, shape)
+        z_nodes, _, dz = build_temporal_2d_z_mesh(cfg, shape)
+        mesh_records.append(
+            (
+                len(x_nodes),
+                len(z_nodes),
+                len(x_nodes) * len(z_nodes),
+                float(np.min(dx)) * 1e3,
+                float(np.max(dx)) * 1e3,
+                float(np.min(dz)) * 1e3,
+                float(np.max(dz)) * 1e3,
+            )
+        )
+        if cfg["temporal2d"]["mesh"] not in mesh_settings:
+            mesh_settings.append(cfg["temporal2d"]["mesh"])
+        if cfg["temporal2d"]["newton"] not in newton_settings:
+            newton_settings.append(cfg["temporal2d"]["newton"])
+        if cfg["temporal2d"]["adaptive_time"] not in adaptive_settings:
+            adaptive_settings.append(cfg["temporal2d"]["adaptive_time"])
+
+    nx = [record[0] for record in mesh_records]
+    nz = [record[1] for record in mesh_records]
+    unknowns = [record[2] for record in mesh_records]
+    dx_min = min(record[3] for record in mesh_records)
+    dx_max = max(record[4] for record in mesh_records)
+    dz_min = min(record[5] for record in mesh_records)
+    dz_max = max(record[6] for record in mesh_records)
+    print("\nRUNTIME / NUMERICAL SETUP")
+    print(f"  physical integration endpoint per point: {end_time_s:g} s")
+    print(f"  temporal mesh target sets: {len(mesh_settings)}")
+    for index, settings in enumerate(mesh_settings, start=1):
+        prefix = f"    set {index}: " if len(mesh_settings) > 1 else "    "
+        print(prefix + json.dumps(settings, sort_keys=True))
+    print(f"  actual x nodes per point: {min(nx)}–{max(nx)}")
+    print(f"  actual z nodes per point: {min(nz)}–{max(nz)}")
+    print(f"  actual lateral cell widths dx: {dx_min:g}–{dx_max:g} mm")
+    print(f"  actual vertical cell heights dz: {dz_min:g}–{dz_max:g} mm")
+    print(f"  nodal unknowns per point: {min(unknowns):,}–{max(unknowns):,}")
+    print(f"  sum of point unknown counts: {sum(unknowns):,}")
+    print("  Newton solver settings:")
+    for settings in newton_settings:
+        print("    " + json.dumps(settings, sort_keys=True))
+    print("  adaptive timestep settings:")
+    for settings in adaptive_settings:
+        print("    " + json.dumps(settings, sort_keys=True))
+    print(f"  output directory: {out}")
+    print(
+        "  runtime note: wall time cannot be inferred reliably from node count "
+        "alone; it also depends on accepted timesteps and Newton iterations."
+    )
+
+
+def _confirm_execution() -> bool:
+    try:
+        answer = input("\nProceed? [Y/n] ").strip().lower()
+    except EOFError:
+        print("\nNo interactive input available; aborting.")
+        return False
+    return answer in {"", "y", "yes"}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run a named configurable true-2D MRPC parameter scan."
@@ -314,6 +449,11 @@ def main() -> None:
     parser.add_argument("--out-root", default=REPO_ROOT / "results/scans")
     parser.add_argument("--list", action="store_true", help="list scan labels")
     parser.add_argument("--dry-run", action="store_true", help="print points only")
+    parser.add_argument(
+        "--ask-for-confirm",
+        action="store_true",
+        help="show physical/runtime phase space and ask Y/n before solving",
+    )
     parser.add_argument("--force", action="store_true", help="rerun completed points")
     parser.add_argument("--limit", type=int, help="run only the first N points")
     parser.add_argument(
@@ -347,12 +487,29 @@ def main() -> None:
     points_root = data_root / "points"
     figures_root = out / "figures"
     point_figures = figures_root / "points"
-    data_root.mkdir(parents=True, exist_ok=True)
-    figures_root.mkdir(parents=True, exist_ok=True)
 
     point_table = pd.DataFrame(
         [{"point_id": point["point_id"], **point["parameters"]} for point in points]
     )
+    if args.dry_run:
+        print(point_table.to_string(index=False))
+        print(f"{len(points)} points; output: {out}")
+        return
+    if args.ask_for_confirm:
+        _print_execution_plan(
+            args.scan,
+            definition,
+            points,
+            base_cfg,
+            end_time_s,
+            out,
+        )
+        if not _confirm_execution():
+            print("Simulation aborted; no scan points were solved.")
+            return
+
+    data_root.mkdir(parents=True, exist_ok=True)
+    figures_root.mkdir(parents=True, exist_ok=True)
     point_table.to_csv(data_root / "scan_points.csv", index=False)
     _json_dump(
         data_root / "scan_definition_snapshot.json",
@@ -363,10 +520,6 @@ def main() -> None:
             "resolved_end_time_s": end_time_s,
         },
     )
-    if args.dry_run:
-        print(point_table.to_string(index=False))
-        print(f"{len(points)} points; output: {out}")
-        return
 
     bar = ProgressBar(f"2D scan {args.scan}")
     summaries = []

@@ -1,4 +1,6 @@
 from copy import deepcopy
+import subprocess
+import sys
 
 import pytest
 
@@ -125,3 +127,28 @@ def test_minitrasgo_case_resolves_two_gap_geometry_and_12kv_total():
         "aligned",
         "staggered",
     }
+
+
+def test_confirmation_flag_prints_both_variable_sets_and_aborts(tmp_path):
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_parameter_scan_2d.py",
+            "minitrasgo_rpc",
+            "--out-root",
+            str(tmp_path),
+            "--limit",
+            "1",
+            "--ask-for-confirm",
+        ],
+        input="n\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert "PHYSICAL PHASE SPACE" in completed.stdout
+    assert "RUNTIME / NUMERICAL SETUP" in completed.stdout
+    assert "actual x nodes per point" in completed.stdout
+    assert "Proceed? [Y/n]" in completed.stdout
+    assert "Simulation aborted" in completed.stdout
+    assert not (tmp_path / "minitrasgo_rpc").exists()

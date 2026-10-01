@@ -143,7 +143,12 @@ while coupled axes allow quantities such as gap width and HV to move together.
 ```bash
 make PYTHON=.venv/bin/python scan2d-list
 make PYTHON=.venv/bin/python scan2d SCAN=rate_test
+make PYTHON=.venv/bin/python scan2d SCAN=rate_test SCAN_FLAGS=--ask-for-confirm
 ```
+
+The confirmation flag prints the physical scan coordinates separately from
+the runtime/numerical controls, including the requested and actual mesh sizes,
+before asking `Proceed? [Y/n]`.
 
 The scan catalog is `configs/parameter_scans.json`. See
 `docs/PHASE_SPACE.md` for the complete coordinate list, the fixed and swept

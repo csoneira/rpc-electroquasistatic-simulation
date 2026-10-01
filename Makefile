@@ -1,6 +1,7 @@
 PYTHON ?= python3
 SCAN ?= rate_test
 SCAN_DEFINITIONS ?= configs/parameter_scans.json
+SCAN_FLAGS ?=
 
 .PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final currents2d gifs2d refine-line-border validate2d scan2d scan2d-list all2d-very-fine all
 
@@ -54,7 +55,7 @@ scan2d-list:
 	$(PYTHON) scripts/run_parameter_scan_2d.py --definitions $(SCAN_DEFINITIONS) --list
 
 scan2d:
-	$(PYTHON) scripts/run_parameter_scan_2d.py $(SCAN) --definitions $(SCAN_DEFINITIONS)
+	$(PYTHON) scripts/run_parameter_scan_2d.py $(SCAN) --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
 
 all2d-very-fine: validate2d
 	$(PYTHON) scripts/run_2d_spacer_comparison.py --config configs/temporal2d_very_fine.json --out results/electrostatics2d_very_fine
