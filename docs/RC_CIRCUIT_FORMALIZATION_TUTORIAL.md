@@ -835,7 +835,7 @@ The step is reduced if the residual fails to decrease.
 
 ---
 
-# 18. Example of a field-dependent branch current
+# 18. Example of a field-dependent deposited-charge source
 
 Suppose a gas gap has effective field
 
@@ -843,22 +843,23 @@ Suppose a gas gap has effective field
 E=\frac{V_\mathrm{top}-V_\mathrm{bottom}}{d}.
 ```
 
-A phenomenological current-density law may be written
+For the MRPC rate-loading model, the incident flux $\Phi$ is prescribed and
+the detector-response closure is the mean deposited charge per event,
 
 ```math
-j(E)=j_0 f(E/E_0),
+q_{\rm dep}=q_{\rm dep}(E).
 ```
 
-where
+The mean current density is then
 
-- $j_0$ sets the high-field current scale;
-- $E_0$ is the nominal field;
-- $f$ is a dimensionless response function.
+```math
+j(E)=\Phi\,q_{\rm dep}(E).
+```
 
 For local active area $A$, the branch current is
 
 ```math
-I(E)=A\,j(E).
+I(E)=A\Phi\,q_{\rm dep}(E).
 ```
 
 Since
@@ -867,19 +868,23 @@ Since
 E=\frac{\Delta V}{d},
 ```
 
-we have
+the chain rule gives
 
 ```math
 \frac{dI}{d(\Delta V)}
 =
-\frac{A}{d}\frac{dj}{dE}.
+\frac{A\Phi}{d}
+\frac{dq_{\rm dep}}{dE}.
 ```
 
-This derivative is exactly what enters the Newton Jacobian.
+This derivative is exactly what enters the Newton Jacobian. The field-dependent
+phenomenology resides in $q_{\rm dep}(E)$; multiplication by the prescribed
+flux does not introduce another response law.
 
-The nonlinear-current Jacobian therefore has the same two-node Laplacian pattern as a conductance branch, although its sign in the total residual depends on the chosen current-source convention.
-
-This is a useful interpretation: the Newton linearization of a nonlinear current source behaves locally like an incremental conductance.
+The nonlinear-source Jacobian therefore has the same two-node Laplacian pattern
+as a conductance branch, although its sign in the total residual depends on the
+chosen current-source convention. This is a useful interpretation: the Newton
+linearization behaves locally like an incremental conductance.
 
 ---
 
@@ -1316,7 +1321,7 @@ The Maxwell time is a local material scale, but a full detector may relax more s
 - long lateral conduction paths;
 - floating internal electrodes;
 - multiple coupled capacitive layers;
-- field-dependent avalanche current;
+- field-dependent deposited charge per event, and therefore field-dependent loading current;
 - weak current densities at low particle rate;
 - geometry-dependent modes with small eigenvalues.
 
@@ -1392,7 +1397,7 @@ The generic detector equation is
 +
 \mathbf G\mathbf V
 =
-\mathbf I_{\mathrm{av}}(\mathbf V)
+\mathbf I_{\mathrm{load}}(\mathbf V)
 +
 \mathbf I_{\mathrm{ext}}
 }
@@ -1402,7 +1407,7 @@ where
 
 - $\mathbf C$: displacement-current/electrostatic coupling;
 - $\mathbf G$: conductive glass coupling;
-- $\mathbf I_{\mathrm{av}}$: field-dependent avalanche current;
+- $\mathbf I_{\mathrm{load}}$: interface loading current formed from $j=\Phi q_{\rm dep}(E_{\rm eff})$;
 - $\mathbf I_{\mathrm{ext}}$: any explicit externally imposed current injection.
 
 Fixed high-voltage nodes are handled as boundary conditions rather than ordinary unknowns.
@@ -1497,7 +1502,7 @@ The exact boundary condition must always be interpreted physically, not merely n
 
 ---
 
-# 37. Avalanche current as a current source between interfaces
+# 37. Deposited-charge loading as a current source between interfaces
 
 Suppose a gas gap lies between two glass-facing surfaces with potentials
 
@@ -1515,17 +1520,30 @@ E_\mathrm{gap}
 \frac{V_\mathrm{hi}-V_\mathrm{lo}}{d}.
 ```
 
-The avalanche current density is modeled as
+The mean deposited charge per incident event is modeled through the selected
+closure
 
 ```math
-j=j_0 f(|E_\mathrm{gap}|/E_0).
+q_{\rm dep}
+=
+q_{\rm dep}(|E_\mathrm{gap}|).
 ```
 
-The current deposited on a local area $A$ is
+For prescribed incident flux $\Phi$, the loading current density is
+
+```math
+j=\Phi q_{\rm dep}(|E_\mathrm{gap}|),
+```
+
+and the current associated with local active area $A$ is
 
 ```math
 I=jA.
 ```
+
+The historical normalized sigmoid is only one possible choice for
+$q_{\rm dep}(E)$; constant and empirical/tabulated closures fit the same
+electrical formulation.
 
 Charge conservation requires equal and opposite nodal injections:
 
