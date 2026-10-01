@@ -10,7 +10,14 @@ def logistic(z):
     return 1.0 / (1.0 + np.exp(-np.clip(z, -100.0, 100.0)))
 
 
-def avalanche_charge_per_gap_C(cfg: dict) -> float:
+def toy_avalanche_reference_charge_C(cfg: dict) -> float:
+    """Simplified reference q used by the historical deposited-charge model.
+
+    This is a detector-response phenomenology/closure input, not part of the
+    electroquasistatic field equations. It estimates mean charge per event from
+    primary-cluster assumptions, one nominal effective Townsend coefficient,
+    and a hard saturation electron count.
+    """
     g = cfg["geometry"]
     a = cfg["avalanche"]
     gap_mm = float(g["gap_mm"])
@@ -32,7 +39,17 @@ def avalanche_charge_per_gap_C(cfg: dict) -> float:
     return float(mean_clusters * mean_e_cluster * QE)
 
 
+def avalanche_charge_per_gap_C(cfg: dict) -> float:
+    """Backward-compatible alias for toy_avalanche_reference_charge_C()."""
+    return toy_avalanche_reference_charge_C(cfg)
+
+
 def current_response(E_over_E0, cfg: dict):
+    """Legacy normalized sigmoid retained for exploratory efficiency only.
+
+    Canonical rate loading no longer calls this function.  Its sigmoid lives in
+    rate_loading.py as one optional model for q_dep(E)/q_ref.
+    """
     a = cfg["avalanche"]
     e50 = float(a["current_response_E50_over_E0"])
     width = float(a["current_response_width_over_E0"])
@@ -42,6 +59,7 @@ def current_response(E_over_E0, cfg: dict):
 
 
 def current_response_derivative(E_over_E0, cfg: dict):
+    """Derivative of the legacy exploratory efficiency response."""
     a = cfg["avalanche"]
     e50 = float(a["current_response_E50_over_E0"])
     width = float(a["current_response_width_over_E0"])
