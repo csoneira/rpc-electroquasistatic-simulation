@@ -125,10 +125,15 @@ This is numerical adaptivity only, not a change of physical regime.
 
 For every shape/case/layout the pipeline stores:
 
-- `time_history_2d.csv`;
-- `equilibrium_gap_profiles_2d.csv`;
-- `equilibrium_2d.npz` with V, Ex, Ez, |E| and the material map;
+- `time_history_2d.csv`, including incident flux, mean deposited charge per
+  event, and mean loading current density;
+- `equilibrium_gap_profiles_2d.csv`, including `q_dep_pC_per_event`;
+- `equilibrium_2d.npz` with V, Ex, Ez, |E|, material map, final
+  `q_dep_C_per_event`, incident flux, and the selected deposited-charge model;
 - `time_snapshots_2d.npz` with solved potential snapshots.
+
+The run root also stores `rate_loading_config_snapshot.json` so the selected
+closure and its parameters are preserved with the numerical results.
 
 The top-level `summary_2d.csv` also stores runtime, mesh size, effective-field
 statistics, current-conservation diagnostics and late-time step diagnostics.
