@@ -997,7 +997,8 @@ $$
 For a cell of width $\Delta x_i$ and unit depth, its face area may be
 
 $$
-A_i=\Delta x_i\times 1.$
+A_i=\Delta x_i\times 1.
+$$
 
 Every conductance and capacitance must use the corresponding local geometry.
 
