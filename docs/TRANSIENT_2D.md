@@ -32,13 +32,21 @@ accepted time step.
 The governing semi-discrete equation is
 
 ```text
-C dV/dt + G V = I_avalanche(V)
+C dV/dt + G V = I_load(V)
 ```
 
 where C and G are the sparse finite-volume capacitance and glass-conduction
 matrices. Gas and polymer spacer are ideal dielectrics in the present model.
-Avalanche current is deposited with equal and opposite signs on the exact
-gas-facing interface nodes.
+The source current is derived from the externally specified uniform incident
+flux and the deposited-charge closure,
+
+```text
+j = flux * q_dep(E_eff)
+```
+
+and is deposited with equal and opposite signs on the exact gas-facing
+interface nodes. The electroquasistatic solver does not postulate a separate
+phenomenological j(E) law.
 
 ## Uniform numerical treatment
 
@@ -70,22 +78,41 @@ are supported by the same solver:
 Aligned and staggered layouts use the same positions as the existing 1D
 pipeline.
 
-## Avalanche feedback
+## Rate loading and the deposited-charge closure
 
-The established phenomenological current law is retained:
+The canonical source model is
 
 ```text
-j(E) = j0 f(|E|/E0)
+j(x,t) = flux * q_dep(E_eff(x,t))
 ```
+
+with a spatially uniform and time-independent incident flux for each operating
+point.
 
 The effective gap field is evaluated from the potential difference between the
 two glass-facing interface rows for every x node. Columns intersecting spacer
-material do not generate avalanche current. The resulting current is deposited
-on the lower and upper glass-facing interface nodes.
+material do not generate source current. The resulting current is deposited on
+the lower and upper glass-facing interface nodes.
 
-This preserves the established rate-feedback law while allowing the electric
-potential and field inside the full detector stack to redistribute in two
-dimensions.
+All strong detector-response phenomenology in this feedback chain is isolated
+in `q_dep(E_eff)`. The historical normalized logistic is now explicitly one
+possible q(E) model,
+
+```text
+q_dep(E) = q0 * f(|E|/E0)
+```
+
+rather than being described as a fundamental j(E) law. The code also provides a
+constant-q baseline, an empirical-table model, and a registry for arbitrary
+custom q(E) functions. The reference scale q0 can come either from the
+historical toy avalanche estimate or directly from a fixed empirical value.
+
+Once q_dep is specified, `j = flux * q_dep` is simply the conversion from mean
+charge per event to mean current density. The subsequent field redistribution
+is solved by the EQS model.
+
+See `docs/RATE_LOADING_AND_PHENOMENOLOGY.md` for the full robustness/assumption
+map and extension examples.
 
 ## Time integration
 
@@ -214,7 +241,7 @@ model.
 The calculation is genuinely two-dimensional and time dependent, but it remains
 a macroscopic detector model rather than a microscopic avalanche simulation.
 
-- the avalanche source law is phenomenological;
+- the deposited-charge closure q_dep(E_eff) is phenomenological;
 - gas transport is not yet derived from a named Magboltz/Garfield++ gas mixture;
 - spacer and gas bulk conductivities are zero;
 - the fishing-line/glass tangency is geometrically sharp;
