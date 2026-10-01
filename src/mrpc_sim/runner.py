@@ -99,7 +99,8 @@ def case_end_time(cfg: dict, case: str) -> float:
 
 
 def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
+    label, rho_ohm_cm, _ = case_definitions(cfg)[case]
+    rate_hz_cm2 = case_rate_hz_cm2(cfg, case)
     rho_ohm_m = rho_ohm_cm / 100.0
     g = cfg["geometry"]
     domain_mm = float(g["domain_mm"])
@@ -114,7 +115,9 @@ def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
     else:
         x_edges, _, _ = build_nonuniform_mesh(domain_mm, np.unique(spacer_centers), cfg["mesh"], float(g["spacer_width_mm"]))
 
-    return label, RPC1DVariableMesh(x_edges, layout, rho_ohm_m, j0, cfg)
+    return label, RPC1DVariableMesh(
+        x_edges, layout, rho_ohm_m, rate_hz_cm2, cfg
+    )
 
 
 def run_case(
