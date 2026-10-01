@@ -20,7 +20,7 @@ def test_reference_scan_catalog_has_expected_point_counts():
     catalog = load_scan_catalog(CATALOG_PATH)
     expected = {
         "test_physics_fast": 1,
-        "test_physics_charge_models": 2,
+        "test_physics_charge_models": 18,
         "test_physics_complete": 4,
         "rate_test": 28,
         "width_test_fixed_hv": 32,
@@ -182,29 +182,41 @@ def test_fast_physics_regression_uses_small_one_gap_model():
     assert points[0]["parameters"]["rate_Hz_cm2"] == 10000
 
 
-def test_fast_charge_model_scan_changes_only_the_charge_closure():
+def test_charge_model_scan_covers_alice_250um_hv_range_and_three_closures():
     catalog = load_scan_catalog(CATALOG_PATH)
     definition, points = expand_scan(catalog, "test_physics_charge_models")
     _, base_cfg = resolve_base_config(CATALOG_PATH, definition)
     assert definition["display_name"] == "TEST PHYSICS CHARGE MODELS"
     assert definition["end_time_s"] == 300
-    assert len(points) == 2
+    assert len(points) == 18
+    assert base_cfg["geometry"]["n_gaps"] == 1
+    assert base_cfg["geometry"]["gap_mm"] == 0.25
+    assert base_cfg["geometry"]["glass_thickness_mm"] == 0.35
+    assert base_cfg["temporal2d"]["fishing_line_diameter_mm"] == 0.25
     assert {
         point["parameters"]["deposited_charge_model"] for point in points
-    } == {"constant", "normalized_logistic"}
-    without_model = [
-        {
-            name: value
-            for name, value in point["parameters"].items()
-            if name != "deposited_charge_model"
-        }
+    } == {"constant", "normalized_logistic", "alice_250um_empirical"}
+    assert {
+        point["parameters"]["voltage_per_gap_V"] for point in points
+    } == {2300, 2400, 2500, 2600, 2700, 2800}
+    assert {
+        point["parameters"]["voltage_per_gap_V"]
+        / point["parameters"]["gap_mm"]
+        / 100.0
         for point in points
-    ]
-    assert without_model[0] == without_model[1]
+    } == {92.0, 96.0, 100.0, 104.0, 108.0, 112.0}
+    combinations = {
+        (
+            point["parameters"]["deposited_charge_model"],
+            point["parameters"]["voltage_per_gap_V"],
+        )
+        for point in points
+    }
+    assert len(combinations) == 18
     resolved = [config_for_point(base_cfg, point["parameters"]) for point in points]
     assert {
         cfg["rate_loading"]["deposited_charge_model"] for cfg in resolved
-    } == {"constant", "normalized_logistic"}
+    } == {"constant", "normalized_logistic", "alice_250um_empirical"}
 
 
 def test_unregistered_charge_model_scan_is_rejected():
@@ -318,6 +330,9 @@ def test_charge_model_scan_generates_q_vs_e_comparison(tmp_path):
     points = (root / "data" / "scan_points.csv").read_text()
     assert "constant" in points
     assert "normalized_logistic" in points
-    assert "deposited_charge_models_q_vs_E.png" in (
-        root / "figures" / "INDEX.md"
-    ).read_text()
+    assert "alice_250um_empirical" in points
+    assert "2300" in points
+    assert "2800" in points
+    index = (root / "figures" / "INDEX.md").read_text()
+    assert "deposited_charge_models_q_vs_E.png" in index
+    assert "deposited_charge_models_nominal_vs_hv.png" in index
