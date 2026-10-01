@@ -7,6 +7,7 @@ from mrpc_sim.physics import (
     avalanche_charge_per_gap_C,
     deposited_charge_derivative_C_per_V_m,
     deposited_charge_per_event_C,
+    current_response,
     reference_deposited_charge_C,
 )
 
@@ -33,6 +34,18 @@ def test_default_logistic_q_at_nominal_equals_reference_q():
     e0 = _e0(cfg)
     q = deposited_charge_per_event_C(np.array([e0]), e0, cfg)[0]
     assert np.isclose(q, reference_deposited_charge_C(cfg))
+
+
+def test_default_q_closure_reproduces_historical_sigmoid_loading():
+    cfg = _cfg()
+    e0 = _e0(cfg)
+    fields = np.array([0.5, 0.75, 0.9, 1.0, 1.2]) * e0
+    q_new = deposited_charge_per_event_C(fields, e0, cfg)
+    q_old_equivalent = (
+        reference_deposited_charge_C(cfg)
+        * current_response(fields / e0, cfg)
+    )
+    assert np.allclose(q_new, q_old_equivalent)
 
 
 def test_constant_q_model_is_field_independent_and_has_zero_derivative():
