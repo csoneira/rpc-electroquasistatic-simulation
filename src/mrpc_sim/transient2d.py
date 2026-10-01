@@ -14,7 +14,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix
 from scipy.sparse.linalg import spsolve
 
-from .physics import EPS0, current_response
+from .physics import EPS0, deposited_charge_per_event_C
 
 
 def _subdivide_critical_intervals(critical_mm, target_spacing):
@@ -128,7 +128,8 @@ class RPC2DTransient:
             + epsilon(x, z) d/dt grad(V)) = 0
 
     Glass conduction, gas displacement current, spacer dielectric response and
-    field-dependent avalanche conduction therefore coexist in one sparse system.
+    avalanche loading from j = flux * q_dep(E) therefore coexists with the
+    passive field physics in one sparse system.
     The mesh is static in time and is only spatially refined near spacer
     boundaries.
     """
@@ -137,7 +138,7 @@ class RPC2DTransient:
     layout: str
     spacer_shape: str
     rho_ohm_m: float
-    j0_A_cm2: float
+    flux_hz_cm2: float
 
     def __post_init__(self):
         self.x_edges = build_transient2d_x_edges(
@@ -325,12 +326,11 @@ class RPC2DTransient:
         return Ex, Ez, np.hypot(Ex, Ez)
 
     def avalanche_conductivity(self, V: np.ndarray) -> np.ndarray:
-        """Equivalent gas conductivity reproducing the existing j(E) law.
+        """Legacy equivalent gas conductivity from j = flux * q_dep(E).
 
-        The phenomenological avalanche current is made local and vectorial by
-        using sigma_av = j(E)/|E| in gas cells. The resulting current vector is
-        parallel to the local 2D electric field. No avalanche conductivity is
-        assigned inside glass or spacer cells.
+        This cell-centered prototype is not the canonical source formulation.
+        The detector-response closure is nevertheless q_dep(E), consistent with
+        the rest of the repository.
         """
 
         _, _, field = self.field_components(V)
@@ -338,11 +338,10 @@ class RPC2DTransient:
         floor = (
             float(t2.get("avalanche_field_floor_over_E0", 0.05)) * self.E0
         )
-        current_A_m2 = (
-            self.j0_A_cm2
-            * 1e4
-            * current_response(field / self.E0, self.cfg)
+        q_dep = deposited_charge_per_event_C(
+            field, self.E0, self.cfg
         )
+        current_A_m2 = self.flux_hz_cm2 * q_dep * 1e4
         sigma = np.zeros_like(field)
         sigma[self.gas_mask] = (
             current_A_m2[self.gas_mask]
@@ -355,12 +354,10 @@ class RPC2DTransient:
     ) -> np.ndarray:
         _, _, field = self.field_components(V)
         j = np.zeros_like(field)
-        j[self.gas_mask] = (
-            self.j0_A_cm2
-            * current_response(
-                field[self.gas_mask] / self.E0, self.cfg
-            )
+        q_dep = deposited_charge_per_event_C(
+            field[self.gas_mask], self.E0, self.cfg
         )
+        j[self.gas_mask] = self.flux_hz_cm2 * q_dep
         return j
 
     def implicit_step(
