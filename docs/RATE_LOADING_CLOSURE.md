@@ -152,8 +152,10 @@ The downstream evolution is governed by
 \mathbf I_{\rm load},
 ```
 
-with geometry, permittivity, glass conductivity/resistivity, boundary
-conditions, and the finite-volume discretization specified explicitly.
+with geometry, permittivity, bulk conductivities/resistivities, boundary
+conditions, and the finite-volume discretization specified explicitly. Gas and
+spacer passive leakage are represented through their own configured bulk
+conductivities and remain separate from the interface loading term.
 
 The field sag is therefore **computed**, not imposed through an empirical
 rate-to-field formula.
@@ -307,8 +309,9 @@ The calculation still makes explicit macroscopic idealizations, including:
 
 - two-dimensional translational invariance;
 - linear, field-independent permittivities;
-- constant bulk glass resistivity;
-- zero bulk conductivity in gas and spacer;
+- constant bulk conductivities for glass, gas, and spacer;
+- small default gas/spacer leakage conductivities that are effective model
+  inputs rather than material-calibrated measurements;
 - ideal imposed external-electrode voltages;
 - a macroscopic interface representation of avalanche charge transfer;
 - idealized spacer geometry and contact.
