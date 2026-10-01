@@ -1497,7 +1497,7 @@ Then
 |\mathbf E|=\sqrt{E_x^2+E_z^2}.
 ```
 
-This postprocessed local field is distinct from the whole-gap effective field used by the avalanche source law.
+This postprocessed local field is distinct from the whole-gap effective field used by the deposited-charge closure and interface loading source.
 
 ---
 
