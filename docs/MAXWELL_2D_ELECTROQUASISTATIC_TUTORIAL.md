@@ -24,8 +24,15 @@ from which the field is reconstructed as
 \mathbf E(x,z,t)=-\nabla V(x,z,t).
 ```
 
-The glass has both permittivity and finite conductivity. The gas and polymer spacer are treated as ideal dielectrics in the present macroscopic model. Rate loading is coupled through the explicit factorization
-`j = flux * q_dep(E_eff)`: the incident flux is prescribed, while the mean deposited charge per event `q_dep(E_eff)` is the detector-response closure. The resulting interface current is deposited on the gas-facing surfaces and the nonlinear, time-dependent field problem is solved on a nonuniform two-dimensional mesh.
+Glass, gas, and polymer spacer are all treated as linear dielectric materials
+with finite bulk conductivity in the present macroscopic model. The gas and
+spacer conductivities are deliberately small configurable leakage terms, not
+models of avalanche transport. Rate loading is coupled separately through the
+explicit factorization `j = flux * q_dep(E_eff)`: the incident flux is
+prescribed, while the mean deposited charge per event `q_dep(E_eff)` is the
+detector-response closure. The resulting interface current is deposited on the
+gas-facing surfaces and the nonlinear, time-dependent field problem is solved
+on a nonuniform two-dimensional mesh.
 
 This tutorial develops that statement from first principles.
 
@@ -144,7 +151,10 @@ where $\sigma$ is the conductivity. Equivalently,
 
 where $\rho$ is the bulk resistivity.
 
-In the present model the glass obeys this macroscopic Ohmic law. The gas and spacer are assigned zero bulk conductivity.
+In the present model glass, gas, and spacer all obey this macroscopic Ohmic
+bulk law with piecewise constant conductivity. The gas and spacer values are
+small configurable leakage conductivities and are kept physically distinct from
+the separate avalanche/rate-loading interface source.
 
 ---
 
@@ -713,8 +723,8 @@ Material properties are piecewise defined:
 \sigma=
 \begin{cases}
 1/\rho_{\rm glass}, & \text{glass},\\
-0, & \text{gas},\\
-0, & \text{spacer},
+\sigma_{\rm gas}, & \text{gas},\\
+\sigma_{\rm spacer}, & \text{spacer},
 \end{cases}
 ```
 
@@ -2064,7 +2074,9 @@ sigma_glass = 1.0 / self.rho
 
 is assigned.
 
-Gas begins with gas permittivity and zero conductivity. Elements inside the spacer geometry are reclassified as spacer and assigned spacer permittivity.
+Gas begins with the configured gas permittivity and bulk conductivity. Elements
+inside the spacer geometry are reclassified as spacer and assigned both spacer
+permittivity and spacer bulk conductivity.
 
 This is where the geometric/material model enters the PDE coefficients.
 
