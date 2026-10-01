@@ -31,7 +31,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from .physics import avalanche_charge_per_gap_C
+from .physics import toy_avalanche_reference_charge_C
 
 
 ChargeModel = Callable[[np.ndarray, dict], tuple[np.ndarray, np.ndarray]]
@@ -56,7 +56,7 @@ def _reference_charge_C(cfg: dict) -> float:
     source = ref.get("source", "toy_avalanche")
 
     if source == "toy_avalanche":
-        return float(avalanche_charge_per_gap_C(cfg))
+        return float(toy_avalanche_reference_charge_C(cfg))
     if source == "fixed_pC":
         return float(ref["value_pC"]) * 1e-12
 
