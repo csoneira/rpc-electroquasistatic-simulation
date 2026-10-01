@@ -70,6 +70,27 @@ The closure answers one question:
 > transferred to the resistive electrode surfaces when the gap operates at the
 > effective field \(E_{\rm eff}\)?
 
+Here "mean per incident particle" is essential. The average must include events
+that deposit little or no avalanche charge. If an experimental paper reports a
+charge distribution only for triggered/detected avalanches, its conditional
+mean cannot be inserted directly unless the corresponding avalanche/detection
+probability is folded in. For DC rate loading the required quantity is the
+unconditional expectation
+
+```math
+q_{\rm dep}(E)
+=
+\mathbb E[
+Q_{\rm transferred}
+\mid
+\text{one incident particle}
+].
+```
+
+With that definition, any probability that an incident particle produces no
+avalanche is already absorbed into \(q_{\rm dep}\); no separate efficiency
+factor is required in the core relation \(j=\Phi q_{\rm dep}\).
+
 The choice of the scalar field variable used to evaluate the closure is also
 part of this closure. The canonical solver currently uses
 
