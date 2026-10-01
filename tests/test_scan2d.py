@@ -247,6 +247,7 @@ def test_short_scan_generates_complete_point_figure_suite(tmp_path):
     expected = {
         "p0001_representative_gap_field.png",
         "p0001_full_stack_field.png",
+        "p0001_spacer_region_full_stack_equal_aspect.png",
         "p0001_glass_current_full_stack.png",
         "p0001_glass_current_spacer_zoom.png",
         "p0001_field_profiles_by_gap.png",

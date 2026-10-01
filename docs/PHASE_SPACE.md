@@ -107,7 +107,7 @@ staggered layout and crosses cosmic/high rate with Low-R/float-glass
 resistivity, giving four points. The conservative 50,000 s endpoint is applied
 to all four so the slow float-glass cosmic corner is not shortened.
 
-Both presets use the normal six-figure point suite, emphasizing the complete
+Both presets use the normal seven-figure point suite, emphasizing the complete
 time evolution, final full-stack/local fields, glass currents, and per-gap
 profiles. They are regression workflows for detecting unintended changes in
 the existing physics—not independent validation that the physics is correct.
@@ -261,6 +261,7 @@ results/scans/<label>/
     └── points/
         ├── p0001_representative_gap_field.png
         ├── p0001_full_stack_field.png
+        ├── p0001_spacer_region_full_stack_equal_aspect.png
         ├── p0001_glass_current_full_stack.png
         ├── p0001_glass_current_spacer_zoom.png
         ├── p0001_field_profiles_by_gap.png
@@ -279,6 +280,13 @@ microscopic avalanche-current reconstruction. The full-stack field views use
 the complete detector width and every gap/plate. When a scan contains otherwise
 matched aligned and staggered points, the comparison maps share their color
 scale so the layouts can be compared directly.
+
+The ordinary `full_stack_field` figure intentionally uses an automatic aspect
+ratio so the complete 80 mm width remains legible. The additional
+`spacer_region_full_stack_equal_aspect` figure preserves a true 1:1 millimetre
+aspect ratio, keeps the complete vertical stack, and crops x only enough to
+contain every spacer center plus a 2 mm margin beyond the spacer radius. The
+original full-domain figure remains available.
 
 ## Adding or changing a scan
 

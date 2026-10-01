@@ -361,6 +361,81 @@ def _plot_full_stack_field(
     plt.close(figure)
 
 
+def _plot_spacer_region_equal_aspect(
+    data: dict[str, np.ndarray],
+    cfg: dict,
+    parameters: dict,
+    path: Path,
+) -> None:
+    """Plot the complete z stack at true aspect around every spacer center."""
+    geometry = cfg["geometry"]
+    n_gaps = int(geometry["n_gaps"])
+    domain_center = 0.5 * float(geometry["domain_mm"])
+    if parameters["layout"] == "aligned":
+        centers = np.full(
+            n_gaps,
+            domain_center + float(geometry["aligned_offset_mm"]),
+        )
+    else:
+        centers = domain_center + np.asarray(
+            geometry["stagger_offsets_mm"], dtype=float
+        )
+    if parameters["spacer_shape"] == "disk":
+        spacer_halfwidth = 0.5 * float(geometry["spacer_width_mm"])
+    else:
+        spacer_halfwidth = 0.5 * float(
+            cfg["temporal2d"]["fishing_line_diameter_mm"]
+        )
+    margin = spacer_halfwidth + 2.0
+    xlim = (
+        max(0.0, float(np.min(centers)) - margin),
+        min(float(geometry["domain_mm"]), float(np.max(centers)) + margin),
+    )
+    total_z = float(data["z_nodes_m"][-1]) * 1e3
+    gas = data["region_elem"] == 1
+    field = data["E_elem_V_m"] / 1e5
+    values = field[gas]
+    nominal = (
+        float(parameters["voltage_per_gap_V"])
+        / float(parameters["gap_mm"])
+        / 100.0
+    )
+    lo, hi = np.percentile(values, [1, 99])
+    span = max(abs(float(lo) - nominal), abs(float(hi) - nominal), 1e-6)
+    norm = TwoSlopeNorm(
+        vmin=nominal - span,
+        vcenter=nominal,
+        vmax=nominal + span,
+    )
+    x_span = xlim[1] - xlim[0]
+    width = min(16.0, max(6.0, 5.8 * x_span / max(total_z, 1e-9)))
+    figure, axis = plt.subplots(figsize=(width, 6.2))
+    _draw_stack(axis, cfg, parameters)
+    pcm = axis.pcolormesh(
+        data["x_elem_m"] * 1e3,
+        data["z_elem_m"] * 1e3,
+        np.ma.masked_where(~gas, field),
+        shading="nearest",
+        cmap="seismic",
+        norm=norm,
+        zorder=2,
+    )
+    axis.set_xlim(*xlim)
+    axis.set_ylim(0.0, total_z)
+    axis.set_aspect("equal", adjustable="box")
+    axis.grid(True, alpha=0.2)
+    axis.set_xlabel("x [mm]")
+    axis.set_ylabel("z [mm]")
+    axis.set_title(
+        f"{_point_title(parameters)} — complete stack around all spacers "
+        "(equal mm aspect)"
+    )
+    colorbar = figure.colorbar(pcm, ax=axis, fraction=0.035, pad=0.025)
+    colorbar.set_label("Gas |E| [kV/cm]")
+    figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
 def _glass_current_components(
     data: dict[str, np.ndarray], parameters: dict
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -551,6 +626,7 @@ def _plot_point_suite(
     outputs = [
         point_figures / f"{point_id}_representative_gap_field.png",
         point_figures / f"{point_id}_full_stack_field.png",
+        point_figures / f"{point_id}_spacer_region_full_stack_equal_aspect.png",
         point_figures / f"{point_id}_glass_current_full_stack.png",
         point_figures / f"{point_id}_glass_current_spacer_zoom.png",
         point_figures / f"{point_id}_field_profiles_by_gap.png",
@@ -560,11 +636,12 @@ def _plot_point_suite(
     legacy.unlink(missing_ok=True)
     _plot_point(run_dir / "equilibrium_2d.npz", cfg, parameters, outputs[0])
     _plot_full_stack_field(data, cfg, parameters, outputs[1])
-    _plot_glass_current(data, cfg, parameters, outputs[2], outputs[3])
+    _plot_spacer_region_equal_aspect(data, cfg, parameters, outputs[2])
+    _plot_glass_current(data, cfg, parameters, outputs[3], outputs[4])
     _plot_gap_profiles(
-        run_dir / "equilibrium_gap_profiles_2d.csv", cfg, parameters, outputs[4]
+        run_dir / "equilibrium_gap_profiles_2d.csv", cfg, parameters, outputs[5]
     )
-    _plot_time_diagnostics(run_dir / "time_history_2d.csv", parameters, outputs[5])
+    _plot_time_diagnostics(run_dir / "time_history_2d.csv", parameters, outputs[6])
     return outputs
 
 

@@ -158,13 +158,17 @@ constructs the actual x/z meshes to report node and unknown-count ranges, but
 does not assemble or solve the electrical system. Declining the prompt leaves
 the output tree untouched.
 
-The parameter-scan plot stage now regenerates six diagnostics per completed
+The parameter-scan plot stage now regenerates seven diagnostics per completed
 point from its saved equilibrium and history files: local and full-stack field,
 full-stack and zoomed glass conduction current, per-gap field profiles, and
 temporal field/current evolution. Matched aligned/staggered points also produce
 shared-scale comparison maps. This plot expansion is resume-safe and does not
 repeat a completed temporal solve. Glass-current maps use the model's ohmic
 relation `J = sigma E` in glass elements and do not add a new current law.
+
+An additional field view preserves equal x/z millimetre aspect while retaining
+the complete vertical stack and cropping x around all spacer centers. It is a
+new diagnostic; the original full-domain auto-aspect field map is retained.
 
 The miniTRASGO HV scan adds equilibrium spatial-distribution metrics rather
 than relying on a single mean field. Far-field P05/P50/P95 values are measured

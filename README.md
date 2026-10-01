@@ -160,11 +160,12 @@ the runtime/numerical controls, including the requested and actual mesh sizes,
 before asking `Proceed? [Y/n]`.
 
 Each completed scan point now produces a full figure suite: representative-gap
-field zoom, full-stack field view, full-stack and spacer-zoom conductive-current
-maps in the glass, equilibrium field profiles for every gas gap, and temporal
-field/current diagnostics. Matched aligned and staggered points additionally
-receive shared-scale comparison figures. Existing solved points are reused when
-the command is rerun, so missing/new figures do not require recomputation.
+field zoom, full-stack field view, an equal-mm-aspect full-stack view cropped to
+contain every spacer, full-stack and spacer-zoom conductive-current maps in the
+glass, equilibrium field profiles for every gas gap, and temporal field/current
+diagnostics. Matched aligned and staggered points additionally receive
+shared-scale comparison figures. Existing solved points are reused when the
+command is rerun, so missing/new figures do not require recomputation.
 
 The scan catalog is `configs/parameter_scans.json`. See
 `docs/PHASE_SPACE.md` for the complete coordinate list, the fixed and swept
