@@ -68,7 +68,8 @@
           0.2855421686746987,
           0.382830657441295,
           0.5030107124729517
-        ]
+        ],
+        "charge_curve_reference_voltage_per_gap_V": 2400
       }
     },
     "test_physics_complete": {
