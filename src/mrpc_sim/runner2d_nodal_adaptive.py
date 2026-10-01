@@ -13,9 +13,9 @@ from .model2d_nodal import RPC2DNodalTemporal
 from .runner import (
     case_definitions,
     case_end_time,
+    case_rate_hz_cm2,
     default_snapshot_times,
 )
-from .physics import avalanche_charge_per_gap_C
 
 
 @dataclass
@@ -37,8 +37,8 @@ def build_model(
     layout: str,
     shape: str,
 ):
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
-    rate_hz_cm2 = j0 / avalanche_charge_per_gap_C(cfg)
+    label, rho_ohm_cm, _ = case_definitions(cfg)[case]
+    rate_hz_cm2 = case_rate_hz_cm2(cfg, case)
     return label, build_operating_point_model(
         cfg,
         rho_ohm_cm,
@@ -56,7 +56,6 @@ def build_operating_point_model(
     shape: str,
 ):
     """Build the canonical model for an arbitrary scan operating point."""
-    j0 = float(rate_hz_cm2) * avalanche_charge_per_gap_C(cfg)
     x_nodes, _, _ = build_temporal_2d_x_mesh(
         cfg,
         layout,
@@ -69,7 +68,7 @@ def build_operating_point_model(
         layout,
         shape,
         rho_ohm_cm / 100.0,
-        j0,
+        float(rate_hz_cm2),
         cfg,
     )
     return model
@@ -126,8 +125,8 @@ def run_case(
     The adaptive controller changes only dt; there is no physical-model switch.
     """
 
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
-    rate_hz_cm2 = j0 / avalanche_charge_per_gap_C(cfg)
+    label, rho_ohm_cm, _ = case_definitions(cfg)[case]
+    rate_hz_cm2 = case_rate_hz_cm2(cfg, case)
     if end_time_s is None:
         end_time_s = case_end_time(
             cfg,
