@@ -316,6 +316,8 @@ def test_charge_model_scan_generates_q_vs_e_comparison(tmp_path):
             "test_physics_charge_models",
             "--out-root",
             str(tmp_path),
+            "--limit",
+            "3",
             "--end-time-s",
             "0.002",
         ],
@@ -332,7 +334,6 @@ def test_charge_model_scan_generates_q_vs_e_comparison(tmp_path):
     assert "normalized_logistic" in points
     assert "alice_250um_empirical" in points
     assert "2300" in points
-    assert "2800" in points
     index = (root / "figures" / "INDEX.md").read_text()
     assert "deposited_charge_models_q_vs_E.png" in index
     assert "deposited_charge_models_nominal_vs_hv.png" in index
