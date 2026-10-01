@@ -14,7 +14,11 @@ relative to the domain/group center. The aligned reference places all three spac
 
 1. A uniform 0.1 mm lateral mesh was used first.
 2. The model was upgraded from prescribed plate potentials to floating internal plates coupled by glass resistivity/capacitance.
-3. Avalanche current was made dependent on local field, creating two-way `E <-> j(E)` feedback.
+3. The historical implementation encoded field feedback as a direct `j(E)`
+   law. This has now been refactored into the physically clearer chain
+   `j = flux * q_dep(E)`, so the deposited-charge closure `q_dep(E)` is the
+   explicit detector phenomenology and the incident flux remains an independent
+   operating-point input.
 4. A Newton-implicit nonlinear update replaced less stable exploratory source updates.
 5. Time integrations to 10,000 s showed that high-rate cases are effectively stationary by a few hundred seconds, but cosmic-rate staggered cases can relax much more slowly because the deposited current is tiny.
 6. A static nonuniform mesh was implemented: 0.1 mm near spacers, 0.25 mm intermediate, 0.5 mm in smooth regions. In the float-glass/high-rate benchmark this reduced lateral cells from 800 to roughly 200-300 while preserving the overall solution and cutting runtime substantially.
@@ -71,8 +75,10 @@ field snapshots at selected solved times. Consequently:
   cases. Multi-case layouts shrink to that subset, and case-specific figures
   are omitted when their case is not selected.
 
-These are output/diagnostic additions only. The field-current law, avalanche
-charge model, primary-cluster model, and efficiency threshold are unchanged.
+These are output/diagnostic additions only. A later conceptual refactor made
+the rate-loading boundary explicit: the canonical source is now represented as
+`j = flux * q_dep(E)`. Historical results are reproduced by choosing the same
+normalized-logistic q(E) closure and toy reference charge scale.
 
 The equilibrium result writer also exports the capacitive circuit-node charge
 `Q = C V` on both faces of every glass plate. Dividing each node charge by its
