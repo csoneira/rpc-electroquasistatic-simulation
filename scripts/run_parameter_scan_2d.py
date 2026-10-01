@@ -8,7 +8,7 @@ import sys
 import time
 
 import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
+from matplotlib.colors import LogNorm, TwoSlopeNorm
 from matplotlib.patches import Circle, Rectangle
 import numpy as np
 import pandas as pd
@@ -34,6 +34,14 @@ def _json_dump(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
         json.dump(value, handle, indent=2, sort_keys=True)
+
+
+def _portable_path(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return str(resolved.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(resolved)
 
 
 def _conservation(model, voltage) -> dict[str, float]:
@@ -245,6 +253,435 @@ def _plot_point(npz_path: Path, cfg: dict, parameters: dict, path: Path) -> None
     path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
     plt.close(figure)
+
+
+def _draw_stack(ax, cfg: dict, parameters: dict, all_spacers: bool = True) -> None:
+    geometry = cfg["geometry"]
+    domain = float(geometry["domain_mm"])
+    glass = float(geometry["glass_thickness_mm"])
+    gap = float(geometry["gap_mm"])
+    n_gaps = int(geometry["n_gaps"])
+    z = 0.0
+    for plate in range(n_gaps + 1):
+        ax.axhspan(z, z + glass, color="0.88", zorder=0)
+        z += glass
+        if plate < n_gaps:
+            z += gap
+
+    layout = str(parameters["layout"])
+    shape = str(parameters["spacer_shape"])
+    center = 0.5 * domain
+    if layout == "aligned":
+        centers = np.full(n_gaps, center + float(geometry["aligned_offset_mm"]))
+    else:
+        centers = center + np.asarray(geometry["stagger_offsets_mm"], dtype=float)
+    gaps = range(n_gaps) if all_spacers else [_representative_gap_index(cfg)]
+    bounds = _gap_bounds(cfg)
+    for gap_index in gaps:
+        z0, z1 = bounds[gap_index]
+        if shape == "disk":
+            width = float(geometry["spacer_width_mm"])
+            patch = Rectangle(
+                (centers[gap_index] - width / 2, z0),
+                width,
+                z1 - z0,
+                facecolor="0.33",
+                edgecolor="0.08",
+                linewidth=0.7,
+                zorder=5,
+            )
+        else:
+            diameter = float(cfg["temporal2d"]["fishing_line_diameter_mm"])
+            patch = Circle(
+                (centers[gap_index], 0.5 * (z0 + z1)),
+                diameter / 2,
+                facecolor="0.33",
+                edgecolor="0.08",
+                linewidth=0.7,
+                zorder=5,
+            )
+        ax.add_patch(patch)
+
+
+def _point_title(parameters: dict) -> str:
+    return f"{parameters['layout']} / {str(parameters['spacer_shape']).replace('_', ' ')}"
+
+
+def _plot_full_stack_field(
+    data: dict[str, np.ndarray],
+    cfg: dict,
+    parameters: dict,
+    path: Path,
+) -> None:
+    gas = data["region_elem"] == 1
+    field = data["E_elem_V_m"] / 1e5
+    values = field[gas]
+    nominal = (
+        float(parameters["voltage_per_gap_V"])
+        / float(parameters["gap_mm"])
+        / 100.0
+    )
+    lo, hi = np.percentile(values, [1, 99])
+    span = max(abs(float(lo) - nominal), abs(float(hi) - nominal), 1e-6)
+    norm = TwoSlopeNorm(
+        vmin=nominal - span,
+        vcenter=nominal,
+        vmax=nominal + span,
+    )
+    figure, axis = plt.subplots(figsize=(12.5, 4.8))
+    _draw_stack(axis, cfg, parameters)
+    pcm = axis.pcolormesh(
+        data["x_elem_m"] * 1e3,
+        data["z_elem_m"] * 1e3,
+        np.ma.masked_where(~gas, field),
+        shading="nearest",
+        cmap="seismic",
+        norm=norm,
+        zorder=2,
+    )
+    axis.set_xlim(0.0, float(cfg["geometry"]["domain_mm"]))
+    axis.set_ylim(0.0, float(data["z_nodes_m"][-1]) * 1e3)
+    axis.set_aspect("auto")
+    axis.grid(True, alpha=0.2)
+    axis.set_xlabel("x [mm]")
+    axis.set_ylabel("z [mm]")
+    axis.set_title(f"{_point_title(parameters)} — full detector-stack equilibrium field")
+    colorbar = figure.colorbar(pcm, ax=axis, fraction=0.025, pad=0.02)
+    colorbar.set_label("Gas |E| [kV/cm]")
+    figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
+def _glass_current_components(
+    data: dict[str, np.ndarray], parameters: dict
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    conductivity = 1.0 / (float(parameters["rho_ohm_cm"]) / 100.0)
+    glass = data["region_elem"] == 0
+    jx = np.zeros_like(data["Ex_elem_V_m"], dtype=float)
+    jz = np.zeros_like(data["Ez_elem_V_m"], dtype=float)
+    jx[glass] = conductivity * data["Ex_elem_V_m"][glass]
+    jz[glass] = conductivity * data["Ez_elem_V_m"][glass]
+    return jx, jz, np.hypot(jx, jz)
+
+
+def _add_current_panel(
+    axis,
+    data: dict[str, np.ndarray],
+    cfg: dict,
+    parameters: dict,
+    jx: np.ndarray,
+    jz: np.ndarray,
+    magnitude: np.ndarray,
+    norm: LogNorm,
+    zoom: bool,
+):
+    glass = data["region_elem"] == 0
+    x_mm = data["x_elem_m"] * 1e3
+    z_mm = data["z_elem_m"] * 1e3
+    _draw_stack(axis, cfg, parameters, all_spacers=not zoom)
+    pcm = axis.pcolormesh(
+        x_mm,
+        z_mm,
+        np.ma.masked_where(~glass | (magnitude <= 0), magnitude),
+        shading="nearest",
+        cmap="viridis",
+        norm=norm,
+        zorder=2,
+    )
+    if zoom:
+        gap_index = _representative_gap_index(cfg)
+        z0, z1 = _gap_bounds(cfg)[gap_index]
+        center = _representative_spacer_center(cfg, str(parameters["layout"]))
+        if parameters["spacer_shape"] == "disk":
+            halfwidth = float(cfg["geometry"]["spacer_width_mm"]) / 2 + 1.0
+        else:
+            halfwidth = (
+                float(cfg["temporal2d"]["fishing_line_diameter_mm"]) / 2 + 0.75
+            )
+        glass_t = float(cfg["geometry"]["glass_thickness_mm"])
+        xlim = (center - halfwidth, center + halfwidth)
+        ylim = (z0 - glass_t, z1 + glass_t)
+        axis.set_xlim(*xlim)
+        axis.set_ylim(*ylim)
+        visible_x = np.flatnonzero((x_mm >= xlim[0]) & (x_mm <= xlim[1]))
+        visible_z = np.flatnonzero((z_mm >= ylim[0]) & (z_mm <= ylim[1]))
+        x_step = max(1, int(np.ceil(len(visible_x) / 30)))
+        z_step = max(1, int(np.ceil(len(visible_z) / 22)))
+        xi = visible_x[::x_step]
+        zi = visible_z[::z_step]
+        jj, ii = np.meshgrid(zi, xi, indexing="ij")
+        sampled = magnitude[jj, ii]
+        active = (sampled > 0) & glass[jj, ii]
+        axis.quiver(
+            x_mm[ii][active],
+            z_mm[jj][active],
+            (jx[jj, ii] / np.maximum(sampled, norm.vmin))[active],
+            (jz[jj, ii] / np.maximum(sampled, norm.vmin))[active],
+            angles="uv",
+            scale_units="inches",
+            scale=7.0,
+            width=0.0025,
+            color="white",
+            edgecolor="black",
+            linewidth=0.25,
+            pivot="middle",
+            zorder=6,
+        )
+        axis.set_aspect("equal", adjustable="box")
+        axis.set_title(f"Gap {gap_index + 1} spacer zoom; arrows show direction")
+    else:
+        axis.set_xlim(0.0, float(cfg["geometry"]["domain_mm"]))
+        axis.set_ylim(0.0, float(data["z_nodes_m"][-1]) * 1e3)
+        axis.set_aspect("auto")
+        axis.set_title("Full detector stack")
+    axis.grid(True, alpha=0.2)
+    axis.set_xlabel("x [mm]")
+    axis.set_ylabel("z [mm]")
+    return pcm
+
+
+def _plot_glass_current(
+    data: dict[str, np.ndarray],
+    cfg: dict,
+    parameters: dict,
+    full_path: Path,
+    zoom_path: Path,
+) -> None:
+    jx, jz, magnitude = _glass_current_components(data, parameters)
+    positive = magnitude[magnitude > 0]
+    vmax = float(np.max(positive))
+    vmin = max(float(np.min(positive)), vmax * 1e-10)
+    norm = LogNorm(vmin=vmin, vmax=vmax)
+    figure, axis = plt.subplots(figsize=(12.5, 4.8))
+    pcm = _add_current_panel(
+        axis, data, cfg, parameters, jx, jz, magnitude, norm, zoom=False
+    )
+    colorbar = figure.colorbar(pcm, ax=axis, fraction=0.025, pad=0.02)
+    colorbar.set_label(r"Glass conductive $|\mathbf{J}|$ [A/m$^2$]")
+    figure.suptitle(f"{_point_title(parameters)} — full-stack ohmic current in glass")
+    figure.savefig(full_path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+    figure, axis = plt.subplots(figsize=(7.4, 6.4))
+    pcm = _add_current_panel(
+        axis, data, cfg, parameters, jx, jz, magnitude, norm, zoom=True
+    )
+    colorbar = figure.colorbar(pcm, ax=axis, fraction=0.055, pad=0.04)
+    colorbar.set_label(r"Glass conductive $|\mathbf{J}|$ [A/m$^2$]")
+    figure.suptitle(
+        f"{_point_title(parameters)} — local ohmic current in glass\n"
+        r"$\mathbf{J}=\sigma\mathbf{E}$; logarithmic magnitude"
+    )
+    figure.savefig(zoom_path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
+def _plot_gap_profiles(
+    profile_path: Path, cfg: dict, parameters: dict, path: Path
+) -> None:
+    profiles = pd.read_csv(profile_path)
+    figure, axis = plt.subplots(figsize=(11.0, 5.2))
+    for gap, frame in profiles.groupby("gap", sort=True):
+        field = frame["effective_gap_E_kVcm"].to_numpy(copy=True)
+        field[frame["is_blocked_column"].to_numpy(dtype=bool)] = np.nan
+        axis.plot(frame["x_mm"], field, linewidth=1.35, label=f"Gap {gap}")
+    nominal = (
+        float(parameters["voltage_per_gap_V"])
+        / float(parameters["gap_mm"])
+        / 100.0
+    )
+    axis.axhline(nominal, color="black", linestyle="--", linewidth=1.0, label="Nominal")
+    axis.grid(True, alpha=0.28)
+    axis.set_xlim(0.0, float(cfg["geometry"]["domain_mm"]))
+    axis.set_xlabel("x [mm]")
+    axis.set_ylabel("Effective gap |E| [kV/cm]")
+    axis.ticklabel_format(axis="y", style="plain", useOffset=False)
+    axis.set_title(f"{_point_title(parameters)} — equilibrium field by gas gap")
+    axis.legend()
+    figure.savefig(path, dpi=220, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
+def _plot_time_diagnostics(history_path: Path, parameters: dict, path: Path) -> None:
+    history = pd.read_csv(history_path)
+    t = history["time_s"].to_numpy()
+    mean = history["mean_effective_gap_E_kVcm"].to_numpy()
+    median = history["median_effective_gap_E_kVcm"].to_numpy()
+    std = history["std_effective_gap_E_kVcm"].to_numpy()
+    figure, axes = plt.subplots(2, 1, figsize=(10.5, 8.0), sharex=True)
+    axes[0].plot(t, mean, label="Spatial mean", linewidth=1.4)
+    axes[0].plot(t, median, label="Spatial median", linewidth=1.4)
+    axes[0].fill_between(t, mean - std, mean + std, alpha=0.22, label="Mean ± std")
+    axes[0].set_ylabel("Effective gap |E| [kV/cm]")
+    axes[0].legend()
+    axes[1].plot(t, history["mean_abs_j_nAcm2"], color="tab:orange", linewidth=1.4)
+    if np.all(history["mean_abs_j_nAcm2"] > 0):
+        axes[1].set_yscale("log")
+    axes[1].set_ylabel(r"Mean avalanche |j| [nA/cm$^2$]")
+    axes[1].set_xlabel("Physical time [s]")
+    positive_t = t[t > 0]
+    if len(positive_t):
+        axes[1].set_xscale("symlog", linthresh=float(np.min(positive_t)))
+        axes[1].set_xlim(0.0, float(np.max(t)))
+    for axis in axes:
+        axis.grid(True, which="both", alpha=0.28)
+    figure.suptitle(f"{_point_title(parameters)} — temporal diagnostics")
+    figure.savefig(path, dpi=220, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
+def _plot_point_suite(
+    run_dir: Path,
+    cfg: dict,
+    parameters: dict,
+    point_figures: Path,
+    point_id: str,
+) -> list[Path]:
+    with np.load(run_dir / "equilibrium_2d.npz", allow_pickle=False) as source:
+        data = {key: source[key] for key in source.files}
+    outputs = [
+        point_figures / f"{point_id}_representative_gap_field.png",
+        point_figures / f"{point_id}_full_stack_field.png",
+        point_figures / f"{point_id}_glass_current_full_stack.png",
+        point_figures / f"{point_id}_glass_current_spacer_zoom.png",
+        point_figures / f"{point_id}_field_profiles_by_gap.png",
+        point_figures / f"{point_id}_time_diagnostics.png",
+    ]
+    legacy = point_figures / f"{point_id}_glass_current_full_and_zoom.png"
+    legacy.unlink(missing_ok=True)
+    _plot_point(run_dir / "equilibrium_2d.npz", cfg, parameters, outputs[0])
+    _plot_full_stack_field(data, cfg, parameters, outputs[1])
+    _plot_glass_current(data, cfg, parameters, outputs[2], outputs[3])
+    _plot_gap_profiles(
+        run_dir / "equilibrium_gap_profiles_2d.csv", cfg, parameters, outputs[4]
+    )
+    _plot_time_diagnostics(run_dir / "time_history_2d.csv", parameters, outputs[5])
+    return outputs
+
+
+def _plot_layout_comparisons(
+    points_root: Path,
+    points: list[dict],
+    base_cfg: dict,
+    figures_root: Path,
+) -> list[Path]:
+    grouped: dict[str, dict[str, dict]] = {}
+    for point in points:
+        parameters = point["parameters"]
+        key = json.dumps(
+            {name: value for name, value in parameters.items() if name != "layout"},
+            sort_keys=True,
+        )
+        grouped.setdefault(key, {})[str(parameters["layout"])] = point
+
+    outputs = []
+    comparison_root = figures_root / "comparisons"
+    for layouts in grouped.values():
+        if set(layouts) != {"aligned", "staggered"}:
+            continue
+        records = {}
+        for layout in ("aligned", "staggered"):
+            point = layouts[layout]
+            run_dir = points_root / point["point_id"]
+            if not (run_dir / "equilibrium_2d.npz").is_file():
+                break
+            with np.load(run_dir / "equilibrium_2d.npz", allow_pickle=False) as source:
+                data = {name: source[name] for name in source.files}
+            records[layout] = (point, data)
+        if len(records) != 2:
+            continue
+
+        parameters = records["aligned"][0]["parameters"]
+        cfg = config_for_point(base_cfg, parameters)
+        nominal = (
+            float(parameters["voltage_per_gap_V"])
+            / float(parameters["gap_mm"])
+            / 100.0
+        )
+        gas_values = np.concatenate(
+            [
+                data["E_elem_V_m"][data["region_elem"] == 1] / 1e5
+                for _, data in records.values()
+            ]
+        )
+        lo, hi = np.percentile(gas_values, [1, 99])
+        span = max(abs(float(lo) - nominal), abs(float(hi) - nominal), 1e-6)
+        field_norm = TwoSlopeNorm(
+            vmin=nominal - span,
+            vcenter=nominal,
+            vmax=nominal + span,
+        )
+        figure, axes = plt.subplots(1, 2, figsize=(14.0, 4.8), sharey=True)
+        for axis, layout in zip(axes, ("aligned", "staggered")):
+            point, data = records[layout]
+            point_parameters = point["parameters"]
+            gas = data["region_elem"] == 1
+            _draw_stack(axis, cfg, point_parameters)
+            pcm = axis.pcolormesh(
+                data["x_elem_m"] * 1e3,
+                data["z_elem_m"] * 1e3,
+                np.ma.masked_where(~gas, data["E_elem_V_m"] / 1e5),
+                shading="nearest",
+                cmap="seismic",
+                norm=field_norm,
+                zorder=2,
+            )
+            axis.set_xlim(0.0, float(cfg["geometry"]["domain_mm"]))
+            axis.set_ylim(0.0, float(data["z_nodes_m"][-1]) * 1e3)
+            axis.set_aspect("auto")
+            axis.grid(True, alpha=0.2)
+            axis.set_xlabel("x [mm]")
+            axis.set_ylabel("z [mm]")
+            axis.set_title(layout.capitalize())
+        colorbar = figure.colorbar(pcm, ax=axes, fraction=0.025, pad=0.02)
+        colorbar.set_label("Gas |E| [kV/cm]")
+        figure.suptitle("Aligned versus staggered — full detector-stack equilibrium field")
+        pair = f"{layouts['aligned']['point_id']}_{layouts['staggered']['point_id']}"
+        field_path = comparison_root / f"{pair}_full_stack_field.png"
+        field_path.parent.mkdir(parents=True, exist_ok=True)
+        figure.savefig(field_path, dpi=230, bbox_inches="tight", facecolor="white")
+        plt.close(figure)
+        outputs.append(field_path)
+
+        currents = {}
+        positive = []
+        for layout, (point, data) in records.items():
+            components = _glass_current_components(data, point["parameters"])
+            currents[layout] = components
+            positive.append(components[2][components[2] > 0])
+        current_values = np.concatenate(positive)
+        current_max = float(np.max(current_values))
+        current_norm = LogNorm(
+            vmin=max(float(np.min(current_values)), current_max * 1e-10),
+            vmax=current_max,
+        )
+        figure, axes = plt.subplots(1, 2, figsize=(10.8, 5.8), sharey=True)
+        for axis, layout in zip(axes, ("aligned", "staggered")):
+            point, data = records[layout]
+            jx, jz, magnitude = currents[layout]
+            pcm = _add_current_panel(
+                axis,
+                data,
+                cfg,
+                point["parameters"],
+                jx,
+                jz,
+                magnitude,
+                current_norm,
+                zoom=True,
+            )
+            axis.set_title(f"{layout.capitalize()} — arrows show direction")
+        colorbar = figure.colorbar(pcm, ax=axes, fraction=0.035, pad=0.03)
+        colorbar.set_label(r"Glass conductive $|\mathbf{J}|$ [A/m$^2$]")
+        figure.suptitle(
+            "Aligned versus staggered — representative-gap glass current zoom\n"
+            r"Shared logarithmic scale; $\mathbf{J}=\sigma\mathbf{E}$"
+        )
+        current_path = comparison_root / f"{pair}_glass_current_zoom.png"
+        figure.savefig(current_path, dpi=230, bbox_inches="tight", facecolor="white")
+        plt.close(figure)
+        outputs.append(current_path)
+    return outputs
 
 
 def _group_label(columns: list[str], key) -> str:
@@ -482,6 +919,7 @@ def main() -> None:
         args.end_time_s if args.end_time_s is not None else definition["end_time_s"]
     )
     base_path, base_cfg = resolve_base_config(definitions_path, definition)
+    base_config_id = _portable_path(base_path)
     out = Path(args.out_root) / args.scan
     data_root = out / "data"
     points_root = data_root / "points"
@@ -515,7 +953,7 @@ def main() -> None:
         data_root / "scan_definition_snapshot.json",
         {
             "label": args.scan,
-            "base_config": str(base_path),
+            "base_config": base_config_id,
             **definition,
             "resolved_end_time_s": end_time_s,
         },
@@ -523,6 +961,7 @@ def main() -> None:
 
     bar = ProgressBar(f"2D scan {args.scan}")
     summaries = []
+    written_figures = []
     total = len(points)
     for completed, point in enumerate(points):
         point_id = point["point_id"]
@@ -531,7 +970,7 @@ def main() -> None:
         run_dir = points_root / point_id
         spec = {
             "scan": args.scan,
-            "base_config": str(base_path),
+            "base_config": base_config_id,
             "parameters": parameters,
             "end_time_s": end_time_s,
         }
@@ -573,16 +1012,37 @@ def main() -> None:
         summaries.append(summary)
         frame = pd.DataFrame(summaries).sort_values("point_id")
         frame.to_csv(data_root / "scan_summary.csv", index=False)
-        _plot_point(
-            run_dir / "equilibrium_2d.npz",
-            cfg,
-            parameters,
-            point_figures / f"{point_id}_representative_gap_field.png",
+        written_figures.extend(
+            _plot_point_suite(
+                run_dir,
+                cfg,
+                parameters,
+                point_figures,
+                point_id,
+            )
         )
         bar.update((completed + 1) / total, point_id)
 
     summary = pd.DataFrame(summaries).sort_values("point_id")
     _plot_responses(summary, definition, figures_root)
+    written_figures.extend(
+        _plot_layout_comparisons(points_root, points, base_cfg, figures_root)
+    )
+    index_lines = [
+        f"# Figures for `{args.scan}`",
+        "",
+        "Each completed point has a spacer-field zoom, full-stack field map, "
+        "full-stack and spacer-zoom glass-current maps, per-gap field profiles, "
+        "and temporal diagnostics. Matched aligned/staggered points also receive "
+        "shared-scale comparison figures.",
+        "",
+    ]
+    index_lines.extend(
+        f"- `{path.relative_to(figures_root)}`" for path in written_figures
+    )
+    (figures_root / "INDEX.md").write_text(
+        "\n".join(index_lines) + "\n", encoding="utf-8"
+    )
     bar.finish("scan complete")
     print(f"Saved {len(summary)} scan points to {out}")
 

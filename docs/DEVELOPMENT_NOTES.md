@@ -158,6 +158,14 @@ constructs the actual x/z meshes to report node and unknown-count ranges, but
 does not assemble or solve the electrical system. Declining the prompt leaves
 the output tree untouched.
 
+The parameter-scan plot stage now regenerates six diagnostics per completed
+point from its saved equilibrium and history files: local and full-stack field,
+full-stack and zoomed glass conduction current, per-gap field profiles, and
+temporal field/current evolution. Matched aligned/staggered points also produce
+shared-scale comparison maps. This plot expansion is resume-safe and does not
+repeat a completed temporal solve. Glass-current maps use the model's ohmic
+relation `J = sigma E` in glass elements and do not add a new current law.
+
 This is orchestration and provenance work only. It does not change the field-
 current law, avalanche charge model, primary-cluster model, efficiency
 threshold, or the equations solved at an individual operating point. The phase

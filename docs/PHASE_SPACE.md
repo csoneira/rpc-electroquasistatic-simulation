@@ -174,12 +174,29 @@ results/scans/<label>/
 │       └── time_snapshots_2d.npz
 └── figures/
     ├── response_vs_<axis>.png
-    └── points/p0001_representative_gap_field.png
+    ├── comparisons/p0001_p0002_full_stack_field.png
+    ├── comparisons/p0001_p0002_glass_current_zoom.png
+    └── points/
+        ├── p0001_representative_gap_field.png
+        ├── p0001_full_stack_field.png
+        ├── p0001_glass_current_full_stack.png
+        ├── p0001_glass_current_spacer_zoom.png
+        ├── p0001_field_profiles_by_gap.png
+        └── p0001_time_diagnostics.png
 ```
 
 The summary contains field percentiles, effective-gap field statistics,
 runtime, mesh size, final-step change, and current-conservation diagnostics.
 Aggregate response plots are produced for every numeric swept coordinate.
+
+The glass-current figures evaluate the equilibrium conductive current already
+represented by the solved model, `J = sigma E`, inside glass elements only.
+Their magnitude uses a logarithmic color scale; arrows in the spacer zoom show
+direction with normalized length. They are not displacement-current maps or a
+microscopic avalanche-current reconstruction. The full-stack field views use
+the complete detector width and every gap/plate. When a scan contains otherwise
+matched aligned and staggered points, the comparison maps share their color
+scale so the layouts can be compared directly.
 
 ## Adding or changing a scan
 

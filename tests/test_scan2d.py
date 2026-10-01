@@ -152,3 +152,33 @@ def test_confirmation_flag_prints_both_variable_sets_and_aborts(tmp_path):
     assert "Proceed? [Y/n]" in completed.stdout
     assert "Simulation aborted" in completed.stdout
     assert not (tmp_path / "minitrasgo_rpc").exists()
+
+
+def test_short_scan_generates_complete_point_figure_suite(tmp_path):
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_parameter_scan_2d.py",
+            "minitrasgo_rpc",
+            "--out-root",
+            str(tmp_path),
+            "--limit",
+            "1",
+            "--end-time-s",
+            "0.002",
+        ],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    figures = tmp_path / "minitrasgo_rpc" / "figures"
+    expected = {
+        "p0001_representative_gap_field.png",
+        "p0001_full_stack_field.png",
+        "p0001_glass_current_full_stack.png",
+        "p0001_glass_current_spacer_zoom.png",
+        "p0001_field_profiles_by_gap.png",
+        "p0001_time_diagnostics.png",
+    }
+    assert {path.name for path in (figures / "points").glob("*.png")} == expected
+    assert (figures / "INDEX.md").is_file()
