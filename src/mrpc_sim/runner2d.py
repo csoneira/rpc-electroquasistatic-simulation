@@ -12,7 +12,12 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .runner import case_definitions, case_end_time, default_snapshot_times
+from .runner import (
+    case_definitions,
+    case_end_time,
+    case_rate_hz_cm2,
+    default_snapshot_times,
+)
 from .transient2d import RPC2DTransient
 
 
@@ -62,13 +67,13 @@ def run_case_2d(
     different physical model.
     """
 
-    label, rho_ohm_cm, j0 = case_definitions(cfg)[case]
+    label, rho_ohm_cm, _ = case_definitions(cfg)[case]
     model = RPC2DTransient(
         cfg=cfg,
         layout=layout,
         spacer_shape=spacer_shape,
         rho_ohm_m=float(rho_ohm_cm) / 100.0,
-        j0_A_cm2=float(j0),
+        flux_hz_cm2=case_rate_hz_cm2(cfg, case),
     )
     if end_time_s is None:
         end_time_s = case_end_time(cfg, case)
