@@ -28,6 +28,10 @@ physical model.
 8. Raw pointwise field maxima at the ideal tangent fishing-line/glass contact
    are mesh/contact-model sensitive and must not be presented as physical peak
    observables without contact regularization.
+9. The canonical 2D passive material model includes configurable gas and spacer
+   bulk conductivities in the same EQS conductance matrix as glass conduction.
+   Keep this passive leakage distinct from the event-rate interface source
+   `j = flux*q_dep(E_eff)`; do not fold one into the other.
 
 ## Rate-loading convention
 
