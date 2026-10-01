@@ -61,11 +61,15 @@ def test_point_configuration_is_independent_and_maps_geometry_and_hv():
             "gap_mm": 0.5,
             "glass_thickness_mm": 0.7,
             "voltage_per_gap_V": 2250,
+            "sigma_gas_S_m": 2.0e-17,
+            "sigma_spacer_S_m": 3.0e-16,
         },
     )
     assert point["geometry"]["gap_mm"] == 0.5
     assert point["geometry"]["glass_thickness_mm"] == 0.7
     assert point["electrical"]["voltage_per_gap_V"] == 2250
+    assert point["electrical"]["sigma_gas_S_m"] == 2.0e-17
+    assert point["electrical"]["sigma_spacer_S_m"] == 3.0e-16
     assert base == original
 
 
