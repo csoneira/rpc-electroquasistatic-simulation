@@ -6,7 +6,7 @@ import pandas as pd
 
 from .mesh import build_nonuniform_mesh, build_uniform_mesh
 from .model import RPC1DVariableMesh
-from .physics import EPS0, avalanche_charge_per_gap_C
+from .physics import EPS0, reference_deposited_charge_C
 
 
 @dataclass
@@ -22,14 +22,38 @@ class RunResult:
 
 
 def case_definitions(cfg: dict):
+    """Return historical named corners.
+
+    The third tuple value is retained for backward compatibility with older
+    plotting/analysis code: it is the nominal current density
+    flux * q_reference. Canonical solvers do not use it as an independent
+    physical input; they receive flux directly and evaluate
+    j = flux * q_dep(E) during the solve.
+    """
     e = cfg["electrical"]
     a = cfg["avalanche"]
-    q = avalanche_charge_per_gap_C(cfg)
+    q_reference = reference_deposited_charge_C(cfg)
     return {
-        "lowR_cos": ("Low-R + cosmic", float(e["rho_low_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"]) * q),
-        "lowR_hi": ("Low-R + 10 kHz/cm²", float(e["rho_low_ohm_cm"]), float(a["rate_high_Hz_cm2"]) * q),
-        "highR_cos": ("Float glass + cosmic", float(e["rho_high_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"]) * q),
-        "highR_hi": ("Float glass + 10 kHz/cm²", float(e["rho_high_ohm_cm"]), float(a["rate_high_Hz_cm2"]) * q),
+        "lowR_cos": (
+            "Low-R + cosmic",
+            float(e["rho_low_ohm_cm"]),
+            float(a["rate_cosmic_Hz_cm2"]) * q_reference,
+        ),
+        "lowR_hi": (
+            "Low-R + 10 kHz/cm²",
+            float(e["rho_low_ohm_cm"]),
+            float(a["rate_high_Hz_cm2"]) * q_reference,
+        ),
+        "highR_cos": (
+            "Float glass + cosmic",
+            float(e["rho_high_ohm_cm"]),
+            float(a["rate_cosmic_Hz_cm2"]) * q_reference,
+        ),
+        "highR_hi": (
+            "Float glass + 10 kHz/cm²",
+            float(e["rho_high_ohm_cm"]),
+            float(a["rate_high_Hz_cm2"]) * q_reference,
+        ),
     }
 
 
