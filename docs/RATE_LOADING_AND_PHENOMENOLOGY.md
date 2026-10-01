@@ -103,6 +103,21 @@ d_{\rm gap}
 }.
 ```
 
+The present factorization also assumes that, for fixed gas, geometry and other
+configuration parameters, the mean deposited charge has **no additional
+explicit dependence on flux or irradiation history**:
+
+```math
+q_{\rm dep}=q_{\rm dep}(E_{\rm eff}).
+```
+
+Thus all modeled rate feedback enters through the EQS-induced change of
+\(E_{\rm eff}\). If measurements or microscopic simulations show a residual
+rate dependence at fixed field, charging-up memory, temperature coupling, or
+another state variable, the closure should be generalized explicitly, for
+example to \(q_{\rm dep}(E,\Phi,\ldots)\). That would be a deliberate extension
+of the phenomenology boundary, not a change to the passive EQS equations.
+
 A more microscopic model could replace this closure with one derived from
 Garfield++/Magboltz, measurements, or another validated avalanche calculation.
 
