@@ -62,7 +62,7 @@ question explicitly concerns only one layout.
 | Label | Swept coordinates | Fixed coordinates | Points |
 |---|---|---|---:|
 | `test_physics_fast` | one aligned point | 1 gap, 1 mm gas, two 2 mm Low-R plates, 6 kV, 10 kHz/cm², 1 mm fishing line, 20 mm domain | 1 |
-| `test_physics_charge_models` | 2 deposited-charge closures | otherwise identical to `test_physics_fast` | 2 |
+| `test_physics_charge_models` | 3 deposited-charge closures × 6 per-gap HV values | one 0.25 mm gap, two 0.35 mm Low-R plates, 10 kHz/cm², 0.25 mm fishing line, 20 mm domain | 18 |
 | `test_physics_complete` | 2 rates × 2 resistivities | original 3-gap narrow geometry, 3 kV/gap, staggered 0.25 mm fishing lines | 4 |
 | `rate_test` | 7 rates × 2 resistivities × 2 layouts | disk, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 28 |
 | `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
@@ -104,14 +104,28 @@ has no inter-gap alignment degree of freedom, so only the `aligned` label is
 calculated; a `staggered` duplicate would be physically identical.
 
 `test_physics_charge_models` (display name **TEST PHYSICS CHARGE MODELS**)
-holds every FAST geometry, operating-point, mesh, and runtime coordinate fixed
-while changing only `deposited_charge_model`. It currently compares `constant`
-and `normalized_logistic`. Its aggregate
-`deposited_charge_models_q_vs_E.png` evaluates the configured closures directly
-over 0–1.25 times the nominal field. Both the solver points and plot are driven
-by the same model-name axis. After a third closure is registered in
-`src/mrpc_sim/rate_loading.py` and configured in the base file, adding its name
-to that axis includes it in both places automatically.
+uses its own inherited base configuration rather than the 1 mm FAST geometry.
+It has one 0.25 mm gas gap, two 0.35 mm Low-R glass plates, a centered 0.25 mm
+fishing line, 10 kHz/cm², and the same 20 mm lateral domain. It crosses three
+closures, `constant`, `normalized_logistic`, and
+`alice_250um_empirical`, with per-gap voltages 2.3, 2.4, 2.5, 2.6, 2.7 and
+2.8 kV. The corresponding nominal fields are 92, 96, 100, 104, 108 and
+112 kV/cm, matching the intended setpoints of the digitized ALICE-TOF
+250 um charge measurement.
+
+The empirical closure is tabulated against absolute `|E_eff|` in kV/cm rather
+than `E/E0`. This distinction is essential for the HV sweep: all undistorted
+initial states have `E/E0 = 1`, but the measured deposited charge is not the
+same at 92 and 112 kV/cm. The aggregate
+`deposited_charge_models_q_vs_E.png` therefore uses an absolute-field axis and
+overlays the digitized points. Relative-field closures are shown using the
+configured 2.4 kV/gap reference point. A second aggregate figure,
+`deposited_charge_models_nominal_vs_hv.png`, evaluates each closure at
+`E=E0` for all six HV settings.
+
+The empirical source data and the explicit `Q_total/10` per-gap mapping are
+stored in `configs/test_physics_charge_models.json`. Values outside the
+92-112 kV/cm measurement interval are clamped to the nearest endpoint.
 
 `test_physics_complete` (display name **TEST PHYSICS COMPLETE**) returns to the
 reference narrow chamber: three 0.25 mm gas gaps, four 0.35 mm glass plates,
