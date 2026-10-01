@@ -2,11 +2,16 @@
 
 *A textbook-level tutorial with explicit connections to the MRPC spacer-field simulation project*
 
+> **Part I of a two-part sequence.** This tutorial develops the RC/network formalism. The natural continuation is
+> `docs/MAXWELL_2D_ELECTROQUASISTATIC_TUTORIAL.md`, which develops the Maxwell/EQS field theory, finite-volume and finite-element discretizations, COMSOL comparison, and the detailed implementation of the canonical 2D solver.
+
 ---
 
 ## Preface
 
 This tutorial develops the mathematical formalism behind resistor-capacitor (RC) circuitry from first principles and then extends it to distributed, spatially resolved detector models. The goal is not merely to review elementary RC circuits, but to build a rigorous bridge from familiar circuit diagrams to the matrix equations used in numerical simulation.
+
+The division of labor between the two tutorials is deliberate. This first volume explains **why a spatial detector can be represented as a distributed RC network and how that network is solved in time**. The second volume starts from Maxwell's equations and explains **why the same matrix equation emerges from a two-dimensional electroquasistatic field problem**, how finite volumes and finite elements discretize that problem, how COMSOL would approach it, and how the present Python implementation realizes the mathematics.
 
 The progression is:
 
@@ -20,11 +25,13 @@ The progression is:
 8. implicit time integration;
 9. nonlinear current sources and Newton's method;
 10. floating nodes and fixed-potential boundaries;
-11. the continuum electroquasistatic equation;
-12. finite-volume discretization in two dimensions;
+11. a concise preview of the continuum electroquasistatic equation;
+12. a first finite-volume interpretation of a spatial RC network;
 13. the specific interpretation used in the MRPC simulation project.
 
 The emphasis is on formalization: how a physical statement such as “this glass volume conducts weakly, stores charge capacitively, and is coupled to neighboring cells” becomes a system of equations that a computer can solve.
+
+The field-theory sections near the end are intentionally a **bridge rather than a second full derivation**. When a question starts to become primarily about Maxwell's equations, dielectric-interface conditions, finite-volume versus finite-element discretization, COMSOL, mesh convergence, or the exact 2D Python implementation, continue with Part II rather than trying to extract all of that material from this volume alone.
 
 ---
 
@@ -2229,7 +2236,7 @@ This changes only the numerical resolution in time. It should not change the phy
 
 # 62. Why “same physics everywhere” matters
 
-A spatially hybrid model can be useful, but it introduces coupling assumptions at the interface between models.
+A spatially hybrid model can be useful, but it introduces coupling assumptions at the interface between models. This principle becomes especially concrete in Part II, where the full 2D solver is derived as one electroquasistatic problem over the complete stack rather than as a handoff between separate local and global field models.
 
 If computationally feasible, one coherent full-domain formulation has conceptual advantages:
 
@@ -2280,9 +2287,9 @@ The RC formalism describes macroscopic charge redistribution and field evolution
 
 ---
 
-# 65. A compact derivation from Maxwell to circuit matrix
+# 65. A compact bridge from Maxwell to the circuit matrix
 
-The entire chain can be summarized as follows.
+The entire chain can be summarized as follows. This section is meant to connect the RC language developed in this volume to the field-theory language of Part II; it is not a substitute for the full Maxwell/EQS derivation there.
 
 Start from
 
@@ -2363,13 +2370,13 @@ Linearize with Newton:
 =-\mathbf F.
 ```
 
-This is the full formalization in one chain of equations.
+This compact chain explains why the same matrix equation appears in both circuit theory and field theory. Part II derives every step more carefully, including boundary/interface conditions and the distinction between finite-volume and finite-element formulations.
 
 ---
 
-# 66. Practical implementation recipe
+# 66. Implementation preview: from the matrix equation to a solver
 
-A robust implementation can be organized as follows.
+A robust implementation can be organized as follows. Here the purpose is to show the algorithmic structure that follows from the RC formalism. Part II then maps these operations directly onto the canonical 2D code, including the nonuniform mesh, dual-face geometry, sparse assembly, nonlinear source Jacobian, backward-Euler residual, Newton solve, backtracking, and adaptive time-step controller.
 
 ### Step 1 — Define geometry
 
@@ -2987,6 +2994,14 @@ Dynamical system containing widely separated timescales.
 
 For the MRPC simulation repository, the following files connect directly to this tutorial.
 
+## Companion Part II: Maxwell, 2D field theory, and numerical discretization
+
+```text
+docs/MAXWELL_2D_ELECTROQUASISTATIC_TUTORIAL.md
+```
+
+Read that tutorial next. It begins where the present volume intentionally becomes concise: Maxwell's equations, the electroquasistatic approximation, the 2D potential PDE, finite volumes, FEM/COMSOL, nonlinear time integration, and the line-by-line connection to the canonical solver.
+
 ## Reduced 1D reference RC model
 
 ```text
@@ -3030,7 +3045,7 @@ That local refinement uses the full temporal 2D equilibrium potential as boundar
 
 # 80. Final perspective
 
-The most important conceptual idea is that circuit theory and electrostatic field simulation are not competing descriptions here. They are different levels of the same formalism.
+The most important conceptual idea is that circuit theory and electroquasistatic field simulation are not competing descriptions here. They are different levels of the same formalism.
 
 A resistor obeys
 
@@ -3087,16 +3102,28 @@ That is the formal bridge from elementary RC circuitry to the full two-dimension
 
 ---
 
-## Suggested next tutorial
+## Continue with Part II
 
-A natural continuation would be a second textbook-style chapter devoted entirely to
+The continuation now exists as:
 
-**finite-volume electrostatics and electroquasistatics**, including
+```text
+docs/MAXWELL_2D_ELECTROQUASISTATIC_TUTORIAL.md
+```
 
-- control-volume derivation;
-- interface harmonic averaging;
-- boundary-condition treatment;
-- sparse matrix structure;
-- convergence order;
-- singular dielectric contacts;
-- direct correspondence with the current MRPC 2D implementation.
+Read it after this volume. It takes the matrix equation developed here and reconstructs it from Maxwell's equations, derives the two-dimensional electroquasistatic field problem, compares finite differences, finite volumes, and FEM, explains how COMSOL would solve the corresponding problem, and then follows the numerical algorithm into the actual MRPC Python implementation.
+
+The intended conceptual sequence is therefore:
+
+```text
+RC elements and KCL
+    -> nodal RC networks
+    -> C dV/dt + G V = I(V,t)
+    -> distributed RC media
+    -> Maxwell/EQS field theory
+    -> 2D spatial discretization
+    -> finite-volume canonical solver
+    -> FEM/COMSOL comparison
+    -> nonlinear implicit implementation and validation
+```
+
+Together, the two tutorials are meant to make the final simulation understandable from both sides: first as a dynamical RC network, and then as a discretized electromagnetic field problem.
