@@ -133,8 +133,10 @@ This is numerical adaptivity only, not a change of physical regime.
 
 For every shape/case/layout the pipeline stores:
 
-- `time_history_2d.csv`;
-- `equilibrium_gap_profiles_2d.csv`;
+- `time_history_2d.csv`, including incident flux and mean/median q_dep at
+  every recorded time;
+- `equilibrium_gap_profiles_2d.csv`, including E_eff, q_dep and the derived
+  source current density at each active gap/x position;
 - `equilibrium_2d.npz` with V, Ex, Ez, |E|, material map, incident flux,
   selected deposited-charge model, and reference charge scale;
 - `time_snapshots_2d.npz` with solved potential snapshots.
