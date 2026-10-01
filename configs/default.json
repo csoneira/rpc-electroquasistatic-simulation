@@ -34,8 +34,6 @@
     "primary_cluster_density_mm_inv": 10,
     "mean_primary_electrons_per_cluster": 2.3,
     "space_charge_saturation_electrons": 16000000,
-    "current_response_E50_over_E0": 0.85,
-    "current_response_width_over_E0": 0.045,
     "efficiency_threshold_electrons": 1000000
   },
   "simulation": {
@@ -92,15 +90,20 @@
     "grow_below_field_change_fraction": 0.002
   },
   "plotting": {
-    "cases": ["lowR_cos", "lowR_hi", "highR_cos", "highR_hi"],
+    "cases": [
+      "lowR_cos",
+      "lowR_hi",
+      "highR_cos",
+      "highR_hi"
+    ],
     "equal_aspect": false,
     "colormap": "seismic",
     "symmetric_about_nominal": true,
     "mark_actual_minmax": true,
     "gas_only_field_curves": true,
     "charge_surface_band_mm": 0.02,
-    "charge_zoom_margin_mm": 3.0,
-    "current_zoom_margin_mm": 3.0,
+    "charge_zoom_margin_mm": 3,
+    "current_zoom_margin_mm": 3,
     "current_map_z_samples": 7,
     "current_quiver_columns": 24
   },
@@ -131,6 +134,19 @@
       "shrink_factor": 0.5,
       "max_gap_field_change_fraction": 0.01,
       "grow_below_fraction": 0.001
+    }
+  },
+  "deposited_charge": {
+    "model": "normalized_logistic",
+    "reference_q_source": "toy_avalanche",
+    "reference_q_pC": 3.71,
+    "normalized_logistic": {
+      "E50_over_E0": 0.85,
+      "width_over_E0": 0.045
+    },
+    "empirical_table": {
+      "E_over_E0": [],
+      "q_pC": []
     }
   }
 }
