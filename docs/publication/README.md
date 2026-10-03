@@ -1,0 +1,23 @@
+# Publication-related discussions
+
+This directory collects literature analysis, modelling arguments, transcript material, and manuscript-oriented remarks that are directly relevant to a potential publication based on the MRPC spacer/high-rate field project.
+
+## Documents
+
+- [HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md](HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md)  
+  Verbatim discussion tracing the high-rate RPC/MRPC literature, avalanche modelling, the \(Q(E)\) closure problem, the comparison with the present EQS model, and the critique of Lippmann and Liu/Wang.
+
+- [HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md](HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md)  
+  Publication-oriented synthesis and principal conclusions from the high-rate/avalanche discussion.
+
+- [SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md](SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md)  
+  Literature review connecting spacer alignment/staggering, local fields, high-rate behaviour, finite conductivity, and mechanical deformation.
+
+- [INTRODUCTION_REMARKS_TIMESCALE_SEPARATION_AND_AVALANCHE_OVERLAP.md](INTRODUCTION_REMARKS_TIMESCALE_SEPARATION_AND_AVALANCHE_OVERLAP.md)  
+  **Marked specifically for the Introduction.** Contains the simple Maxwell-relaxation estimate and Poisson toy model showing why the macroscopic EQS state can be frozen during a microscopic avalanche and why independent local avalanches can be treated sequentially over the relevant rate range.
+
+## Organization convention
+
+Documents whose title begins with **INTRODUCTION_REMARKS_** are intended to preserve arguments, toy calculations, caveats, or physical motivations that are likely to appear in the Introduction or early modelling section of a future paper.
+
+More detailed derivations and implementation notes can be added separately as the publication structure develops.
