@@ -456,7 +456,105 @@ A_{i_2}K_{j i_2}
 
 under uniform flux provides a useful consistency check.
 
-## 16. Staged implementation
+## 16. Source-parameter generalization
+
+For the present normal-incidence problem, the source coordinate can be represented by the transverse entry position \(x_0\) or its source-bin index \(i\).
+
+The natural continuum generalization is
+
+\[
+\kappa^{(\alpha)}
+\left(
+s\mid x_0,\theta,\phi;\mathbf E_{\rm bg}
+\right),
+\]
+
+so that incidence angle and azimuth can be added later without changing the slow EQS interface.
+
+This is useful conceptually because \(K\) should be viewed as a conditional response operator, not as something intrinsically tied to one particular source mesh.
+
+For a multigap detector, a per-gap microscopic calculation may be sufficient for the mean deposition source if the frozen macroscopic field supplied to each gap captures the relevant local geometry and neighboring-material influence. That approximation should be validated rather than assumed near strongly coupled spacer regions.
+
+## 17. Finite-spread toy \(K\) as an intermediate validation model
+
+Before introducing an expensive microscopic simulator, the new coupling can be validated with a controlled species-resolved toy deposition matrix.
+
+For source column \(i\), let \(Q_i^{(\alpha)}\) be the signed deposited charge assigned to species \(\alpha\). Define a normalized lateral receiving-bin weight
+
+\[
+\boxed{
+W_{ji}^{(\alpha)}
+=
+\frac{
+\exp\left[-(x_j-x_i)^2/(2\sigma_\alpha^2)\right]
+}{
+\sum_k
+\exp\left[-(x_k-x_i)^2/(2\sigma_\alpha^2)\right]
+}.
+}
+\]
+
+Then
+
+\[
+\sum_j W_{ji}^{(\alpha)}=1
+\]
+
+and the total species charge deposited in receiving bin \(j\) is
+
+\[
+Q_{ji}^{(\alpha)}
+=
+Q_i^{(\alpha)}W_{ji}^{(\alpha)}.
+\]
+
+Under the preferred receiving-surface-density convention,
+
+\[
+\boxed{
+K_{ji}^{(\alpha)}
+=
+\frac{
+Q_i^{(\alpha)}W_{ji}^{(\alpha)}
+}{
+A_j^{\rm surf}
+}.
+}
+\]
+
+Different widths
+
+\[
+\sigma_e,\qquad
+\sigma_+,\qquad
+\sigma_-
+\]
+
+can be used to test species-dependent lateral spreading and nonlocal deposition.
+
+The charge partition among species must obey the intended signed charge accounting; the \(Q_i^{(\alpha)}\) should not be arbitrary unrelated fractions if the toy model is meant to preserve microscopic charge bookkeeping.
+
+In the zero-spread limit,
+
+\[
+\sigma_\alpha\rightarrow0,
+\]
+
+the response becomes local and recovers the diagonal \(q(E)\) model after current assembly.
+
+This gives the useful implementation hierarchy
+
+\[
+\boxed{
+\text{local }q(E)
+\rightarrow
+\text{finite-spread species toy }K
+\rightarrow
+\text{microscopic }K[\mathbf E_{\rm bg}].
+}
+\]
+
+## 18. Staged implementation
 
 A practical hierarchy is
 
