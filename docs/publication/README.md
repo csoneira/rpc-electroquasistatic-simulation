@@ -14,7 +14,7 @@ This directory collects literature analysis, modelling arguments, transcript mat
   Literature review connecting spacer alignment/staggering, local fields, high-rate behaviour, finite conductivity, and mechanical deformation.
 
 - [INTRODUCTION_REMARKS_TIMESCALE_SEPARATION_AND_AVALANCHE_OVERLAP.md](INTRODUCTION_REMARKS_TIMESCALE_SEPARATION_AND_AVALANCHE_OVERLAP.md)  
-  **Marked specifically for the Introduction.** Contains the simple Maxwell-relaxation estimate and Poisson toy model showing why the macroscopic EQS state can be frozen during a microscopic avalanche and why independent local avalanches can be treated sequentially over the relevant rate range.
+  **Marked specifically for the Introduction.** Contains the Maxwell-relaxation estimate and Poisson overlap toy model, now extended to include the positive-ion clearing time as well as the electron-avalanche time. This is the core quantitative justification for freezing the macroscopic EQS state during a complete microscopic electron/ion event and treating successive incident particles sequentially over the relevant rate range.
 
 ## Organization convention
 
