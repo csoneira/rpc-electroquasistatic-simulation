@@ -953,7 +953,7 @@ A realistic implementation should eventually combine primary-cluster generation 
 
 Because this calculation may be expensive, the project should exploit the structure of \(K\): nonuniform source-column spacing, translational reuse in bulk regions, adaptive Monte Carlo statistics, and selective recomputation only where the slow background field has changed appreciably.
 
-The canonical mathematical derivation from Maxwell to the nodal EQS system, together with the precise \(K\) normalization and current assembly, is collected separately in **EQS_AND_DEPOSITION_MATRIX_FORMALISM.md**.
+The canonical mathematical derivation from Maxwell to the nodal EQS system, together with the precise \(K\) normalization and current assembly, is collected separately in **EQS_AND_DEPOSITION_MATRIX_FORMALISM.md**. The practical microscopic strategy, simulator outputs, acceleration ideas, adaptive sampling, and validation plan are collected in **MICROSCOPIC_K_GENERATION_PLAN.md**.
 
 ---
 
