@@ -380,7 +380,7 @@ Thus, despite the sophistication of the slow-field solver, the fundamental avala
 \boxed{Q(E)}.
 \]
 
-This is the same unresolved closure that appears in the present model.
+This is the same scalar closure that appears in the **current local mean-field implementation** of the present model. The later deposition-matrix formulation in this note generalizes that closure to species-resolved spatial deposition (K^{(\alpha)}_{ji}[\mathbf E]).
 
 ---
 
@@ -637,7 +637,7 @@ Its deposited charge is simply
 Q_i f(\mathbf r-\mathbf r_i).
 \]
 
-The continuum high-rate limit is then
+The local scalar continuum high-rate limit is then
 
 \[
 j_{\rm av}(\mathbf r,t)
@@ -646,7 +646,16 @@ j_{\rm av}(\mathbf r,t)
 \bar Q(E).
 \]
 
-Thus the stochastic and continuum formulations are two limits of **the same current source**, rather than two different conceptual objects.
+This remains a useful reduced picture. In the preferred deposition-matrix formulation it is generalized to a spatially nonlocal, species-resolved response,
+
+\[
+j_j^{(\alpha)}
+=
+\sum_i
+\Phi_iA_iK^{(\alpha)}_{ji}.
+\]
+
+Thus the stochastic and continuum formulations are two limits of **the same deposited-current source**, while \(K\) removes the unnecessary assumption that the deposited charge is described only by one local scalar \(Q(E)\).
 
 The detector response remains
 
