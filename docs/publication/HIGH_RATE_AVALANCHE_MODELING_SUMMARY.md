@@ -2,7 +2,9 @@
 
 ## Purpose
 
-This note summarizes the discussion and literature analysis carried out around the high-rate part of the MRPC model, with special emphasis on the unresolved avalanche closure
+This note summarizes the discussion and literature analysis carried out around the high-rate part of the MRPC model.
+
+Historically, the comparison with earlier RPC literature exposes the unresolved avalanche closure as
 
 \[
 E \longrightarrow Q(E)
@@ -14,12 +16,24 @@ or, more generally,
 E \longrightarrow P(Q\mid E).
 \]
 
-The central conclusion is that the literature separates rather naturally into two problems:
+That remains the correct lens for understanding much of the literature and the present code's existing local mean-field source. However, the discussion in this project has progressed to a more general coupling object. Near spacers, the microscopic calculation must determine not only the total avalanche charge but the **species-resolved spatial charge deposited on the material boundaries**. The preferred closure is therefore
 
-1. **the slow electrodynamic response of the detector under repeated irradiation**, i.e. how deposited avalanche charge changes the gap field and how that field recovers through resistive electrodes; and
-2. **the fast microscopic avalanche problem**, i.e. how the instantaneous local field determines primary ionization, avalanche multiplication, space-charge saturation, deposited charge, induced signal, efficiency, and timing.
+\[
+\boxed{
+\mathbf E_{\rm bg}
+\longrightarrow
+K^{(\alpha)}_{ji}[\mathbf E_{\rm bg}]
+\longrightarrow
+\mathbf I_{\rm dep}.
+}
+\]
 
-The present project already has a comparatively general treatment of the first problem through a spatially distributed electroquasistatic solver. The principal unresolved physical closure is therefore the second problem: obtaining a defensible \(Q(E)\), or preferably \(P(Q\mid E)\), without relying on an arbitrary phenomenological cap.
+The literature still separates naturally into two problems:
+
+1. **the slow electrodynamic response of the detector under repeated irradiation**, i.e. how deposited avalanche charge changes the gap field and how that field recovers through resistive/dielectric structures; and
+2. **the fast microscopic avalanche problem**, i.e. how the instantaneous local field determines primary ionization, multiplication, attachment, avalanche space charge, carrier transport, and eventual surface deposition.
+
+The present project already has a comparatively general treatment of the first problem through a spatially distributed electroquasistatic solver. The principal unresolved physical/computational task is therefore to obtain a defensible and affordable microscopic deposition response \(K[\mathbf E_{\rm bg}]\), rather than relying on a phenomenological local \(q(E)\) source.
 
 This distinction is the key to interpreting the existing literature and to positioning the present work.
 
