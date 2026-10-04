@@ -173,7 +173,7 @@ For source-bin flux \(\Phi_i\) and physical source area \(A_i\),
 R_i=\Phi_iA_i.
 \]
 
-Then
+Then the continuum/discrete-surface interpretation is
 
 \[
 j_j^{(\alpha)}
@@ -191,6 +191,8 @@ A_j^{\rm surf}
 \sum_i
 \Phi_iA_iK_{ji}^{(\alpha)}.
 \]
+
+The explicit construction of a continuous \(j\)-field is **not numerically required** if the coupling is already discretized consistently. One may go directly from \(K\) to the receiving-bin currents \(I_j^{(\alpha)}\), then assemble/project those currents onto the nodal right-hand side. The current-density form remains useful because it is the clean continuum interpretation and a mesh-robust diagnostic quantity.
 
 After signed species summation and projection onto nodal degrees of freedom,
 
@@ -462,13 +464,13 @@ A practical hierarchy is
 \boxed{
 K_{ji}
 =
-q(E_i)\delta_{ji}
+\frac{q_{\rm dep}(E_i)}{A_j^{\rm surf}}\,\delta_{ji}
 }
 \]
 
-as the present local limit,
+under the preferred receiving-surface-density convention, as the present local/zero-spread limit. After multiplication by \(A_j^{\rm surf}\) during current assembly this reproduces the familiar local rate-times-charge source.
 
-then
+Then
 
 \[
 \boxed{
