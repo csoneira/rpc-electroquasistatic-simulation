@@ -96,7 +96,15 @@ After averaging many statistically independent microscopic events at the same fr
 
 This is precisely the physical meaning of using deposited charge per unit time as a current entering the material interface.
 
-The current is an **injection source at the boundary**. It should not be confused with an assumption that the deposited charge instantaneously conducts through the glass. In the EQS equation,
+The current is an **impressed injection source at the gas/material interface**. It should not be confused with an assumption that the deposited charge instantaneously conducts through the glass. In particular,
+
+\[
+\boxed{
+j_{\rm dep}\neq \sigma E.
+}
+\]
+
+The first quantity is the microscopic carrier-deposition source; the second is the passive bulk conduction response. In the EQS equation,
 
 \[
 \mathbf C\dot{\mathbf V}
@@ -307,3 +315,5 @@ The key conceptual sentence for the manuscript is:
 > **On the timescale resolved by the EQS model, microscopic avalanches are not dynamical objects that need to be followed in time; they enter the macroscopic problem through the charge they have deposited on the material boundaries.**
 
 This statement should always be accompanied by the quantitative electron/ion/EQS timescale comparison that validates the coarse-graining.
+
+For the full derivation from Maxwell's equations through charge conservation, the EQS approximation, strong/weak forms, nodal assembly, and the final \(K\rightarrow\mathbf I_{\rm dep}\) coupling, see [EQS_AND_DEPOSITION_MATRIX_FORMALISM.md](EQS_AND_DEPOSITION_MATRIX_FORMALISM.md).
