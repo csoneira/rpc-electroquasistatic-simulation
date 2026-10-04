@@ -706,110 +706,116 @@ No analytic planar Green function is required.
 
 # 13. What the present model does not yet do
 
-The strongest remaining uncertainty is the source closure
+The earlier discussion framed the missing microscopic closure as
 
 \[
-\boxed{
 E_{\rm gap}
 \rightarrow
-\bar Q_{\rm dep}(E_{\rm gap}).
-}
+\bar Q_{\rm dep}(E_{\rm gap})
 \]
 
-More fundamentally, the physically complete object is
+or, more generally,
+
+\[
+P(Q_{\rm dep}\mid E_{\rm gap}).
+\]
+
+That is useful for understanding the historical literature, but it is no longer the preferred final coupling object for the present project.
+
+Near spacers, the important question is not only **how much** avalanche charge is produced, but **which carrier species deposits how much charge on which material surface**. The more complete microscopic closure is therefore the species-resolved spatial deposition kernel/matrix,
 
 \[
 \boxed{
-P(Q_{\rm dep}\mid E_{\rm gap}).
+K^{(\alpha)}_{ji}[\mathbf E_{\rm bg}]
 }
 \]
 
-A microscopic avalanche model would ideally determine this distribution from:
+where \(i\) labels the incident-particle source column, \(j\) the receiving surface bin, and \(\alpha\) the carrier species.
+
+The preferred physical definition is a receiving-surface charge density per incident particle,
 
 \[
-E
-\rightarrow
-\alpha(E),\eta(E),v_d(E),D(E)
-\]
-
-plus
-
-- primary-cluster statistics;
-- stochastic multiplication;
-- attachment;
-- longitudinal and transverse diffusion;
-- avalanche space charge;
-- possible electrode/gap boundary effects.
-
-For the **mean high-rate field redistribution problem**, the continuum solver may need only
-
-\[
-\bar Q(E)
+\boxed{
+[K^{(\alpha)}_{ji}]
 =
-\int Q\,P(Q\mid E)\,dQ.
+{\rm C\,m^{-2}\,particle^{-1}}.
+}
 \]
 
-For efficiency and timing, however, the full distribution or at least additional conditional observables would be required.
+A microscopic calculation should obtain \(K\) from realistic primary-cluster generation, stochastic avalanche multiplication and attachment, avalanche space charge, electron/ion transport, and actual carrier collection on glass and spacer boundaries.
 
-A second, finer-level uncertainty is **where the avalanche charge actually arrives on the interfaces** near strongly distorted spacer fields. The present same-\(x\) interface deposition is a macroscopic closure and does not track microscopic carrier drift along distorted field lines.
+For efficiency and timing, the mean matrix \(K\) alone may not be sufficient; one may later need event-level distributions or additional conditional observables. But for the mean high-rate EQS redistribution problem, \(K\) is the natural closure because it directly provides the spatially resolved deposited-current source.
+
+The old scalar \(q(E)\) model is then recovered as the local diagonal limit of \(K\), rather than being treated as a separate physical picture.
 
 ---
 
-# 14. Potentially cleaner synthesis than the existing literature
+# 14. Preferred multiscale synthesis
 
-The most promising architecture emerging from the comparison is:
+The resulting architecture is
 
 \[
 \boxed{
-\text{microscopic avalanche model}
+\text{freeze }\mathbf E_{\rm bg}
 \rightarrow
-P(Q\mid E)
+\text{simulate many complete microscopic particle events}
 \rightarrow
-\bar Q(E)
+K[\mathbf E_{\rm bg}]
 \rightarrow
-\text{distributed EQS solver}.
+\mathbf I_{\rm dep}
+\rightarrow
+\text{distributed EQS evolution}.
 }
 \]
 
-The expensive microscopic calculation does not need to be embedded inside every long-timescale EQS time step.
-
-Instead, one can precompute a physically grounded avalanche response over the relevant field range:
+One incident particle is the microscopic unit. Its correlated primary clusters are evolved together under
 
 \[
-E_1,E_2,\ldots,E_n
-\longrightarrow
-P(Q\mid E_1),P(Q\mid E_2),\ldots,P(Q\mid E_n),
-\]
-
-and use
-
-\[
-\bar Q(E)
-\]
-
-as the continuum closure.
-
-This follows the same useful separation of scales exploited by Lippmann, while replacing:
-
-- Lippmann's point-charge/Green-function slow-field treatment with a general distributed EQS solver; and
-- a crude phenomenological avalanche-charge relation with a more physical microscopic calculation.
-
-If event-to-event fluctuations later become necessary, the same EQS solver could accept stochastic current pulses,
-
-\[
-j_{\rm av}(\mathbf r,t)
+\mathbf E_{\rm micro}
 =
-\sum_i
-Q_i f_i(\mathbf r-\mathbf r_i)\delta(t-t_i),
+\mathbf E_{\rm bg}
++
+\mathbf E_{\rm SC},
 \]
 
-with
+and the relevant electron, positive-ion, and negative-ion populations are followed until their physically relevant surface deposition is known.
+
+The EQS state is not advanced after every microscopic event. Instead, many events are simulated at the same frozen macroscopic field to estimate the ensemble-averaged deposition response. That response is converted to the mean deposited-current source for one slow EQS step.
+
+For source column \(i\),
 
 \[
-Q_i\sim P(Q\mid E_i).
+R_i=\Phi_iA_i,
 \]
 
-Thus the deterministic mean-field and stochastic event-by-event versions would remain within the same governing electrodynamic formulation.
+and the receiving-bin current is
+
+\[
+\boxed{
+I_j^{(\alpha)}
+=
+A_j^{\rm surf}
+\sum_i
+\Phi_iA_i
+K^{(\alpha)}_{ji}.
+}
+\]
+
+After summing signed species and assembling/projection onto nodal degrees of freedom,
+
+\[
+\boxed{
+\mathbf C\dot{\mathbf V}
++
+\mathbf G\mathbf V
+=
+\mathbf I_{\rm dep}.
+}
+\]
+
+A continuous current-density field \(j_{\rm dep}\) remains the clean continuum interpretation, but it does not have to be constructed as a separate numerical intermediate if \(K\) is coupled directly to the discretized nodal load vector.
+
+This preserves the useful separation of scales exploited by earlier rate models while replacing both the scalar \(Q(E)\) closure and the planar/local deposition assumption with a species-resolved spatial response.
 
 ---
 
@@ -817,7 +823,7 @@ Thus the deterministic mean-field and stochastic event-by-event versions would r
 
 A potentially strong introduction to a future publication is not that existing high-rate RPC models are absent. On the contrary, there is a long and sophisticated lineage.
 
-The literature progressively addresses:
+The literature progressively addresses
 
 \[
 \text{mean resistive voltage drop}
@@ -848,48 +854,83 @@ The important observation is that these two developments remain only partially u
 - Carboni gives an elegant stationary closure but no transient spatial field.
 - Abbrescia gives event-by-event dynamics but only a local single-cell RC response.
 - González-Díaz gives a powerful statistical description but retains an effective RC electrodynamics.
-- Lippmann gives the most sophisticated spatial slow-field response of these key references, but still requires an externally supplied \(Q(E)\).
-- Liu/Wang couples a much richer avalanche and signal simulation to high-rate field recovery, but the recovery model is an RC network and the avalanche-space-charge saturation is still imposed through an approximate cap rather than generated by a fully self-consistent recalculation of the avalanche field.
+- Lippmann gives a sophisticated spatial slow-field response, but the rate Monte Carlo still requires an externally supplied avalanche-charge response and planar Green-function geometry.
+- Liu/Wang couples richer avalanche and signal simulation to high-rate recovery, but the recovery remains an RC treatment and its avalanche saturation is not a fully self-consistent microscopic field calculation.
 
-The present model occupies a complementary position. Its distributed EQS formulation is already capable of treating spatially heterogeneous resistive/dielectric structures, finite conductivities, floating glass electrodes, and explicit spacer geometry under sustained rate loading. Its principal unresolved physical ingredient is therefore much more sharply identified than before:
+The present model occupies a complementary position. Its distributed EQS formulation already treats heterogeneous dielectric/resistive structures, finite conductivities, floating internal glass, and explicit spacer geometry. The proposed microscopic extension now identifies the missing coupling more precisely as
 
 \[
-\boxed{\text{derive a physically defensible }Q(E)\text{ or }P(Q\mid E).}
+\boxed{
+\text{derive }K^{(\alpha)}[\mathbf E_{\rm bg}]
+\text{ from microscopic carrier transport and deposition}.
+}
 \]
 
-This suggests a natural research program:
+This leads to the research program
 
 \[
 \boxed{
 \text{self-consistent microscopic avalanche physics}
 +
-\text{clean current-source coupling}
+\text{species-resolved surface-deposition matrix }K
 +
 \text{distributed heterogeneous EQS recovery}.
 }
 \]
 
-That combination could provide a conceptually cleaner and geometrically more general framework than the historical planar Green-function or local-RC approaches, while preserving the useful separation of fast avalanche and slow detector timescales.
+The methodological advantage is the clean separation between
 
-This should be presented as a **potential methodological advantage**, not as a claim that the earlier models are physically invalid. Lippmann's Green-function solution is mathematically sound for its intended linear planar geometry; the criticism is that it is less natural as the basis of a general heterogeneous numerical formulation. Likewise, Liu/Wang's saturation prescription is computationally useful and reproduces experimental observables, but it should not be confused with a fully self-consistent avalanche-space-charge calculation.
+\[
+\boxed{
+\text{microscopic physics}
+\rightarrow
+K
+\rightarrow
+\mathbf I_{\rm dep}
+}
+\]
+
+and
+
+\[
+\boxed{
+\text{Maxwell + passive materials}
+\rightarrow
+\mathbf C,\mathbf G.
+}
+\]
+
+These meet only through
+
+\[
+\boxed{
+\mathbf C\dot{\mathbf V}
++
+\mathbf G\mathbf V
+=
+\mathbf I_{\rm dep}.
+}
+\]
+
+This should still be presented as a potential methodological advantage rather than a claim that earlier models are physically invalid.
 
 ---
 
-# 16. Immediate next question
+# 16. Current unresolved microscopic task
 
-The next technical task should be to inspect the detailed Riegler/Lippmann avalanche-space-charge work and determine exactly how they calculate
-
-\[
-E_{\rm SC}(\mathbf r,t)
-\]
-
-during the avalanche, how they update the local Townsend/attachment coefficients, what approximations they use for the charge-cloud geometry and diffusion, and what output they provide for
+The principal remaining technical problem is now sharply defined: construct a defensible and computationally affordable way of evaluating
 
 \[
-P(Q\mid E).
+K^{(\alpha)}_{ji}[\mathbf E_{\rm bg}]
 \]
 
-That is the most direct path toward replacing the present phenomenological avalanche closure without weakening the cleaner slow-field EQS formulation already implemented in this repository.
+for the relevant detector fields and spacer geometries.
+
+A realistic implementation should eventually combine primary-cluster generation (for example TrackHeed/Geant4), gas transport data, microscopic avalanche multiplication, dynamic avalanche-space-charge feedback, electron/positive-ion/negative-ion transport where relevant, and endpoint classification by material boundary.
+
+Because this calculation may be expensive, the project should exploit the structure of \(K\): nonuniform source-column spacing, translational reuse in bulk regions, adaptive Monte Carlo statistics, and selective recomputation only where the slow background field has changed appreciably.
+
+The canonical mathematical derivation from Maxwell to the nodal EQS system, together with the precise \(K\) normalization and current assembly, is collected separately in **EQS_AND_DEPOSITION_MATRIX_FORMALISM.md**.
 
 ---
 
