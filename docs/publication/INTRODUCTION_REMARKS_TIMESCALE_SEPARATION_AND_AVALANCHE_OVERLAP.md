@@ -786,3 +786,220 @@ At \(100\ {\rm kHz/cm^2}\), the toy-model probability that this ordering fails b
 \]
 
 This is intended as a simple introductory justification, not as a substitute for the later full microscopic and local-EQS calculations.
+
+---
+
+# Critical extension: the microscopic event must include the ionic tail
+
+> **Important correction to the electron-only toy argument above:** the relevant microscopic time window is not only the nanosecond electron-avalanche development time. The positive and, where relevant, negative ionic components of the avalanche persist much longer in the gas. The scale-separation argument must therefore be checked against the **ion-clearing time** as well. This strengthens rather than invalidates the proposed multiscale treatment for the rate regime considered here.
+
+A direct MRPC measurement by A.N. Akindinov et al., *Space charge limited avalanche growth in multigap resistive plate chambers* (EPJ C direct, DOI 10.1140/epjcd/s2004-04-031-9), studies a 10-gap MRPC with \(250~\mu\mathrm{m}\) gaps and a \(90\%\ \mathrm{C_2F_4H_2}+5\%\ \mathrm{SF_6}+5\%\ i\mathrm{C_4H_{10}}\) mixture. From the slow induced-signal component, the authors infer a total positive-ion drift time of approximately
+
+\[
+\boxed{\tau_i \simeq 1.2~\mu\mathrm{s}}.
+\]
+
+Open copy: https://www.fisica.unisa.it/antonio.dibartolomeo/Pubblicazioni/Alice/spacecharge.pdf
+
+This is roughly two orders of magnitude longer than the conservative electron-avalanche window used above,
+
+\[
+\tau_e \sim 10~\mathrm{ns},
+\]
+
+but it is still extremely short compared with the resistive-glass relaxation:
+
+\[
+\tau_{M,\mathrm{lowR}}\simeq 13~\mathrm{ms},
+\qquad
+\tau_{M,\mathrm{float}}\simeq 0.806~\mathrm{s}.
+\]
+
+Therefore,
+
+\[
+\frac{\tau_i}{\tau_{M,\mathrm{lowR}}}
+\sim 9\times10^{-5},
+\qquad
+\frac{\tau_i}{\tau_{M,\mathrm{float}}}
+\sim 1.5\times10^{-6}.
+\]
+
+Even if the microscopic event is considered complete only after the relevant ions have been collected, the macroscopic EQS background field is effectively frozen during that event.
+
+## Local inter-event overlap including ions
+
+Using the same deliberately simple Poisson toy model,
+
+\[
+P_{\rm overlap}
+=
+1-\exp(-\Phi A_{\rm eff}\tau),
+\]
+
+with
+
+\[
+A_{\rm eff}=0.25~\mathrm{mm^2}
+=
+2.5\times10^{-3}~\mathrm{cm^2},
+\]
+
+and
+
+\[
+\Phi=100~\mathrm{kHz/cm^2},
+\]
+
+the local incident-particle rate is
+
+\[
+\lambda=\Phi A_{\rm eff}=250~\mathrm{s^{-1}},
+\]
+
+so the mean local inter-event time is
+
+\[
+\boxed{\langle\Delta t\rangle=4~\mathrm{ms}}.
+\]
+
+For the electron-avalanche window,
+
+\[
+P_e
+=
+1-e^{-\lambda\tau_e}
+\simeq
+2.5\times10^{-6}
+=
+0.00025\%.
+\]
+
+For the positive-ion clearing window,
+
+\[
+P_i
+=
+1-e^{-\lambda\tau_i}
+\simeq
+3.0\times10^{-4}
+=
+0.030\%.
+\]
+
+Thus including the ionic tail raises the overlap probability by a factor of roughly
+
+\[
+\frac{\tau_i}{\tau_e}\sim 120,
+\]
+
+but the absolute probability remains very small at \(100~\mathrm{kHz/cm^2}\):
+
+\[
+\boxed{P_i\simeq0.03\%.}
+\]
+
+Equivalently, only about one local event in \(3.3\times10^3\) would begin before the positive ions from the previous event have completely cleared, under this intentionally simple interaction-area model.
+
+The corresponding incident fluxes for the ion-overlap probability to reach selected values are approximately:
+
+| Local overlap probability | Positive-ion window (\(1.2~\mu\mathrm{s}\)) | Electron window (\(10~\mathrm{ns}\)) |
+|---|---:|---:|
+| \(1\%\) | \(3.35~\mathrm{MHz/cm^2}\) | \(402~\mathrm{MHz/cm^2}\) |
+| \(10\%\) | \(35.1~\mathrm{MHz/cm^2}\) | \(4.21~\mathrm{GHz/cm^2}\) |
+| \(50\%\) | \(231~\mathrm{MHz/cm^2}\) | \(27.7~\mathrm{GHz/cm^2}\) |
+
+This means that the ionic component is the relevant microscopic memory when testing event independence, but the onset of appreciable **inter-particle** microscopic coupling still lies in the multi-\(\mathrm{MHz/cm^2}\) regime for this toy local area, well above the \(100~\mathrm{kHz/cm^2}\) reference regime.
+
+## Revised hierarchy of timescales
+
+The correct introductory hierarchy is therefore not merely
+
+\[
+\tau_e \ll \Delta t_{\rm local} \ll \tau_{\rm glass},
+\]
+
+but rather
+
+\[
+\boxed{
+\tau_e
+\sim 10^{-8}\ \mathrm{s}
+<
+\tau_i
+\sim 10^{-6}\ \mathrm{s}
+\ll
+\Delta t_{\rm local}
+\sim 4\times10^{-3}\ \mathrm{s}
+<
+\tau_{\rm glass}
+\sim 10^{-2}-1\ \mathrm{s}.
+}
+\]
+
+This is the key justification for the intended operator splitting:
+
+1. freeze the macroscopic EQS field;
+2. simulate **one complete incident-particle event**, including realistic primary clusters, electron avalanche development, dynamic avalanche space charge, electron collection, and the relevant positive/negative ion drift;
+3. record the species-resolved charge actually deposited on glass and spacer surfaces;
+4. convert that deposition into the macroscopic interface-current source;
+5. advance the slow EQS state;
+6. repeat for the updated background field.
+
+The important conceptual correction is that the "microscopic event" should last until the relevant avalanche carriers have been collected, not merely until the electron avalanche has ended.
+
+## Caveat: interaction area remains a toy parameter
+
+The \(1.2~\mu\mathrm{s}\) positive-ion drift time is directly motivated by an MRPC measurement close to the geometry of interest. The less secure ingredient in the simple Poisson estimate is the assumed interaction area \(A_{\rm eff}\).
+
+At \(100~\mathrm{kHz/cm^2}\) and \(\tau_i=1.2~\mu\mathrm{s}\), an effective area of about
+
+\[
+A_{\rm eff}\simeq 8.4~\mathrm{mm^2}
+\]
+
+would be required before the overlap probability reaches \(1\%\).
+
+A future microscopic calculation can remove this arbitrary area by evaluating the time-dependent residual ion field itself. One possible diagnostic is
+
+\[
+A_\epsilon(t)
+=
+\operatorname{Area}
+\left[
+\frac{|\Delta E_{\rm ion}(\mathbf r,t)|}{E_0}>\epsilon
+\right],
+\]
+
+leading to an interference parameter
+
+\[
+\Lambda_\epsilon
+=
+\Phi
+\int_0^\infty A_\epsilon(t)\,dt,
+\]
+
+and
+
+\[
+P_{\rm interference}=1-e^{-\Lambda_\epsilon}.
+\]
+
+The simple constant-area model used here is just the special case \(A_\epsilon(t)=A_{\rm eff}\) for \(0<t<\tau_i\).
+
+## Publication takeaway
+
+This ionic correction is essential to the argument. A justification based only on electron-avalanche times would be incomplete because it would ignore the longest-lived microscopic charge component in the gas.
+
+After including positive-ion drift explicitly, the scale separation still survives by large margins. For the intended \(250~\mu\mathrm{m}\)-gap MRPC and \(100~\mathrm{kHz/cm^2}\)-scale operation, the evidence therefore supports treating different incident particles as sequential microscopic events while retaining the electron and ion dynamics **within** each event.
+
+The conclusion to carry into the manuscript is:
+
+\[
+\boxed{
+\text{independent incident-particle events are a justified approximation,}
+}
+\]
+
+provided that each microscopic event includes the full relevant electron/ion evolution before its surface-deposition result is handed to the slow EQS solver.
