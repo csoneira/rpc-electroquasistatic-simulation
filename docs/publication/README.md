@@ -5,10 +5,13 @@ This directory collects literature analysis, modelling arguments, transcript mat
 ## Documents
 
 - [HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md](HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md)  
-  Verbatim discussion tracing the high-rate RPC/MRPC literature, avalanche modelling, the \(Q(E)\) closure problem, the comparison with the present EQS model, and the critique of Lippmann and Liu/Wang.
+  Earlier verbatim discussion tracing the high-rate RPC/MRPC literature, avalanche modelling, the original \(Q(E)\) closure problem, the comparison with the present EQS model, and the critique of Lippmann and Liu/Wang. Later refinements are consolidated in the summary and canonical formalism note rather than continuously appended to this transcript.
 
 - [HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md](HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md)  
-  Publication-oriented synthesis and principal conclusions from the high-rate/avalanche discussion.
+  Publication-oriented synthesis and principal conclusions from the high-rate/avalanche discussion, updated to use the species-resolved deposition matrix \(K\) as the preferred microscopic closure.
+
+- [EQS_AND_DEPOSITION_MATRIX_FORMALISM.md](EQS_AND_DEPOSITION_MATRIX_FORMALISM.md)  
+  **Canonical formalism note.** Derives charge conservation from the full Maxwell equations, states the electroquasistatic approximation carefully, derives the strong and weak forms and the nodal system \(\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=\mathbf I_{\rm dep}\), explains deposition as an impressed internal-interface current rather than bulk conductivity, and defines the mesh-robust \(K\) normalization and its direct assembly into the EQS right-hand side.
 
 - [SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md](SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md)  
   Literature review connecting spacer alignment/staggering, local fields, high-rate behaviour, finite conductivity, and mechanical deformation.
