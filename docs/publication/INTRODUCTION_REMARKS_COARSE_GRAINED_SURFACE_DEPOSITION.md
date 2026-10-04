@@ -110,35 +110,161 @@ the capacitive term represents charge storage and the conductive term represents
 
 ## Connection to the deposition matrix
 
-For incident-particle column \(i\), receiving surface cell \(j\), and carrier species \(\alpha\),
+The preferred definition of the deposition matrix should be as a **receiving-surface charge density per incident particle**, not as the total charge accumulated in a particular receiving mesh cell.
+
+Start from the ideal continuum response to one particle entering at an exact position \(x_0\):
+
+\[
+\kappa^{(\alpha)}(s\mid x_0;\mathbf E_{\rm bg})
+=
+\left\langle
+\frac{dQ_{\rm dep}^{(\alpha)}}{dA_s}(s)
+\;\middle|\;
+\text{one incident particle at }x_0
+\right\rangle .
+\]
+
+Its units are
+
+\[
+\boxed{
+[\kappa]
+=
+\mathrm{C\,m^{-2}\,particle^{-1}}.
+}
+\]
+
+For a finite incident/source column \(i\) of area \(A_i\) and a receiving surface cell \(j\) of area \(A_j^{\rm surf}\), define the discrete matrix as the average over both cells:
 
 \[
 \boxed{
 K^{(\alpha)}_{ji}
 =
-\left\langle
-Q^{(\alpha)}_j
-\mid
-\text{incident particle through column }i,
-\mathbf E_{\rm bg}
-\right\rangle.
+\frac{1}{A_i}
+\int_{A_i}
+\left[
+\frac{1}{A_j^{\rm surf}}
+\int_{A_j^{\rm surf}}
+\kappa^{(\alpha)}(s\mid x_0;\mathbf E_{\rm bg})\,dA_s
+\right]
+dA_0 .
 }
 \]
 
-At a fixed frozen background field, many microscopic events are simulated for each incident column in order to estimate the ensemble-averaged deposition matrix.
+Therefore,
 
-The matrix is then converted to current through the incident rate. If \(R_i=\Phi_i A_i\) is the particle rate associated with incident column \(i\),
+\[
+\boxed{
+[K^{(\alpha)}_{ji}]
+=
+\mathrm{C\,m^{-2}\,particle^{-1}}.
+}
+\]
+
+The interpretation is:
+
+> \(K^{(\alpha)}_{ji}\) is the mean surface-charge density deposited in receiving cell \(j\), by species \(\alpha\), per one incident particle whose entry point is distributed inside source column \(i\).
+
+This normalization makes \(K\) directly comparable when the **receiving-surface mesh** is refined or changed. The receiving-cell area has been divided out, so \(K\) is not artificially smaller merely because cell \(j\) is smaller.
+
+### The source-column area has a different role
+
+The source-column area \(A_i\) should **not** be divided into \(K\) a second time to create a quantity "per source area." The finite width of source column \(i\) is genuine spatial coarse-graining: a wide source column means that the model has deliberately averaged over uncertainty in the particle entry position within that column.
+
+The factor \(1/A_i\) in the definition above serves only to form this conditional average over possible entry positions. It does not change the physical units of \(K\).
+
+For uniform sampling inside column \(i\), the microscopic Monte Carlo can estimate the same quantity directly by drawing
+
+\[
+x_0\sim U(A_i)
+\]
+
+and averaging the resulting deposition patterns.
+
+The particle rate associated with source column \(i\) is then
+
+\[
+\boxed{
+R_i=\Phi_i A_i.
+}
+\]
+
+The source area therefore re-enters only when converting the per-particle deposition response into a rate.
+
+For species \(\alpha\), the mean deposited current density in receiving cell \(j\) is
+
+\[
+\boxed{
+j_j^{(\alpha)}
+=
+\sum_i
+\Phi_i A_i K^{(\alpha)}_{ji}.
+}
+\]
+
+Summing the signed species gives
+
+\[
+j_j^{\rm dep}
+=
+\sum_\alpha j_j^{(\alpha)}.
+\]
+
+If the discretized EQS solver works directly with total receiving-bin currents, then
 
 \[
 I_j^{(\alpha)}
 =
+A_j^{\rm surf}
 \sum_i
-R_i K^{(\alpha)}_{ji},
+\Phi_i A_i K^{(\alpha)}_{ji},
 \]
 
-and the corresponding surface current density is obtained by division by the receiving surface area.
+followed by the usual projection/assembly of those surface-bin currents onto the nodal load vector \(\mathbf I_{\rm dep}\).
 
-The slow EQS model therefore never needs to see avalanches "in flight." It receives only their statistically averaged, spatially resolved surface-deposition current.
+Numerically, there is therefore no requirement to construct a separate continuous \(j(s)\) field before assembly. The most direct discrete chain can be
+
+\[
+\boxed{
+K
+\rightarrow
+I_j^{\rm dep}
+\rightarrow
+\mathbf I_{\rm dep}
+\rightarrow
+\text{EQS solve}.
+}
+\]
+
+The continuum \(j_{\rm dep}(s)\) remains useful because it gives the clean physical interpretation of the source and provides a mesh-independent quantity for analysis and plotting.
+
+### Mesh-refinement interpretation
+
+If a source bin \(i\) is split into two sub-bins \(i_1\) and \(i_2\),
+
+\[
+A_i=A_{i_1}+A_{i_2},
+\]
+
+then for uniform flux one expects, up to discretization and Monte Carlo error,
+
+\[
+\boxed{
+A_i K_{ji}
+\approx
+A_{i_1}K_{j i_1}
++
+A_{i_2}K_{j i_2}.
+}
+\]
+
+The individual \(K\) values need not be identical, because the smaller bins resolve different incident positions. The physically relevant convergence quantity is the **flux-weighted deposited current**, not equality of the conditional kernels themselves.
+
+This is also the rationale for an adaptive source mesh: use narrow incident columns near spacers, where the deposition response changes rapidly with entry position, and wider columns farther away, where it changes slowly.
+
+### 2D implementation caveat
+
+The physical definition above is written for a real detector surface and therefore uses \(\mathrm{C/m^2}\). In a 2D \(x\)-\(z\) solver, the internal implementation may naturally use quantities per unit out-of-plane depth, for example \(\mathrm{C/m}\). That is only a dimensional-reduction convention. The publication-level \(K\) should remain defined as a physical surface-deposition density per incident particle, with the 2D extrusion convention handled separately in the numerical implementation.
 
 ## Why this is preferable to "charge generated per avalanche"
 
