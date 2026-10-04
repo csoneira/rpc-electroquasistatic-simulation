@@ -450,6 +450,58 @@ Dimensionally, in a full 3D formulation,
 
 so both terms on the left have units of amperes.
 
+### Prescribed-voltage nodes
+
+The compact equation
+
+\[
+\mathbf C\dot{\mathbf V}
++
+\mathbf G\mathbf V
+=
+\mathbf I_{\rm dep}
+\]
+
+is most transparent before eliminating prescribed-potential degrees of freedom. In the actual detector, the external electrodes are Dirichlet nodes with known voltage.
+
+If the unknown/free nodes are denoted by \(f\) and prescribed nodes by \(d\), partitioning the matrices gives
+
+\[
+\mathbf C_{ff}\dot{\mathbf V}_f
++
+\mathbf C_{fd}\dot{\mathbf V}_d
++
+\mathbf G_{ff}\mathbf V_f
++
+\mathbf G_{fd}\mathbf V_d
+=
+\mathbf I_{{\rm dep},f}.
+\]
+
+Therefore the reduced system solved for the free degrees of freedom is
+
+\[
+\boxed{
+\mathbf C_{ff}\dot{\mathbf V}_f
++
+\mathbf G_{ff}\mathbf V_f
+=
+\mathbf I_{{\rm dep},f}
+-
+\mathbf C_{fd}\dot{\mathbf V}_d
+-
+\mathbf G_{fd}\mathbf V_d.
+}
+\]
+
+For fixed DC electrode voltages,
+
+\[
+\dot{\mathbf V}_d=0,
+\]
+
+so the prescribed-HV contribution is a known term on the right-hand side. Thus the familiar compact notation should be understood either as the full constrained nodal balance or as the reduced free-node system with known boundary-voltage terms already incorporated into its right-hand side.
+
 ### Implementation caveat
 
 The derivation above is specifically a weak-form/Galerkin route to the nodal equation. The current production implementation is a nodal/distributed-network formulation. If its matrices are assembled directly from link capacitances and conductances rather than from explicit basis-function integrals, it should not automatically be described as a finite-element implementation.
