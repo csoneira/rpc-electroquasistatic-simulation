@@ -759,25 +759,27 @@ So approximately,
 }
 \]
 
-This directly motivates the multiscale ordering
+This directly motivates the microscopic/macroscopic separation, but **not** an EQS update after every avalanche. The mean high-rate architecture is
 
 \[
 \boxed{
 \begin{array}{c}
 \text{freeze macroscopic EQS field}\\
 \downarrow\\
-\text{simulate one complete microscopic event with dynamic avalanche space charge}\\
+\text{simulate many complete, statistically independent microscopic events}\\
 \downarrow\\
-\text{record spatial surface-charge deposition}\\
+\text{record species-resolved spatial surface deposition for each event}\\
 \downarrow\\
-\text{event finishes}\\
+\text{estimate the ensemble-averaged deposition response }K\\
 \downarrow\\
-\text{advance slow EQS state}\\
+\text{convert }K\text{ and the incident flux into a mean deposited-current source}\\
 \downarrow\\
-\text{next independent event}.
+\text{advance the slow EQS state once}.
 \end{array}
 }
 \]
+
+The event-independence estimate justifies generating the microscopic samples independently at a frozen background field. It does **not** require the slow solver to resolve the arrival time of each individual avalanche.
 
 At \(100\ {\rm kHz/cm^2}\), the toy-model probability that this ordering fails because two **independent local events** are microscopically alive at the same time is
 
@@ -940,13 +942,14 @@ but rather
 This is the key justification for the intended operator splitting:
 
 1. freeze the macroscopic EQS field;
-2. simulate **one complete incident-particle event**, including realistic primary clusters, electron avalanche development, dynamic avalanche space charge, electron collection, and the relevant positive/negative ion drift;
-3. record the species-resolved charge actually deposited on glass and spacer surfaces;
-4. convert that deposition into the macroscopic interface-current source;
-5. advance the slow EQS state;
-6. repeat for the updated background field.
+2. simulate **many complete incident-particle events** at that same background field, each including realistic primary clusters, electron avalanche development, dynamic avalanche space charge, electron collection, and the relevant positive/negative ion drift;
+3. record the species-resolved charge actually deposited on glass and spacer surfaces for every event;
+4. use those events to estimate the ensemble-averaged deposition matrix \(K\);
+5. combine \(K\) with the incident flux to obtain the mean macroscopic interface-current source;
+6. advance the slow EQS state once over its macroscopic timestep;
+7. repeat the microscopic sampling or reuse/interpolate the response as needed for the updated background field.
 
-The important conceptual correction is that the "microscopic event" should last until the relevant avalanche carriers have been collected, not merely until the electron avalanche has ended.
+The important conceptual correction is that the "microscopic event" should last until the relevant avalanche carriers have been collected, not merely until the electron avalanche has ended. The equally important scale-separation point is that the slow EQS solver does **not** need to update after each such event.
 
 ## Caveat: interaction area remains a toy parameter
 
