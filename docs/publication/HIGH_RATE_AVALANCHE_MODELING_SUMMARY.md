@@ -709,7 +709,7 @@ The high-rate models can therefore be organized as follows.
 | González-Díaz | stochastic charge shots | analytical RC statistics | effective influenced area |
 | Lippmann | sampled event \(Q\) from precomputed \(Q(E)\) | quasi-static Maxwell Green function | 3D physics reduced to axisymmetric point-source response |
 | Liu/Wang | stochastic avalanche MC with imposed saturation cap | local MRPC RC network | gap-by-gap, not a spatial Maxwell recovery |
-| **Present model** | continuum \(j=\Phi\bar Q(E)\) | distributed EQS \(C\dot V+GV=I\) | explicit heterogeneous 2D \(x-z\) geometry |
+| **Present model** | current code: local \(j=\Phi\bar Q(E)\); proposed coupling: species-resolved \(K\rightarrow\mathbf I_{\rm dep}\) | distributed EQS \(C\dot V+GV=I\) | explicit heterogeneous 2D \(x-z\) geometry |
 
 This makes the present architecture particularly strong for the **slow mean-field problem**.
 
