@@ -35,9 +35,9 @@ The [`reference_data/`](reference_data/) directory contains digitized literature
 In particular:
 
 - [`reference_data/lippmann_riegler_fig11a_reference.md`](reference_data/lippmann_riegler_fig11a_reference.md) archives the 0.1, 0.2 and 0.3 mm timing-RPC average-charge curves from Lippmann & Riegler (2004), including the pressure/reduced-field convention used for the 0.3 mm high-rate benchmark.
-- [`reference_data/lippmann_riegler_fig3b_validation.md`](reference_data/lippmann_riegler_fig3b_validation.md) is the canonical validation of the present EQS model against the constant-\(q\) and field-dependent-\(q\) cases of Lippmann, Riegler & Kalweit (2006), Fig. 3b.
-- [`reference_data/lippmann_riegler_fig3b_validation.svg`](reference_data/lippmann_riegler_fig3b_validation.svg) places both validation cases on the same axes, mirroring the structure of the published Fig. 3b.
-- `tests/test_lippmann_riegler_fig3b_validation.py` makes the benchmark a permanent numerical regression test.
+- [`reference_data/lippmann_riegler_fig3b_validation.md`](reference_data/lippmann_riegler_fig3b_validation.md) is the canonical validation of the present EQS model against the constant-\(q\) and field-dependent-\(q\) cases of Lippmann, Riegler & Kalweit (2006), Fig. 3b. It now records the full three-way comparison between the published Monte Carlo means, the DC Eq. 6 reference, and the present EQS solution.
+- [`reference_data/lippmann_riegler_fig3b_validation.svg`](reference_data/lippmann_riegler_fig3b_validation.svg) places both validation cases on the same axes, with the original DC reference lines, the digitized Monte Carlo symbols, and the present EQS markers.
+- `tests/test_lippmann_riegler_fig3b_validation.py` makes the benchmark a permanent numerical regression test, including the requirement that the planar stationary EQS solution collapse to the corresponding DC model.
 
 ## Organization convention
 
