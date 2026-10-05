@@ -21,15 +21,15 @@ The 0.3 mm Timing-RPC curve is the one relevant to the rate-effect validation di
 
 ## Machine-readable data
 
-See:
+The canonical source table is:
 
-`lippmann_riegler_fig11a_total_signal_charge.csv`
+`lippmann_riegler_2004_fig11a_digitized.csv`
 
 Columns:
 
 - `gap_mm`
 - `field_kV_per_mm`
-- `average_total_signal_charge_pC`
+- `mean_total_signal_charge_pC`
 
 The raw digitized data are archival reference values. They should remain unchanged even when a later validation requires a pressure or reduced-field transformation.
 
