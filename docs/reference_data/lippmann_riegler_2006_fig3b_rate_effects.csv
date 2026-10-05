@@ -1,0 +1,11 @@
+flux_Hz_cm2,field_reduction_percent,series
+20,-0.5638214565387631,Qav_constant
+100,-2.913077525450274,Qav_constant
+200,-5.926389976507441,Qav_constant
+300,-8.820673453406425,Qav_constant
+100,-2.368050117462804,Qav_field_dependent
+200,-4.1158966327329685,Qav_field_dependent
+300,-5.469068128425999,Qav_field_dependent
+400,-6.496476115896635,Qav_field_dependent
+500,-7.448707909162101,Qav_field_dependent
+600,-8.175411119812061,Qav_field_dependent
