@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+<rect width="100%" height="100%" fill="white"/>
+<line x1="90" y1="540" x2="870" y2="540" stroke="black"/>
+<line x1="90" y1="40" x2="90" y2="540" stroke="black"/>
+<line x1="120.00" y1="540" x2="120.00" y2="546" stroke="black"/>
+<text x="120.00" y="565" text-anchor="middle" font-size="14">6</text>
+<line x1="240.00" y1="540" x2="240.00" y2="546" stroke="black"/>
+<text x="240.00" y="565" text-anchor="middle" font-size="14">8</text>
+<line x1="360.00" y1="540" x2="360.00" y2="546" stroke="black"/>
+<text x="360.00" y="565" text-anchor="middle" font-size="14">10</text>
+<line x1="480.00" y1="540" x2="480.00" y2="546" stroke="black"/>
+<text x="480.00" y="565" text-anchor="middle" font-size="14">12</text>
+<line x1="600.00" y1="540" x2="600.00" y2="546" stroke="black"/>
+<text x="600.00" y="565" text-anchor="middle" font-size="14">14</text>
+<line x1="720.00" y1="540" x2="720.00" y2="546" stroke="black"/>
+<text x="720.00" y="565" text-anchor="middle" font-size="14">16</text>
+<line x1="840.00" y1="540" x2="840.00" y2="546" stroke="black"/>
+<text x="840.00" y="565" text-anchor="middle" font-size="14">18</text>
+<line x1="84" y1="540.0" x2="90" y2="540.0" stroke="black"/>
+<text x="80" y="545.0" text-anchor="end" font-size="14">10^-7</text>
+<line x1="84" y1="477.5" x2="90" y2="477.5" stroke="black"/>
+<text x="80" y="482.5" text-anchor="end" font-size="14">10^-6</text>
+<line x1="84" y1="415.0" x2="90" y2="415.0" stroke="black"/>
+<text x="80" y="420.0" text-anchor="end" font-size="14">10^-5</text>
+<line x1="84" y1="352.5" x2="90" y2="352.5" stroke="black"/>
+<text x="80" y="357.5" text-anchor="end" font-size="14">10^-4</text>
+<line x1="84" y1="290.0" x2="90" y2="290.0" stroke="black"/>
+<text x="80" y="295.0" text-anchor="end" font-size="14">10^-3</text>
+<line x1="84" y1="227.5" x2="90" y2="227.5" stroke="black"/>
+<text x="80" y="232.5" text-anchor="end" font-size="14">10^-2</text>
+<line x1="84" y1="165.0" x2="90" y2="165.0" stroke="black"/>
+<text x="80" y="170.0" text-anchor="end" font-size="14">10^-1</text>
+<line x1="84" y1="102.5" x2="90" y2="102.5" stroke="black"/>
+<text x="80" y="107.5" text-anchor="end" font-size="14">10^0</text>
+<line x1="84" y1="40.0" x2="90" y2="40.0" stroke="black"/>
+<text x="80" y="45.0" text-anchor="end" font-size="14">10^1</text>
+<text x="480.0" y="595" text-anchor="middle" font-size="18">Applied electric field [kV/mm]</text>
+<text x="25" y="290.0" text-anchor="middle" font-size="18" transform="rotate(-90 25 290.0)">Average total signal charge [pC]</text>
+<text x="450.0" y="24" text-anchor="middle" font-size="18">Lippmann–Riegler digitized charge curves</text>
+<polyline points="100.11,475.21 120.00,425.56 139.89,361.67 160.28,289.00 180.17,234.60 200.06,190.00 219.94,160.72 239.83,136.58 260.23,116.18 280.11,101.57 300.00,90.77 319.89,78.53 340.28,69.10 360.17,59.99 380.06,53.65 399.94,46.56 420.34,41.53" fill="none" stroke="#000000" stroke-width="2.5"/>
+<circle cx="100.11" cy="475.21" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="120.00" cy="425.56" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="139.89" cy="361.67" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="160.28" cy="289.00" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="180.17" cy="234.60" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="200.06" cy="190.00" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="219.94" cy="160.72" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="239.83" cy="136.58" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="260.23" cy="116.18" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="280.11" cy="101.57" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="300.00" cy="90.77" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="319.89" cy="78.53" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="340.28" cy="69.10" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="360.17" cy="59.99" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="380.06" cy="53.65" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="399.94" cy="46.56" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<circle cx="420.34" cy="41.53" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<polyline points="120.00,467.09 150.08,406.69 180.17,341.66 210.25,279.34 240.34,223.40 269.92,181.56 300.00,152.36 329.58,132.01 360.17,116.56 390.25,103.51 420.34,92.30 449.41,80.78 479.49,73.39 510.08,66.48 540.17,58.88" fill="none" stroke="#555555" stroke-width="2.5" stroke-dasharray="8,5"/>
+<circle cx="120.00" cy="467.09" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="150.08" cy="406.69" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="180.17" cy="341.66" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="210.25" cy="279.34" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="240.34" cy="223.40" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="269.92" cy="181.56" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="300.00" cy="152.36" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="329.58" cy="132.01" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="360.17" cy="116.56" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="390.25" cy="103.51" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="420.34" cy="92.30" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="449.41" cy="80.78" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="479.49" cy="73.39" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="510.08" cy="66.48" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<circle cx="540.17" cy="58.88" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<polyline points="120.00,515.59 180.68,459.42 239.83,398.63 300.00,322.46 359.66,263.94 419.83,217.70 480.00,181.86 540.17,158.91 600.34,141.41 660.51,126.96 720.17,116.56 779.83,106.97 840.00,101.95" fill="none" stroke="#999999" stroke-width="2.5" stroke-dasharray="2,5"/>
+<circle cx="120.00" cy="515.59" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="180.68" cy="459.42" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="239.83" cy="398.63" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="300.00" cy="322.46" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="359.66" cy="263.94" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="419.83" cy="217.70" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="480.00" cy="181.86" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="540.17" cy="158.91" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="600.34" cy="141.41" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="660.51" cy="126.96" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="720.17" cy="116.56" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="779.83" cy="106.97" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<circle cx="840.00" cy="101.95" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<line x1="650" y1="70" x2="695" y2="70" stroke="#000000" stroke-width="2.5"/>
+<circle cx="672" cy="70" r="3.5" fill="white" stroke="#000000" stroke-width="1.8"/>
+<text x="705" y="75" font-size="14">0.3 mm gap</text>
+<line x1="650" y1="98" x2="695" y2="98" stroke="#555555" stroke-width="2.5" stroke-dasharray="8,5"/>
+<circle cx="672" cy="98" r="3.5" fill="white" stroke="#555555" stroke-width="1.8"/>
+<text x="705" y="103" font-size="14">0.2 mm gap</text>
+<line x1="650" y1="126" x2="695" y2="126" stroke="#999999" stroke-width="2.5" stroke-dasharray="2,5"/>
+<circle cx="672" cy="126" r="3.5" fill="white" stroke="#999999" stroke-width="1.8"/>
+<text x="705" y="131" font-size="14">0.1 mm gap</text>
+</svg>
