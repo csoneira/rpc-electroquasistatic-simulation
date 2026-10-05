@@ -4,8 +4,11 @@ This directory collects literature analysis, modelling arguments, transcript mat
 
 ## Documents
 
+- [PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md](PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md)  
+  **Publication-level map of the complete project.** Consolidates the scientific thesis developed in the discussion: numerical heterogeneous EQS as the generalization of the classical planar layered limit; the species-resolved deposition-response operator \(K\); the single-gap → multigap → spacer → high-rate application hierarchy; the completed Lippmann–Riegler Fig. 3b validation; the remaining validation ladder; and the final electromechanical loop in which the irradiated EQS state drives structural displacements, the geometry is updated, and the electrical/microscopic problem is iterated. It records irradiation-dependent structural stability of heterogeneous MRPC configurations as an explicit research target and novelty axis.
+
 - [HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md](HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md)  
-  Earlier verbatim discussion tracing the high-rate RPC/MRPC literature, avalanche modelling, the original \(Q(E)\) closure problem, the comparison with the present EQS model, and the critique of Lippmann and Liu/Wang. Later refinements are consolidated in the summary and canonical formalism note rather than continuously appended to this transcript.
+  Earlier verbatim discussion tracing the high-rate RPC/MRPC literature, avalanche modelling, the original \(Q(E)\) closure problem, the comparison with the present EQS model, and the critique of Lippmann and Liu/Wang. Later refinements are consolidated in the summary, formalism note, and publication roadmap rather than continuously appended to this transcript.
 
 - [HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md](HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md)  
   Publication-oriented synthesis and principal conclusions from the high-rate/avalanche discussion, updated to use the species-resolved deposition matrix \(K\) as the preferred microscopic closure.
@@ -17,7 +20,7 @@ This directory collects literature analysis, modelling arguments, transcript mat
   Practical plan for building \(K\) from microscopic simulations: one incident particle with correlated primary clusters, species-resolved carrier endpoints, TrackHeed/Geant4/Magboltz/Garfield++/PIC roles, source/receiver mesh separation, adaptive Monte Carlo, bulk translational reuse, slow-step response reuse, offline interpolation, spacer-hit diagnostics, source-angle generalization, a finite-spread species-resolved toy \(K\) for intermediate validation, and the final validation strategy.
 
 - [MULTIPHYSICS_EQS_MECHANICAL_COUPLING.md](MULTIPHYSICS_EQS_MECHANICAL_COUPLING.md)  
-  **Canonical electromechanical extension note.** Appends a structural solve to the high-rate EQS loop: field-dependent mechanical/electrostatic loads produce glass/spacer displacements, the geometry is updated, and the EQS/microscopic deposition problem is iterated on the deformed configuration. It records the proposed hierarchy from one-way structural post-processing to fully two-way high-rate EQS–mechanics coupling and the literature-qualified novelty of testing heterogeneous multigap spacer configurations under irradiation with geometry feedback.
+  **Canonical electromechanical extension note.** Appends a structural solve to the high-rate EQS loop: field-dependent mechanical/electrostatic loads produce glass/spacer displacements, the geometry is updated, and the EQS/microscopic deposition problem is iterated on the deformed configuration. It records the proposed hierarchy from one-way structural post-processing to fully two-way high-rate EQS–mechanics coupling and the literature-qualified novelty of testing the structural stability/robustness of heterogeneous multigap spacer configurations under irradiation with geometry feedback.
 
 - [SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md](SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md)  
   Literature review connecting spacer alignment/staggering, local fields, high-rate behaviour, finite conductivity, and mechanical deformation. It establishes important precedents for spacer-layout mechanics while identifying the complete transient high-rate electromechanical MRPC coupling as the stronger open combination to test.
@@ -35,7 +38,7 @@ The [`reference_data/`](reference_data/) directory contains digitized literature
 In particular:
 
 - [`reference_data/lippmann_riegler_fig11a_reference.md`](reference_data/lippmann_riegler_fig11a_reference.md) archives the 0.1, 0.2 and 0.3 mm timing-RPC average-charge curves from Lippmann & Riegler (2004), including the pressure/reduced-field convention used for the 0.3 mm high-rate benchmark.
-- [`reference_data/lippmann_riegler_fig3b_validation.md`](reference_data/lippmann_riegler_fig3b_validation.md) is the canonical validation of the present EQS model against the constant-\(q\) and field-dependent-\(q\) cases of Lippmann, Riegler & Kalweit (2006), Fig. 3b. It now records the full three-way comparison between the published Monte Carlo means, the DC Eq. 6 reference, and the present EQS solution.
+- [`reference_data/lippmann_riegler_fig3b_validation.md`](reference_data/lippmann_riegler_fig3b_validation.md) is the canonical validation of the present EQS model against the constant-\(q\) and field-dependent-\(q\) cases of Lippmann, Riegler & Kalweit (2006), Fig. 3b. It records the full three-way comparison between the published Monte Carlo means, the DC Eq. 6 reference, and the present EQS solution.
 - [`reference_data/lippmann_riegler_fig3b_validation.svg`](reference_data/lippmann_riegler_fig3b_validation.svg) places both validation cases on the same axes, with the original DC reference lines, the digitized Monte Carlo symbols, and the present EQS markers.
 - `tests/test_lippmann_riegler_fig3b_validation.py` makes the benchmark a permanent numerical regression test, including the requirement that the planar stationary EQS solution collapse to the corresponding DC model.
 
@@ -43,4 +46,4 @@ In particular:
 
 Documents whose title begins with **INTRODUCTION_REMARKS_** are intended to preserve arguments, toy calculations, caveats, or physical motivations that are likely to appear in the Introduction or early modelling section of a future paper.
 
-More detailed derivations and implementation notes can be added separately as the publication structure develops.
+The publication roadmap is the single high-level map. More detailed derivations and implementation notes remain in the specialized documents linked above.
