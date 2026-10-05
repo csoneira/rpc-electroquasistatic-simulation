@@ -11,12 +11,13 @@ The intended physical chain is
         -> electroquasistatic field response.
 
 Within this rate-loading chain, q_dep(E) is the detector-response closure that
-contains the strong phenomenology.  The identity j = Phi * q_dep is not itself
-an empirical current law.  The field solver downstream of the current source is
+contains the strong phenomenology. The identity j = Phi * q_dep is not itself
+an empirical current law. The field solver downstream of the current source is
 the electroquasistatic RC/FV model.
 
-The charge model is intentionally pluggable.  The built-in options are:
+The charge model is intentionally pluggable. The built-in options are:
 
+- "zero": q_dep = 0 for every field; explicit no-avalanche/passive limit;
 - "constant": q_dep is independent of field;
 - "normalized_logistic": reproduces the historical sigmoid response, but as a
   model for q_dep(E), not as a direct j(E) law;
@@ -46,7 +47,7 @@ def _reference_charge_C(cfg: dict) -> float:
 
     A fixed empirical value may be provided with
     rate_loading.reference_charge.source = "fixed_pC".
-    Otherwise the historical analytic avalanche estimate is used.  Keeping that
+    Otherwise the historical analytic avalanche estimate is used. Keeping that
     estimate here makes its status explicit: it supplies q, while the field
     solver only consumes q through j = Phi*q.
     """
@@ -64,6 +65,17 @@ def _reference_charge_C(cfg: dict) -> float:
         "rate_loading.reference_charge.source must be "
         "'toy_avalanche' or 'fixed_pC'"
     )
+
+
+def _zero_charge(
+    E_over_E0: np.ndarray,
+    cfg: dict,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Explicit passive/no-avalanche limit q_dep(E)=0."""
+
+    q = np.zeros_like(E_over_E0, dtype=float)
+    dq = np.zeros_like(E_over_E0, dtype=float)
+    return q, dq
 
 
 def _constant_charge(
@@ -158,6 +170,7 @@ def _tabulated_charge(
 
 
 CHARGE_MODELS: dict[str, ChargeModel] = {
+    "zero": _zero_charge,
     "constant": _constant_charge,
     "normalized_logistic": _normalized_logistic_charge,
     "tabulated": _tabulated_charge,
