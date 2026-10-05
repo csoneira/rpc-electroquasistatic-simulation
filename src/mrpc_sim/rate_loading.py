@@ -22,7 +22,9 @@ The charge model is intentionally pluggable. The built-in options are:
 - "normalized_logistic": reproduces the historical sigmoid response, but as a
   model for q_dep(E), not as a direct j(E) law;
 - "tabulated": piecewise-linear interpolation of user-provided empirical
-  q_dep(E/E0) data.
+  q_dep(E/E0) data. By default values below the table are clamped to the first
+  point, but ``low_field_extrapolation = \"zero\"`` can be used when the
+  microscopic table is intended to terminate at avalanche onset.
 
 To add another phenomenological or microscopic closure, implement one function
 returning q_dep and dq_dep/d(E/E0), then register it in CHARGE_MODELS.
@@ -96,7 +98,6 @@ def _normalized_logistic_charge(
 
     r = cfg.get("rate_loading", {})
     p = r.get("normalized_logistic", {})
-    # Backward-compatible fallbacks for older configuration files.
     a = cfg.get("avalanche", {})
     e50 = float(
         p.get(
@@ -137,13 +138,18 @@ def _tabulated_charge(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Piecewise-linear empirical q_dep(E/E0) table.
 
-    Values outside the supplied E/E0 range are held at the nearest endpoint,
-    making the extrapolation policy explicit and conservative.
+    The high-field side is held at the last tabulated value. The low-field side
+    defaults to the historical endpoint clamp. For studies where the first
+    microscopic datum marks avalanche onset, users may set
+    ``rate_loading.tabulated.low_field_extrapolation = \"zero\"``. In that mode
+    q_dep and its derivative are exactly zero below the first tabulated field.
+    Existing configurations are unchanged because the default remains ``clamp``.
     """
 
     table = cfg.get("rate_loading", {}).get("tabulated", {})
     x = np.asarray(table.get("E_over_E0", []), dtype=float)
     q = np.asarray(table.get("q_pC", []), dtype=float) * 1e-12
+    low_policy = str(table.get("low_field_extrapolation", "clamp"))
 
     if x.ndim != 1 or q.ndim != 1 or len(x) != len(q) or len(x) < 2:
         raise ValueError(
@@ -154,8 +160,14 @@ def _tabulated_charge(
         raise ValueError("rate_loading.tabulated.E_over_E0 must increase strictly")
     if np.any(q < 0.0):
         raise ValueError("rate_loading.tabulated.q_pC must be non-negative")
+    if low_policy not in {"clamp", "zero"}:
+        raise ValueError(
+            "rate_loading.tabulated.low_field_extrapolation must be "
+            "'clamp' or 'zero'"
+        )
 
-    values = np.interp(E_over_E0, x, q, left=q[0], right=q[-1])
+    left_value = 0.0 if low_policy == "zero" else float(q[0])
+    values = np.interp(E_over_E0, x, q, left=left_value, right=q[-1])
 
     slopes = np.diff(q) / np.diff(x)
     idx = np.searchsorted(x, E_over_E0, side="right") - 1
