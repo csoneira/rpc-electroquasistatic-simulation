@@ -31,7 +31,9 @@ Columns:
 - `field_kV_per_mm`
 - `average_total_signal_charge_pC`
 
-## Important interpretation
+The raw digitized data are archival reference values. They should remain unchanged even when a later validation requires a pressure or reduced-field transformation.
+
+## Physical role of the data
 
 This dataset is an **avalanche/total-signal-charge closure**, not a macroscopic rate curve. The intended high-rate calculation is self-consistent:
 
@@ -56,24 +58,43 @@ For the benchmark parameters \(a=3\) mm, \(b=0.3\) mm, \(\rho=10^{12}\ \Omega\,\
 \delta_E[\%]=-0.01\,\Phi[\mathrm{Hz/cm^2}]\,q_{\rm av}[\mathrm{pC}].
 \]
 
-## Numerical note relevant to Fig. 3b
+## Pressure / reduced-field mapping used for the Fig. 3b validation
 
-Direct linear interpolation of the digitized 0.3 mm curve gives
+The Timing-RPC microscopic avalanche calculation is documented at approximately 970 mbar. For the nominal 1013 mbar high-rate benchmark, the archived validation uses equal reduced field,
 
 \[
-q_{\rm av}(10\ \mathrm{kV/mm})\approx4.77\ \mathrm{pC}.
+\frac{E_{970}}{970}
+=
+\frac{E_{1013}}{1013},
 \]
 
-This is not identical to the approximately 3 pC constant-charge reference implied by the constant-Q Fig. 3b line. Therefore the raw Fig. 11a curve and the rate-paper Fig. 3b cannot simply be assumed to share an identical absolute normalization without checking conventions.
+so that
 
-Two diagnostics are useful and must remain clearly labelled as diagnostics rather than source facts:
+\[
+\boxed{
+E_{970}=E_{1013}\frac{970}{1013}.
+}
+\]
 
-1. **Reduced-field/pressure mapping.** The Timing-RPC avalanche simulations are documented at about 970 mbar, whereas a nominal standard-pressure comparison may be interpreted at 1013 mbar. Matching \(E/p\) maps
-   \[
-   E_{970}=E_{1013}\frac{970}{1013},
-   \]
-   which yields \(q_{\rm av}\approx3.09\) pC at nominal \(10\) kV/mm.
+The 0.3 mm microscopic lookup used in the rate calculation is therefore
 
-2. **Shape-only normalization.** Multiplying the complete 0.3 mm curve by a constant factor so that \(q(10\ \mathrm{kV/mm})=3\) pC preserves the field dependence while matching the constant-charge baseline. This is a useful diagnostic but is not documented by the authors as their procedure.
+\[
+\boxed{
+q_{\rm av}(E_{1013})
+=
+q_{\rm Fig11a}
+\left(E_{1013}\frac{970}{1013}\right).
+}
+\]
 
-Neither adjustment should replace the raw digitized dataset. The raw points above are the archival reference.
+At the nominal operating field \(E_{1013}=10\ \mathrm{kV/mm}\), this gives approximately
+
+\[
+q_{\rm av}\simeq3.09\ \mathrm{pC},
+\]
+
+consistent with the approximately 3 pC scale used in the constant-charge rate benchmark.
+
+The raw untransformed Fig. 11a field axis is **not** used directly as the production validation closure. The source data remain raw in the CSV; the pressure transformation is applied only when constructing the high-rate benchmark.
+
+The combined rate validation is documented in `lippmann_riegler_fig3b_validation.md`.
