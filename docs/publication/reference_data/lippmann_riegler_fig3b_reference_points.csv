@@ -1,0 +1,11 @@
+series,flux_Hz_cm2,average_field_reduction_percent
+constant_q,20,-0.5638214565387631
+constant_q,100,-2.913077525450274
+constant_q,200,-5.926389976507441
+constant_q,300,-8.820673453406425
+field_dependent_q,100,-2.368050117462804
+field_dependent_q,200,-4.1158966327329685
+field_dependent_q,300,-5.469068128425999
+field_dependent_q,400,-6.496476115896635
+field_dependent_q,500,-7.448707909162101
+field_dependent_q,600,-8.175411119812061
