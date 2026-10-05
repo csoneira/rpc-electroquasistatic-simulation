@@ -4,415 +4,297 @@
 
 **From spacer electrostatics to a multiscale, heterogeneous, high-rate MRPC simulator**
 
-> Core question: **How does the local electric field evolve, and what state does it approach, in an MRPC with staggered spacers under high irradiation?**
+> **Main question:** How does the local electric field evolve, and what state does it approach, in an MRPC with staggered spacers under sustained irradiation?
 
 ---
 
-# 1 — The project started with one simple problem
+# 1 — Where the project started
 
-## What do staggered disk spacers do to the local field?
+## A deliberately simple question
 
-The first model contained **no avalanche physics**.
+The first version contained **no avalanche physics**.
 
-```mermaid
-flowchart LR
-    A[Multigap RPC] --> B[Staggered disk spacers]
-    B --> C[Spatially heterogeneous ε and σ]
-    C --> D[EQS field solution]
-    D --> E[Local field distortion]
-```
+Its purpose was to calculate the local electric field in a multigap RPC containing **staggered disk spacers**, without reducing the chamber to a one-dimensional voltage-drop model.
 
-The goal was not a global voltage-drop estimate. It was to resolve
+The quantity of interest from the beginning was the full spatial field:
 
-$$
-\boxed{E(x,z,t)}
-$$
+`E = E(x, z, t)`
 
-through the complete stack, including floating internal glass plates.
+The important design choice was also present from the beginning: **do not impose lateral symmetry on a detector whose geometry is not laterally symmetric.**
 
-The macroscopic equation was already the equation we still use today:
-
-$$
-\boxed{
-\nabla\cdot\left[
-\sigma(\mathbf r)\nabla V+
-\epsilon(\mathbf r)\nabla\dot V
-\right]=0.
-}
-$$
-
-**Key design choice from day one:** do not assume lateral symmetry if the detector itself is not laterally symmetric.
+![Spacer geometry evolution](status_figures/spacer_geometry_evolution.svg)
 
 ---
 
-# 2 — Geometry became a real design variable
+# 2 — Geometry became part of the physics
 
 ## Disk spacer → fishing line
 
-The same EQS engine was extended to a circular fishing-line profile.
+The same EQS engine was extended from broad disk spacers to **circular fishing-line spacers**, with line diameter equal to the gas-gap scale.
 
-```mermaid
-flowchart LR
-    D[Disk spacer<br/>broad lateral obstruction] --> S[Same EQS solver]
-    F[Fishing line<br/>narrow circular obstruction] --> S
-    S --> M[Compare local field topology]
-```
+The comparison immediately showed that spacer shape is not a cosmetic detail:
 
-### Qualitative result
-
-| Disk | Fishing line |
+| Disk spacer | Fishing line |
 |---|---|
-| broad perturbed region | narrow perturbed region |
-| broad blocking of the gap | small geometric footprint |
-| smoother spatial footprint | stronger local concentration near contact |
+| broad perturbed region | much narrower perturbation footprint |
+| broad geometric obstruction | small lateral obstruction |
+| smoother local field topology | stronger local concentration near contact |
 
-**Important:** the ideal fishing-line contact peak is mesh/contact-model sensitive. The robust observable is the spatial extent and topology of the perturbation.
+The sharp fishing-line contact peak is mesh/contact-model sensitive, but the spatial extent and topology of the perturbation are robust design observables.
 
----
-
-# 3 — Then irradiation entered the model
-
-## Deposited avalanche charge is an interface current
-
-Instead of changing an effective resistivity or adding an empirical voltage-drop rule, the avalanche loads the detector where the carriers actually arrive:
-
-$$
-\boxed{j_{\rm dep}=\Phi\,q_{\rm dep}(E)}
-$$
-
-and this current is injected on gas-facing material interfaces.
-
-The slow solver becomes
-
-$$
-\boxed{
-\mathbf C\dot{\mathbf V}
-+\mathbf G\mathbf V
-=\mathbf I_{\rm dep}.
-}
-$$
-
-```mermaid
-flowchart LR
-    P[Incident flux Φ] --> Q[deposited charge/event q(E)]
-    Q --> I[interface current]
-    I --> EQS[distributed EQS]
-    EQS --> E[new local field]
-    E --> Q
-```
-
-### Crucial distinction
-
-$$
-\boxed{j_{\rm dep}\neq\sigma E}
-$$
-
-- **deposition current:** microscopic carrier arrival;
-- **$\sigma E$:** passive material conduction.
+![Spacer geometry evolution](status_figures/spacer_geometry_evolution.svg)
 
 ---
 
-# 4 — The conceptual breakthrough: two time regimes
+# 3 — Irradiation enters as deposited surface current
 
-The detector naturally separates into a fast microscopic event and a slow electrical recovery:
+The next step was to let avalanche charge modify the field.
 
-$$
-\boxed{
-\tau_e<\tau_i\ll\Delta t_{\rm slow}<\tau_{\rm EQS}.
-}
-$$
+The key physical decision was to inject the real deposited charge where carriers reach material surfaces, rather than modifying an effective resistivity or inventing a separate surface-conduction rule.
 
-```mermaid
-flowchart LR
-    E0[Slow background field] --> FREEZE[freeze E]
-    FREEZE --> MICRO[FAST<br/>primary ionization<br/>avalanche<br/>space charge<br/>electrons + ions]
-    MICRO --> DEP[real surface deposition]
-    DEP --> SLOW[SLOW<br/>heterogeneous EQS]
-    SLOW --> E1[new background field]
-    E1 --> E0
-```
+The present local closure is simply:
 
-### Why this is powerful
+`j_dep = Phi * q_dep(E)`
 
-The fast model can become as sophisticated as required without rewriting the slow solver.
+and the slow electrical problem is:
 
-Possible microscopic modules:
+`C dV/dt + G V = I_dep`
 
-**Geant4 / TrackHeed → Magboltz → Garfield++ / PIC / fluid → carrier endpoints**
+Here:
 
-The EQS solver only needs the final deposited charge on material surfaces.
+- `I_dep` is the impressed current from microscopic carrier deposition;
+- `G V` is passive conduction through the detector materials;
+- `C dV/dt` is dielectric/displacement-current storage.
+
+Those are distinct pieces of physics.
 
 ---
 
-# 5 — The microscopic interface is the deposition operator K
+# 4 — The conceptual breakthrough: two physical time regimes
 
-A scalar $q(E)$ assumes local deposition.
+The detector naturally separates into:
 
-Near a spacer, the real question is:
+- a **fast microscopic event**: primary ionization, avalanche growth, avalanche space charge, electron/ion transport and surface collection;
+- a **slow EQS response**: dielectric storage, conductive relaxation and the evolving detector field.
 
-> **An incident particle enters here. Where do its electrons and ions actually end?**
+The hierarchy is approximately:
 
-$$
-\boxed{
-K_{ji}^{(\alpha)}
-=
-\text{species-}\alpha\text{ surface charge density deposited in receiver }j
-\text{ per incident particle in source bin }i.
-}
-$$
+`electron avalanche time < ion transport time << resistive/EQS evolution time`
 
-```mermaid
-flowchart LR
-    S1[source i₁] --> K[Kᵅⱼᵢ]
-    S2[source i₂] --> K
-    S3[source i₃] --> K
-    K --> G1[glass surface]
-    K --> G2[other glass surface]
-    K --> SP[spacer surface]
-```
+This is what makes the microscopic calculation modular: the background field can be frozen during one microscopic event, the deposited charge can be collected, and the slow electrical state can then be advanced.
 
-Flux contracts with the operator:
-
-$$
-\boxed{
- j_j^{(\alpha)}
- =\sum_i\Phi_iA_iK_{ji}^{(\alpha)}.
-}
-$$
-
-And the old model is simply the local limit:
-
-$$
-\boxed{
-q(E)\delta_{ji}
-\longrightarrow
-K_{ji}[E].
-}
-$$
-
-**Status:** the formalism and coupling are defined; the full microscopic production database is the next implementation layer.
+![Two-timescale architecture](status_figures/two_timescale_architecture.svg)
 
 ---
 
-# 6 — Why EQS remains the right slow engine
+# 5 — The microscopic module can become as sophisticated as necessary
 
-The slow model is a continuous current-conservation problem.
+The slow EQS solver does **not** need to know how the avalanche was produced.
 
-After charge is injected, relaxation follows from
+A microscopic module may contain, for example:
 
-$$
-\epsilon(\mathbf r),\quad \sigma(\mathbf r),\quad \text{geometry}.
-$$
+**Geant4 / TrackHeed → Magboltz → Garfield++ / PIC / fluid → electron and ion endpoints**
 
-It does **not** require:
+What the slow solver needs is the physical result:
 
-- a prescribed surface-spreading law;
-- a single assumed RC relaxation time;
-- an analytical Green function for every new geometry;
-- translational symmetry parallel to the electrodes.
+> how much signed charge of each carrier species reached each glass or spacer surface.
 
-```mermaid
-flowchart TB
-    PLANAR[Planar layered RPC<br/>analytic solution possible]
-    HET[Heterogeneous MRPC<br/>ε(x,z), σ(x,z)]
-    SP[Disk / fishing line / finite-conductivity spacer]
-    RATE[High-rate local deposition]
-    PLANAR --> HET --> SP --> RATE
-```
+This keeps the most difficult microscopic physics replaceable without rebuilding the macroscopic solver.
 
-### The classical planar case is not discarded
-
-It becomes the **validation limit** of the numerical heterogeneous model.
+![Two-timescale architecture](status_figures/two_timescale_architecture.svg)
 
 ---
 
-# 7 — The next natural operator is mechanics
+# 6 — Generalizing q(E): the deposition-response operator K
 
-After an EQS step, we know the spatial field and geometry.
+A scalar `q(E)` is enough in a homogeneous planar region because deposition is effectively local.
 
-So the chain can continue:
+Near a spacer, the physically important question becomes:
 
-```mermaid
-flowchart LR
-    X[geometry X] --> E[EQS field]
-    E --> K[microscopic deposition]
-    K --> EQS[slow EQS update]
-    EQS --> LOAD[mechanical / Maxwell loads]
-    LOAD --> U[glass + spacer displacement]
-    U --> X2[updated geometry X′]
-    X2 --> E
-```
+> **A particle enters at this position. On which material surface, and at which lateral position, do its electrons and ions actually terminate?**
 
-### Why this matters for staggered spacers
+The operator `K` stores that source-to-destination response.
 
-Electrical and mechanical optima may compete:
+Conceptually:
 
-- staggering can decorrelate electrical perturbations;
+`incident position + local field → K → deposited charge on glass/spacer surfaces`
+
+The source current for the EQS solver is then obtained by contracting `K` with the incident flux distribution.
+
+The current `q(E)` model is simply the local/diagonal limit of this more general interface.
+
+**Current status:** the `K` formalism and normalization are defined; the full microscopic production database is the next implementation layer.
+
+![K and mechanics coupling](status_figures/k_and_mechanics_coupling.svg)
+
+---
+
+# 7 — Why the slow engine remains EQS
+
+Once charge is deposited, the subsequent field evolution follows continuously from:
+
+- local permittivity;
+- local conductivity;
+- the real heterogeneous geometry;
+- the imposed electrode voltages;
+- the deposited interface current.
+
+The numerical EQS treatment therefore does **not** require:
+
+- an assumed surface-spreading law;
+- one prescribed RC time constant;
+- translational symmetry parallel to the electrodes;
+- a new analytic Green function every time the spacer geometry changes.
+
+That is precisely why the same solver can continue from a planar validation region directly into a disk-spacer, fishing-line, multigap or finite-conductivity region.
+
+---
+
+# 8 — The natural next coupling is mechanics
+
+After an EQS iteration, the simulation already knows the spatial electric field and the detector geometry.
+
+The next operator can therefore be a structural solve:
+
+`field → mechanical/electrostatic loads → glass/spacer displacement → updated geometry → new field`
+
+This is important because staggered spacers create a genuine electrical/mechanical design competition:
+
+- staggering can decorrelate electrical perturbations between gaps;
 - alignment can provide stronger through-stack mechanical support;
-- bending changes the gap;
-- changed gap changes $E$;
-- changed $E$ changes deposition.
+- bending changes local gap thickness;
+- gap changes alter the local field;
+- the changed field modifies avalanche deposition.
 
-**Target:** structural stability of heterogeneous MRPC configurations **under irradiation**, not mechanics as an isolated post-processing problem.
+The intended final problem is therefore an **irradiated electromechanical stability problem**, not mechanics as isolated post-processing.
 
-**Status:** coupling architecture and equations are defined; fixed-geometry EQS is currently production-ready, structural feedback is the next multiphysics implementation stage.
-
----
-
-# 8 — What the simulator is becoming
-
-## One architecture, several levels of fidelity
-
-```mermaid
-flowchart TB
-    L1[1. Passive heterogeneous EQS]
-    L2[2. Disk / fishing-line spacers]
-    L3[3. High-rate interface current]
-    L4[4. Local q(E) microscopic closure]
-    L5[5. Species-resolved K(E)]
-    L6[6. EQS ↔ mechanical geometry feedback]
-    L1 --> L2 --> L3 --> L4 --> L5 --> L6
-```
-
-### Main questions it can address
-
-- local field evolution in each gap;
-- aligned vs staggered spacer layouts;
-- disk vs fishing line;
-- finite spacer conductivity;
-- high-rate equilibrium and recovery;
-- gap-to-gap coupling through floating plates;
-- where avalanche charge actually lands;
-- how deformation changes field and deposition;
-- which geometry is electrically **and** mechanically stable.
+![K and mechanics coupling](status_figures/k_and_mechanics_coupling.svg)
 
 ---
 
-# 9 — Demonstration: put the validated q(E) into a staggered MRPC
+# 9 — What the simulator is becoming
 
-To show the jump from the classical planar problem to our intended application, we use the **Lippmann–Riegler 0.3 mm $q(E)$** closure inside a three-gap heterogeneous stack.
+The same architecture now supports a hierarchy of increasing physical detail:
 
-### Demonstration geometry
+1. passive heterogeneous EQS;
+2. staggered disk spacers;
+3. fishing-line spacers;
+4. deposited avalanche charge as surface current;
+5. local field-dependent `q(E)` closure;
+6. source-to-surface microscopic operator `K`;
+7. EQS ↔ structural geometry feedback.
 
-| | |
+The central application is the type of heterogeneous MRPC being developed in the DFH laboratory at IFIN.
+
+The main design question is no longer only “what is the mean voltage drop?” It is:
+
+> **Where is the field reduced or enhanced, in which gap, around which spacer, how does that pattern evolve with rate, and what stable electrical/mechanical configuration does the detector reach?**
+
+---
+
+# 10 — Demonstration: put the validated Lippmann–Riegler q(E) into a staggered MRPC
+
+To connect the classical planar literature with the intended MRPC application, the validated 0.3 mm Lippmann–Riegler charge closure was inserted into a three-gap staggered geometry.
+
+| Demonstration parameter | Value |
 |---|---:|
-| gaps | 3 × 0.3 mm |
-| voltage | 3 kV / gap |
+| gas gaps | 3 × 0.3 mm |
+| voltage | 3 kV per gap |
 | nominal field | 100 kV/cm |
-| glass | 0.35 mm, $\epsilon_r=8$ |
-| resistivity | $10^{12}\ \Omega\,\mathrm{cm}$ |
-| disk spacer | 2 mm |
-| spacer centers | 40.0, 22.5, 57.5 mm |
-| source | pressure-mapped Lippmann–Riegler $q(E)$ |
+| glass | 0.35 mm, epsilon_r = 8 |
+| glass resistivity | 10^12 ohm cm |
+| disk spacer width | 2 mm |
+| staggered centers | 22.5, 40.0, 57.5 mm |
+| avalanche source | pressure-mapped Lippmann–Riegler q(E) |
 
-This is an **illustrative Riegler-like MRPC**, not yet a calibrated model of one specific chamber.
+This is an **illustrative Riegler-like MRPC**, not yet a calibrated prediction for one specific DFH chamber.
 
 ---
 
-# 10 — 300 Hz/cm²: modest global sag, clearly local spacer structure
+# 11 — 300 Hz/cm²: small average loss, clear local structure
 
 ![300 Hz/cm2 effective field map](status_figures/mrpc_staggered_effective_field_map_300.svg)
 
-### Equilibrium means
+The practically stationary state gives:
 
-$$
-\boxed{E_{\rm mean}\approx97.85\ \mathrm{kV/cm}}
-$$
+- mean effective field: **97.85 kV/cm**;
+- active-column range: approximately **93.9–104.5 kV/cm**;
+- mean deposited-charge closure: approximately **2.56 pC/event**.
 
-with active-column values approximately between
+So an average field loss of only about 2% does **not** imply a spatially uniform chamber.
 
-$$
-94\ \text{and}\ 104.5\ \mathrm{kV/cm}.
-$$
-
-![300 Hz/cm2 profiles](status_figures/mrpc_staggered_gap_profiles_300.svg)
-
-Mean avalanche/deposited-charge closure:
-
-$$
-\boxed{q_{\rm av}\approx2.56\ \mathrm{pC/event}.}
-$$
-
-**Message:** even when the average rate loss is only about 2%, the detector is not spatially uniform around staggered spacers.
+![300 Hz/cm2 gap profiles](status_figures/mrpc_staggered_gap_profiles_300.svg)
 
 ---
 
-# 11 — 10 kHz/cm²: high-rate sag + heterogeneous spacer modulation
+# 12 — 10 kHz/cm²: CBM-like rate, strong global sag plus spacer modulation
 
 ![10 kHz/cm2 effective field map](status_figures/mrpc_staggered_effective_field_map_10000.svg)
 
-### Equilibrium means
+At 10 kHz/cm² the practically stationary state gives:
 
-$$
-\boxed{E_{\rm mean}\approx87.31\ \mathrm{kV/cm}}
-$$
+- mean effective field: **87.31 kV/cm**;
+- active-column range: approximately **81.3–95.5 kV/cm**;
+- mean deposited-charge closure: approximately **0.67 pC/event**.
 
-with active-column values approximately between
+The nonlinear feedback is now strong:
 
-$$
-81.3\ \text{and}\ 95.5\ \mathrm{kV/cm}.
-$$
+`higher flux → lower local field → smaller q(E) → smaller deposited current`
 
-![10 kHz/cm2 profiles](status_figures/mrpc_staggered_gap_profiles_10000.svg)
+The spacer pattern remains superimposed on that global rate-induced field sag.
 
-The nonlinear source responds to the reduced field:
-
-$$
-\boxed{q_{\rm av}\approx0.67\ \mathrm{pC/event}.}
-$$
-
-So the feedback loop is already active:
-
-$$
-\Phi\uparrow\Rightarrow E\downarrow\Rightarrow q(E)\downarrow\Rightarrow j_{\rm dep}\downarrow.
-$$
+![10 kHz/cm2 gap profiles](status_figures/mrpc_staggered_gap_profiles_10000.svg)
 
 ---
 
-# 12 — The global number is not enough
+# 13 — Why a single global number is not enough
 
 ![Rate comparison](status_figures/mrpc_staggered_rate_summary.svg)
 
-A classical one-dimensional rate model can tell us that the field falls.
+A classical one-dimensional rate model can tell us that the average gap field decreases.
 
-Our actual design question is richer:
+The actual detector-design problem requires more:
 
-> **Where does it fall, by how much in each gap, how does each spacer modify the neighboring gaps, and what geometry will the detector reach after electrical and eventually mechanical feedback?**
+- the local field around every spacer;
+- gap-to-gap coupling through floating resistive plates;
+- the influence of staggered versus aligned support positions;
+- the local deposited-current pattern;
+- eventually, the geometry change caused by structural deformation.
 
-That is the role of the heterogeneous solver.
+This is the domain for which the heterogeneous EQS framework was built.
 
 ---
 
-# 13 — Validation: recover Lippmann–Riegler before leaving the planar limit
+# 14 — The microscopic closure used here comes from Lippmann & Riegler
 
-The microscopic closure used above is not arbitrary. It comes from the 0.3 mm timing-RPC simulations of Lippmann & Riegler.
+The field-dependent source used in the demonstration is not an arbitrary fit.
+
+It is based on the digitized timing-RPC simulations of Lippmann & Riegler for 0.1, 0.2 and 0.3 mm gaps. For the present benchmark, the 0.3 mm curve is used with the documented reduced-field pressure mapping.
 
 ![Lippmann Riegler q(E) reference](reference_data/lippmann_riegler_fig11a_reconstructed.svg)
 
-The historical rate benchmark has
+This provides a realistic historical `q(E)` closure while keeping the slow field evolution entirely inside our EQS solver.
 
-$$
-E_0=100\ \mathrm{kV/cm},\qquad
-\rho=10^{12}\ \Omega\,\mathrm{cm}.
-$$
+---
 
-For constant $q_{\rm av}=3$ pC,
+# 15 — Validation: recover the classical planar result
 
-$$
-\boxed{\delta_E[\%]=-0.03\,\Phi[\mathrm{Hz/cm^2}]}
-$$
+Before using the model in spacer regions, it was collapsed back to the planar single-gap limit studied by Lippmann, Riegler and Kalweit.
 
-and our EQS solver reproduces the DC line to numerical precision.
+For constant average avalanche charge `q_av = 3 pC`, the exact DC reference is:
 
-For their field-dependent $q(E)$, after the documented reduced-field pressure mapping, the RMS difference between our predicted field reduction and their digitized Monte Carlo values is approximately
+`field reduction [%] = -0.03 × flux [Hz/cm²]`
 
-$$
-\boxed{0.326\ \text{percentage points}.}
-$$
+Our EQS solution reproduces this DC line to numerical precision.
+
+For the field-dependent `q(E)` case, after the reduced-field pressure mapping, the RMS difference between our predicted field reduction and the digitized Lippmann–Riegler Monte Carlo values is approximately:
+
+**0.326 percentage points**
 
 ![Lippmann Riegler Fig 3b validation](reference_data/lippmann_riegler_fig3b_validation.svg)
 
 ### Final message
 
-> **The Lippmann–Riegler planar RPC is a validation limit of the present framework.**  
-> Their calculation establishes that the simplified $q(E)$ source behaves correctly in the homogeneous region. Our solver reproduces that result, but is not restricted to that region: the same continuous EQS equations continue directly into the multigap, staggered-spacer, finite-conductivity and eventually mechanically deformed detector geometry that is the actual IFIN/DFH problem.
+**The Lippmann–Riegler planar RPC is a validation limit of the present framework.**
+
+Their calculation tests the homogeneous region in which planar symmetry makes an analytic treatment possible. Our solver reproduces that limit, but the same continuous EQS equations then continue directly into the multigap, staggered-spacer, finite-conductivity and eventually mechanically deformed detector geometry that is the actual IFIN/DFH problem.
