@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520">
+<defs><marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#333"/></marker></defs>
+<rect width="1200" height="520" fill="white"/>
+<style>.t{font-family:Arial,Helvetica,sans-serif;fill:#111}.h{font-size:30px;font-weight:700}.s{font-size:21px;font-weight:700}.l{font-size:18px}.b1{fill:#eef4ff;stroke:#456;stroke-width:2}.b2{fill:#f3f7f1;stroke:#456;stroke-width:2}.b3{fill:#fff7e8;stroke:#456;stroke-width:2}.arr{stroke:#333;stroke-width:3;fill:none;marker-end:url(#a)}</style>
+<text x="600" y="42" text-anchor="middle" class="t h">Natural separation into two physical time regimes</text>
+<rect x="60" y="105" rx="18" ry="18" width="300" height="270" class="b1"/>
+<text x="210" y="145" text-anchor="middle" class="t s">FAST MICROPHYSICS</text>
+<text x="210" y="188" text-anchor="middle" class="t l">one incident particle</text>
+<text x="210" y="222" text-anchor="middle" class="t l">primary ionization</text>
+<text x="210" y="256" text-anchor="middle" class="t l">avalanche + space charge</text>
+<text x="210" y="290" text-anchor="middle" class="t l">electron / ion transport</text>
+<text x="210" y="324" text-anchor="middle" class="t l">surface endpoints</text>
+<rect x="450" y="145" rx="18" ry="18" width="300" height="190" class="b3"/>
+<text x="600" y="190" text-anchor="middle" class="t s">DEPOSITION INTERFACE</text>
+<text x="600" y="232" text-anchor="middle" class="t l">real charge on glass / spacer</text>
+<text x="600" y="270" text-anchor="middle" class="t l">q(E) today → K operator later</text>
+<rect x="840" y="105" rx="18" ry="18" width="300" height="270" class="b2"/>
+<text x="990" y="145" text-anchor="middle" class="t s">SLOW EQS</text>
+<text x="990" y="188" text-anchor="middle" class="t l">continuous current balance</text>
+<text x="990" y="222" text-anchor="middle" class="t l">dielectric storage</text>
+<text x="990" y="256" text-anchor="middle" class="t l">bulk conduction / relaxation</text>
+<text x="990" y="290" text-anchor="middle" class="t l">new local field</text>
+<text x="990" y="324" text-anchor="middle" class="t l">heterogeneous geometry retained</text>
+<path d="M360 240 L450 240" class="arr"/>
+<path d="M750 240 L840 240" class="arr"/>
+<path d="M990 375 C990 465,210 465,210 375" class="arr"/>
+<text x="600" y="455" text-anchor="middle" class="t l">freeze background field for one microscopic event → update the slow state → repeat</text>
+</svg>
