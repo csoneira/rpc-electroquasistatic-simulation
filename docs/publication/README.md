@@ -1,6 +1,6 @@
 # Publication-related discussions
 
-This directory collects literature analysis, modelling arguments, transcript material, and manuscript-oriented remarks that are directly relevant to a potential publication based on the MRPC spacer/high-rate field project.
+This directory collects literature analysis, modelling arguments, transcript material, validation references, and manuscript-oriented remarks that are directly relevant to a potential publication based on the MRPC spacer/high-rate field project.
 
 ## Documents
 
@@ -24,6 +24,17 @@ This directory collects literature analysis, modelling arguments, transcript mat
 
 - [INTRODUCTION_REMARKS_COARSE_GRAINED_SURFACE_DEPOSITION.md](INTRODUCTION_REMARKS_COARSE_GRAINED_SURFACE_DEPOSITION.md)  
   **Marked specifically for the Introduction.** Develops the slow-frame or “blink” picture: the microscopic avalanche is fully resolved only in the fast model, while the slow EQS model sees the event through the species-resolved charge deposited on glass and spacer surfaces. It also fixes the preferred deposition-matrix convention: \(K_{ji}^{(\alpha)}\) is receiving-surface charge density per incident particle (physical units \(\mathrm{C/m^2/particle}\)); source-bin area enters through the incident rate \(R_i=\Phi_iA_i\), not as an additional normalization of \(K\).
+
+## Reference data and validation
+
+The [`reference_data/`](reference_data/) directory contains digitized literature data and publication-oriented validation material that should be kept under version control.
+
+In particular:
+
+- [`reference_data/lippmann_riegler_fig11a_reference.md`](reference_data/lippmann_riegler_fig11a_reference.md) archives the 0.1, 0.2 and 0.3 mm timing-RPC average-charge curves from Lippmann & Riegler (2004), including the pressure/reduced-field convention used for the 0.3 mm high-rate benchmark.
+- [`reference_data/lippmann_riegler_fig3b_validation.md`](reference_data/lippmann_riegler_fig3b_validation.md) is the canonical validation of the present EQS model against the constant-\(q\) and field-dependent-\(q\) cases of Lippmann, Riegler & Kalweit (2006), Fig. 3b.
+- [`reference_data/lippmann_riegler_fig3b_validation.svg`](reference_data/lippmann_riegler_fig3b_validation.svg) places both validation cases on the same axes, mirroring the structure of the published Fig. 3b.
+- `tests/test_lippmann_riegler_fig3b_validation.py` makes the benchmark a permanent numerical regression test.
 
 ## Organization convention
 
