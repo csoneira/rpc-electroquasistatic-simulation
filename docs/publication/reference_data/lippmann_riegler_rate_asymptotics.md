@@ -86,16 +86,23 @@ Inside the supported region, the product `Phi*q(E)` tends toward a few thousand 
 
 This is the same self-regulation viewed in current rather than field: increasing flux is compensated primarily by a collapse of charge per event instead of a proportional increase in deposited current.
 
+That current interpretation has now been calculated directly from the full EQS Dirichlet reactions, including the backward-Euler displacement current during transients. See:
+
+`lippmann_riegler_hv_reaction_currents.md`
+
+The important distinction is that the HV-source current is not introduced as a new source law. It is reconstructed from the prescribed-node residual of the same EQS equations.
+
 ## Reproducibility
 
 Run:
 
 ```bash
 python scripts/validation/scan_lippmann_riegler_rate_asymptotics.py
+python scripts/validation/scan_lippmann_riegler_hv_current.py
 ```
 
-The script writes a dense numerical scan and two SVG figures into this reference-data directory.
+The first script writes the stationary field/charge scan. The second retains the backward-Euler HV reaction-current histories and writes the current-vs-rate and representative transient diagnostics.
 
 ## Presentation status
 
-This result is promising enough to consider for the Mariana Petris presentation, but it should only be added after the distinction between the strong quasi-plateau and a mathematically proven asymptote is made explicit.
+The quasi-asymptotic field and HV-current results are promising enough to consider for the Mariana Petris presentation, but they should only be added after the distinction between the strong quasi-plateau and a mathematically proven asymptote is made explicit.
