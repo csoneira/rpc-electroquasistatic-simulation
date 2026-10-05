@@ -73,23 +73,19 @@ After the EQS step, the same architecture can continue into mechanics:
 
 ---
 
-# 5 — A standard irradiation ladder is now prepared
+# 5 — Canonical irradiation regimes
 
-Future rate studies will use the same reference operating points instead of arbitrary rates.
+The project now uses a common set of rate anchors:
 
 | Case | Rate | Meaning |
 |---|---:|---|
-| no-avalanche limit | 0 Hz/cm2 | passive geometry/EQS limit; explicit `q(E)=0` source closure |
-| cosmic reference | 0.013 Hz/cm2 | negligible-loading reference used in the repo |
-| Riegler-Lippmann point | 300 Hz/cm2 | bridge to the classical validation region |
-| CBM Inner ToF target | 50 kHz/cm2 | canonical high-rate design-study point |
-| extreme extrapolation | 1 MHz/cm2 | future-experiment stress test; not automatically a validated prediction |
+| no-avalanche limit | 0 Hz/cm2 | passive geometry/EQS limit |
+| cosmic reference | 0.013 Hz/cm2 | negligible-loading reference |
+| Riegler-Lippmann point | 300 Hz/cm2 | classical validation region |
+| CBM Inner ToF target | 50 kHz/cm2 | high-rate design-study point |
+| extreme extrapolation | 1 MHz/cm2 | future-experiment stress test |
 
-These cases are **prepared but not run in this update**.
-
-The no-avalanche case is especially important: it recovers the original project problem and provides the clean source-free limit against which irradiation effects can be compared.
-
-See `CANONICAL_IRRADIATION_RATE_CASES.md` and `configs/canonical_irradiation_scans.json`.
+These same rates are now used in the planar HV/current operating scan, while the corresponding heterogeneous MRPC cases remain the next design-study layer.
 
 ---
 
@@ -126,7 +122,29 @@ This is deliberately a simplified microscopic closure. In the future, the same s
 
 ---
 
-# 8 — Validation: recover the classical planar limit
+# 8 — The model also predicts the current demanded from the HV supply
+
+The top and bottom HV currents are **not new source terms**. They are the reaction currents required to keep the prescribed electrode voltages fixed.
+
+For a compact two-terminal observable we use:
+
+`I_mean = (|I+| + |I-|) / 2`
+
+The figure below scans both irradiation rate and applied gap voltage. The 1.8–3.3 kV range was chosen so all canonical curves remain inside the available Lippmann-Riegler `q(E)` field domain.
+
+![Steady HV current versus voltage and rate](reference_data/lippmann_riegler_Imean_vs_HV_by_rate.svg)
+
+At 3.0 kV for the 3 x 3 cm2 reference RPC:
+
+- 300 Hz/cm2 -> **4.70 nA**;
+- 50 kHz/cm2 -> **20.84 nA**;
+- 1 MHz/cm2 -> **26.43 nA**.
+
+The high-rate current grows much more slowly than the incident flux because the local field drops and the mean avalanche charge collapses.
+
+---
+
+# 9 — Validation: recover the classical planar limit
 
 Before trusting the solver in spacer regions, it was collapsed back to the planar single-gap problem treated by Lippmann, Riegler and Kalweit.
 
