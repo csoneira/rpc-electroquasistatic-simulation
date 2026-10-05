@@ -8,10 +8,10 @@ This directory collects literature analysis, modelling arguments, transcript mat
   **Complete project-status document prepared for discussion with Mariana Petris at IFIN.** Follows the development from the original no-avalanche staggered-disk EQS calculation, through fishing-line geometry and deposited-current loading, to the fast/slow multiscale interpretation, the deposition-response operator K, and the planned electromechanical geometry-feedback loop. It includes a three-gap staggered-spacer high-rate demonstration using the validated Lippmann–Riegler q(E) closure and deliberately ends with the planar validation benchmark.
 
 - [PROJECT_STATUS_PRESENTATION_FOR_MARIANA_PETRIS.md](PROJECT_STATUS_PRESENTATION_FOR_MARIANA_PETRIS.md)  
-  **Short figure-led presentation version.** Organized as slide-like Markdown sections separated by `---`. It deliberately avoids Mermaid and LaTeX/rich-display syntax so GitHub rendering is robust. The presentation uses static figures for spacer geometry, two-timescale architecture, K/mechanics coupling, the 300 Hz/cm2 staggered-MRPC demonstration, the archived Lippmann–Riegler charge curve, and the final validation plot.
+  **Short figure-led presentation version.** Organized as slide-like Markdown sections separated by `---`. It deliberately avoids Mermaid and LaTeX/rich-display syntax so GitHub rendering is robust. The presentation now includes the joint HV/rate source-current operating map in addition to the spacer, multiscale, MRPC-demonstration, microscopic-input and final validation figures.
 
 - [CANONICAL_IRRADIATION_RATE_CASES.md](CANONICAL_IRRADIATION_RATE_CASES.md)  
-  **Canonical rate ladder for future studies.** Defines the explicit no-avalanche limit, the repo cosmic reference, 300 Hz/cm2 as the Riegler–Lippmann bridge point, 50 kHz/cm2 as the CBM Inner ToF project design-study point, and 1 MHz/cm2 as an extreme future-experiment extrapolation/stress test. The corresponding prepared scan catalog is `../../configs/canonical_irradiation_scans.json`; these new cases are prepared but not run in the current update.
+  **Canonical rate ladder for future studies.** Defines the explicit no-avalanche limit, the repo cosmic reference, 300 Hz/cm2 as the Riegler–Lippmann bridge point, 50 kHz/cm2 as the CBM Inner ToF project design-study point, and 1 MHz/cm2 as an extreme future-experiment extrapolation/stress test. The corresponding prepared scan catalog is `../../configs/canonical_irradiation_scans.json`.
 
 - [PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md](PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md)  
   **Publication-level map of the complete project.** Consolidates the scientific thesis developed in the discussion: numerical heterogeneous EQS as the generalization of the classical planar layered limit; the species-resolved deposition-response operator K; the single-gap → multigap → spacer → high-rate application hierarchy; the completed Lippmann–Riegler Fig. 3b validation; the remaining validation ladder; and the final electromechanical loop in which the irradiated EQS state drives structural displacements, the geometry is updated, and the electrical/microscopic problem is iterated. It records irradiation-dependent structural stability of heterogeneous MRPC configurations as an explicit research target and novelty axis.
@@ -51,7 +51,7 @@ Prepared configuration files:
 - `../../configs/no_avalanche_limit.json` — explicit passive/no-avalanche closure;
 - `../../configs/canonical_irradiation_scans.json` — prepared standard rate ladder at 0, 0.013, 300, 50,000 and 1,000,000 Hz/cm2.
 
-The 1 MHz/cm2 point is intentionally an extrapolation/stress test and must not be interpreted as quantitatively validated merely because the numerical EQS solver can be evaluated there.
+The 1 MHz/cm2 point is intentionally an extrapolation/stress test for heterogeneous detector studies and must not be interpreted as quantitatively validated merely because the numerical EQS solver can be evaluated there.
 
 ## Status demonstration: Lippmann-like q(E) inside a staggered MRPC
 
@@ -82,8 +82,11 @@ In particular:
 - [`reference_data/lippmann_riegler_fig3b_validation.svg`](reference_data/lippmann_riegler_fig3b_validation.svg) places both validation cases on the same axes, with the original DC reference lines, the digitized Monte Carlo symbols, and the present EQS markers.
 - [`reference_data/lippmann_riegler_rate_asymptotics.md`](reference_data/lippmann_riegler_rate_asymptotics.md) studies the strong quasi-asymptotic field floor produced by the pressure-mapped Lippmann–Riegler q(E) closure over many decades of irradiation rate and marks the lower-field boundary of the digitized microscopic input.
 - [`reference_data/lippmann_riegler_hv_reaction_currents.md`](reference_data/lippmann_riegler_hv_reaction_currents.md) derives and validates the external top/bottom HV-source currents strictly as Dirichlet reaction currents of the same EQS equations, including backward-Euler displacement current, sign verification, current conservation, an independent boundary-flux check, transient diagnostics, and the current-vs-rate quasi-plateau.
-- [`reference_data/lippmann_riegler_hv_current_key_points.csv`](reference_data/lippmann_riegler_hv_current_key_points.csv) archives representative numerical HV-current results for the 3x3 cm2 historical reference area.
-- `../../scripts/validation/scan_lippmann_riegler_hv_current.py` reproduces the dense 700-point current loop and retains the accepted-step current history for every rate.
+- [`reference_data/lippmann_riegler_HV_rate_scan.md`](reference_data/lippmann_riegler_HV_rate_scan.md) extends that result to a two-dimensional scan in applied gap voltage and irradiation rate, using `I_mean = (|I_plus| + |I_minus|)/2` as the compact plotted observable while preserving the signed reactions in the numerical output.
+- [`reference_data/lippmann_riegler_Imean_vs_HV_by_rate.svg`](reference_data/lippmann_riegler_Imean_vs_HV_by_rate.svg) is the presentation-ready joint HV/rate current figure now used in the Mariana Petris slides.
+- [`reference_data/lippmann_riegler_HV_rate_scan_key_points.csv`](reference_data/lippmann_riegler_HV_rate_scan_key_points.csv) archives representative numerical points from the joint scan.
+- `../../scripts/validation/scan_lippmann_riegler_hv_current.py` reproduces the dense 700-point current-vs-rate loop and retains accepted-step current history.
+- `../../scripts/validation/scan_lippmann_riegler_hv_rate_grid.py` reproduces the joint HV/rate stationary scan using the production EQS matrices and the full Dirichlet-reaction diagnostic.
 - `../../tests/test_hv_reaction_currents.py` verifies the reaction-current sign convention and agreement with a directly reconstructed finite-volume boundary flux.
 - `../../tests/test_lippmann_riegler_fig3b_validation.py` makes the field benchmark a permanent numerical regression test, including the requirement that the planar stationary EQS solution collapse to the corresponding DC model.
 
