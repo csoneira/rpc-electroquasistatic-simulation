@@ -112,6 +112,14 @@ def _fig11a_pressure_rescaled_cfg():
     return cfg
 
 
+def _validation_table():
+    return np.genfromtxt(
+        REF / "lippmann_riegler_fig3b_validation.csv",
+        delimiter=",",
+        names=True,
+    )
+
+
 def test_lippmann_riegler_constant_3pC_dc_limit():
     cfg = _benchmark_cfg("constant")
     cfg["rate_loading"]["reference_charge"] = {
@@ -126,7 +134,21 @@ def test_lippmann_riegler_constant_3pC_dc_limit():
     assert np.allclose(got, expected, rtol=0.0, atol=1e-8)
 
 
-def test_lippmann_riegler_field_dependent_q_agrees_with_fig3b():
+def test_lippmann_riegler_field_dependent_q_matches_dc_model():
+    cfg = _fig11a_pressure_rescaled_cfg()
+    table = _validation_table()
+    mask = np.isfinite(table["DC_model_q_of_E_Eoverp_rescaled_percent"])
+    flux = table["flux_Hz_cm2"][mask]
+    dc = table["DC_model_q_of_E_Eoverp_rescaled_percent"][mask]
+
+    got = np.array([_field_reduction_percent(f, cfg) for f in flux])
+
+    # In the homogeneous planar stationary limit, the distributed EQS solve
+    # must reduce to Riegler's DC Eq. 6 for the same q(E) closure.
+    assert np.allclose(got, dc, rtol=0.0, atol=1e-8)
+
+
+def test_lippmann_riegler_field_dependent_q_agrees_with_fig3b_mc():
     cfg = _fig11a_pressure_rescaled_cfg()
     ref = np.genfromtxt(
         REF / "lippmann_riegler_fig3b_reference_points.csv",
