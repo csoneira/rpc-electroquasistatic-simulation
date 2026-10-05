@@ -18,7 +18,7 @@ def _benchmark_cfg(charge_model):
     # Fig. 3b: 0.3 mm gas gap, 3 kV, E0 = 100 kV/cm.
     # The historical model has one 3 mm resistive plate and one ideal electrode.
     # The current one-gap nodal solver constructs two resistive plates, so the
-    # stationary benchmark uses two 1.5 mm plates.  This preserves exactly the
+    # stationary benchmark uses two 1.5 mm plates. This preserves exactly the
     # total resistance-area product rho*a relevant to the DC field sag.
     cfg["geometry"].update(
         {
@@ -27,7 +27,6 @@ def _benchmark_cfg(charge_model):
             "glass_thickness_mm": 1.5,
             "spacer_width_mm": 0.0,
             "domain_mm": 30.0,
-            # Put the nominal spacer far outside the active domain.
             "aligned_offset_mm": 1000.0,
             "stagger_offsets_mm": [1000.0],
         }
@@ -55,7 +54,6 @@ def _minimal_planar_mesh():
 
 
 def _steady_state(model, relaxation=0.5, tol_V=1e-11, max_iter=500):
-    # No-rate conductive steady state.
     vf = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
     V = model.full_from_free(vf)
 
@@ -95,19 +93,17 @@ def _field_reduction_percent(flux_Hz_cm2, cfg):
 def _fig11a_pressure_rescaled_cfg():
     cfg = _benchmark_cfg("tabulated")
     raw = np.genfromtxt(
-        REF / "lippmann_riegler_fig11a_total_signal_charge.csv",
+        REF / "lippmann_riegler_2004_fig11a_digitized.csv",
         delimiter=",",
         names=True,
     )
     sel = np.isclose(raw["gap_mm"], 0.3)
     field_970_kV_mm = raw["field_kV_per_mm"][sel]
-    q_pC = raw["average_total_signal_charge_pC"][sel]
+    q_pC = raw["mean_total_signal_charge_pC"][sel]
 
-    # The microscopic timing-RPC curve is documented at ~970 mbar.  The
-    # rate benchmark is evaluated at nominal 1013 mbar using equal E/p:
+    # The microscopic timing-RPC curve is documented at ~970 mbar. The
+    # validation maps it to nominal 1013 mbar by equal reduced field E/p:
     # E_970 = E_1013 * 970/1013.
-    # Therefore a digitized field E_970 corresponds to
-    # E_1013 = E_970 * 1013/970 in the operating-field table.
     field_1013_kV_mm = field_970_kV_mm * (1013.0 / 970.0)
     cfg["rate_loading"]["tabulated"] = {
         "E_over_E0": (field_1013_kV_mm / 10.0).tolist(),
@@ -127,7 +123,6 @@ def test_lippmann_riegler_constant_3pC_dc_limit():
     got = np.array([_field_reduction_percent(f, cfg) for f in flux])
     expected = -0.03 * flux
 
-    # This is an exact stationary planar limit of the EQS discretization.
     assert np.allclose(got, expected, rtol=0.0, atol=1e-8)
 
 
@@ -147,6 +142,6 @@ def test_lippmann_riegler_field_dependent_q_agrees_with_fig3b():
     got = np.array([_field_reduction_percent(f, cfg) for f in flux])
     rms_pp = float(np.sqrt(np.mean((got - literature) ** 2)))
 
-    # Archived reproduction gives ~0.326 percentage points RMS.  Keep a modest
+    # Archived reproduction gives ~0.326 percentage points RMS. Keep a modest
     # margin for harmless numerical changes while still catching physics drift.
     assert rms_pp < 0.40
