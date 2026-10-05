@@ -24,22 +24,22 @@ flowchart LR
 
 The goal was not a global voltage-drop estimate. It was to resolve
 
-\[
+$$
 \boxed{E(x,z,t)}
-\]
+$$
 
 through the complete stack, including floating internal glass plates.
 
 The macroscopic equation was already the equation we still use today:
 
-\[
+$$
 \boxed{
 \nabla\cdot\left[
 \sigma(\mathbf r)\nabla V+
 \epsilon(\mathbf r)\nabla\dot V
 \right]=0.
 }
-\]
+$$
 
 **Key design choice from day one:** do not assume lateral symmetry if the detector itself is not laterally symmetric.
 
@@ -76,22 +76,21 @@ flowchart LR
 
 Instead of changing an effective resistivity or adding an empirical voltage-drop rule, the avalanche loads the detector where the carriers actually arrive:
 
-\[
-\boxed{
-j_{\rm dep}=\Phi\,q_{\rm dep}(E)}
-\]
+$$
+\boxed{j_{\rm dep}=\Phi\,q_{\rm dep}(E)}
+$$
 
 and this current is injected on gas-facing material interfaces.
 
 The slow solver becomes
 
-\[
+$$
 \boxed{
 \mathbf C\dot{\mathbf V}
 +\mathbf G\mathbf V
 =\mathbf I_{\rm dep}.
 }
-\]
+$$
 
 ```mermaid
 flowchart LR
@@ -104,12 +103,12 @@ flowchart LR
 
 ### Crucial distinction
 
-\[
+$$
 \boxed{j_{\rm dep}\neq\sigma E}
-\]
+$$
 
 - **deposition current:** microscopic carrier arrival;
-- **\(\sigma E\):** passive material conduction.
+- **$\sigma E$:** passive material conduction.
 
 ---
 
@@ -117,11 +116,11 @@ flowchart LR
 
 The detector naturally separates into a fast microscopic event and a slow electrical recovery:
 
-\[
+$$
 \boxed{
 \tau_e<\tau_i\ll\Delta t_{\rm slow}<\tau_{\rm EQS}.
 }
-\]
+$$
 
 ```mermaid
 flowchart LR
@@ -147,20 +146,20 @@ The EQS solver only needs the final deposited charge on material surfaces.
 
 # 5 — The microscopic interface is the deposition operator K
 
-A scalar \(q(E)\) assumes local deposition.
+A scalar $q(E)$ assumes local deposition.
 
 Near a spacer, the real question is:
 
 > **An incident particle enters here. Where do its electrons and ions actually end?**
 
-\[
+$$
 \boxed{
 K_{ji}^{(\alpha)}
 =
 \text{species-}\alpha\text{ surface charge density deposited in receiver }j
 \text{ per incident particle in source bin }i.
 }
-\]
+$$
 
 ```mermaid
 flowchart LR
@@ -174,22 +173,22 @@ flowchart LR
 
 Flux contracts with the operator:
 
-\[
+$$
 \boxed{
  j_j^{(\alpha)}
  =\sum_i\Phi_iA_iK_{ji}^{(\alpha)}.
 }
-\]
+$$
 
 And the old model is simply the local limit:
 
-\[
+$$
 \boxed{
 q(E)\delta_{ji}
 \longrightarrow
 K_{ji}[E].
 }
-\]
+$$
 
 **Status:** the formalism and coupling are defined; the full microscopic production database is the next implementation layer.
 
@@ -201,9 +200,9 @@ The slow model is a continuous current-conservation problem.
 
 After charge is injected, relaxation follows from
 
-\[
+$$
 \epsilon(\mathbf r),\quad \sigma(\mathbf r),\quad \text{geometry}.
-\]
+$$
 
 It does **not** require:
 
@@ -251,8 +250,8 @@ Electrical and mechanical optima may compete:
 - staggering can decorrelate electrical perturbations;
 - alignment can provide stronger through-stack mechanical support;
 - bending changes the gap;
-- changed gap changes \(E\);
-- changed \(E\) changes deposition.
+- changed gap changes $E$;
+- changed $E$ changes deposition.
 
 **Target:** structural stability of heterogeneous MRPC configurations **under irradiation**, not mechanics as an isolated post-processing problem.
 
@@ -291,7 +290,7 @@ flowchart TB
 
 # 9 — Demonstration: put the validated q(E) into a staggered MRPC
 
-To show the jump from the classical planar problem to our intended application, we use the **Lippmann–Riegler 0.3 mm \(q(E)\)** closure inside a three-gap heterogeneous stack.
+To show the jump from the classical planar problem to our intended application, we use the **Lippmann–Riegler 0.3 mm $q(E)$** closure inside a three-gap heterogeneous stack.
 
 ### Demonstration geometry
 
@@ -300,11 +299,11 @@ To show the jump from the classical planar problem to our intended application, 
 | gaps | 3 × 0.3 mm |
 | voltage | 3 kV / gap |
 | nominal field | 100 kV/cm |
-| glass | 0.35 mm, \(\epsilon_r=8\) |
-| resistivity | \(10^{12}\ \Omega\,\mathrm{cm}\) |
+| glass | 0.35 mm, $\epsilon_r=8$ |
+| resistivity | $10^{12}\ \Omega\,\mathrm{cm}$ |
 | disk spacer | 2 mm |
 | spacer centers | 40.0, 22.5, 57.5 mm |
-| source | pressure-mapped Lippmann–Riegler \(q(E)\) |
+| source | pressure-mapped Lippmann–Riegler $q(E)$ |
 
 This is an **illustrative Riegler-like MRPC**, not yet a calibrated model of one specific chamber.
 
@@ -316,23 +315,23 @@ This is an **illustrative Riegler-like MRPC**, not yet a calibrated model of one
 
 ### Equilibrium means
 
-\[
+$$
 \boxed{E_{\rm mean}\approx97.85\ \mathrm{kV/cm}}
-\]
+$$
 
 with active-column values approximately between
 
-\[
+$$
 94\ \text{and}\ 104.5\ \mathrm{kV/cm}.
-\]
+$$
 
 ![300 Hz/cm2 profiles](status_figures/mrpc_staggered_gap_profiles_300.svg)
 
 Mean avalanche/deposited-charge closure:
 
-\[
+$$
 \boxed{q_{\rm av}\approx2.56\ \mathrm{pC/event}.}
-\]
+$$
 
 **Message:** even when the average rate loss is only about 2%, the detector is not spatially uniform around staggered spacers.
 
@@ -344,29 +343,29 @@ Mean avalanche/deposited-charge closure:
 
 ### Equilibrium means
 
-\[
+$$
 \boxed{E_{\rm mean}\approx87.31\ \mathrm{kV/cm}}
-\]
+$$
 
 with active-column values approximately between
 
-\[
+$$
 81.3\ \text{and}\ 95.5\ \mathrm{kV/cm}.
-\]
+$$
 
 ![10 kHz/cm2 profiles](status_figures/mrpc_staggered_gap_profiles_10000.svg)
 
 The nonlinear source responds to the reduced field:
 
-\[
+$$
 \boxed{q_{\rm av}\approx0.67\ \mathrm{pC/event}.}
-\]
+$$
 
 So the feedback loop is already active:
 
-\[
+$$
 \Phi\uparrow\Rightarrow E\downarrow\Rightarrow q(E)\downarrow\Rightarrow j_{\rm dep}\downarrow.
-\]
+$$
 
 ---
 
@@ -392,28 +391,28 @@ The microscopic closure used above is not arbitrary. It comes from the 0.3 mm ti
 
 The historical rate benchmark has
 
-\[
+$$
 E_0=100\ \mathrm{kV/cm},\qquad
 \rho=10^{12}\ \Omega\,\mathrm{cm}.
-\]
+$$
 
-For constant \(q_{\rm av}=3\) pC,
+For constant $q_{\rm av}=3$ pC,
 
-\[
+$$
 \boxed{\delta_E[\%]=-0.03\,\Phi[\mathrm{Hz/cm^2}]}
-\]
+$$
 
 and our EQS solver reproduces the DC line to numerical precision.
 
-For their field-dependent \(q(E)\), after the documented reduced-field pressure mapping, the RMS difference between our predicted field reduction and their digitized Monte Carlo values is approximately
+For their field-dependent $q(E)$, after the documented reduced-field pressure mapping, the RMS difference between our predicted field reduction and their digitized Monte Carlo values is approximately
 
-\[
+$$
 \boxed{0.326\ \text{percentage points}.}
-\]
+$$
 
 ![Lippmann Riegler Fig 3b validation](reference_data/lippmann_riegler_fig3b_validation.svg)
 
 ### Final message
 
 > **The Lippmann–Riegler planar RPC is a validation limit of the present framework.**  
-> Their calculation establishes that the simplified \(q(E)\) source behaves correctly in the homogeneous region. Our solver reproduces that result, but is not restricted to that region: the same continuous EQS equations continue directly into the multigap, staggered-spacer, finite-conductivity and eventually mechanically deformed detector geometry that is the actual IFIN/DFH problem.
+> Their calculation establishes that the simplified $q(E)$ source behaves correctly in the homogeneous region. Our solver reproduces that result, but is not restricted to that region: the same continuous EQS equations continue directly into the multigap, staggered-spacer, finite-conductivity and eventually mechanically deformed detector geometry that is the actual IFIN/DFH problem.
