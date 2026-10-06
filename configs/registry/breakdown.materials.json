@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "materials": {
+    "pestov_glass_demo": {
+      "display_name": "Pestov-like high-resistivity glass (demonstration)",
+      "kind": "resistive_glass",
+      "epsilon_r": 8.0,
+      "rho_ohm_cm": 1000000000.0,
+      "notes": "Demonstration value inside the historical Pestov range (~1e9-1e10 ohm cm). Not a claim about one unique historical glass formulation."
+    },
+    "metal_electrode": {
+      "display_name": "Ideal metallic electrode",
+      "kind": "electrode",
+      "ideal_conductor": true,
+      "notes": "Ideal-conductor limit used for the parallel-plate chamber breakdown comparison."
+    }
+  }
+}
