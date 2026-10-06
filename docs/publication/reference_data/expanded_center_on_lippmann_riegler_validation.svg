@@ -1,75 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="850" height="560" viewBox="0 0 850 560">
 <rect width="100%" height="100%" fill="white"/>
-<text x="425.0" y="28" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600">Validation hierarchy at 3 kV: literature plane → exact EQS → finite-detector center</text>
-<line x1="80.0" y1="55" x2="80.0" y2="500" stroke="#eeeeee"/>
-<text x="80.0" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">0</text>
-<line x1="190.8" y1="55" x2="190.8" y2="500" stroke="#eeeeee"/>
-<text x="190.8" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">100</text>
-<line x1="301.5" y1="55" x2="301.5" y2="500" stroke="#eeeeee"/>
-<text x="301.5" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">200</text>
-<line x1="412.3" y1="55" x2="412.3" y2="500" stroke="#eeeeee"/>
-<text x="412.3" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">300</text>
-<line x1="523.1" y1="55" x2="523.1" y2="500" stroke="#eeeeee"/>
-<text x="523.1" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">400</text>
-<line x1="633.8" y1="55" x2="633.8" y2="500" stroke="#eeeeee"/>
-<text x="633.8" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">500</text>
-<line x1="744.6" y1="55" x2="744.6" y2="500" stroke="#eeeeee"/>
-<text x="744.6" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">600</text>
-<line x1="80" y1="70.0" x2="800" y2="70.0" stroke="#eeeeee"/>
-<text x="70" y="74.0" text-anchor="end" font-family="sans-serif" font-size="12">0</text>
-<line x1="80" y1="156.0" x2="800" y2="156.0" stroke="#eeeeee"/>
-<text x="70" y="160.0" text-anchor="end" font-family="sans-serif" font-size="12">-2</text>
-<line x1="80" y1="242.0" x2="800" y2="242.0" stroke="#eeeeee"/>
-<text x="70" y="246.0" text-anchor="end" font-family="sans-serif" font-size="12">-4</text>
-<line x1="80" y1="328.0" x2="800" y2="328.0" stroke="#eeeeee"/>
-<text x="70" y="332.0" text-anchor="end" font-family="sans-serif" font-size="12">-6</text>
-<line x1="80" y1="414.0" x2="800" y2="414.0" stroke="#eeeeee"/>
-<text x="70" y="418.0" text-anchor="end" font-family="sans-serif" font-size="12">-8</text>
-<line x1="80" y1="500.0" x2="800" y2="500.0" stroke="#eeeeee"/>
-<text x="70" y="504.0" text-anchor="end" font-family="sans-serif" font-size="12">-10</text>
+<text x="425" y="28" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600">Validation hierarchy at 3 kV: continuous DC model → exact EQS → finite-detector center</text>
+<line x1="80.0" y1="55" x2="80.0" y2="500" stroke="#eeeeee"/><text x="80.0" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">0</text>
+<line x1="190.8" y1="55" x2="190.8" y2="500" stroke="#eeeeee"/><text x="190.8" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">100</text>
+<line x1="301.5" y1="55" x2="301.5" y2="500" stroke="#eeeeee"/><text x="301.5" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">200</text>
+<line x1="412.3" y1="55" x2="412.3" y2="500" stroke="#eeeeee"/><text x="412.3" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">300</text>
+<line x1="523.1" y1="55" x2="523.1" y2="500" stroke="#eeeeee"/><text x="523.1" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">400</text>
+<line x1="633.8" y1="55" x2="633.8" y2="500" stroke="#eeeeee"/><text x="633.8" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">500</text>
+<line x1="744.6" y1="55" x2="744.6" y2="500" stroke="#eeeeee"/><text x="744.6" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">600</text>
+<line x1="80" y1="70.0" x2="800" y2="70.0" stroke="#eeeeee"/><text x="70" y="74.0" text-anchor="end" font-family="sans-serif" font-size="12">0</text>
+<line x1="80" y1="156.0" x2="800" y2="156.0" stroke="#eeeeee"/><text x="70" y="160.0" text-anchor="end" font-family="sans-serif" font-size="12">-2</text>
+<line x1="80" y1="242.0" x2="800" y2="242.0" stroke="#eeeeee"/><text x="70" y="246.0" text-anchor="end" font-family="sans-serif" font-size="12">-4</text>
+<line x1="80" y1="328.0" x2="800" y2="328.0" stroke="#eeeeee"/><text x="70" y="332.0" text-anchor="end" font-family="sans-serif" font-size="12">-6</text>
+<line x1="80" y1="414.0" x2="800" y2="414.0" stroke="#eeeeee"/><text x="70" y="418.0" text-anchor="end" font-family="sans-serif" font-size="12">-8</text>
+<line x1="80" y1="500.0" x2="800" y2="500.0" stroke="#eeeeee"/><text x="70" y="504.0" text-anchor="end" font-family="sans-serif" font-size="12">-10</text>
 <rect x="80" y="55" width="720" height="445" fill="none" stroke="black"/>
 <text x="440.0" y="548" text-anchor="middle" font-family="sans-serif" font-size="15">Particle flux [Hz/cm²]</text>
 <text x="22" y="277.5" text-anchor="middle" font-family="sans-serif" font-size="15" transform="rotate(-90 22,277.5)">Average / center field reduction [%]</text>
-<path d="M 80.00,70.05 L 102.15,95.85 L 190.77,199.03 L 301.54,328.02 L 412.31,457.00" fill="none" stroke="#1f77b4" stroke-width="2.4"/>
-<path d="M 80.00,70.05 L 190.77,175.35 L 301.54,245.02 L 412.31,294.56 L 523.08,332.46 L 633.85,370.41 L 744.62,402.46" fill="none" stroke="#ff7f0e" stroke-width="2.4"/>
-<circle cx="102.15" cy="94.29" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<polygon points="102.15,90.55 107.45,95.85 102.15,101.15 96.85,95.85" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
-<circle cx="190.77" cy="195.30" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<polygon points="190.77,193.73 196.07,199.03 190.77,204.33 185.47,199.03" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
-<circle cx="301.54" cy="324.85" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<polygon points="301.54,322.72 306.84,328.02 301.54,333.32 296.24,328.02" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
-<circle cx="412.31" cy="449.29" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<polygon points="412.31,451.70 417.61,457.00 412.31,462.30 407.01,457.00" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
-<circle cx="190.77" cy="171.86" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<polygon points="190.77,170.05 196.07,175.35 190.77,180.65 185.47,175.35" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
-<line x1="184.77" y1="169.36" x2="196.77" y2="181.36" stroke="#2ca02c" stroke-width="3"/>
-<line x1="184.77" y1="181.36" x2="196.77" y2="169.36" stroke="#2ca02c" stroke-width="3"/>
-<circle cx="301.54" cy="247.01" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<polygon points="301.54,239.72 306.84,245.02 301.54,250.32 296.24,245.02" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
-<line x1="295.54" y1="239.02" x2="307.54" y2="251.02" stroke="#2ca02c" stroke-width="3"/>
-<line x1="295.54" y1="251.02" x2="307.54" y2="239.02" stroke="#2ca02c" stroke-width="3"/>
-<circle cx="412.31" cy="305.19" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<polygon points="412.31,289.26 417.61,294.56 412.31,299.86 407.01,294.56" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
-<line x1="406.31" y1="288.56" x2="418.31" y2="300.56" stroke="#2ca02c" stroke-width="3"/>
-<line x1="406.31" y1="300.56" x2="418.31" y2="288.56" stroke="#2ca02c" stroke-width="3"/>
-<circle cx="523.08" cy="349.37" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<polygon points="523.08,327.16 528.38,332.46 523.08,337.76 517.78,332.46" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
-<line x1="517.08" y1="326.46" x2="529.08" y2="338.46" stroke="#2ca02c" stroke-width="3"/>
-<line x1="517.08" y1="338.46" x2="529.08" y2="326.46" stroke="#2ca02c" stroke-width="3"/>
-<circle cx="633.85" cy="390.31" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<polygon points="633.85,365.11 639.15,370.41 633.85,375.71 628.55,370.41" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
-<line x1="627.85" y1="364.41" x2="639.85" y2="376.41" stroke="#2ca02c" stroke-width="3"/>
-<line x1="627.85" y1="376.41" x2="639.85" y2="364.41" stroke="#2ca02c" stroke-width="3"/>
-<circle cx="744.62" cy="421.55" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<polygon points="744.62,397.16 749.92,402.46 744.62,407.76 739.32,402.46" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
-<line x1="738.62" y1="396.47" x2="750.62" y2="408.47" stroke="#2ca02c" stroke-width="3"/>
-<line x1="738.62" y1="408.47" x2="750.62" y2="396.47" stroke="#2ca02c" stroke-width="3"/>
-<text x="318.2" y="388.2" fill="#1f77b4" font-family="sans-serif" font-size="14" font-weight="700" transform="rotate(-29 318.2,388.2)">q_av = const. (3 pC)</text>
-<text x="523.1" y="308.7" fill="#ff7f0e" font-family="sans-serif" font-size="14" font-weight="700" transform="rotate(-11 523.1,308.7)">q_av = q(E)</text>
-<text x="500.9" y="439.8" fill="#2ca02c" font-family="sans-serif" font-size="12" font-weight="700">Expanded center returns to planar limit</text>
-<rect x="537" y="53" width="245" height="108" fill="white" fill-opacity="0.92" stroke="#dddddd"/>
-<line x1="555" y1="75" x2="585" y2="75" stroke="#333333" stroke-width="2.4"/><text x="595" y="79" font-family="sans-serif" font-size="12">Riegler DC model</text>
-<circle cx="570" cy="100" r="5" fill="#333333" stroke="white"/><text x="595" y="104" font-family="sans-serif" font-size="12">Lippmann-Riegler MC</text>
-<polygon points="570,120 575,125 570,130 565,125" fill="white" stroke="#333333" stroke-width="1.7"/><text x="595" y="129" font-family="sans-serif" font-size="12">Present exact planar EQS</text>
-<line x1="565" y1="145" x2="575" y2="155" stroke="#2ca02c" stroke-width="3"/><line x1="565" y1="155" x2="575" y2="145" stroke="#2ca02c" stroke-width="3"/><text x="595" y="154" font-family="sans-serif" font-size="12">Expanded-Riegler center</text>
+<path d="M 80.00,70.05 L 744.62,843.96" fill="none" stroke="#1f77b4" stroke-width="2.4"/>
+<path d="M 80.00,70.05 L 82.22,72.69 L 84.43,75.31 L 86.65,77.90 L 88.86,80.47 L 91.08,83.01 L 93.29,85.52 L 95.51,88.01 L 97.72,90.47 L 99.94,92.91 L 102.15,95.32 L 104.37,97.71 L 106.58,100.07 L 108.80,102.42 L 111.02,104.74 L 113.23,107.03 L 115.45,109.31 L 117.66,111.56 L 119.88,113.79 L 122.09,116.00 L 124.31,118.19 L 126.52,120.35 L 128.74,122.50 L 130.95,124.63 L 133.17,126.73 L 135.38,128.82 L 137.60,130.89 L 139.82,132.94 L 142.03,134.97 L 144.25,136.98 L 146.46,138.97 L 148.68,140.95 L 150.89,142.91 L 153.11,144.85 L 155.32,146.77 L 157.54,148.67 L 159.75,150.56 L 161.97,152.43 L 164.18,154.29 L 166.40,156.13 L 168.62,157.95 L 170.83,159.76 L 173.05,161.55 L 175.26,163.33 L 177.48,165.09 L 179.69,166.84 L 181.91,168.57 L 184.12,170.29 L 186.34,171.99 L 188.55,173.68 L 190.77,175.35 L 192.98,177.01 L 195.20,178.66 L 197.42,180.30 L 199.63,181.93 L 201.85,183.54 L 204.06,185.15 L 206.28,186.74 L 208.49,188.32 L 210.71,189.89 L 212.92,191.44 L 215.14,192.99 L 217.35,194.52 L 219.57,196.04 L 221.78,197.54 L 224.00,199.04 L 226.22,200.52 L 228.43,202.00 L 230.65,203.46 L 232.86,204.91 L 235.08,206.35 L 237.29,207.78 L 239.51,209.20 L 241.72,210.60 L 243.94,212.00 L 246.15,213.39 L 248.37,214.77 L 250.58,216.13 L 252.80,217.49 L 255.02,218.84 L 257.23,220.17 L 259.45,221.50 L 261.66,222.82 L 263.88,224.13 L 266.09,225.43 L 268.31,226.72 L 270.52,228.00 L 272.74,229.27 L 274.95,230.53 L 277.17,231.79 L 279.38,233.03 L 281.60,234.27 L 283.82,235.50 L 286.03,236.71 L 288.25,237.93 L 290.46,239.13 L 292.68,240.32 L 294.89,241.51 L 297.11,242.69 L 299.32,243.86 L 301.54,245.02 L 303.75,246.17 L 305.97,247.32 L 308.18,248.46 L 310.40,249.59 L 312.62,250.71 L 314.83,251.83 L 317.05,252.94 L 319.26,254.04 L 321.48,255.14 L 323.69,256.22 L 325.91,257.30 L 328.12,258.38 L 330.34,259.44 L 332.55,260.50 L 334.77,261.56 L 336.98,262.60 L 339.20,263.64 L 341.42,264.67 L 343.63,265.70 L 345.85,266.72 L 348.06,267.73 L 350.28,268.74 L 352.49,269.74 L 354.71,270.73 L 356.92,271.72 L 359.14,272.70 L 361.35,273.68 L 363.57,274.65 L 365.78,275.61 L 368.00,276.57 L 370.22,277.52 L 372.43,278.47 L 374.65,279.41 L 376.86,280.34 L 379.08,281.27 L 381.29,282.20 L 383.51,283.11 L 385.72,284.03 L 387.94,284.93 L 390.15,285.83 L 392.37,286.73 L 394.58,287.62 L 396.80,288.51 L 399.02,289.39 L 401.23,290.26 L 403.45,291.13 L 405.66,292.00 L 407.88,292.86 L 410.09,293.71 L 412.31,294.56 L 414.52,295.41 L 416.74,296.25 L 418.95,297.08 L 421.17,297.91 L 423.38,298.74 L 425.60,299.56 L 427.82,300.38 L 430.03,301.19 L 432.25,302.00 L 434.46,302.80 L 436.68,303.60 L 438.89,304.39 L 441.11,305.18 L 443.32,305.97 L 445.54,306.75 L 447.75,307.53 L 449.97,308.30 L 452.18,309.07 L 454.40,309.83 L 456.62,310.59 L 458.83,311.34 L 461.05,312.10 L 463.26,312.84 L 465.48,313.59 L 467.69,314.32 L 469.91,315.06 L 472.12,315.79 L 474.34,316.52 L 476.55,317.24 L 478.77,317.96 L 480.98,318.68 L 483.20,319.39 L 485.42,320.10 L 487.63,320.80 L 489.85,321.50 L 492.06,322.20 L 494.28,322.89 L 496.49,323.58 L 498.71,324.27 L 500.92,324.95 L 503.14,325.63 L 505.35,326.31 L 507.57,326.98 L 509.78,327.65 L 512.00,328.31 L 514.22,329.12 L 516.43,329.96 L 518.65,330.79 L 520.86,331.63 L 523.08,332.46 L 525.29,333.28 L 527.51,334.11 L 529.72,334.93 L 531.94,335.75 L 534.15,336.56 L 536.37,337.38 L 538.58,338.19 L 540.80,338.99 L 543.02,339.80 L 545.23,340.60 L 547.45,341.39 L 549.66,342.19 L 551.88,342.98 L 554.09,343.77 L 556.31,344.56 L 558.52,345.34 L 560.74,346.12 L 562.95,346.90 L 565.17,347.67 L 567.38,348.45 L 569.60,349.22 L 571.82,349.98 L 574.03,350.75 L 576.25,351.51 L 578.46,352.27 L 580.68,353.03 L 582.89,353.78 L 585.11,354.53 L 587.32,355.28 L 589.54,356.02 L 591.75,356.77 L 593.97,357.51 L 596.18,358.25 L 598.40,358.98 L 600.62,359.71 L 602.83,360.44 L 605.05,361.17 L 607.26,361.90 L 609.48,362.62 L 611.69,363.34 L 613.91,364.06 L 616.12,364.77 L 618.34,365.49 L 620.55,366.20 L 622.77,366.91 L 624.98,367.61 L 627.20,368.31 L 629.42,369.02 L 631.63,369.71 L 633.85,370.41 L 636.06,371.10 L 638.28,371.80 L 640.49,372.49 L 642.71,373.17 L 644.92,373.86 L 647.14,374.54 L 649.35,375.22 L 651.57,375.90 L 653.78,376.57 L 656.00,377.25 L 658.22,377.92 L 660.43,378.59 L 662.65,379.25 L 664.86,379.92 L 667.08,380.58 L 669.29,381.24 L 671.51,381.90 L 673.72,382.55 L 675.94,383.21 L 678.15,383.86 L 680.37,384.51 L 682.58,385.16 L 684.80,385.80 L 687.02,386.44 L 689.23,387.09 L 691.45,387.72 L 693.66,388.36 L 695.88,389.00 L 698.09,389.63 L 700.31,390.26 L 702.52,390.89 L 704.74,391.52 L 706.95,392.14 L 709.17,392.76 L 711.38,393.38 L 713.60,394.00 L 715.82,394.62 L 718.03,395.23 L 720.25,395.85 L 722.46,396.46 L 724.68,397.07 L 726.89,397.67 L 729.11,398.28 L 731.32,398.88 L 733.54,399.48 L 735.75,400.08 L 737.97,400.68 L 740.18,401.28 L 742.40,401.87 L 744.62,402.46" fill="none" stroke="#ff7f0e" stroke-width="2.4" stroke-dasharray="7,5"/>
+<circle cx="102.15" cy="94.29" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/><polygon points="102.15,90.55 107.45,95.85 102.15,101.15 96.85,95.85" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="190.77" cy="195.30" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/><polygon points="190.77,193.73 196.07,199.03 190.77,204.33 185.47,199.03" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="301.54" cy="324.85" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/><polygon points="301.54,322.72 306.84,328.02 301.54,333.32 296.24,328.02" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="412.31" cy="449.29" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/><polygon points="412.31,451.70 417.61,457.00 412.31,462.30 407.01,457.00" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="190.77" cy="171.86" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/><polygon points="190.77,170.05 196.07,175.35 190.77,180.65 185.47,175.35" fill="white" stroke="#ff7f0e" stroke-width="1.8"/><line x1="184.77" y1="169.36" x2="196.77" y2="181.36" stroke="#2ca02c" stroke-width="3"/><line x1="184.77" y1="181.36" x2="196.77" y2="169.36" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="301.54" cy="247.01" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/><polygon points="301.54,239.72 306.84,245.02 301.54,250.32 296.24,245.02" fill="white" stroke="#ff7f0e" stroke-width="1.8"/><line x1="295.54" y1="239.02" x2="307.54" y2="251.02" stroke="#2ca02c" stroke-width="3"/><line x1="295.54" y1="251.02" x2="307.54" y2="239.02" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="412.31" cy="305.19" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/><polygon points="412.31,289.26 417.61,294.56 412.31,299.86 407.01,294.56" fill="white" stroke="#ff7f0e" stroke-width="1.8"/><line x1="406.31" y1="288.56" x2="418.31" y2="300.56" stroke="#2ca02c" stroke-width="3"/><line x1="406.31" y1="300.56" x2="418.31" y2="288.56" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="523.08" cy="349.37" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/><polygon points="523.08,327.16 528.38,332.46 523.08,337.76 517.78,332.46" fill="white" stroke="#ff7f0e" stroke-width="1.8"/><line x1="517.08" y1="326.46" x2="529.08" y2="338.46" stroke="#2ca02c" stroke-width="3"/><line x1="517.08" y1="338.46" x2="529.08" y2="326.46" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="633.85" cy="390.31" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/><polygon points="633.85,365.11 639.15,370.41 633.85,375.71 628.55,370.41" fill="white" stroke="#ff7f0e" stroke-width="1.8"/><line x1="627.85" y1="364.41" x2="639.85" y2="376.41" stroke="#2ca02c" stroke-width="3"/><line x1="627.85" y1="376.41" x2="639.85" y2="364.41" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="744.62" cy="421.55" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/><polygon points="744.62,397.16 749.92,402.46 744.62,407.76 739.32,402.46" fill="white" stroke="#ff7f0e" stroke-width="1.8"/><line x1="738.62" y1="396.47" x2="750.62" y2="408.47" stroke="#2ca02c" stroke-width="3"/><line x1="738.62" y1="408.47" x2="750.62" y2="396.47" stroke="#2ca02c" stroke-width="3"/>
+<text x="315" y="386" fill="#1f77b4" font-family="sans-serif" font-size="14" font-weight="700" transform="rotate(-29 315,386)">DC Eq. 6: q_av = 3 pC</text>
+<text x="515" y="306" fill="#ff7f0e" font-family="sans-serif" font-size="14" font-weight="700" transform="rotate(-11 515,306)">DC Eq. 6: q_av = q(E)</text>
+<text x="500" y="440" fill="#2ca02c" font-family="sans-serif" font-size="12" font-weight="700">Expanded center returns to planar limit</text>
+<rect x="520" y="53" width="265" height="110" fill="white" fill-opacity="0.93" stroke="#dddddd"/>
+<line x1="538" y1="75" x2="570" y2="75" stroke="#333333" stroke-width="2.4"/><text x="580" y="79" font-family="sans-serif" font-size="12">Riegler DC Eq. 6 (continuous)</text>
+<circle cx="554" cy="100" r="5" fill="#333333" stroke="white"/><text x="580" y="104" font-family="sans-serif" font-size="12">Lippmann-Riegler MC</text>
+<polygon points="554,119 560,125 554,131 548,125" fill="white" stroke="#333333" stroke-width="1.7"/><text x="580" y="129" font-family="sans-serif" font-size="12">Present exact planar EQS</text>
+<line x1="548" y1="144" x2="560" y2="156" stroke="#2ca02c" stroke-width="3"/><line x1="548" y1="156" x2="560" y2="144" stroke="#2ca02c" stroke-width="3"/><text x="580" y="154" font-family="sans-serif" font-size="12">Expanded-Riegler center</text>
 </svg>
