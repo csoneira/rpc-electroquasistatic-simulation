@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "detectors": {
+    "parallel_plate_chamber_metal": {
+      "display_name": "Metallic parallel-plate chamber",
+      "status": "ready",
+      "backend": "breakdown_feedback_lumped",
+      "description": "Ideal-conductor PPC/PPAC limit used to demonstrate that an above-threshold gas discharge is not self-quenched by electrode voltage drop.",
+      "geometry": {
+        "model_dimension": "local_lumped_patch",
+        "gap_mm": 0.1,
+        "local_patch_mm2": 1.0,
+        "resistive_plates": []
+      },
+      "materials": {
+        "gas": "reference_gas",
+        "top_electrode": "metal_electrode",
+        "bottom_electrode": "metal_electrode"
+      },
+      "electrodes": {
+        "gap_voltage_boundary": "ideal_voltage_source"
+      }
+    },
+    "pestov_counter_resistive": {
+      "display_name": "Pestov-like resistive counter",
+      "status": "ready",
+      "backend": "breakdown_feedback_lumped",
+      "description": "Mechanism-validation representation of the Pestov principle: one high-resistivity glass plate plus one metallic electrode, allowing local field collapse to quench above-threshold discharge feedback.",
+      "geometry": {
+        "model_dimension": "local_lumped_patch",
+        "gap_mm": 0.1,
+        "local_patch_mm2": 1.0,
+        "resistive_plates": [
+          {"side": "top", "thickness_mm": 1.0}
+        ]
+      },
+      "materials": {
+        "gas": "reference_gas",
+        "glass": "pestov_glass_demo",
+        "top_electrode": "ideal_electrode",
+        "bottom_electrode": "metal_electrode"
+      },
+      "electrodes": {
+        "top_hv": {"type": "through_resistive_plate"},
+        "bottom": {"type": "ideal_metallic_electrode"}
+      }
+    }
+  }
+}
