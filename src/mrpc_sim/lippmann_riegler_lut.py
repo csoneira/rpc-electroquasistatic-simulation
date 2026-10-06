@@ -4,15 +4,23 @@ from __future__ import annotations
 
 The source of truth is the digitized 0.1, 0.2 and 0.3 mm Fig. 11a data.
 Inside each native field range, interpolation is performed with a monotone
-PCHIP in log10(q), so every source point is recovered exactly.  Outside the
+PCHIP in log10(q), so every source point is recovered exactly. Outside the
 native field ranges, the three source curves use shared low-field and
-high-field log-q slopes.  The shared tails keep the native family ordered and
+high-field log-q slopes. The shared tails keep the native family ordered and
 prevent unphysical crossings during extrapolation.
 
-Between native gaps, log10(q) is interpolated linearly.  Gap extrapolation
-outside 0.1--0.3 mm uses a fitted field-scaling exponent.  The latter remains
+Between native gaps, log10(q) is interpolated linearly. Gap extrapolation
+outside 0.1--0.3 mm uses a fitted field-scaling exponent. The latter remains
 intentionally provisional, especially for millimetre-scale gaps far outside
 the microscopic source range.
+
+The unsupported low-field continuation is additionally multiplied by a finite-
+width C-infinity smooth turn-off. The gate is exactly one at and above the
+lowest field supported by the source family, transitions continuously to zero
+over ``DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM``, and has all derivatives equal
+to zero at both ends of the transition. This avoids both an unphysical hard
+step and an indefinitely non-zero avalanche tail. Native source points are
+therefore unchanged exactly.
 """
 
 from functools import lru_cache
@@ -24,6 +32,7 @@ from scipy.interpolate import PchipInterpolator
 
 SOURCE_PRESSURE_MBAR = 970.0
 DEFAULT_PRESSURE_MBAR = 1013.0
+DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM = 10.0
 SOURCE_CSV = (
     Path(__file__).resolve().parents[2]
     / "docs/publication/reference_data/lippmann_riegler_2004_fig11a_digitized.csv"
@@ -99,8 +108,55 @@ def fitted_gap_field_scaling_alpha(pressure_mbar: float = DEFAULT_PRESSURE_MBAR)
     return float(np.median(values))
 
 
-def charge_pC(E_kV_cm, gap_mm: float, pressure_mbar: float = DEFAULT_PRESSURE_MBAR):
-    """Evaluate the provisional non-crossing q(E,gap) plane in pC."""
+@lru_cache(maxsize=16)
+def _low_field_edge_powerlaw(pressure_mbar: float = DEFAULT_PRESSURE_MBAR) -> tuple[float, float]:
+    """Fit E_edge = A * gap**beta through the first native source fields."""
+    curves = source_curves(float(pressure_mbar))
+    gaps = np.array(sorted(curves), dtype=float)
+    edges = np.array([curves[g][0][0] for g in gaps], dtype=float)
+    beta, log_A = np.polyfit(np.log(gaps), np.log(edges), 1)
+    return float(np.exp(log_A)), float(beta)
+
+
+def low_field_support_edge_kV_cm(
+    gap_mm: float,
+    pressure_mbar: float = DEFAULT_PRESSURE_MBAR,
+) -> float:
+    """Return the provisional low-field support edge for a requested gap.
+
+    At 0.1, 0.2 and 0.3 mm this is exactly the first digitized field of that
+    native curve. For other gaps the first-field locus is extrapolated with a
+    simple log-log power law. This is an explicitly provisional geometric
+    continuation, not a measured avalanche threshold.
+    """
+    gap = float(gap_mm)
+    if gap <= 0.0:
+        raise ValueError("gap_mm must be positive")
+    curves = source_curves(float(pressure_mbar))
+    for native_gap, (E, _) in curves.items():
+        if np.isclose(gap, native_gap):
+            return float(E[0])
+    A, beta = _low_field_edge_powerlaw(float(pressure_mbar))
+    return float(A * gap**beta)
+
+
+def _cinf_smoothstep(t):
+    """Standard C-infinity step: 0 for t<=0, 1 for t>=1."""
+    x = np.asarray(t, dtype=float)
+    out = np.zeros_like(x, dtype=float)
+    out = np.where(x >= 1.0, 1.0, out)
+    mask = (x > 0.0) & (x < 1.0)
+    eps = np.finfo(float).eps
+    safe = np.clip(x, eps, 1.0 - eps)
+    with np.errstate(over="ignore", under="ignore", divide="ignore", invalid="ignore"):
+        a = np.exp(-1.0 / safe)
+        b = np.exp(-1.0 / (1.0 - safe))
+        middle = a / (a + b)
+    return np.where(mask, middle, out)
+
+
+def _base_charge_pC(E_kV_cm, gap_mm: float, pressure_mbar: float):
+    """Evaluate the ordered q(E,gap) surface before the low-field turn-off."""
     gap = float(gap_mm)
     if gap <= 0.0:
         raise ValueError("gap_mm must be positive")
@@ -132,10 +188,39 @@ def charge_pC(E_kV_cm, gap_mm: float, pressure_mbar: float = DEFAULT_PRESSURE_MB
     return 10.0 ** log_value
 
 
+def charge_pC(
+    E_kV_cm,
+    gap_mm: float,
+    pressure_mbar: float = DEFAULT_PRESSURE_MBAR,
+    low_field_turnoff_width_kV_cm: float | None = DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM,
+):
+    """Evaluate the provisional q(E,gap) plane in pC.
+
+    By default the unsupported low-field tail is smoothly turned off over a
+    finite 10 kV/cm interval below the first-field locus. Set
+    ``low_field_turnoff_width_kV_cm=None`` to inspect the ungated extrapolated
+    LUT. No native digitized point is altered by the gate.
+    """
+    E = np.asarray(E_kV_cm, dtype=float)
+    base = _base_charge_pC(E, gap_mm, float(pressure_mbar))
+    if low_field_turnoff_width_kV_cm is None:
+        return base
+
+    width = float(low_field_turnoff_width_kV_cm)
+    if not np.isfinite(width) or width <= 0.0:
+        raise ValueError("low_field_turnoff_width_kV_cm must be positive or None")
+
+    edge = low_field_support_edge_kV_cm(gap_mm, float(pressure_mbar))
+    off_field = edge - width
+    gate = _cinf_smoothstep((E - off_field) / width)
+    return base * gate
+
+
 def build_lut(
     gaps_mm=None,
     fields_kV_cm=None,
     pressure_mbar: float = DEFAULT_PRESSURE_MBAR,
+    low_field_turnoff_width_kV_cm: float | None = DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM,
 ) -> pd.DataFrame:
     if gaps_mm is None:
         gaps_mm = np.arange(0.05, 2.0001, 0.05)
@@ -143,7 +228,12 @@ def build_lut(
         fields_kV_cm = np.arange(0.0, 200.0001, 1.0)
     rows = []
     for gap in np.asarray(gaps_mm, dtype=float):
-        q = charge_pC(fields_kV_cm, gap, pressure_mbar)
+        q = charge_pC(
+            fields_kV_cm,
+            gap,
+            pressure_mbar,
+            low_field_turnoff_width_kV_cm,
+        )
         for field, value in zip(fields_kV_cm, q):
             rows.append((float(gap), float(field), float(value)))
     return pd.DataFrame(rows, columns=["gap_mm", "field_kV_cm", "q_pC"])
