@@ -1,0 +1,23 @@
+{
+  "cases": {
+    "microgap_fishing_line_defect_demo": {
+      "description": "Illustrative local field-enhancement case for a defective fishing-line spacer that leaves a finite gas microgap to one electrode.",
+      "detector": "microgap_fishing_line_local_25um",
+      "axes": {
+        "voltage_V": [3000.0]
+      },
+      "fixed": {
+        "purpose": "local_geometry_field_enhancement"
+      },
+      "source_model": {
+        "type": "none",
+        "notes": "No irradiation source is used: this case isolates the electrostatic geometric enhancement of the microgap defect."
+      },
+      "solver": {
+        "backend": "microgap_local_electrostatic",
+        "primary_solution": "V(x,z)",
+        "derived_observables": ["Ex", "Ez", "|E|", "|E|/E0"]
+      }
+    }
+  }
+}
