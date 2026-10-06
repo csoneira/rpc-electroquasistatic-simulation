@@ -37,7 +37,7 @@ jobs:
           python -m pip install -e '.[dev]'
 
       - name: Run production-EQS Carboni validation
-        run: python scripts/validation/run_carboni_lut_validation.py
+        run: python scripts/validation/run_carboni_production_eqs.py
 
       - name: Upload Carboni EQS validation outputs
         if: always()
