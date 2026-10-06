@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "materials": {
+    "reference_gas": {
+      "display_name": "Reference RPC gas (passive EQS properties)",
+      "kind": "gas",
+      "epsilon_r": 1.0,
+      "sigma_S_m": 1e-17,
+      "notes": "Passive macroscopic gas conductivity used by the current project defaults. Avalanche deposition is a separate impressed interface-current closure."
+    },
+    "ideal_insulating_gas": {
+      "display_name": "Ideal insulating gas",
+      "kind": "gas",
+      "epsilon_r": 1.0,
+      "sigma_S_m": 0.0,
+      "notes": "Used for the strict historical planar Riegler validation."
+    },
+    "reference_spacer": {
+      "display_name": "Reference spacer material",
+      "kind": "dielectric_spacer",
+      "epsilon_r": 3.2,
+      "sigma_S_m": 1e-16
+    },
+    "reference_glass_lowR": {
+      "display_name": "Reference low-resistivity glass",
+      "kind": "resistive_glass",
+      "epsilon_r": 7.0,
+      "rho_ohm_cm": 21000000000.0
+    },
+    "reference_glass_highR": {
+      "display_name": "Reference high-resistivity / floating-glass proxy",
+      "kind": "resistive_glass",
+      "epsilon_r": 7.0,
+      "rho_ohm_cm": 1300000000000.0
+    },
+    "reference_glass_scan_family": {
+      "display_name": "Reference glass resistivity scan family",
+      "kind": "material_family",
+      "members": [
+        "reference_glass_lowR",
+        "reference_glass_highR"
+      ]
+    },
+    "riegler_glass": {
+      "display_name": "Lippmann-Riegler timing-RPC resistive plate",
+      "kind": "resistive_glass",
+      "epsilon_r": 8.0,
+      "rho_ohm_cm": 1000000000000.0
+    },
+    "lippmann_like_glass_lowR": {
+      "display_name": "Lippmann-like epsilon-r=8 low-R glass",
+      "kind": "resistive_glass",
+      "epsilon_r": 8.0,
+      "rho_ohm_cm": 21000000000.0
+    },
+    "lippmann_like_glass_highR": {
+      "display_name": "Lippmann-like epsilon-r=8 high-R glass",
+      "kind": "resistive_glass",
+      "epsilon_r": 8.0,
+      "rho_ohm_cm": 1300000000000.0
+    },
+    "lippmann_like_glass_scan_family": {
+      "display_name": "Lippmann-like epsilon-r=8 glass scan family",
+      "kind": "material_family",
+      "members": [
+        "lippmann_like_glass_lowR",
+        "lippmann_like_glass_highR"
+      ]
+    },
+    "ideal_electrode": {
+      "display_name": "Ideal electrode",
+      "kind": "electrode",
+      "ideal_conductor": true
+    }
+  }
+}
