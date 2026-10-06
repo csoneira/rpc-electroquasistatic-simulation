@@ -18,6 +18,20 @@ This is a working research bibliography, not yet a journal-style reference secti
 
 ## 1. High-rate RPC/MRPC electrodynamics and avalanche modelling
 
+### Riegler, Lippmann & Veenhof — foundational RPC detector simulation
+
+**W. Riegler, C. Lippmann and R. Veenhof**, “Detector physics and simulation of resistive plate chambers,” *Nuclear Instruments and Methods in Physics Research Section A* **500** (2003) 144–162.  
+DOI: https://doi.org/10.1016/S0168-9002(03)00337-1
+
+Project relevance: foundational microscopic RPC simulation chain used in the literature reading order: primary ionisation, avalanche statistics, signal induction and frontend response.
+
+### Lippmann & Riegler — dynamic avalanche space-charge simulation
+
+**C. Lippmann and W. Riegler**, “Simulation of space charge effects in resistive plate chambers,” *IEEE Transactions on Nuclear Science* **50** (2003) 797–802.  
+DOI: https://doi.org/10.1109/TNS.2003.814536
+
+Project relevance: explicit dynamic calculation of the avalanche’s own electric field and self-consistent space-charge saturation; the shorter precursor/complement to the extended 2004 NIM A treatment.
+
 ### Carboni et al. — stationary high-rate RPC model
 
 **G. Carboni et al.**, “A model for RPC detectors operating at high rate,” *Nuclear Instruments and Methods in Physics Research Section A* **498** (2003) 135–142.  
@@ -32,7 +46,7 @@ DOI: https://doi.org/10.1016/j.nima.2004.06.119
 
 Project relevance: event-by-event local discharge/recharge and field recovery; an important predecessor of the distributed EQS interpretation.
 
-### Lippmann & Riegler — microscopic avalanche space charge
+### Lippmann & Riegler — extended microscopic avalanche space-charge treatment
 
 **C. Lippmann and W. Riegler**, “Space charge effects in Resistive Plate Chambers,” *Nuclear Instruments and Methods in Physics Research Section A* **517** (2004) 54–76.  
 DOI: https://doi.org/10.1016/j.nima.2003.08.174
@@ -56,6 +70,7 @@ Project relevance: principal classical high-rate validation target for the prese
 ### Wang et al. — standalone MRPC waveform simulation
 
 **F. Wang, D. Han, Y. Wang, Y. Yu, Q. Zhang, B. Guo and Y. Li**, “A standalone simulation framework of the MRPC detector read out in waveforms,” *Journal of Instrumentation* **13** (2018) P09007.  
+DOI: https://doi.org/10.1088/1748-0221/13/09/P09007  
 arXiv: https://arxiv.org/abs/1805.02387
 
 Project relevance: microscopic/event-level MRPC simulation used to understand the avalanche side of the later Liu high-rate framework.
@@ -187,7 +202,7 @@ These entries are deliberately retained so that the bibliography pass does not l
 
 2. **CMS construction documentation describing overlapping/aligned spacers for mechanical support.** The current evidence in the literature note is a production/conference presentation rather than a clean peer-reviewed derivation. It is useful evidence for the mechanical tradeoff but should remain qualified until a primary technical/published source is pinned down.
 
-3. **Any detailed earlier Lippmann/Riegler avalanche-space-charge papers used beyond the 2004 NIM A article.** The high-rate summary notes this lineage, but only papers actually used for a manuscript claim should be promoted into the canonical citation list with a verified record.
+3. **Any additional detailed Riegler/Lippmann avalanche-space-charge papers beyond the verified 2003 IEEE TNS and 2004 NIM A papers above.** The high-rate notes mention a broader lineage; any further paper actually used for a manuscript claim should be promoted here only after its exact record is verified.
 
 ---
 
@@ -195,6 +210,7 @@ These entries are deliberately retained so that the bibliography pass does not l
 
 The principal literature discussions feeding this bibliography are:
 
+- [`HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md`](HIGH_RATE_AVALANCHE_MODELING_CONVERSATION_TRANSCRIPT.md)
 - [`HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md`](HIGH_RATE_AVALANCHE_MODELING_SUMMARY.md)
 - [`SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md`](SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md)
 - [`LIPPMANN_RIEGLER_FIG11A_REFERENCE.md`](LIPPMANN_RIEGLER_FIG11A_REFERENCE.md)
