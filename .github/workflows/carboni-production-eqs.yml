@@ -1,0 +1,49 @@
+name: Carboni production EQS validation
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carboni-production-eqs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  carboni-production-eqs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MPLBACKEND: Agg
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out tested revision
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Run production-EQS Carboni validation
+        run: python scripts/validation/run_carboni_lut_validation.py
+
+      - name: Upload Carboni EQS validation outputs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: carboni-production-eqs-${{ github.run_id }}
+          path: results/validation/carboni_eqs
+          if-no-files-found: warn
+          retention-days: 14
