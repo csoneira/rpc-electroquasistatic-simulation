@@ -1,0 +1,31 @@
+{
+  "cases": {
+    "intermediate_electrode_charge_escape_comparison": {
+      "display_name": "Intermediate-electrode charge-escape comparison",
+      "description": "Compare the ordinary floating-intermediate-glass MRPC against the embedded mid-plane-HV-sheet variant under identical irradiation. The case tests whether giving bulk glass charge a fixed-potential escape path keeps gas fields closer to their nominal values at high rate.",
+      "detectors": [
+        "reference_mrpc_3gap_staggered_disk",
+        "reference_mrpc_3gap_staggered_disk_midplane_hv"
+      ],
+      "fixed": {
+        "voltage_per_gap_V": 3000.0
+      },
+      "axes": {
+        "rate_Hz_cm2": [0.0, 300.0, 50000.0, 1000000.0],
+        "rho_ohm_cm": [21000000000.0, 1300000000000.0]
+      },
+      "source_model": {
+        "deposited_charge_model": "normalized_logistic"
+      },
+      "solver": {
+        "mode": "transient_eqs",
+        "observable_priority": [
+          "gap_field_vs_time",
+          "glass_bulk_current",
+          "surface_charge",
+          "embedded_sheet_reaction_current"
+        ]
+      }
+    }
+  }
+}
