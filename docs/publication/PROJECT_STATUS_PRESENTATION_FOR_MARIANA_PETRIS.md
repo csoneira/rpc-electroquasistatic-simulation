@@ -156,15 +156,21 @@ At 3 kV the Expanded-Riegler center differs from Exact Riegler by less than abou
 
 ---
 
-# 11 — Validation: recover the classical planar rate result
+# 11 — Final validation hierarchy: plane to finite detector
 
-Before trusting the solver in spacer regions, it was collapsed back to the planar single-gap problem treated by Lippmann, Riegler and Kalweit.
+The last step is to put the finite-detector center directly on the classical Lippmann-Riegler rate plot.
 
-For constant average avalanche charge of 3 pC, our EQS result reproduces their DC reference line to numerical precision.
+This uses the same observable as the published validation:
 
-For their field-dependent charge model, after the documented pressure mapping, the RMS difference from their digitized Monte Carlo values is approximately **0.326 percentage points**.
+`100 * (E / E0 - 1)` at 3 kV, with `E0 = 100 kV/cm`.
 
-![Lippmann Riegler Fig 3b validation](reference_data/lippmann_riegler_fig3b_validation.svg)
+![Expanded center on Lippmann Riegler validation](reference_data/expanded_center_on_lippmann_riegler_validation.svg)
+
+The hierarchy is now explicit:
+
+`published planar Monte Carlo -> exact planar EQS -> expanded finite RPC center`
+
+For the field-dependent `q(E)` branch, the expanded-center points are fresh finite-geometry solves at 100, 200, 300, 400, 500 and 600 Hz/cm2. Their maximum difference from Exact Riegler is only about **7.7e-5 percentage points**.
 
 ## Final message
 
