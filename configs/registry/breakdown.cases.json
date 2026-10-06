@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "cases": {
+    "parallel_plate_breakdown_comparison": {
+      "display_name": "Metallic PPC vs Pestov resistive quenching",
+      "description": "Dynamical mechanism validation: the same above-threshold seed avalanche is applied to a metallic PPC and a Pestov-like resistive counter. The metallic field remains pinned while the resistive detector locally collapses the field and quenches the discharge.",
+      "detectors": [
+        "parallel_plate_chamber_metal",
+        "pestov_counter_resistive"
+      ],
+      "fixed": {
+        "HV_V": 1200.0,
+        "feedback_threshold_kV_cm": 100.0,
+        "feedback_scale_kV_cm": 10.0,
+        "feedback_time_ns": 5.0,
+        "seed_current_A": 1e-9,
+        "discharge_current_ceiling_A": 0.02,
+        "end_time_ns": 200.0
+      },
+      "axes": {
+        "trigger": ["single_seed_avalanche"]
+      },
+      "source_model": {
+        "model": "townsend_like_dynamic_feedback",
+        "status": "mechanism_validation_not_calibrated_streamer_model"
+      },
+      "solver": {
+        "mode": "local_dynamic_eqs_feedback"
+      }
+    }
+  }
+}
