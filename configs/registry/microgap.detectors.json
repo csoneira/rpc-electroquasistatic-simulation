@@ -1,0 +1,36 @@
+{
+  "detectors": {
+    "microgap_fishing_line_local_25um": {
+      "display_name": "Local fishing-line microgap defect — 25 um clearance",
+      "status": "ready",
+      "backend": "microgap_local_electrostatic",
+      "description": "Local one-gap geometry around one defective fishing-line spacer. The line is tangent to the lower glass surface and leaves a 25 um gas microgap to the upper surface.",
+      "geometry": {
+        "model_dimension": "2d_local_cross_section",
+        "domain_width_mm": 1.5,
+        "gap_mm": 0.25,
+        "spacer": {
+          "shape": "fishing_line",
+          "diameter_mm": 0.225,
+          "vertical_placement": "tangent_lower",
+          "microgap_to_upper_um": 25.0
+        }
+      },
+      "materials": {
+        "gas": "reference_gas",
+        "spacer": "reference_spacer",
+        "bottom_electrode": "ideal_electrode",
+        "top_electrode": "ideal_electrode"
+      },
+      "electrodes": {
+        "bottom_surface_V": 0.0,
+        "top_surface_V": 3000.0,
+        "lateral_boundary": "zero_normal_flux"
+      },
+      "solver": {
+        "equation": "div(epsilon_r grad V)=0",
+        "mesh_step_um": 2.5
+      }
+    }
+  }
+}
