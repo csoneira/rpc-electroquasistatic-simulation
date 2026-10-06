@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="560" viewBox="0 0 850 560">
+<rect width="100%" height="100%" fill="white"/>
+<text x="425.0" y="28" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600">Validation hierarchy at 3 kV: literature plane → exact EQS → finite-detector center</text>
+<line x1="80.0" y1="55" x2="80.0" y2="500" stroke="#eeeeee"/>
+<text x="80.0" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">0</text>
+<line x1="190.8" y1="55" x2="190.8" y2="500" stroke="#eeeeee"/>
+<text x="190.8" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">100</text>
+<line x1="301.5" y1="55" x2="301.5" y2="500" stroke="#eeeeee"/>
+<text x="301.5" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">200</text>
+<line x1="412.3" y1="55" x2="412.3" y2="500" stroke="#eeeeee"/>
+<text x="412.3" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">300</text>
+<line x1="523.1" y1="55" x2="523.1" y2="500" stroke="#eeeeee"/>
+<text x="523.1" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">400</text>
+<line x1="633.8" y1="55" x2="633.8" y2="500" stroke="#eeeeee"/>
+<text x="633.8" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">500</text>
+<line x1="744.6" y1="55" x2="744.6" y2="500" stroke="#eeeeee"/>
+<text x="744.6" y="522" text-anchor="middle" font-family="sans-serif" font-size="12">600</text>
+<line x1="80" y1="70.0" x2="800" y2="70.0" stroke="#eeeeee"/>
+<text x="70" y="74.0" text-anchor="end" font-family="sans-serif" font-size="12">0</text>
+<line x1="80" y1="156.0" x2="800" y2="156.0" stroke="#eeeeee"/>
+<text x="70" y="160.0" text-anchor="end" font-family="sans-serif" font-size="12">-2</text>
+<line x1="80" y1="242.0" x2="800" y2="242.0" stroke="#eeeeee"/>
+<text x="70" y="246.0" text-anchor="end" font-family="sans-serif" font-size="12">-4</text>
+<line x1="80" y1="328.0" x2="800" y2="328.0" stroke="#eeeeee"/>
+<text x="70" y="332.0" text-anchor="end" font-family="sans-serif" font-size="12">-6</text>
+<line x1="80" y1="414.0" x2="800" y2="414.0" stroke="#eeeeee"/>
+<text x="70" y="418.0" text-anchor="end" font-family="sans-serif" font-size="12">-8</text>
+<line x1="80" y1="500.0" x2="800" y2="500.0" stroke="#eeeeee"/>
+<text x="70" y="504.0" text-anchor="end" font-family="sans-serif" font-size="12">-10</text>
+<rect x="80" y="55" width="720" height="445" fill="none" stroke="black"/>
+<text x="440.0" y="548" text-anchor="middle" font-family="sans-serif" font-size="15">Particle flux [Hz/cm²]</text>
+<text x="22" y="277.5" text-anchor="middle" font-family="sans-serif" font-size="15" transform="rotate(-90 22,277.5)">Average / center field reduction [%]</text>
+<path d="M 80.00,70.05 L 102.15,95.85 L 190.77,199.03 L 301.54,328.02 L 412.31,457.00" fill="none" stroke="#1f77b4" stroke-width="2.4"/>
+<path d="M 80.00,70.05 L 190.77,175.35 L 301.54,245.02 L 412.31,294.56 L 523.08,332.46 L 633.85,370.41 L 744.62,402.46" fill="none" stroke="#ff7f0e" stroke-width="2.4"/>
+<circle cx="102.15" cy="94.29" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
+<polygon points="102.15,90.55 107.45,95.85 102.15,101.15 96.85,95.85" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="190.77" cy="195.30" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
+<polygon points="190.77,193.73 196.07,199.03 190.77,204.33 185.47,199.03" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="301.54" cy="324.85" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
+<polygon points="301.54,322.72 306.84,328.02 301.54,333.32 296.24,328.02" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="412.31" cy="449.29" r="5.2" fill="#1f77b4" stroke="white" stroke-width="1"/>
+<polygon points="412.31,451.70 417.61,457.00 412.31,462.30 407.01,457.00" fill="white" stroke="#1f77b4" stroke-width="1.8"/>
+<circle cx="190.77" cy="171.86" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
+<polygon points="190.77,170.05 196.07,175.35 190.77,180.65 185.47,175.35" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
+<line x1="184.77" y1="169.36" x2="196.77" y2="181.36" stroke="#2ca02c" stroke-width="3"/>
+<line x1="184.77" y1="181.36" x2="196.77" y2="169.36" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="301.54" cy="247.01" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
+<polygon points="301.54,239.72 306.84,245.02 301.54,250.32 296.24,245.02" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
+<line x1="295.54" y1="239.02" x2="307.54" y2="251.02" stroke="#2ca02c" stroke-width="3"/>
+<line x1="295.54" y1="251.02" x2="307.54" y2="239.02" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="412.31" cy="305.19" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
+<polygon points="412.31,289.26 417.61,294.56 412.31,299.86 407.01,294.56" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
+<line x1="406.31" y1="288.56" x2="418.31" y2="300.56" stroke="#2ca02c" stroke-width="3"/>
+<line x1="406.31" y1="300.56" x2="418.31" y2="288.56" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="523.08" cy="349.37" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
+<polygon points="523.08,327.16 528.38,332.46 523.08,337.76 517.78,332.46" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
+<line x1="517.08" y1="326.46" x2="529.08" y2="338.46" stroke="#2ca02c" stroke-width="3"/>
+<line x1="517.08" y1="338.46" x2="529.08" y2="326.46" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="633.85" cy="390.31" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
+<polygon points="633.85,365.11 639.15,370.41 633.85,375.71 628.55,370.41" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
+<line x1="627.85" y1="364.41" x2="639.85" y2="376.41" stroke="#2ca02c" stroke-width="3"/>
+<line x1="627.85" y1="376.41" x2="639.85" y2="364.41" stroke="#2ca02c" stroke-width="3"/>
+<circle cx="744.62" cy="421.55" r="5.2" fill="#ff7f0e" stroke="white" stroke-width="1"/>
+<polygon points="744.62,397.16 749.92,402.46 744.62,407.76 739.32,402.46" fill="white" stroke="#ff7f0e" stroke-width="1.8"/>
+<line x1="738.62" y1="396.47" x2="750.62" y2="408.47" stroke="#2ca02c" stroke-width="3"/>
+<line x1="738.62" y1="408.47" x2="750.62" y2="396.47" stroke="#2ca02c" stroke-width="3"/>
+<text x="318.2" y="388.2" fill="#1f77b4" font-family="sans-serif" font-size="14" font-weight="700" transform="rotate(-29 318.2,388.2)">q_av = const. (3 pC)</text>
+<text x="523.1" y="308.7" fill="#ff7f0e" font-family="sans-serif" font-size="14" font-weight="700" transform="rotate(-11 523.1,308.7)">q_av = q(E)</text>
+<text x="500.9" y="439.8" fill="#2ca02c" font-family="sans-serif" font-size="12" font-weight="700">Expanded center returns to planar limit</text>
+<rect x="537" y="53" width="245" height="108" fill="white" fill-opacity="0.92" stroke="#dddddd"/>
+<line x1="555" y1="75" x2="585" y2="75" stroke="#333333" stroke-width="2.4"/><text x="595" y="79" font-family="sans-serif" font-size="12">Riegler DC model</text>
+<circle cx="570" cy="100" r="5" fill="#333333" stroke="white"/><text x="595" y="104" font-family="sans-serif" font-size="12">Lippmann-Riegler MC</text>
+<polygon points="570,120 575,125 570,130 565,125" fill="white" stroke="#333333" stroke-width="1.7"/><text x="595" y="129" font-family="sans-serif" font-size="12">Present exact planar EQS</text>
+<line x1="565" y1="145" x2="575" y2="155" stroke="#2ca02c" stroke-width="3"/><line x1="565" y1="155" x2="575" y2="145" stroke="#2ca02c" stroke-width="3"/><text x="595" y="154" font-family="sans-serif" font-size="12">Expanded-Riegler center</text>
+</svg>
