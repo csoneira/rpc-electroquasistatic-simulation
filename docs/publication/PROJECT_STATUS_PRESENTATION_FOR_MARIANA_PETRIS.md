@@ -139,7 +139,24 @@ At 3.0 kV the irradiation contribution dominates:
 
 ---
 
-# 10 — Validation: recover the classical planar limit
+# 10 — Exact Riegler becomes the bulk limit of a finite detector
+
+| Exact Riegler | Expanded Riegler |
+|---|---|
+| ![Exact Riegler geometry](reference_data/exact_riegler_components.svg) | ![Expanded Riegler geometry](reference_data/expanded_riegler_components.svg) |
+| one 3 mm resistive plate + 0.3 mm gas + ideal electrode | same stack inside a 100 mm finite chamber with spacers, side closures and an inset HV coating |
+
+The expanded chamber is deliberately large enough to contain a genuine planar bulk region around its center.
+
+![Exact versus expanded center reduced field](reference_data/exact_vs_expanded_center_reduced_field_vs_HV.svg)
+
+At 3 kV the Expanded-Riegler center differs from Exact Riegler by less than about **0.0001%**, while spacer and border regions remain fully resolved away from the center.
+
+**Interpretation:** the classical planar solution is recovered locally inside the generalized finite detector; the new solver capability is what happens when moving away from that bulk region.
+
+---
+
+# 11 — Validation: recover the classical planar rate result
 
 Before trusting the solver in spacer regions, it was collapsed back to the planar single-gap problem treated by Lippmann, Riegler and Kalweit.
 
@@ -153,4 +170,4 @@ For their field-dependent charge model, after the documented pressure mapping, t
 
 **The Lippmann-Riegler planar RPC is a validation limit of the present framework, not the limit of what the framework can calculate.**
 
-The same continuous EQS solver continues directly into multigap stacks, staggered spacers, fishing lines, finite conductivity and, in the planned coupled model, mechanically deformed detector geometry.
+The same continuous EQS framework continues into finite borders, spacers, multigap stacks, fishing lines, finite conductivity and, in the planned coupled model, mechanically deformed detector geometry.
