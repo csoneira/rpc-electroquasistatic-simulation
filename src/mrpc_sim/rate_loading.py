@@ -22,9 +22,10 @@ The charge model is intentionally pluggable. The built-in options are:
 - "normalized_logistic": reproduces the historical sigmoid response, but as a
   model for q_dep(E), not as a direct j(E) law;
 - "tabulated": piecewise-linear interpolation of user-provided empirical
-  q_dep(E/E0) data. By default values below the table are clamped to the first
-  point, but ``low_field_extrapolation = \"zero\"`` can be used when the
-  microscopic table is intended to terminate at avalanche onset.
+  q_dep(E/E0) data;
+- "lippmann_riegler_qEg_lut": the provisional non-crossing q(E,gap) surface
+  reconstructed from the 0.1, 0.2 and 0.3 mm Lippmann-Riegler source curves,
+  including the configured smooth low-field avalanche turn-off.
 
 To add another phenomenological or microscopic closure, implement one function
 returning q_dep and dq_dep/d(E/E0), then register it in CHARGE_MODELS.
@@ -34,6 +35,11 @@ from collections.abc import Callable
 
 import numpy as np
 
+from .lippmann_riegler_lut import (
+    DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM,
+    DEFAULT_PRESSURE_MBAR,
+    charge_pC,
+)
 from .physics import toy_avalanche_reference_charge_C
 
 
@@ -45,14 +51,7 @@ def _as_array(E_over_E0):
 
 
 def _reference_charge_C(cfg: dict) -> float:
-    """Return the reference deposited charge used by simple q(E) models.
-
-    A fixed empirical value may be provided with
-    rate_loading.reference_charge.source = "fixed_pC".
-    Otherwise the historical analytic avalanche estimate is used. Keeping that
-    estimate here makes its status explicit: it supplies q, while the field
-    solver only consumes q through j = Phi*q.
-    """
+    """Return the reference deposited charge used by simple q(E) models."""
 
     r = cfg.get("rate_loading", {})
     ref = r.get("reference_charge", {"source": "toy_avalanche"})
@@ -136,15 +135,7 @@ def _tabulated_charge(
     E_over_E0: np.ndarray,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Piecewise-linear empirical q_dep(E/E0) table.
-
-    The high-field side is held at the last tabulated value. The low-field side
-    defaults to the historical endpoint clamp. For studies where the first
-    microscopic datum marks avalanche onset, users may set
-    ``rate_loading.tabulated.low_field_extrapolation = \"zero\"``. In that mode
-    q_dep and its derivative are exactly zero below the first tabulated field.
-    Existing configurations are unchanged because the default remains ``clamp``.
-    """
+    """Piecewise-linear empirical q_dep(E/E0) table."""
 
     table = cfg.get("rate_loading", {}).get("tabulated", {})
     x = np.asarray(table.get("E_over_E0", []), dtype=float)
@@ -181,11 +172,72 @@ def _tabulated_charge(
     return values, deriv
 
 
+def _lippmann_riegler_qeg_lut_charge(
+    E_over_E0: np.ndarray,
+    cfg: dict,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Absolute-field q(E,gap) LUT closure used by the production EQS solver.
+
+    ``RPC2DNodalTemporal`` supplies E/E0.  The LUT is defined in absolute field,
+    so this closure reconstructs E from the configured nominal field.  A small
+    central finite difference in physical field supplies dq/d(E/E0) for the
+    production Newton Jacobian.  This numerical derivative is part of the
+    constitutive closure only; it does not alter the EQS discretization.
+    """
+
+    ratio = np.asarray(E_over_E0, dtype=float)
+    gap_mm = float(cfg["geometry"]["gap_mm"])
+    if gap_mm <= 0.0:
+        raise ValueError("geometry.gap_mm must be positive")
+
+    voltage_per_gap = float(cfg["electrical"]["voltage_per_gap_V"])
+    E0_kV_cm = voltage_per_gap / (gap_mm * 1e-3) / 1e5
+
+    params = cfg.get("rate_loading", {}).get("lippmann_riegler_qEg_lut", {})
+    pressure = float(params.get("pressure_mbar", DEFAULT_PRESSURE_MBAR))
+    turnoff = params.get(
+        "low_field_turnoff_width_kV_cm",
+        DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM,
+    )
+    if turnoff is not None:
+        turnoff = float(turnoff)
+
+    E_kV_cm = np.maximum(ratio, 0.0) * E0_kV_cm
+    q = charge_pC(
+        E_kV_cm,
+        gap_mm,
+        pressure_mbar=pressure,
+        low_field_turnoff_width_kV_cm=turnoff,
+    ) * 1e-12
+
+    h = float(params.get("derivative_step_kV_cm", 1e-3))
+    if not np.isfinite(h) or h <= 0.0:
+        raise ValueError("lippmann_riegler_qEg_lut.derivative_step_kV_cm must be positive")
+    E_minus = np.maximum(E_kV_cm - h, 0.0)
+    E_plus = E_kV_cm + h
+    q_minus = charge_pC(
+        E_minus,
+        gap_mm,
+        pressure_mbar=pressure,
+        low_field_turnoff_width_kV_cm=turnoff,
+    ) * 1e-12
+    q_plus = charge_pC(
+        E_plus,
+        gap_mm,
+        pressure_mbar=pressure,
+        low_field_turnoff_width_kV_cm=turnoff,
+    ) * 1e-12
+    dq_dE = (q_plus - q_minus) / (E_plus - E_minus)
+    dq_dratio = dq_dE * E0_kV_cm
+    return q, dq_dratio
+
+
 CHARGE_MODELS: dict[str, ChargeModel] = {
     "zero": _zero_charge,
     "constant": _constant_charge,
     "normalized_logistic": _normalized_logistic_charge,
     "tabulated": _tabulated_charge,
+    "lippmann_riegler_qEg_lut": _lippmann_riegler_qeg_lut_charge,
 }
 
 
