@@ -15,23 +15,10 @@ contains the strong phenomenology. The identity j = Phi * q_dep is not itself
 an empirical current law. The field solver downstream of the current source is
 the electroquasistatic RC/FV model.
 
-The charge model is intentionally pluggable. The built-in options are:
-
-- "zero": q_dep = 0 for every field; explicit no-avalanche/passive limit;
-- "constant": q_dep is independent of field;
-- "normalized_logistic": reproduces the historical sigmoid response, but as a
-  model for q_dep(E), not as a direct j(E) law;
-- "tabulated": piecewise-linear interpolation of user-provided empirical
-  q_dep(E/E0) data;
-- "alice_250um_empirical": piecewise-linear interpolation in absolute effective
-  field |E_eff| [kV/cm] through digitized ALICE-TOF 250 um MRPC total-charge
-  measurements mapped explicitly to a per-gap deposited-charge closure;
-- "lippmann_riegler_qEg_lut": the provisional non-crossing q(E,gap) surface
-  reconstructed from the 0.1, 0.2 and 0.3 mm Lippmann-Riegler source curves,
-  including the configured smooth low-field avalanche turn-off.
-
-To add another phenomenological or microscopic closure, implement one function
-returning q_dep and dq_dep/d(E/E0), then register it in CHARGE_MODELS.
+Built-in closures include the passive zero-source limit, constant charge,
+normalized logistic charge, ordinary tabulated data, the ALICE 250 um empirical
+absolute-field closure, and the provisional Lippmann-Riegler q(E,gap) LUT.
+Custom charge models can be registered without modifying the EQS solver.
 """
 
 from collections.abc import Callable
@@ -47,6 +34,8 @@ from .physics import toy_avalanche_reference_charge_C
 
 
 ChargeModel = Callable[[np.ndarray, dict], tuple[np.ndarray, np.ndarray]]
+ChargeValueFunction = Callable[[np.ndarray, dict], np.ndarray]
+ChargeDerivativeFunction = Callable[[np.ndarray, dict], np.ndarray]
 
 
 def _as_array(E_over_E0):
@@ -77,6 +66,7 @@ def _zero_charge(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Explicit passive/no-avalanche limit q_dep(E)=0."""
 
+    del cfg
     q = np.zeros_like(E_over_E0, dtype=float)
     dq = np.zeros_like(E_over_E0, dtype=float)
     return q, dq
@@ -265,14 +255,7 @@ def _lippmann_riegler_qeg_lut_charge(
     E_over_E0: np.ndarray,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Absolute-field q(E,gap) LUT closure used by the production EQS solver.
-
-    ``RPC2DNodalTemporal`` supplies E/E0. The LUT is defined in absolute field,
-    so this closure reconstructs E from the configured nominal field. A small
-    central finite difference in physical field supplies dq/d(E/E0) for the
-    production Newton Jacobian. This numerical derivative is part of the
-    constitutive closure only; it does not alter the EQS discretization.
-    """
+    """Absolute-field q(E,gap) LUT closure used by the production EQS solver."""
 
     ratio = np.asarray(E_over_E0, dtype=float)
     gap_mm = float(cfg["geometry"]["gap_mm"])
@@ -301,7 +284,9 @@ def _lippmann_riegler_qeg_lut_charge(
 
     h = float(params.get("derivative_step_kV_cm", 1e-3))
     if not np.isfinite(h) or h <= 0.0:
-        raise ValueError("lippmann_riegler_qEg_lut.derivative_step_kV_cm must be positive")
+        raise ValueError(
+            "lippmann_riegler_qEg_lut.derivative_step_kV_cm must be positive"
+        )
     E_minus = np.maximum(E_kV_cm - h, 0.0)
     E_plus = E_kV_cm + h
     q_minus = charge_pC(
@@ -331,6 +316,41 @@ CHARGE_MODELS: dict[str, ChargeModel] = {
 }
 
 
+def register_deposited_charge_model(
+    name: str,
+    function: ChargeValueFunction,
+    derivative: ChargeDerivativeFunction | None = None,
+) -> None:
+    """Register a custom deposited-charge closure without changing the solver.
+
+    ``function`` receives ``(E_over_E0, cfg)`` and returns charge in coulombs per
+    incident event and modeled gap. ``derivative``, when supplied, returns
+    ``dq/d(E/E0)``. When omitted, a centered finite-difference derivative is
+    constructed for the Newton Jacobian.
+    """
+
+    if not name:
+        raise ValueError("Deposited-charge model name must be non-empty")
+    if name in CHARGE_MODELS:
+        raise ValueError(f"Deposited-charge model {name!r} is already registered")
+
+    def wrapped(ratio: np.ndarray, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
+        x = np.asarray(ratio, dtype=float)
+        q = np.asarray(function(x, cfg), dtype=float)
+        if derivative is not None:
+            dq = np.asarray(derivative(x, cfg), dtype=float)
+        else:
+            h = 1e-6
+            lo = np.maximum(x - h, 0.0)
+            hi = x + h
+            q_lo = np.asarray(function(lo, cfg), dtype=float)
+            q_hi = np.asarray(function(hi, cfg), dtype=float)
+            dq = (q_hi - q_lo) / (hi - lo)
+        return q, dq
+
+    CHARGE_MODELS[name] = wrapped
+
+
 def deposited_charge_and_derivative_C(
     E_over_E0,
     cfg: dict,
@@ -349,7 +369,22 @@ def deposited_charge_and_derivative_C(
         raise ValueError(
             f"unknown deposited-charge model {model_name!r}; choose {choices}"
         ) from exc
-    return model(ratio, cfg)
+    q, dq = model(ratio, cfg)
+    q = np.asarray(q, dtype=float)
+    dq = np.asarray(dq, dtype=float)
+    if q.shape != ratio.shape or dq.shape != ratio.shape:
+        raise ValueError(
+            f"deposited-charge model {model_name!r} must preserve the input shape"
+        )
+    if np.any(~np.isfinite(q)) or np.any(q < 0.0):
+        raise ValueError(
+            f"deposited-charge model {model_name!r} returned invalid charge"
+        )
+    if np.any(~np.isfinite(dq)):
+        raise ValueError(
+            f"deposited-charge model {model_name!r} returned invalid derivative"
+        )
+    return q, dq
 
 
 def deposited_charge_per_event_C(E_over_E0, cfg: dict):
