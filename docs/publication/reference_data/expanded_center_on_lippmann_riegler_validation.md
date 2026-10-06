@@ -12,7 +12,25 @@ The plotted observable is:
 
 with `E0 = 100 kV/cm`.
 
-The expanded-center points are fresh finite-geometry solves at the historical flux values 100, 200, 300, 400, 500 and 600 Hz/cm2. The same pressure-mapped 0.3 mm Lippmann-Riegler `q(E)` closure is used.
+## Continuous Riegler DC model
+
+The Riegler DC reference is now rendered as the actual continuous Eq. 6 model, rather than as straight segments joining the flux values used for the Monte Carlo/EQS markers.
+
+For constant mean charge `q_av = 3 pC`, Eq. 6 reduces exactly to
+
+`delta_E[%] = -0.03 * Phi[Hz/cm2]`.
+
+For the field-dependent branch,
+
+`delta_E[%] = -0.01 * Phi * q(E)`
+
+with
+
+`E[kV/cm] = 100 + delta_E[%]`.
+
+This nonlinear equation is solved self-consistently on a dense flux grid using the same pressure-mapped 0.3 mm Lippmann-Riegler `q(E)` input used in the validation and in the EQS source closure. The resulting orange broken curve is therefore a continuous DC-model curve. The literature Monte Carlo, present exact planar EQS and Expanded-Riegler center remain discrete markers.
+
+The expanded-center points are fresh finite-geometry solves at the historical flux values 100, 200, 300, 400, 500 and 600 Hz/cm2.
 
 The maximum difference between the Expanded-Riegler center and the exact one-plate planar EQS over the field-dependent branch is:
 
