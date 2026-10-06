@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-"""Provisional Lippmann-Riegler q(E, gap) lookup surface.
+"""Provisional non-crossing Lippmann-Riegler q(E, gap) lookup surface.
 
 The source of truth is the digitized 0.1, 0.2 and 0.3 mm Fig. 11a data.
-Interpolation is performed in log10(q). Field extrapolation continues the
-endpoint log-q slopes so lower fields give progressively lower, non-zero
-charges. Gap extrapolation outside 0.1--0.3 mm uses a fitted field-scaling
-exponent. This is intentionally provisional, especially for millimetre-scale
-gaps far outside the microscopic source range.
+Inside each native field range, interpolation is performed with a monotone
+PCHIP in log10(q), so every source point is recovered exactly.  Outside the
+native field ranges, the three source curves use shared low-field and
+high-field log-q slopes.  The shared tails keep the native family ordered and
+prevent unphysical crossings during extrapolation.
+
+Between native gaps, log10(q) is interpolated linearly.  Gap extrapolation
+outside 0.1--0.3 mm uses a fitted field-scaling exponent.  The latter remains
+intentionally provisional, especially for millimetre-scale gaps far outside
+the microscopic source range.
 """
 
 from functools import lru_cache
@@ -15,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.interpolate import PchipInterpolator
 
 SOURCE_PRESSURE_MBAR = 970.0
 DEFAULT_PRESSURE_MBAR = 1013.0
@@ -38,15 +44,33 @@ def source_curves(pressure_mbar: float = DEFAULT_PRESSURE_MBAR):
     return curves
 
 
-def _logq_on_curve(E_kV_cm, curve):
+@lru_cache(maxsize=16)
+def family_tail_slopes(pressure_mbar: float = DEFAULT_PRESSURE_MBAR) -> tuple[float, float]:
+    """Return shared low/high d(log10 q)/dE slopes for the native family."""
+    curves = source_curves(float(pressure_mbar))
+    low = []
+    high = []
+    for E, q in curves.values():
+        y = np.log10(q)
+        low.append((y[1] - y[0]) / (E[1] - E[0]))
+        high.append((y[-1] - y[-2]) / (E[-1] - E[-2]))
+    return float(np.median(low)), float(np.median(high))
+
+
+def _logq_on_curve(E_kV_cm, curve, low_slope: float, high_slope: float):
     E, q = curve
     x = np.asarray(E_kV_cm, dtype=float)
     ytab = np.log10(q)
-    y = np.interp(x, E, ytab)
-    slo = (ytab[1] - ytab[0]) / (E[1] - E[0])
-    shi = (ytab[-1] - ytab[-2]) / (E[-1] - E[-2])
-    y = np.where(x < E[0], ytab[0] + slo * (x - E[0]), y)
-    y = np.where(x > E[-1], ytab[-1] + shi * (x - E[-1]), y)
+    pchip = PchipInterpolator(E, ytab, extrapolate=False)
+
+    y = np.empty_like(x, dtype=float)
+    left = x < E[0]
+    middle = (x >= E[0]) & (x <= E[-1])
+    right = x > E[-1]
+
+    y[left] = ytab[0] + low_slope * (x[left] - E[0])
+    y[middle] = pchip(x[middle])
+    y[right] = ytab[-1] + high_slope * (x[right] - E[-1])
     return y
 
 
@@ -76,36 +100,36 @@ def fitted_gap_field_scaling_alpha(pressure_mbar: float = DEFAULT_PRESSURE_MBAR)
 
 
 def charge_pC(E_kV_cm, gap_mm: float, pressure_mbar: float = DEFAULT_PRESSURE_MBAR):
-    """Evaluate the provisional q(E,gap) plane in pC.
-
-    Native 0.1/0.2/0.3 mm curves are exact in log-space. Between native gaps,
-    log10(q) is linearly interpolated. Outside that range the nearest boundary
-    curve is evaluated at E_equiv = E*(gap/gap_boundary)**alpha.
-    """
+    """Evaluate the provisional non-crossing q(E,gap) plane in pC."""
     gap = float(gap_mm)
     if gap <= 0.0:
         raise ValueError("gap_mm must be positive")
+
     curves = source_curves(float(pressure_mbar))
     gaps = np.array(sorted(curves), dtype=float)
     E = np.asarray(E_kV_cm, dtype=float)
     alpha = fitted_gap_field_scaling_alpha(float(pressure_mbar))
+    low_slope, high_slope = family_tail_slopes(float(pressure_mbar))
+
+    def logq(field, g):
+        return _logq_on_curve(field, curves[g], low_slope, high_slope)
 
     if gap < gaps[0]:
         Eeq = E * (gap / gaps[0]) ** alpha
-        return 10.0 ** _logq_on_curve(Eeq, curves[gaps[0]])
+        return 10.0 ** logq(Eeq, gaps[0])
     if gap > gaps[-1]:
         Eeq = E * (gap / gaps[-1]) ** alpha
-        return 10.0 ** _logq_on_curve(Eeq, curves[gaps[-1]])
+        return 10.0 ** logq(Eeq, gaps[-1])
 
     for g in gaps:
         if np.isclose(gap, g):
-            return 10.0 ** _logq_on_curve(E, curves[g])
+            return 10.0 ** logq(E, g)
 
     hi = int(np.searchsorted(gaps, gap))
     g0, g1 = gaps[hi - 1], gaps[hi]
     w = (gap - g0) / (g1 - g0)
-    logq = (1.0 - w) * _logq_on_curve(E, curves[g0]) + w * _logq_on_curve(E, curves[g1])
-    return 10.0 ** logq
+    log_value = (1.0 - w) * logq(E, g0) + w * logq(E, g1)
+    return 10.0 ** log_value
 
 
 def build_lut(
@@ -116,7 +140,7 @@ def build_lut(
     if gaps_mm is None:
         gaps_mm = np.arange(0.05, 2.0001, 0.05)
     if fields_kV_cm is None:
-        fields_kV_cm = np.arange(20.0, 200.0001, 1.0)
+        fields_kV_cm = np.arange(0.0, 200.0001, 1.0)
     rows = []
     for gap in np.asarray(gaps_mm, dtype=float):
         q = charge_pC(fields_kV_cm, gap, pressure_mbar)
