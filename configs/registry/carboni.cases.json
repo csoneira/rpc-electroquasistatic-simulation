@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "cases": {
+    "carboni_mechanism_riegler_lut": {
+      "display_name": "Carboni mechanism in Riegler-Lippmann geometry",
+      "description": "Stationary current-vs-rate and high-rate I-V study using the provisional q(E,gap) LUT on the exact Riegler detector.",
+      "detector": "riegler_exact",
+      "fixed": {"HV_kV": 3.0},
+      "axes": {"rate_Hz_cm2": [0.013, 100.0, 300.0, 600.0, 10000.0, 50000.0, 1000000.0, 100000000.0, 1000000000.0, 10000000000.0, 100000000000.0, 1000000000000.0]},
+      "source_model": {"deposited_charge_model": "lippmann_riegler_qEg_lut", "pressure_mbar": 1013.0},
+      "solver": {"mode": "stationary_planar_lut"}
+    },
+    "carboni_mechanism_carboni_geometry_lut": {
+      "display_name": "Carboni mechanism in Carboni 2003 geometry",
+      "description": "Stationary current saturation study using the provisional Lippmann-Riegler q(E,gap) LUT extrapolated to the 2 mm Carboni geometry. The rate axis is effective avalanche-trigger flux density, not raw GIF photon flux.",
+      "detector": "carboni_rpc_2003_effective",
+      "axes": {
+        "HV_V": [10000.0, 10800.0],
+        "effective_rate_Hz_cm2": [1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0, 100000.0]
+      },
+      "source_model": {"deposited_charge_model": "lippmann_riegler_qEg_lut", "pressure_mbar": 1013.0, "gap_extrapolation": "provisional"},
+      "solver": {"mode": "stationary_planar_lut"}
+    }
+  }
+}

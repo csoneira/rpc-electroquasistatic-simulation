@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "materials": {
+    "carboni_bakelite_effective": {
+      "display_name": "Carboni 2003 effective bakelite",
+      "kind": "resistive_bakelite",
+      "rho_ohm_cm": 600000000000.0,
+      "notes": "Representative stationary resistivity around 6e11 ohm cm, matching the high-flux resistance scale discussed for the tested 50x50 cm2 RPCs. Permittivity is not needed by the stationary Carboni comparison."
+    },
+    "carboni_gas_95_4_1": {
+      "display_name": "Carboni 2003 gas mixture",
+      "kind": "gas_mixture",
+      "composition": {
+        "C2H2F4_percent": 95.0,
+        "iC4H10_percent": 4.0,
+        "SF6_percent": 1.0
+      },
+      "notes": "Composition reported in Carboni et al. The provisional q(E,gap) application still uses the extrapolated Lippmann-Riegler LUT rather than a gas-specific microscopic calculation."
+    }
+  }
+}

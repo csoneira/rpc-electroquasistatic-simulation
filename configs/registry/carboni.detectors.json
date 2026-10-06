@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "detectors": {
+    "carboni_rpc_2003_effective": {
+      "display_name": "Carboni et al. 2003 high-rate RPC",
+      "status": "ready",
+      "backend": "stationary_planar_lut",
+      "description": "Stationary planar representation of the 50x50 cm2, 2 mm-gap RPC geometry used in Carboni et al. for the high-rate current study.",
+      "geometry": {
+        "gap_mm": 2.0,
+        "area_cm2": 2500.0,
+        "resistive_plates": [
+          {"side": "bottom", "thickness_mm": 2.0},
+          {"side": "top", "thickness_mm": 2.0}
+        ]
+      },
+      "materials": {
+        "gas": "carboni_gas_95_4_1",
+        "bottom_plate": "carboni_bakelite_effective",
+        "top_plate": "carboni_bakelite_effective",
+        "bottom_electrode": "ideal_electrode",
+        "top_electrode": "ideal_electrode"
+      },
+      "electrodes": {
+        "outer_surfaces": "graphite_HV_coatings",
+        "voltage_convention": "total_gap_voltage"
+      }
+    }
+  }
+}
