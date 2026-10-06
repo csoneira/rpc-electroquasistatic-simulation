@@ -30,6 +30,11 @@ class ProjectRegistry:
     * detector: geometry + electrodes + material references;
     * case: phase-space definition evaluated on one or more detectors;
     * run point: one Cartesian-product point of a case on one detector.
+
+    Registry families may be split into fragments named ``*.materials.json``,
+    ``*.detectors.json``, and ``*.cases.json``. This lets validation/application
+    families live next to the canonical tables without turning the three main
+    JSON files into monoliths. Duplicate codenames are rejected.
     """
 
     def __init__(self, registry_dir: str | Path | None = None):
@@ -39,15 +44,30 @@ class ProjectRegistry:
         self.cases = self._load_table("cases.json", "cases")
         self.validate()
 
-    def _load_table(self, filename: str, key: str) -> dict[str, Any]:
-        path = self.registry_dir / filename
-        if not path.exists():
-            raise RegistryError(f"Missing registry file: {path}")
+    @staticmethod
+    def _read_table(path: Path, key: str) -> dict[str, Any]:
         with path.open("r", encoding="utf-8") as f:
             payload = json.load(f)
         if not isinstance(payload, dict) or not isinstance(payload.get(key), dict):
             raise RegistryError(f"{path} must contain an object named {key!r}")
         return payload[key]
+
+    def _load_table(self, filename: str, key: str) -> dict[str, Any]:
+        path = self.registry_dir / filename
+        if not path.exists():
+            raise RegistryError(f"Missing registry file: {path}")
+
+        table = deepcopy(self._read_table(path, key))
+        for fragment_path in sorted(self.registry_dir.glob(f"*.{key}.json")):
+            fragment = self._read_table(fragment_path, key)
+            duplicates = sorted(set(table).intersection(fragment))
+            if duplicates:
+                raise RegistryError(
+                    f"Registry fragment {fragment_path} duplicates {key}: "
+                    + ", ".join(duplicates)
+                )
+            table.update(deepcopy(fragment))
+        return table
 
     def validate(self) -> None:
         for detector_id, detector in self.detectors.items():
@@ -180,7 +200,7 @@ class ProjectRegistry:
         *,
         require_complete: bool = True,
     ) -> list[dict[str, Any]]:
-        """Expand a case into deterministic detector × phase-space run points."""
+        """Expand a case into deterministic detector x phase-space run points."""
         case = self.case(case_id)
         allowed = case["detector_ids"]
         selected = allowed if detector_ids is None else [str(v) for v in detector_ids]
@@ -217,12 +237,7 @@ class ProjectRegistry:
         return points
 
     def materialize_detector_config(self, detector_id: str) -> dict[str, Any]:
-        """Return the current legacy solver config for a compatible detector.
-
-        The registry is the bookkeeping layer. During migration, detectors
-        backed by the existing JSON configuration system keep a
-        ``legacy_config_file`` bridge so old runners remain unchanged.
-        """
+        """Return the current legacy solver config for a compatible detector."""
         detector = self.detector(detector_id)
         rel = detector.get("legacy_config_file")
         if rel is None:
