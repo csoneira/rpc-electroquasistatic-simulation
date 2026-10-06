@@ -1,0 +1,2 @@
+domain_width_mm,gap_um,microgap_um,fishing_line_diameter_um,epsilon_r_spacer,voltage_V,nominal_E_kV_cm,analytic_series_microgap_E_kV_cm,analytic_series_enhancement,numeric_center_microgap_mean_E_kV_cm,numeric_center_microgap_max_E_kV_cm
+1.5,250.0,25.0,225.0,3.2,3000.0,120.0,314.754098,2.622951,297.397775,300.504425
