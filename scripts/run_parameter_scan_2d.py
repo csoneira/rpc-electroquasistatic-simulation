@@ -838,52 +838,85 @@ def _plot_responses(summary: pd.DataFrame, definition: dict, figures: Path) -> N
         plt.close(figure)
 
 
-def _plot_deposited_charge_models(
-    definition: dict,
-    points: list[dict],
-    base_cfg: dict,
-    figures: Path,
-) -> Path | None:
-    """Plot every q_dep(E) closure selected by a charge-model scan."""
-    model_names = list(
+def _selected_charge_model_names(points: list[dict]) -> list[str]:
+    return list(
         dict.fromkeys(
             point["parameters"].get("deposited_charge_model")
             for point in points
             if "deposited_charge_model" in point["parameters"]
         )
     )
+
+
+def _plot_deposited_charge_models(
+    definition: dict,
+    points: list[dict],
+    base_cfg: dict,
+    figures: Path,
+) -> Path | None:
+    """Compare selected closures against absolute effective field.
+
+    Relative-field closures need a reference nominal field to be drawn on an
+    absolute-E axis.  For multi-HV charge-model scans the reference voltage is
+    selected explicitly in the analysis block; the ALICE closure itself is
+    invariant under that choice because it is tabulated directly in kV/cm.
+    """
+
+    model_names = _selected_charge_model_names(points)
     if not model_names:
         return None
 
-    nominal_fields = {
-        float(point["parameters"]["voltage_per_gap_V"])
-        / float(point["parameters"]["gap_mm"])
-        / 100.0
-        for point in points
-    }
-    if len(nominal_fields) != 1:
-        raise ValueError(
-            "A q_dep(E) comparison requires one common nominal field across "
-            "the selected charge-model points."
-        )
-    nominal_kVcm = nominal_fields.pop()
     analysis = definition.get("analysis", {})
-    ratio_min = float(analysis.get("charge_curve_E_over_E0_min", 0.0))
-    ratio_max = float(analysis.get("charge_curve_E_over_E0_max", 1.25))
+    field_min = float(analysis.get("charge_curve_E_kVcm_min", 0.0))
+    field_max = float(analysis.get("charge_curve_E_kVcm_max", 150.0))
     samples = int(analysis.get("charge_curve_samples", 501))
-    if ratio_min < 0.0 or ratio_max <= ratio_min or samples < 2:
+    if field_min < 0.0 or field_max <= field_min or samples < 2:
         raise ValueError("Invalid deposited-charge curve sampling configuration.")
-    ratio = np.linspace(ratio_min, ratio_max, samples)
-    field_kVcm = ratio * nominal_kVcm
 
+    available_voltages = sorted(
+        {
+            float(point["parameters"]["voltage_per_gap_V"])
+            for point in points
+            if "voltage_per_gap_V" in point["parameters"]
+        }
+    )
+    if not available_voltages:
+        return None
+    requested_reference_V = float(
+        analysis.get(
+            "charge_curve_reference_voltage_per_gap_V",
+            available_voltages[len(available_voltages) // 2],
+        )
+    )
+    reference_V = min(
+        available_voltages,
+        key=lambda value: abs(value - requested_reference_V),
+    )
+
+    field_kVcm = np.linspace(field_min, field_max, samples)
     figure, axis = plt.subplots(figsize=(9.2, 5.8))
+    reference_nominal_kVcm = None
     for model_name in model_names:
-        parameters = next(
+        candidates = [
             point["parameters"]
             for point in points
             if point["parameters"].get("deposited_charge_model") == model_name
-        )
+            and np.isclose(
+                float(point["parameters"]["voltage_per_gap_V"]),
+                reference_V,
+            )
+        ]
+        if not candidates:
+            continue
+        parameters = candidates[0]
         cfg = config_for_point(base_cfg, parameters)
+        nominal_kVcm = (
+            float(parameters["voltage_per_gap_V"])
+            / float(parameters["gap_mm"])
+            / 100.0
+        )
+        reference_nominal_kVcm = nominal_kVcm
+        ratio = field_kVcm / nominal_kVcm
         q_pC = deposited_charge_per_event_C(ratio, cfg) * 1e12
         axis.plot(
             field_kVcm,
@@ -891,18 +924,47 @@ def _plot_deposited_charge_models(
             linewidth=2.0,
             label=str(model_name).replace("_", " "),
         )
-    axis.axvline(
-        nominal_kVcm,
-        color="black",
-        linestyle="--",
-        linewidth=1.0,
-        label=f"Nominal field ({nominal_kVcm:g} kV/cm)",
+
+    experimental_E = np.asarray(
+        analysis.get("experimental_E_kVcm", []),
+        dtype=float,
     )
-    axis.set_xlabel(r"Effective gap field $|E_{\rm eff}|$ [kV/cm]")
-    axis.set_ylabel(r"Deposited charge $q_{\rm dep}$ [pC/event]")
+    experimental_q = np.asarray(
+        analysis.get("experimental_q_pC_per_gap", []),
+        dtype=float,
+    )
+    if (
+        experimental_E.ndim == 1
+        and experimental_q.ndim == 1
+        and len(experimental_E) == len(experimental_q)
+        and len(experimental_E)
+    ):
+        axis.scatter(
+            experimental_E,
+            experimental_q,
+            marker="x",
+            s=55,
+            linewidths=1.8,
+            label="ALICE digitized data / 10 gaps",
+            zorder=5,
+        )
+
+    if reference_nominal_kVcm is not None:
+        axis.axvline(
+            reference_nominal_kVcm,
+            color="black",
+            linestyle="--",
+            linewidth=1.0,
+            label=(
+                "Reference nominal field "
+                f"({reference_nominal_kVcm:g} kV/cm)"
+            ),
+        )
+    axis.set_xlabel(r"Absolute effective gap field $|E_{\rm eff}|$ [kV/cm]")
+    axis.set_ylabel(r"Deposited charge $q_{\rm dep}$ [pC/event/gap]")
     axis.set_title(
-        "Deposited-charge closures used by this scan\n"
-        r"Loading current is constructed afterward as $j=\Phi q_{\rm dep}$"
+        "Deposited-charge closures versus absolute field\n"
+        "Relative-field closures shown at the configured reference nominal HV"
     )
     axis.grid(True, alpha=0.3)
     axis.legend()
@@ -911,6 +973,95 @@ def _plot_deposited_charge_models(
     plt.close(figure)
     return path
 
+
+def _plot_nominal_charge_vs_hv(
+    definition: dict,
+    points: list[dict],
+    base_cfg: dict,
+    figures: Path,
+) -> Path | None:
+    """Plot q_dep(E0) at each HV point for every selected closure."""
+
+    model_names = _selected_charge_model_names(points)
+    all_axes = {
+        **definition.get("axes", {}),
+        **definition.get("coupled_axes", {}),
+    }
+    if not model_names or "voltage_per_gap_V" not in all_axes:
+        return None
+
+    figure, axis = plt.subplots(figsize=(9.2, 5.8))
+    for model_name in model_names:
+        model_points = [
+            point["parameters"]
+            for point in points
+            if point["parameters"].get("deposited_charge_model") == model_name
+        ]
+        model_points.sort(key=lambda p: float(p["voltage_per_gap_V"]))
+        if not model_points:
+            continue
+        voltage_kV = []
+        q_nominal_pC = []
+        for parameters in model_points:
+            cfg = config_for_point(base_cfg, parameters)
+            voltage_kV.append(float(parameters["voltage_per_gap_V"]) / 1000.0)
+            q_nominal_pC.append(
+                float(
+                    deposited_charge_per_event_C(
+                        np.asarray([1.0]),
+                        cfg,
+                    )[0]
+                )
+                * 1e12
+            )
+        axis.plot(
+            voltage_kV,
+            q_nominal_pC,
+            "o-",
+            linewidth=1.6,
+            markersize=4.5,
+            label=str(model_name).replace("_", " "),
+        )
+
+    analysis = definition.get("analysis", {})
+    experimental_E = np.asarray(
+        analysis.get("experimental_E_kVcm", []),
+        dtype=float,
+    )
+    experimental_q = np.asarray(
+        analysis.get("experimental_q_pC_per_gap", []),
+        dtype=float,
+    )
+    if (
+        experimental_E.ndim == 1
+        and experimental_q.ndim == 1
+        and len(experimental_E) == len(experimental_q)
+        and len(experimental_E)
+    ):
+        gap_mm = float(points[0]["parameters"]["gap_mm"])
+        experimental_voltage_kV = experimental_E * gap_mm / 10.0
+        axis.scatter(
+            experimental_voltage_kV,
+            experimental_q,
+            marker="x",
+            s=55,
+            linewidths=1.8,
+            label="ALICE digitized data / 10 gaps",
+            zorder=5,
+        )
+
+    axis.set_xlabel("Nominal voltage per gap [kV]")
+    axis.set_ylabel(r"$q_{\rm dep}(E_0)$ [pC/event/gap]")
+    axis.set_title(
+        "Deposited charge evaluated at each nominal HV\n"
+        r"Each simulation starts at $E/E_0=1$ before rate loading"
+    )
+    axis.grid(True, alpha=0.3)
+    axis.legend()
+    path = figures / "deposited_charge_models_nominal_vs_hv.png"
+    figure.savefig(path, dpi=230, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+    return path
 
 def _spatial_field_distribution_metrics(
     data: dict[str, np.ndarray],
@@ -1477,6 +1628,14 @@ def main() -> None:
     )
     if charge_models_path is not None:
         written_figures.append(charge_models_path)
+    nominal_charge_path = _plot_nominal_charge_vs_hv(
+        definition,
+        points,
+        base_cfg,
+        figures_root,
+    )
+    if nominal_charge_path is not None:
+        written_figures.append(nominal_charge_path)
     field_distribution_path = _plot_field_distributions_vs_nominal(
         summary, definition, figures_root
     )
