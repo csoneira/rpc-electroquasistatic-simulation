@@ -1,337 +1,203 @@
 # Rate-loading closure: flux -> deposited charge -> current -> field
 
-This document states the rate-loading assumptions of the MRPC simulation as
-explicitly as possible.
+## 1. Canonical factorization
 
-## Central factorization
+For the present mean-loading model, the detector source is constructed as
 
-For the present operating-point studies, the incident particle flux is spatially
-uniform and constant in time:
+\[
+\boxed{j(x,t)=\Phi\,q_{\rm dep}(E_{\rm eff}(x,t))}
+\]
 
-```math
-\Phi = \text{constant}.
-```
+with
 
-The average loading current density is **not** treated as an independent
-phenomenological function of electric field. It is always constructed as
+- `Phi`: incident particle flux density [Hz/cm²];
+- `q_dep(E_eff)`: mean net charge transferred/deposited on the gas-facing resistive-electrode surfaces per incident particle and per modeled gap [C/event];
+- `j`: impressed mean interface current density [A/cm²].
 
-```math
-\boxed{
-j(x,t)=\Phi\,\bar q_{\rm dep}\!\left(E_{\rm eff}(x,t)\right)
-}
-```
+The current density is therefore **not** an independently fitted function `j(E)`. Once the incident flux is specified, the strong detector-response phenomenology in the rate-loading layer is the deposited-charge closure `q_dep`.
 
-where
-
-- `Phi` is the incident rate per unit area [Hz/cm2];
-- `q_dep(E_eff)` is the mean charge transferred/deposited on the gas-facing
-  resistive-electrode surfaces by one incident particle [C/event];
-- `j` is the resulting mean current density [A/cm2].
-
-The relation
-
-```math
-j=\Phi q
-```
-
-is bookkeeping/averaging, not a separately fitted current law. Once the incident
-flux is specified, the **only strong detector-response closure in the rate
-loading is the choice of**
-
-```math
-\boxed{\bar q_{\rm dep}(E_{\rm eff}).}
-```
-
-The previous expression
+The complete feedback loop is
 
 ```text
-j(E) = j0 * f(E/E0)
-```
-
-must therefore be interpreted only as an algebraically compressed form of
-
-```math
-j(E)=\Phi\,[q_0 f(E/E_0)].
-```
-
-The sigmoid/logistic function is one optional model for **deposited charge per
-event**, not a fundamental or independent current-versus-field law.
-
-## Robustness of each arrow
-
-The simulation chain is
-
-```text
-constant incident flux Phi
+incident flux Phi
         |
         v
-mean deposited charge q_dep(E_eff)
+q_dep(E_eff)
         |
         v
 j = Phi * q_dep
         |
         v
-equal/opposite interface current loading
+conservative equal/opposite interface loading
         |
         v
-2D electroquasistatic RC/FV evolution
+C dV/dt + G V = I_dep(V)
         |
         v
 V(x,z,t), E(x,z,t)
         |
-        +------ feedback through E_eff ------> q_dep(E_eff)
+        +---------- feedback ----------> q_dep(E_eff)
 ```
 
-The status of the arrows is intentionally different.
+## 2. Meaning of `q_dep`: unconditional mean per incident particle
 
-### 1. Incident flux -> event rate
+For use in `j = Phi*q_dep`, the charge must be interpreted as the **unconditional expectation per incident particle**, not merely the mean of a selected sample of triggered or detected avalanches:
 
-**Status: operating-point input.**
+\[
+\boxed{
+q_{\rm dep}(E)
+=\mathbb E[Q_{\rm transferred}\mid \text{one incident particle}]
+}
+\]
 
-The present four-corner studies prescribe a uniform constant flux, for example
-10 kHz/cm2 or the configured cosmic rate. No beam-profile or spill-time
-phenomenology is being inferred.
+Events producing negligible or zero avalanche charge are part of this mean. If an experimental paper reports a charge distribution only for triggered/detected events, its conditional mean cannot be inserted directly unless the corresponding occurrence probability is included consistently.
 
-### 2. Field -> deposited charge per event
+This distinction separates detector efficiency/selection effects from the charge-flow bookkeeping identity.
 
-**Status: strong detector-response phenomenology / closure.**
+## 3. Present phenomenology boundary
 
-This is the uncertain part that may be replaced by better information:
+For a fixed gas, pressure, temperature, detector geometry and other configured material state, the scalar production closure presently assumes
 
-```math
-\bar q_{\rm dep}=\bar q_{\rm dep}(E_{\rm eff}).
-```
+\[
+q_{\rm dep}=q_{\rm dep}(E_{\rm eff}).
+\]
 
-It may come from:
+There is no additional hidden explicit dependence on flux or irradiation history at fixed field. All currently modeled rate feedback therefore enters through the EQS-induced field change.
 
-- a constant-charge approximation;
-- an empirical fit to measured mean deposited charge versus field/HV;
-- a simplified analytic avalanche model;
-- a Garfield++/Magboltz-informed calculation;
-- a directly tabulated experimental or microscopic-simulation curve.
+If future data require an explicit dependence such as
 
-Changing this function changes the detector-response phenomenology while leaving
-the electroquasistatic solver unchanged.
+\[
+q_{\rm dep}(E,\Phi,T,\text{history},\ldots),
+\]
 
-### 3. Deposited charge and flux -> current density
+that should be introduced as an explicit extension of the source closure rather than absorbed into the passive EQS matrices.
 
-**Status: robust averaging identity.**
+## 4. Interface source versus passive material currents
 
-```math
-j=\Phi\bar q_{\rm dep}.
-```
+The production nodal solver deposits equal and opposite source currents on the two gas-facing interface rows of every active gas column. The source therefore transfers charge across a gap without creating net detector charge.
 
-For independent events, rate per area times mean charge per event is the mean
-charge flow per area per time. This step introduces no additional fitted
-field-response function.
+This impressed source is distinct from passive conduction. Glass, gas and spacer conductivities enter through the conductance matrix `G`; they do not modify the identity `j = Phi*q_dep`.
 
-### 4. Current density -> interface loading
+The production field equation is
 
-**Status: macroscopic source representation.**
-
-The canonical nodal model deposits equal and opposite currents on the two
-gas-facing interface rows of each active gas column. This represents net charge
-transfer across a gap at the macroscopic timescale of the RC calculation.
-Spacer-blocked columns receive no avalanche source.
-
-This is a modeling idealization of where the average transferred charge enters
-the electroquasistatic problem, but it is not an independent rate-response
-phenomenology.
-
-### 5. Interface loading -> voltage and field redistribution
-
-**Status: electroquasistatic field model.**
-
-The downstream evolution is governed by
-
-```math
-\mathbf C\dot{\mathbf V}
-+
-\mathbf G\mathbf V
-=
-\mathbf I_{\rm load},
-```
-
-with geometry, permittivity, bulk conductivities/resistivities, boundary
-conditions, and the finite-volume discretization specified explicitly. Gas and
-spacer passive leakage are represented through their own configured bulk
-conductivities and remain separate from the interface loading term.
-
-The field sag is therefore **computed**, not imposed through an empirical
-rate-to-field formula.
+\[
+\boxed{\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=\mathbf I_{\rm dep}(\mathbf V)}.
+\]
 
 At equilibrium,
 
-```math
-\mathbf G\mathbf V
-=
-\mathbf I_{\rm load}(\mathbf V).
-```
+\[
+\mathbf G\mathbf V=\mathbf I_{\rm dep}(\mathbf V).
+\]
 
-The familiar slab estimate
+The familiar planar estimate `Delta V ~ j rho t` is one limiting case of this same electrodynamic response.
 
-```math
-\Delta V \sim j\rho t
-```
+## 5. Built-in deposited-charge models
 
-is the simplest limit of the same physical mechanism.
-
-## Built-in q(E) models
-
-All rate-loading closures live in
-
-```text
-src/mrpc_sim/rate_loading.py
-```
-
-and are selected by
+All production closures are implemented in `src/mrpc_sim/rate_loading.py` and selected through
 
 ```json
 "rate_loading": {
-  "deposited_charge_model": "normalized_logistic"
+  "deposited_charge_model": "..."
 }
 ```
 
-The current built-in options are:
+### `zero`
+
+\[
+q_{\rm dep}(E)=0.
+\]
+
+This is the explicit passive/no-avalanche limit and is useful for isolating leakage, dielectric relaxation and externally driven field behavior.
 
 ### `constant`
 
-```math
+\[
 q_{\rm dep}(E)=q_{\rm ref}.
-```
+\]
 
-This is the cleanest baseline for studying pure electrical rate capability. The
-field still sags self-consistently with flux because the resistive glass must
-carry the imposed current. What is omitted is the feedback of the reduced field
-onto avalanche charge.
+This is the cleanest baseline for testing pure resistive/electroquasistatic rate loading without avalanche-field feedback.
+
+The reference charge can come from the historical toy avalanche estimate or from a fixed value in pC.
 
 ### `normalized_logistic`
 
-This reproduces the historical simulation response, but with the correct
-interpretation:
+The historical sigmoid is retained with the corrected interpretation
 
-```math
-q_{\rm dep}(E)
-=
-q_{\rm ref}\,
-f_{\rm sigmoid}(E/E_0).
-```
+\[
+q_{\rm dep}(E)=q_{\rm ref}f(E/E_0).
+\]
 
-It is therefore one optional phenomenological model for `q_dep(E)`.
-
-The default parameters remain
-
-```text
-E50/E0 = 0.85
-width   = 0.045
-```
-
-so existing results can be reproduced while the physical meaning is made
-explicit.
-
-The older `avalanche.current_response_*` configuration keys are retained for
-backward compatibility and for the separate exploratory efficiency model.
-Canonical rate loading reads the explicit `rate_loading.normalized_logistic`
-parameters when present.
+It is an optional phenomenological deposited-charge model, not a direct empirical current law.
 
 ### `tabulated`
 
-An empirical or externally calculated charge curve can be supplied directly:
+A user-provided table in `E/E0` and charge can be supplied directly. Interpolation is piecewise linear. The low-field policy is explicit and can be either endpoint clamping or a zero-charge continuation; the high-field side is clamped to the final tabulated value.
 
-```json
-"rate_loading": {
-  "deposited_charge_model": "tabulated",
-  "tabulated": {
-    "E_over_E0": [0.60, 0.80, 1.00, 1.20],
-    "q_pC":      [0.20, 1.50, 3.70, 4.10]
-  }
-}
-```
+### `alice_250um_empirical`
 
-The implementation uses piecewise-linear interpolation and holds the endpoint
-values outside the tabulated range. This makes the extrapolation rule explicit.
+This is a measurement-anchored absolute-field closure imported during the 2026-10-06 branch consolidation. It is based on digitized total-charge measurements from A.N. Akindinov et al., *Nucl. Instrum. Meth. A* **532** (2004) 562–565, DOI `10.1016/j.nima.2004.04.249`, for a ten-gap 250 µm MRPC.
 
-## Reference charge
+The closure is tabulated in absolute effective field at
 
-For the `constant` and `normalized_logistic` closures, a reference charge is
-needed.
+\[
+92,96,100,104,108,112\ \mathrm{kV/cm}.
+\]
 
-The historical analytic avalanche estimate remains available as
+The repository explicitly maps the reported ten-gap total charge to one modeled gap through
 
-```json
-"reference_charge": {
-  "source": "toy_avalanche"
-}
-```
+\[
+q_{\rm dep,gap}=Q_{\rm total,10gap}/10.
+\]
 
-This is where the existing primary-cluster, effective-Townsend and hard
-space-charge-saturation assumptions enter.
+That division is a modeling assumption, not a directly reported experimental observable. Endpoint extrapolation is clamped. See `docs/publication/ALICE_250UM_EMPIRICAL_CHARGE.md`.
 
-A measured or otherwise chosen reference charge can instead be supplied without
-touching the solver:
+### `lippmann_riegler_qEg_lut`
 
-```json
-"reference_charge": {
-  "source": "fixed_pC",
-  "value_pC": 3.7
-}
-```
+This closure uses the reconstructed Lippmann-Riegler microscopic charge family for 0.1, 0.2 and 0.3 mm timing-RPC gaps and generalizes it into a provisional `q(E,gap)` surface.
 
-## Adding a new q(E) model
+Native source curves are interpolated in log charge, intermediate gaps are interpolated between the source families, and out-of-range gap extrapolation is explicitly provisional. A smooth finite-width low-field turn-off prevents an indefinitely positive avalanche tail.
 
-A new phenomenological or microscopic closure should not modify the field
-solver. Add one function in `src/mrpc_sim/rate_loading.py` returning
+This closure underlies the current Lippmann-Riegler and qualitative Carboni high-rate studies. See `src/mrpc_sim/lippmann_riegler_lut.py` and the validation documents under `docs/publication/reference_data/`.
 
-```text
-q_dep(E/E0), dq_dep/d(E/E0)
-```
+## 6. Registering a custom charge model
 
-and register it in `CHARGE_MODELS`.
-
-The derivative is required only for the Newton Jacobian. It does not represent a
-new piece of physics.
-
-The canonical 2D source code then remains conceptually
+The consolidated code preserves runtime extensibility from the earlier deposited-charge refactor:
 
 ```python
-q_dep = deposited_charge_per_event_C(E_eff / E0, cfg)
-j = flux_Hz_cm2 * q_dep
+from mrpc_sim.rate_loading import register_deposited_charge_model
+
+
+def my_charge(E_over_E0, cfg):
+    ...
+    return q_C
+
+
+register_deposited_charge_model("my_charge", my_charge)
 ```
 
-with no additional field-dependent current law.
+`register_deposited_charge_model(name, function, derivative=None)` accepts a function of `(E_over_E0, cfg)` returning charge in coulombs per incident event/gap.
 
-## What this statement does not mean
+If an analytic derivative `dq/d(E/E0)` is supplied, it is used by the nonlinear Newton Jacobian. If no derivative is supplied, the rate-loading layer constructs a centered numerical derivative. The EQS solver itself does not need to be changed.
 
-Saying that `q_dep(E)` is the only strong phenomenology in the **rate-loading
-closure** does not mean the entire detector model is assumption-free.
+Built-in names cannot be overwritten accidentally.
 
-The calculation still makes explicit macroscopic idealizations, including:
+## 7. What remains outside the scalar closure
 
-- two-dimensional translational invariance;
-- linear, field-independent permittivities;
-- constant bulk conductivities for glass, gas, and spacer;
-- small default gas/spacer leakage conductivities that are effective model
-  inputs rather than material-calibrated measurements;
-- ideal imposed external-electrode voltages;
-- a macroscopic interface representation of avalanche charge transfer;
-- idealized spacer geometry and contact.
+Calling `q_dep(E)` the strong detector-response phenomenology does not make the whole simulation assumption-free. The macroscopic model also assumes, as configured for a given study:
 
-Those assumptions define the electroquasistatic model and its material/geometry
-scope. They are conceptually separate from the detector-response closure
-`q_dep(E)`.
+- two-dimensional translational invariance in the omitted direction;
+- linear permittivities;
+- specified bulk conductivities for glass, gas and spacer;
+- ideal external Dirichlet HV boundaries;
+- an interface representation of mean avalanche charge transfer;
+- idealized spacer/contact geometry;
+- deterministic mean loading rather than event-level stochastic deposition.
 
-The intended separation is therefore:
+The separate exploratory efficiency estimator is a post-processing phenomenology and is not part of the canonical rate-loading feedback loop.
 
-```text
-detector-response phenomenology:
-    q_dep(E_eff)
+## 8. Recommended interpretation
 
-robust rate bookkeeping:
-    j = Phi * q_dep
+A publication-safe statement is:
 
-macroscopic field response:
-    2D electroquasistatic RC/FV solver
-```
-
-This separation should be preserved in future code, documentation, plots and
-publications.
+> Given incident flux, detector geometry and material properties, and a specified mean deposited-charge closure `q_dep(E_eff)`, the distributed electroquasistatic solver predicts the resulting time-dependent potential, electric field, passive material currents and rate-induced field redistribution. The relation `j = Phi q_dep` is charge-flow bookkeeping; detector-response phenomenology resides in the deposited-charge closure.

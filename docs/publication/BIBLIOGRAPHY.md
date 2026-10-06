@@ -53,6 +53,13 @@ DOI: https://doi.org/10.1016/j.nima.2003.08.174
 
 Project relevance: microscopic charge-vs-field source used for the digitized Fig. 11a reference curves and the present `q(E,gap)` validation/LUT work.
 
+### Akindinov et al. — measured charge versus field in a 250 µm ALICE MRPC
+
+**A. N. Akindinov et al.**, “Operation of the Multigap Resistive Plate Chamber using a gas mixture free of flammable components,” *Nuclear Instruments and Methods in Physics Research Section A* **532** (2004) 562–565.  
+DOI: https://doi.org/10.1016/j.nima.2004.04.249
+
+Project relevance: source of the digitized standard-mixture total-charge curve used by the measurement-anchored `alice_250um_empirical` deposited-charge closure. The repository's conversion from measured ten-gap total charge to per-gap `q_dep` by division by ten is an explicit modeling assumption, not a directly reported experimental quantity.
+
 ### González-Díaz et al. — analytical rate effects
 
 **D. González-Díaz, P. Fonte, J. A. Garzón and A. Mangiarotti**, “An analytical description of rate effects in timing RPCs,” *Nuclear Physics B - Proceedings Supplements* **158** (2006) 111–117.  
@@ -216,6 +223,8 @@ The principal literature discussions feeding this bibliography are:
 - [`LIPPMANN_RIEGLER_FIG11A_REFERENCE.md`](LIPPMANN_RIEGLER_FIG11A_REFERENCE.md)
 - [`PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md`](PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md)
 - [`MULTIPHYSICS_EQS_MECHANICAL_COUPLING.md`](MULTIPHYSICS_EQS_MECHANICAL_COUPLING.md)
+- [`ALICE_250UM_EMPIRICAL_CHARGE.md`](ALICE_250UM_EMPIRICAL_CHARGE.md)
+- [`DEPOSITED_CHARGE_SEMANTICS.md`](DEPOSITED_CHARGE_SEMANTICS.md)
 
 For validation work, the original literature data and the project’s derived comparisons remain in [`reference_data/`](reference_data/). This bibliography should contain literature records, not numerical outputs or digitized-data files.
 
