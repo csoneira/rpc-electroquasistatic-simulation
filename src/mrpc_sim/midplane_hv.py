@@ -7,12 +7,12 @@ study whether an equipotential conductive sheet embedded halfway through every
 *intermediate* glass plate provides a useful charge-release path at high rate.
 
 The ordinary MRPC keeps only the two external electrodes at fixed potential and
-lets intermediate glass plates float.  In the variant implemented here, each
+lets intermediate glass plates float. In the variant implemented here, each
 intermediate plate is represented by two half-thickness glass slabs separated
 by an infinitesimally thin sheet held at the nominal voltage-ladder potential.
 The sheet has no bulk thickness or material volume; it is a Dirichlet plane.
 
-No avalanche/source physics is changed.  The same electroquasistatic equation
+No avalanche/source physics is changed. The same electroquasistatic equation
 and the same interface source j = Phi*q_dep(E) are used.
 """
 
@@ -63,10 +63,13 @@ class RPC2DNodalTemporalMidplaneHV(RPC2DNodalTemporal):
     """RPC2DNodalTemporal with fixed-potential sheets inside intermediate glass.
 
     For intermediate plate index p=1..n_gaps-1, the full-width mid-plane sheet
-    is held at p*V_per_gap.  Thus the zero-rate nominal ladder is imposed not
-    only at the external electrodes but also at the centers of the intermediate
-    plates.  Gas-facing surfaces remain dynamical and are separated from the
+    is held at p*V_per_gap. Thus the nominal voltage ladder is imposed not only
+    at the external electrodes but also at the centers of the intermediate
+    plates. Gas-facing surfaces remain dynamical and are separated from the
     sheet by half a glass thickness, so finite bulk resistivity still matters.
+
+    This study is defined to start from a pre-biased nominal state rather than
+    from the instantaneous capacitive state immediately after switching on HV.
     """
 
     def _setup_fixed(self):
@@ -116,6 +119,41 @@ class RPC2DNodalTemporalMidplaneHV(RPC2DNodalTemporal):
         self.Cfb = self.C[self.free_idx, :][:, self.fixed_idx].tocsc()
         self.Gff = self.G[self.free_idx, :][:, self.free_idx].tocsc()
         self.Gfb = self.G[self.free_idx, :][:, self.fixed_idx].tocsc()
+
+    def initial_state(self):
+        """Return the intended pre-biased nominal voltage ladder.
+
+        Each resistive plate starts equipotential at p*V_per_gap and each gas
+        gap starts with a linear one-gap voltage drop. This is the physically
+        relevant initial condition for the proposed experiment: first establish
+        the desired plate voltages, then turn on irradiation and watch charge
+        redistribution away from that state.
+        """
+
+        grid = np.empty((self.nz, self.nx), dtype=float)
+        tol = 1e-12
+        for j, zz in enumerate(self.z):
+            cursor = 0.0
+            value = self.V_HV
+            for plate in range(self.n_plates):
+                glass_end = cursor + self.glass_t
+                if zz <= glass_end + tol:
+                    value = plate * self.V_per_gap
+                    break
+                cursor = glass_end
+
+                if plate < self.n_gaps:
+                    gap_end = cursor + self.gap
+                    if zz <= gap_end + tol:
+                        fraction = np.clip((zz - cursor) / self.gap, 0.0, 1.0)
+                        value = (plate + fraction) * self.V_per_gap
+                        break
+                    cursor = gap_end
+            grid[j, :] = value
+
+        V = grid.ravel()
+        V[self.fixed_idx] = self.fixed_V
+        return V
 
 
 def build_midplane_hv_model(
