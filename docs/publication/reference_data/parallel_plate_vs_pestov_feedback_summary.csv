@@ -1,0 +1,2 @@
+gap_mm,local_patch_mm2,V_HV_V,nominal_E_kV_cm,pestov_rho_ohm_cm,pestov_R_local_ohm,gap_C_local_F,recharge_tau_s,feedback_threshold_kV_cm,pestov_peak_gap_current_A,pestov_peak_time_ns,pestov_min_E_kV_cm,pestov_I_at_200ns_A,metal_I_at_200ns_A,pestov_max_supply_current_A
+0.1,1.0,1200.0,120.0,1000000000.0,10000000000.0,8.8541878128e-14,0.00088541878128,100.0,0.003245788952007917,41.599999999999994,80.8549587602116,5.303141071442972e-29,0.01999999999999998,3.91450412397884e-08
