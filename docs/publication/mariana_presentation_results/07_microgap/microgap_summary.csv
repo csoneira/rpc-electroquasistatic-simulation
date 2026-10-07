@@ -1,0 +1,2 @@
+gap_um,microgap_um,line_diameter_um,voltage_V,nominal_E_kV_cm,series_center_E_kV_cm,center_microgap_mean_E_kV_cm,center_microgap_max_E_kV_cm,center_microgap_mean_E_over_E0
+250.0,24.999999999999996,225.0,3000.0,120.0,314.75409836065575,297.39777469187607,300.5044249831091,2.478314789098967

@@ -1,0 +1,14 @@
+{
+  "nominal_field_kV_cm": 67.05882352941175,
+  "matched_constant_q_pC": 4.009908549199635e-06,
+  "rho_ohm_cm": 15000000000.0,
+  "end_time_s": 30.0,
+  "stagger_offsets_mm": [
+    -35.0,
+    -17.5,
+    0.0,
+    17.5,
+    35.0
+  ],
+  "interpretation": "Representative published-geometry IFIN/CBM disk-spacer electrical half-stack. The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture; constant-q is matched to the LUT at nominal field to isolate source-feedback sensitivity."
+}
