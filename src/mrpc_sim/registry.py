@@ -9,6 +9,9 @@ from typing import Any, Iterable
 from .config import _deep_merge, load_config, with_overrides
 
 
+_BOLTZMANN_J_K = 1.380649e-23
+
+
 class RegistryError(ValueError):
     """Raised when a material/detector/case registry is inconsistent."""
 
@@ -30,6 +33,11 @@ class ProjectRegistry:
     * detector: geometry + electrodes + material references;
     * case: phase-space definition evaluated on one or more detectors;
     * run point: one Cartesian-product point of a case on one detector.
+
+    A case also owns the operating environment: gas mixture, internal/external
+    pressure, temperature, sealing state, humidity, and gas flow when known.
+    Environmental coordinates can be scanned independently through
+    ``environment_axes`` without silently changing detector geometry/materials.
 
     Registry families may be split into fragments named ``*.materials.json``,
     ``*.detectors.json``, and ``*.cases.json``. This lets validation/application
@@ -68,6 +76,291 @@ class ProjectRegistry:
                 )
             table.update(deepcopy(fragment))
         return table
+
+    @staticmethod
+    def _is_number(value: Any) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    @classmethod
+    def _validate_gas_mixture(
+        cls,
+        case_id: str,
+        mixture: Any,
+        *,
+        context: str,
+    ) -> None:
+        if not isinstance(mixture, dict):
+            raise RegistryError(f"Case {case_id!r} {context}.gas_mixture must be an object")
+
+        status = mixture.get("status", "specified")
+        if status not in {"specified", "unspecified"}:
+            raise RegistryError(
+                f"Case {case_id!r} {context}.gas_mixture.status must be "
+                "'specified' or 'unspecified'"
+            )
+
+        basis = mixture.get("basis")
+        components = mixture.get("components", [])
+        if not isinstance(components, list):
+            raise RegistryError(
+                f"Case {case_id!r} {context}.gas_mixture.components must be a list"
+            )
+
+        if status == "unspecified":
+            if components:
+                raise RegistryError(
+                    f"Case {case_id!r} {context} has an unspecified gas mixture "
+                    "but non-empty components"
+                )
+            return
+
+        if basis not in {"volume_fraction", "mole_fraction"}:
+            raise RegistryError(
+                f"Case {case_id!r} {context}.gas_mixture.basis must be "
+                "'volume_fraction' or 'mole_fraction' for a specified mixture"
+            )
+        if not components:
+            raise RegistryError(
+                f"Case {case_id!r} {context} specifies a gas mixture without components"
+            )
+
+        total = 0.0
+        for component in components:
+            if not isinstance(component, dict):
+                raise RegistryError(
+                    f"Case {case_id!r} {context} gas components must be objects"
+                )
+            species = component.get("species")
+            fraction = component.get("fraction")
+            if not isinstance(species, str) or not species.strip():
+                raise RegistryError(
+                    f"Case {case_id!r} {context} gas component requires a species name"
+                )
+            if not cls._is_number(fraction) or float(fraction) < 0.0:
+                raise RegistryError(
+                    f"Case {case_id!r} {context} gas fraction for {species!r} "
+                    "must be non-negative"
+                )
+            total += float(fraction)
+
+        if abs(total - 1.0) > 1e-6:
+            raise RegistryError(
+                f"Case {case_id!r} {context} gas fractions must sum to 1; got {total}"
+            )
+
+    @classmethod
+    def _validate_environment(
+        cls,
+        case_id: str,
+        environment: Any,
+        *,
+        context: str = "environment",
+    ) -> None:
+        if not isinstance(environment, dict):
+            raise RegistryError(f"Case {case_id!r} {context} must be an object")
+
+        if "gas_mixture" not in environment:
+            raise RegistryError(f"Case {case_id!r} {context} must define gas_mixture")
+        cls._validate_gas_mixture(
+            case_id,
+            environment["gas_mixture"],
+            context=context,
+        )
+
+        for key in ("internal_pressure_mbar", "external_pressure_mbar"):
+            value = environment.get(key)
+            if value is not None and (
+                not cls._is_number(value) or float(value) < 0.0
+            ):
+                raise RegistryError(
+                    f"Case {case_id!r} {context}.{key} must be non-negative or null"
+                )
+
+        temperature = environment.get("temperature_K")
+        if temperature is not None and (
+            not cls._is_number(temperature) or float(temperature) <= 0.0
+        ):
+            raise RegistryError(
+                f"Case {case_id!r} {context}.temperature_K must be positive or null"
+            )
+
+        sealed = environment.get("sealed")
+        if sealed is not None and not isinstance(sealed, bool):
+            raise RegistryError(
+                f"Case {case_id!r} {context}.sealed must be boolean or null"
+            )
+
+        humidity = environment.get("relative_humidity_percent")
+        if humidity is not None and (
+            not cls._is_number(humidity)
+            or not 0.0 <= float(humidity) <= 100.0
+        ):
+            raise RegistryError(
+                f"Case {case_id!r} {context}.relative_humidity_percent must be "
+                "between 0 and 100 or null"
+            )
+
+        flow = environment.get("gas_flow_rate_sccm")
+        if flow is not None and (
+            not cls._is_number(flow) or float(flow) < 0.0
+        ):
+            raise RegistryError(
+                f"Case {case_id!r} {context}.gas_flow_rate_sccm must be "
+                "non-negative or null"
+            )
+
+    @staticmethod
+    def _mixture_signature(mixture: dict[str, Any]) -> tuple[Any, ...] | None:
+        if mixture.get("status", "specified") != "specified":
+            return None
+        components = tuple(
+            sorted(
+                (str(c["species"]), round(float(c["fraction"]), 12))
+                for c in mixture.get("components", [])
+            )
+        )
+        return (mixture.get("basis"), components)
+
+    @classmethod
+    def _validate_source_environment_compatibility(
+        cls,
+        case_id: str,
+        environment: dict[str, Any],
+        source_model: dict[str, Any],
+    ) -> None:
+        reference = source_model.get("reference_environment")
+        applicability = source_model.get("applicability", {})
+        if reference is None:
+            return
+        if not isinstance(reference, dict):
+            raise RegistryError(
+                f"Case {case_id!r} source_model.reference_environment must be an object"
+            )
+
+        if "gas_mixture" in reference:
+            cls._validate_gas_mixture(
+                case_id,
+                reference["gas_mixture"],
+                context="source_model.reference_environment",
+            )
+
+        ref_pressure = reference.get("pressure_mbar")
+        if ref_pressure is not None and (
+            not cls._is_number(ref_pressure) or float(ref_pressure) <= 0.0
+        ):
+            raise RegistryError(
+                f"Case {case_id!r} source reference pressure must be positive"
+            )
+        ref_temperature = reference.get("temperature_K")
+        if ref_temperature is not None and (
+            not cls._is_number(ref_temperature) or float(ref_temperature) <= 0.0
+        ):
+            raise RegistryError(
+                f"Case {case_id!r} source reference temperature must be positive"
+            )
+
+        mixture_policy = applicability.get("gas_mixture_policy")
+        if mixture_policy == "same_as_reference_required_for_quantitative_use":
+            target_sig = cls._mixture_signature(environment["gas_mixture"])
+            reference_sig = cls._mixture_signature(reference.get("gas_mixture", {}))
+            if target_sig is None or reference_sig is None:
+                raise RegistryError(
+                    f"Case {case_id!r} uses a source model that requires an explicit "
+                    "matching gas mixture"
+                )
+            if target_sig != reference_sig:
+                raise RegistryError(
+                    f"Case {case_id!r} gas mixture is outside the declared source-model "
+                    "applicability domain"
+                )
+
+        temperature_scaling = applicability.get("temperature_scaling")
+        target_temperature = environment.get("temperature_K")
+        if (
+            temperature_scaling == "not_implemented"
+            and ref_temperature is not None
+            and target_temperature is not None
+            and abs(float(ref_temperature) - float(target_temperature)) > 1e-9
+        ):
+            raise RegistryError(
+                f"Case {case_id!r} changes temperature relative to its source model, "
+                "but temperature scaling is not implemented"
+            )
+
+    @classmethod
+    def _resolved_environment(cls, environment: dict[str, Any]) -> dict[str, Any]:
+        resolved = deepcopy(environment)
+        derived = deepcopy(resolved.get("derived", {}))
+
+        p_internal = resolved.get("internal_pressure_mbar")
+        p_external = resolved.get("external_pressure_mbar")
+        temperature = resolved.get("temperature_K")
+
+        derived["pressure_difference_mbar"] = (
+            float(p_internal) - float(p_external)
+            if p_internal is not None and p_external is not None
+            else None
+        )
+        derived["ideal_gas_number_density_m3"] = (
+            float(p_internal) * 100.0 / (_BOLTZMANN_J_K * float(temperature))
+            if p_internal is not None
+            and temperature is not None
+            and float(temperature) > 0.0
+            else None
+        )
+        resolved["derived"] = derived
+        return resolved
+
+    @classmethod
+    def _resolved_source_model(
+        cls,
+        case_id: str,
+        source_model: dict[str, Any],
+        environment: dict[str, Any],
+    ) -> dict[str, Any]:
+        resolved = deepcopy(source_model)
+        bindings = resolved.get("environment_bindings", {})
+        if not isinstance(bindings, dict):
+            raise RegistryError(
+                f"Case {case_id!r} source_model.environment_bindings must be an object"
+            )
+        for target_key, environment_key in bindings.items():
+            if not isinstance(target_key, str) or not isinstance(environment_key, str):
+                raise RegistryError(
+                    f"Case {case_id!r} source-model environment bindings must map strings"
+                )
+            if environment_key not in environment:
+                raise RegistryError(
+                    f"Case {case_id!r} source-model binding references unknown "
+                    f"environment field {environment_key!r}"
+                )
+            value = environment[environment_key]
+            if value is not None:
+                resolved[target_key] = deepcopy(value)
+
+        reference = resolved.get("reference_environment", {})
+        applicability = resolved.get("applicability", {})
+        if (
+            isinstance(reference, dict)
+            and isinstance(applicability, dict)
+            and applicability.get("pressure_scaling")
+            == "equal_reduced_field_E_over_p_at_fixed_temperature"
+        ):
+            ref_pressure = reference.get("pressure_mbar")
+            target_pressure = environment.get("internal_pressure_mbar")
+            if ref_pressure is not None and target_pressure not in {None, 0}:
+                derived = deepcopy(resolved.get("derived", {}))
+                derived["reference_field_from_target_field_scale"] = (
+                    float(ref_pressure) / float(target_pressure)
+                )
+                resolved["derived"] = derived
+
+        cls._validate_source_environment_compatibility(
+            case_id,
+            environment,
+            resolved,
+        )
+        return resolved
 
     def validate(self) -> None:
         for detector_id, detector in self.detectors.items():
@@ -114,6 +407,48 @@ class ProjectRegistry:
                     raise RegistryError(
                         f"Case {case_id!r} axis {name!r} must be a non-empty list"
                     )
+
+            if "environment" not in case:
+                raise RegistryError(
+                    f"Case {case_id!r} must define an environment object; use explicit "
+                    "null values when conditions are unknown"
+                )
+            environment = case["environment"]
+            self._validate_environment(case_id, environment)
+
+            environment_axes = case.get("environment_axes", {})
+            if not isinstance(environment_axes, dict):
+                raise RegistryError(
+                    f"Case {case_id!r} environment_axes must be an object"
+                )
+            for name, values in environment_axes.items():
+                if name not in environment:
+                    raise RegistryError(
+                        f"Case {case_id!r} environment axis {name!r} has no base field"
+                    )
+                if not isinstance(values, list) or not values:
+                    raise RegistryError(
+                        f"Case {case_id!r} environment axis {name!r} must be a non-empty list"
+                    )
+                for value in values:
+                    trial = deepcopy(environment)
+                    trial[name] = deepcopy(value)
+                    self._validate_environment(
+                        case_id,
+                        trial,
+                        context=f"environment_axes[{name!r}]",
+                    )
+                    self._validate_source_environment_compatibility(
+                        case_id,
+                        trial,
+                        case.get("source_model", {}),
+                    )
+
+            self._validate_source_environment_compatibility(
+                case_id,
+                environment,
+                case.get("source_model", {}),
+            )
 
     @staticmethod
     def _case_detector_ids(case: dict[str, Any]) -> list[str]:
@@ -215,6 +550,15 @@ class ProjectRegistry:
         combinations = list(product(*(axes[name] for name in axis_names))) if axis_names else [()]
         fixed = deepcopy(case.get("fixed", {}))
 
+        environment_base = deepcopy(case["environment"])
+        environment_axes = case.get("environment_axes", {})
+        environment_axis_names = list(environment_axes)
+        environment_combinations = (
+            list(product(*(environment_axes[name] for name in environment_axis_names)))
+            if environment_axis_names
+            else [()]
+        )
+
         points: list[dict[str, Any]] = []
         point_index = 0
         for detector_id in selected:
@@ -222,18 +566,31 @@ class ProjectRegistry:
             for values in combinations:
                 parameters = deepcopy(fixed)
                 parameters.update(dict(zip(axis_names, values)))
-                points.append(
-                    {
-                        "case_id": case_id,
-                        "detector_id": detector_id,
-                        "point_index": point_index,
-                        "parameters": parameters,
-                        "source_model": deepcopy(case.get("source_model", {})),
-                        "solver": deepcopy(case.get("solver", {})),
-                        "detector": detector,
-                    }
-                )
-                point_index += 1
+                for environment_values in environment_combinations:
+                    environment = deepcopy(environment_base)
+                    environment.update(
+                        dict(zip(environment_axis_names, environment_values))
+                    )
+                    self._validate_environment(case_id, environment)
+                    environment = self._resolved_environment(environment)
+                    source_model = self._resolved_source_model(
+                        case_id,
+                        case.get("source_model", {}),
+                        environment,
+                    )
+                    points.append(
+                        {
+                            "case_id": case_id,
+                            "detector_id": detector_id,
+                            "point_index": point_index,
+                            "parameters": deepcopy(parameters),
+                            "environment": environment,
+                            "source_model": source_model,
+                            "solver": deepcopy(case.get("solver", {})),
+                            "detector": detector,
+                        }
+                    )
+                    point_index += 1
         return points
 
     def materialize_detector_config(self, detector_id: str) -> dict[str, Any]:
