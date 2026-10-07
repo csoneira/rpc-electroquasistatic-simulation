@@ -42,57 +42,8 @@ jobs:
         run: |
           pytest -q tests/test_validation_layered_stack.py tests/test_registry.py
 
-      - name: Diagnose Liu stationary continuation
-        run: |
-          python - <<'PY'
-          import importlib.util
-          from pathlib import Path
-          import numpy as np
-
-          path = Path("scripts/validation/run_more_rate_capability_validations.py")
-          spec = importlib.util.spec_from_file_location("more_validation", path)
-          mod = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(mod)
-          mod.SIGMA_GAS_S_M = 0.0
-
-          case = {
-              "name": "normal_6gap_float",
-              "n_gaps": 6,
-              "gap_mm": 0.22,
-              "voltage_per_gap_V": 2600.0,
-              "area_cm2": 18.0 * 18.0,
-              "plate_thicknesses_mm": [0.28] * 7,
-              "plate_rho_ohm_cm": [1.9e12] * 7,
-          }
-          model = mod.build_model(case, 0.0)
-          assert model.sigma_gas == 0.0
-          assert np.all(model.sigma_elem[model.gas_elem] == 0.0)
-
-          # Exact zero-rate planar equilibrium: every glass plate is
-          # equipotential; each gas gap carries one voltage-per-gap step.
-          z_values = np.repeat(
-              np.arange(model.n_gaps + 1, dtype=float) * case["voltage_per_gap_V"],
-              2,
-          )
-          assert len(z_values) == model.nz
-          V = np.repeat(z_values[:, None], model.nx, axis=1).ravel()
-          E0 = np.abs(model.gap_effective_fields(V)) / model.E0
-          print(
-              "ZERO baseline median E/E0",
-              np.median(E0),
-              "range",
-              E0.min(),
-              E0.max(),
-              flush=True,
-          )
-
-          for flux in [10.0, 30.0, 100.0, 300.0, 500.0, 1000.0, 3000.0, 10000.0]:
-              print(f"SOLVE flux={flux:g}", flush=True)
-              model.flux_Hz_cm2 = flux
-              V = model.implicit_step(V, 1e30, tol=1e-9, max_iter=240)
-              ratio = np.abs(model.gap_effective_fields(V)) / model.E0
-              print("  median", np.median(ratio), "range", ratio.min(), ratio.max(), flush=True)
-          PY
+      - name: Run Liu and Zhu stationary EQS scans
+        run: python scripts/validation/run_more_rate_capability_validations.py
 
       - name: Upload validation outputs
         if: always()
@@ -100,5 +51,5 @@ jobs:
         with:
           name: validation-more-tests-${{ github.run_id }}
           path: results/validation/more_rate_capability
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
