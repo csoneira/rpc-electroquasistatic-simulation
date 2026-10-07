@@ -4,6 +4,31 @@ Read `README.md`, `docs/MODEL.md`, `docs/RATE_LOADING_CLOSURE.md`,
 `docs/TRANSIENT_2D.md`, and `docs/DEVELOPMENT_NOTES.md` before modifying the
 physical model.
 
+## Branch lifecycle and development discipline
+
+`main` is the canonical integrated branch.
+
+The following historical branches are **closed** because their work is already
+contained in `main`:
+
+- `feature/alice-250um-charge-model`
+- `feature/case-environment-metadata`
+- `feature/finite-gas-spacer-conductivity`
+- `integration/alice-on-main`
+- `refactor/deposited-charge-closure`
+- `validation/riegler-3pc-anchor`
+
+Do not make new commits on any closed branch. Do not reopen one of these branch
+names for follow-up work. If the current checkout is one of them, stop before
+editing, update from the current remote `main`, and create a fresh branch from
+that `main` head.
+
+Every new piece of development, validation, refactoring, documentation work, or
+scientific study must therefore begin on a **new branch created from the latest
+`main`**, unless the user explicitly instructs otherwise. After that branch is
+integrated into `main`, treat it as closed and start subsequent work on another
+new branch.
+
 ## Non-negotiable conventions
 
 1. The canonical comparative solver is the **full-stack nodal temporal 2D x-z
