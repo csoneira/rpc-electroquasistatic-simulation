@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cases": {
     "carboni_mechanism_riegler_lut": {
       "display_name": "Carboni mechanism in Riegler-Lippmann geometry",
@@ -7,9 +7,45 @@
       "detector": "riegler_exact",
       "fixed": {"HV_kV": 3.0},
       "axes": {"rate_Hz_cm2": [0.013, 100.0, 300.0, 600.0, 10000.0, 50000.0, 1000000.0, 100000000.0, 1000000000.0, 10000000000.0, 100000000000.0, 1000000000000.0, 10000000000000.0, 100000000000000.0]},
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2F4H2", "fraction": 0.85},
+            {"species": "i-C4H10", "fraction": 0.05},
+            {"species": "SF6", "fraction": 0.10}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 296.15,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Modeling environment selected to match the imported Lippmann-Riegler charge closure; this is not a statement about Carboni experimental gas conditions."
+      },
       "source_model": {
         "deposited_charge_model": "lippmann_riegler_qEg_lut",
         "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "same_as_reference_required_for_quantitative_use",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_implemented"
+        },
         "low_field_turnoff": {
           "type": "cinf_smoothstep",
           "transition_width_kV_cm": 10.0
@@ -25,9 +61,45 @@
         "HV_V": [10000.0, 10800.0],
         "effective_rate_Hz_cm2": [1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0, 100000.0, 300000.0, 1000000.0, 10000000.0, 100000000.0, 1000000000.0, 10000000000.0, 100000000000.0, 1000000000000.0]
       },
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2F4H2", "fraction": 0.85},
+            {"species": "i-C4H10", "fraction": 0.05},
+            {"species": "SF6", "fraction": 0.10}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 296.15,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "This is the modeling environment implied by use of the Lippmann-Riegler LUT, not an assertion of the Carboni 2003 experimental mixture or thermodynamic conditions."
+      },
       "source_model": {
         "deposited_charge_model": "lippmann_riegler_qEg_lut",
         "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "same_as_reference_required_for_quantitative_use",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_implemented"
+        },
         "gap_extrapolation": "provisional",
         "low_field_turnoff": {
           "type": "cinf_smoothstep",
