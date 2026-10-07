@@ -1,0 +1,4 @@
+variant,resistance_area_ohm_cm2,Phi_E95_Hz_cm2,Phi_E90_Hz_cm2,Phi_E80_Hz_cm2,source_working_HV_magnitude_kV,modeled_stack_voltage_V,voltage_per_gap_V,E0_kV_cm,reported_conference_rate_Hz_cm2,reported_progress90_rate_Hz_cm2,relative_to_0p70_Phi_E95,inverse_RA_prediction_relative_to_0p70,reported_conference_relative_to_0p70,reported_progress90_relative_to_0p70
+float_0p70mm_working_hv,1764000000000.0,254.0467917379041,899.4440511578788,10752.914024641135,6.8,13600.0,2720.0,108.8,500.0,500.0,1.0,1.0,1.0,1.0
+float_0p50mm_working_hv,1290000000000.0,401.1788884905405,1455.9926944536257,19931.12224057814,6.7,13400.0,2680.0,107.2,750.0,1000.0,1.579153532095891,1.3674418604651162,1.5,2.0
+float_0p35mm_working_hv,903000000000.0,660.4721668181492,2525.4001876791153,,6.6,13200.0,2640.0,105.6,3200.0,3000.0,2.5998051866742227,1.9534883720930232,6.4,6.0

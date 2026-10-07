@@ -42,9 +42,9 @@ The outermost glass surfaces are held at 0 V and `n_gaps * V_per_gap`. Inner pla
 The canonical passive material law is therefore piecewise
 `J_bulk = sigma_material * E` in glass, gas, and spacer. The small gas/spacer
 bulk currents are distinct from the event-rate loading
-`j = flux * q_dep(E_eff)`, which remains an equal/opposite interface source.
+`j = Phi(x) * q_dep(E_eff)`, which remains an equal/opposite interface source.
 
-## Rate loading and deposited charge
+## Rate loading, irradiation density, and deposited charge
 
 The nominal field is
 
@@ -52,15 +52,39 @@ The nominal field is
 
 The rate-loading law is factored as
 
-`j = flux * q_dep(E_eff)`.
+`j(x,t) = Phi(x,t) * q_dep(E_eff(x,t))`.
 
-Here the incident flux is a prescribed operating-point input and
+The canonical implementation writes the incident flux as
+
+`Phi(x,t) = Phi_ref(t) * f(x)`,
+
+where `Phi_ref` is the scalar operating-point rate used by the existing case and
+scan machinery and `f(x)` is a prescribed non-negative lateral irradiation
+density. The historical uniform source is exactly `f(x)=1`.
+
+Built-in profiles are `uniform`, `gaussian`, `box`/`square`, and a
+mesh-resolved `delta` profile. Additional density functions can be registered at
+runtime without modifying the EQS solver. Two normalization conventions are
+available: `mean`, which keeps the dual-width-weighted domain-average flux equal
+to `Phi_ref`, and `peak`, which interprets `Phi_ref` as the maximum local flux.
+
+Because the production model is x-z and translationally invariant in the
+omitted y direction, these profiles are functions of x only. A localized
+Gaussian therefore represents a Gaussian **stripe**, not a finite circular x-y
+beam spot; a box/square profile likewise represents an x-localized stripe.
+This distinction is part of the model definition and must be retained in
+experimental comparisons.
+
+The irradiation layer changes only where incident particles arrive. It does not
+change the passive conductance/capacitance matrices and it does not redefine the
+deposited-charge closure. Spacer-blocked columns still receive zero deposition
+current after the incident profile has been evaluated.
+
 `q_dep(E_eff)` is the mean charge transferred/deposited on the gas-facing
-resistive surfaces by one incident particle.
-
-Within the rate-loading chain, `q_dep(E_eff)` is the strong detector-response
-closure. The conversion `j = flux * q_dep` is an averaging identity, while
-the resulting field sag and redistribution are computed by the RC/EQS solver.
+resistive surfaces by one incident particle. Within the rate-loading chain,
+`q_dep(E_eff)` is the strong detector-response closure. The conversion
+`j = Phi*q_dep` is charge-flow bookkeeping, while the resulting field sag and
+redistribution are computed by the RC/EQS solver.
 
 The historical normalized logistic function remains available only as one model
 for `q_dep(E)/q_ref`; it is no longer described as a separate phenomenological
@@ -72,7 +96,9 @@ avalanche estimate using a fixed effective Townsend coefficient, primary-cluster
 assumptions and a hard space-charge saturation electron count. That reference
 charge can instead be supplied directly from measurement or another model.
 
-See `docs/RATE_LOADING_CLOSURE.md` for the robustness/assumption hierarchy.
+See `docs/RATE_LOADING_CLOSURE.md` for the robustness/assumption hierarchy and
+`docs/IRRADIATION_PROFILES.md` for the spatial-profile API, normalization,
+parameter-scan coordinates, and limitations.
 
 ## Time integration
 
@@ -90,11 +116,12 @@ This is useful for qualitative comparisons but should not be treated as a detect
 
 Named scans use the same nodal temporal 2D equations at every point. They may
 vary incident rate, glass resistivity, spacer layout/shape, gas-gap and glass
-thickness, per-gap voltage, spacer size, and material permittivities. The scan
-layer changes configuration and operating-point inputs; it does not substitute
-a different solver. Rate-loading studies may deliberately select a different
-`q_dep(E)` closure while leaving the field solver unchanged. See
-`PHASE_SPACE.md`.
+thickness, per-gap voltage, spacer size, material permittivities, and the
+spatial irradiation profile and its built-in parameters. The scan layer changes
+configuration and operating-point inputs; it does not substitute a different
+solver. Rate-loading studies may deliberately select a different `q_dep(E)`
+closure while leaving the field solver unchanged. See `PHASE_SPACE.md` and
+`IRRADIATION_PROFILES.md`.
 
 ## Optional one-way mechanics layer
 
