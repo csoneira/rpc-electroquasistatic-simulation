@@ -11,7 +11,7 @@ The benchmark reproduces the two cases shown together in their Fig. 3b:
 
 The second closure is taken from the 0.3 mm timing-RPC avalanche simulations of C. Lippmann and W. Riegler, *Space charge effects in Resistive Plate Chambers*, Nucl. Instrum. Meth. A 517 (2004) 54–76, Fig. 11a. The digitized 0.1, 0.2 and 0.3 mm curves are archived separately in this directory.
 
-The purpose is not to reproduce the event-by-event stochastic fluctuations of the original Monte Carlo. It is to verify that the present distributed EQS model reproduces the same **mean high-rate field reduction** in the homogeneous planar limit.
+The purpose is not to reproduce the event-by-event stochastic fluctuations of the original Monte Carlo. It is to verify that the present distributed EQS model reproduces the same **mean high-rate field-reduction mechanism** in the homogeneous planar limit.
 
 ## What is compared in the original Fig. 3b
 
@@ -19,36 +19,24 @@ The distinction between the plotted objects is important. In the published figur
 
 - the **symbols** are the mean field reductions obtained from the discrete-charge Monte Carlo histograms;
 - the **DC model is a line**, calculated with Eq. 6 of the paper;
-- the open symbols and broken line correspond to the field-dependent avalanche-charge case;
-- the filled symbols and straight line correspond to the constant-avalanche-charge case.
+- one branch uses a constant average avalanche charge;
+- the other branch lets the total avalanche charge change with the electric field.
 
-The authors state explicitly that the average Monte Carlo field reduction is the same as the DC-model prediction.
+The accompanying 2005 Lippmann-Riegler-Kalweit presentation states that the timing-RPC benchmark uses a 0.3 mm gas gap at 3 kV, hence \(E_0=100\) kV/cm, and obtains the field-dependent average total signal charge from simulated HV-dependent data. The presentation also uses 3 pC as the representative constant-charge scale.
 
-There is therefore no separate published set of “DC markers” to digitize. In this repository the DC line is additionally **sampled at the nominal flux values** and stored numerically alongside the Monte Carlo and EQS values. This makes the three-way comparison explicit:
-
-\[
-\boxed{
-\text{Lippmann--Riegler Monte Carlo}
-\quad\text{vs}\quad
-\text{DC Eq. 6}
-\quad\text{vs}\quad
-\text{present EQS}
-}
-\]
-
-For the constant-\(q\) branch, the DC values are exact consequences of Eq. 6. For the field-dependent branch, the DC values stored here use the same recovered, pressure-mapped \(q_{\rm av}(E)\) closure as the EQS validation. They are therefore a reconstruction of the published DC calculation rather than an independent digitization of the broken line.
+There is no separate published numerical table for the DC line. In this repository the DC curve is reconstructed and sampled at the same nominal flux values as the digitized Monte Carlo points.
 
 ## Archived source data
 
 The raw digitized literature inputs are stored as:
 
-- `lippmann_riegler_fig3b_reference_points.csv`: digitized Fig. 3b Monte Carlo mean-field reductions for both the constant-\(q\) and field-dependent-\(q\) series;
+- `lippmann_riegler_fig3b_reference_points.csv`: digitized Fig. 3b Monte Carlo mean-field reductions for both series;
 - `lippmann_riegler_2004_fig11a_digitized.csv`: digitized Fig. 11a mean total signal charge versus electric field for 0.1, 0.2 and 0.3 mm gaps;
 - `lippmann_riegler_fig11a_reconstructed.svg`: reconstruction of the original charge-vs-field curves;
-- `lippmann_riegler_fig11a_reference.md`: source and interpretation notes for those microscopic curves;
-- `lippmann_riegler_fig3b_validation.csv`: combined Monte Carlo, DC-model and EQS comparison table.
+- `lippmann_riegler_fig11a_reference.md`: source and transformation notes;
+- `lippmann_riegler_fig3b_validation.csv`: combined Monte Carlo, reconstructed DC-model and EQS comparison table.
 
-The digitized source values are preserved at full precision and are never overwritten by interpolated or rescaled versions.
+The digitized source values are preserved at full precision and are never overwritten by interpolated, pressure-mapped or normalized values.
 
 ## RPC configuration used for the benchmark
 
@@ -66,27 +54,21 @@ V_{\rm gap}=3\ \mathrm{kV},
 \rho=10^{12}\ \Omega\,\mathrm{cm},
 \]
 
-and a total resistive thickness
+and total resistive thickness
 
 \[
 a=3\ \mathrm{mm}.
 \]
 
-The original Riegler–Lippmann geometry contains one 3 mm resistive plate and one ideal electrode. The current `RPC2DNodalTemporal` implementation constructs two resistive plates for a one-gap model. For this **stationary planar validation only**, the same total resistance-area product is represented by two 1.5 mm plates with the same resistivity:
+The original geometry contains one 3 mm resistive plate and one ideal electrode. The current `RPC2DNodalTemporal` one-gap model constructs two resistive plates. For this **stationary planar validation only**, the same total resistance-area product is represented by two 1.5 mm plates with the same resistivity:
 
 \[
 2\times1.5\ \mathrm{mm}=3\ \mathrm{mm}.
 \]
 
-This gives exactly the same stationary resistive voltage drop
+This preserves the stationary voltage drop \(\Delta V=\rho a j\). It is not claimed to reproduce the detailed one-plate transient relaxation spectrum.
 
-\[
-\Delta V=\rho a j
-\]
-
-and therefore exactly the same Fig. 3b DC limit. This equivalent representation is not claimed to reproduce the detailed one-plate transient relaxation spectrum.
-
-No spacer is present in the benchmark. In the numerical setup the spacer is placed outside the active domain so that the geometry remains strictly planar and homogeneous.
+No spacer is present in the benchmark.
 
 ## Governing DC relation
 
@@ -119,8 +101,6 @@ where
 =100\frac{\langle E\rangle-E_0}{E_0}.
 \]
 
-This is the DC reference used throughout the validation.
-
 ## Test 1: constant avalanche charge
 
 For
@@ -139,32 +119,18 @@ the DC prediction is
 
 The present EQS solver reproduces this relation to floating-point precision.
 
-| Flux [Hz/cm²] | Lippmann–Riegler MC [%] | DC Eq. 6 [%] | Present EQS [%] | MC − DC [pp] | EQS − DC [pp] |
-|---:|---:|---:|---:|---:|---:|
-| 20 | -0.5638 | -0.6000 | -0.6000 | +0.0362 | 0.0000 |
-| 100 | -2.9131 | -3.0000 | -3.0000 | +0.0869 | 0.0000 |
-| 200 | -5.9264 | -6.0000 | -6.0000 | +0.0736 | 0.0000 |
-| 300 | -8.8207 | -9.0000 | -9.0000 | +0.1793 | 0.0000 |
-
-The small offset of the digitized Monte Carlo symbols from the exact DC line is compatible with finite Monte Carlo statistics and plot digitization uncertainty. The important solver check is
-
-\[
-\boxed{
-\delta_E^{\rm EQS}=\delta_E^{\rm DC}
-}
-\]
-
-to numerical precision.
+| Flux [Hz/cm²] | Lippmann–Riegler MC [%] | DC Eq. 6 [%] | Present EQS [%] | MC − DC [pp] |
+|---:|---:|---:|---:|---:|
+| 20 | -0.5638 | -0.6000 | -0.6000 | +0.0362 |
+| 100 | -2.9131 | -3.0000 | -3.0000 | +0.0869 |
+| 200 | -5.9264 | -6.0000 | -6.0000 | +0.0736 |
+| 300 | -8.8207 | -9.0000 | -9.0000 | +0.1793 |
 
 ## Test 2: field-dependent avalanche charge
 
-The nonlinear closure is based on the digitized 0.3 mm timing-RPC curve from Fig. 11a of Lippmann & Riegler (2004):
+### Step A: reduced-field pressure mapping
 
-\[
-q_{\rm av}=q_{\rm av}(E).
-\]
-
-The timing-RPC microscopic calculations are documented at approximately 970 mbar. The high-rate comparison is therefore performed using the reduced-field mapping
+The microscopic 0.3 mm charge curve is documented at approximately 970 mbar. The high-rate benchmark is treated at nominal 1013 mbar, so equal reduced field gives
 
 \[
 \frac{E_{970}}{970}
@@ -176,99 +142,135 @@ or
 
 \[
 \boxed{
-E_{970}=E_{1013}\frac{970}{1013}
+E_{970}=E_{1013}\frac{970}{1013}.
 }
 \]
 
-before interpolating the digitized 0.3 mm charge curve.
+The pressure-only closure is therefore
 
-Thus the closure used in both the reconstructed DC calculation and the EQS calculation is
+\[
+q_{\rm pressure}(E)
+=q_{\rm Fig11a}\!\left(E\frac{970}{1013}\right).
+\]
+
+At the reference field \(E_0=10\) kV/mm this digitized/interpolated curve gives
+
+\[
+q_{\rm pressure}(E_0)=3.09355\ \mathrm{pC}.
+\]
+
+### Step B: common 3 pC reference-charge anchor
+
+The revised validation additionally aligns the field-dependent branch with the companion constant-charge benchmark at the zero-rate operating point. A single global multiplicative factor is applied to the pressure-mapped charge curve:
+
+\[
+S_q
+=\frac{3.000\ \mathrm{pC}}{3.09355\ \mathrm{pC}}
+=0.96976.
+\]
+
+The validation closure becomes
 
 \[
 \boxed{
-q_{\rm av}(E)
-=
-q_{\rm Fig11a}
-\left(E\frac{970}{1013}\right).
+q_{\rm anchored}(E)
+=S_q\,q_{\rm Fig11a}\!\left(E\frac{970}{1013}\right),
 }
 \]
 
-At the nominal field \(E_0=10\ \mathrm{kV/mm}\), this mapping gives approximately
+with
 
 \[
-q_{\rm av}(E_0)\simeq3.09\ \mathrm{pC},
+\boxed{q_{\rm anchored}(E_0)=3.000\ \mathrm{pC}.}
 \]
 
-consistent with the approximately 3 pC charge scale used in the constant-charge benchmark.
+This extra factor is a **repository benchmark-alignment convention**. It is motivated by comparing the field-dependent reconstruction with the 3 pC reference branch at the same 3 kV / 0.3 mm operating point; it is not asserted to be a normalization formula stated by Lippmann, Riegler or Kalweit.
 
-For each flux, the DC equation is solved self-consistently because the field modifies the avalanche charge and the avalanche charge modifies the resistive field reduction:
+It is also intentionally local to this Fig. 3b validation. The raw Fig. 11a data and the generic production `lippmann_riegler_qEg_lut` are not globally multiplied by \(S_q\).
+
+### Self-consistent stationary solution
+
+For each flux, the field-dependent DC equation is solved self-consistently:
 
 \[
 E
 \longrightarrow
-q_{\rm av}(E)
+q_{\rm anchored}(E)
 \longrightarrow
-j=\Phi q_{\rm av}(E)
+j=\Phi q_{\rm anchored}(E)
 \longrightarrow
 E.
 \]
 
-The full three-way comparison is:
+The revised comparison is:
 
-| Flux [Hz/cm²] | Lippmann–Riegler MC [%] | DC Eq. 6 with mapped \(q(E)\) [%] | Present EQS [%] | MC − DC [pp] | EQS − DC [pp] |
-|---:|---:|---:|---:|---:|---:|
-| 100 | -2.3681 | -2.4492 | -2.4492 | +0.0811 | 0.0000 |
-| 200 | -4.1159 | -4.0695 | -4.0695 | -0.0463 | 0.0000 |
-| 300 | -5.4691 | -5.2219 | -5.2219 | -0.2472 | 0.0000 |
-| 400 | -6.4965 | -6.1032 | -6.1032 | -0.3933 | 0.0000 |
-| 500 | -7.4487 | -6.9860 | -6.9860 | -0.4627 | 0.0000 |
-| 600 | -8.1754 | -7.7315 | -7.7315 | -0.4440 | 0.0000 |
-
-The RMS difference between the reconstructed DC/EQS curve and the digitized published Monte Carlo means is
-
-\[
-\boxed{0.326\ \text{percentage points}.}
-\]
+| Flux [Hz/cm²] | Lippmann–Riegler MC [%] | DC Eq. 6, pressure + 3 pC anchor [%] | Present EQS [%] | MC − DC [pp] |
+|---:|---:|---:|---:|---:|
+| 100 | -2.3681 | -2.3902 | -2.3902 | +0.0221 |
+| 200 | -4.1159 | -3.9872 | -3.9872 | -0.1287 |
+| 300 | -5.4691 | -5.1312 | -5.1312 | -0.3378 |
+| 400 | -6.4965 | -5.9906 | -5.9906 | -0.5058 |
+| 500 | -7.4487 | -6.8622 | -6.8622 | -0.5865 |
+| 600 | -8.1754 | -7.6049 | -7.6049 | -0.5705 |
 
 The EQS and reconstructed DC values coincide to numerical precision, as they must in this homogeneous stationary limit.
 
-The remaining difference to the published Monte Carlo should not be overinterpreted. The published material does not expose the exact interpolation, pressure convention, gas-density convention or numerical preprocessing used between the 2004 microscopic curve and the 2006 rate calculation. The reference Monte Carlo points were also digitized from a figure rather than obtained from an author-supplied numerical table.
+## Does the 3 pC normalization improve agreement?
+
+For the **current digitization**, the answer depends on what is meant by “improve”.
+
+The pressure-only reconstruction had an RMS difference from the six digitized field-dependent Monte Carlo means of
+
+\[
+0.326\ \text{percentage points}.
+\]
+
+After enforcing the common 3 pC zero-rate reference charge, the RMS difference is
+
+\[
+\boxed{0.420\ \text{percentage points}.}
+\]
+
+Thus the explicit 3 pC anchor improves the lowest-rate 100 Hz/cm² point substantially, from about 0.081 pp to about 0.022 pp, and makes the normalization of the two Fig. 3b branches conceptually cleaner. It does **not**, with the current digitized Fig. 11a shape, improve the global six-point RMS.
+
+This distinction is worth preserving. A single multiplicative charge normalization can align the zero-rate reference scale, but it cannot correct differences in the **shape** of the recovered \(q(E)\) curve. At the larger rates the self-consistent solution samples lower fields, where the present digitization/pressure mapping falls below what would be needed to reproduce the published MC means exactly.
+
+Both the former pressure-only columns and the new pressure-plus-3-pC-anchor columns remain in `lippmann_riegler_fig3b_validation.csv` so this effect is auditable rather than hidden.
 
 ## Combined validation figure
 
-The validation figure follows the logic of the original Fig. 3b while adding the present EQS solution:
+The main validation figure now uses the pressure-mapped, 3 pC-anchored field-dependent reconstruction:
 
 ![Lippmann–Riegler Fig. 3b validation](lippmann_riegler_fig3b_validation.svg)
 
-- **solid line:** DC Eq. 6 for \(q_{\rm av}=3\) pC;
-- **broken line:** DC Eq. 6 using the pressure-mapped \(q_{\rm av}(E)\) closure;
-- **filled circles:** digitized Lippmann–Riegler Monte Carlo means for constant \(q_{\rm av}\);
-- **open circles:** digitized Lippmann–Riegler Monte Carlo means for field-dependent \(q_{\rm av}(E)\);
-- **open squares:** present EQS results for constant \(q_{\rm av}=3\) pC;
-- **open diamonds:** present EQS results for the pressure-mapped \(q_{\rm av}(E)\) closure.
-
-The corresponding machine-readable values are stored in `lippmann_riegler_fig3b_validation.csv`.
+- blue branch: constant \(q_{\rm av}=3\) pC;
+- orange branch: field-dependent \(q_{\rm av}(E)\), pressure mapped and normalized to \(q(E_0)=3\) pC;
+- filled circles: digitized Lippmann–Riegler Monte Carlo means;
+- solid lines: reconstructed DC Eq. 6;
+- open diamonds: present EQS results.
 
 ## Validation status
 
-The benchmark establishes three complementary facts:
+The benchmark establishes four separate facts:
 
-1. **Constant-charge planar DC limit:** passed exactly. The current EQS solver reproduces Eq. 6, \(\delta_E=-0.03\Phi\%\), for \(q_{\rm av}=3\) pC.
-2. **Field-dependent stationary DC limit:** passed exactly for the recovered pressure-mapped \(q_{\rm av}(E)\) closure. The distributed EQS solution collapses to the same nonlinear DC fixed point.
-3. **Comparison with the published discrete-charge Monte Carlo:** close agreement. The field-dependent case differs from the digitized Fig. 3b means by 0.326 percentage points RMS.
+1. **Constant-charge planar DC limit:** passed exactly.
+2. **Field-dependent stationary DC limit:** passed exactly for the selected transformed \(q(E)\) closure.
+3. **Reference operating-point normalization:** the revised field-dependent closure satisfies \(q(E_0)=3.000\) pC by construction after the pressure mapping.
+4. **Comparison with the published discrete-charge Monte Carlo:** agreement remains close but is not exact; the current 3 pC-anchored reconstruction has 0.420 pp RMS over the six digitized field-dependent points.
 
-This makes Fig. 3b a useful baseline validation for the homogeneous one-gap limit before applying the same EQS machinery to multigap systems, spacer geometries, heterogeneous materials and eventually the nonlocal deposition-response matrix \(K\).
+The first two items validate the EQS solver in the planar stationary limit. The third is a benchmark convention. The fourth tests how well the recovered microscopic charge closure reproduces the literature rate curve and should not be conflated with solver verification.
 
 ## Reproducibility
 
-A regression test is stored at
+The regression test is stored at
 
 `tests/test_lippmann_riegler_fig3b_validation.py`.
 
 It checks that:
 
 - the constant-3 pC planar case reproduces the exact DC field reduction;
-- the pressure-rescaled field-dependent EQS solution reproduces the corresponding DC-model samples to numerical precision;
-- the same field-dependent solution remains within the documented agreement envelope with the digitized published Monte Carlo means.
+- the pressure-mapped field-dependent table is globally scaled so that \(q(E_0)=3\) pC;
+- the EQS solution reproduces the corresponding nonlinear DC samples to numerical precision;
+- the result remains inside a documented tolerance envelope relative to the digitized literature MC means.
 
-The digitized data files in this directory remain the source of truth for the literature reference values.
+The raw digitized data files remain the source of truth for the literature reference values.
