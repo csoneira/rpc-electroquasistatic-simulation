@@ -56,8 +56,10 @@ def build_operating_point_model(
 ):
     """Build the canonical model for an arbitrary scan operating point.
 
-    The operating point specifies incident flux directly. Conversion to loading
-    current is deferred to the deposited-charge closure through j = flux*q(E).
+    The operating point specifies a scalar reference incident flux directly.
+    The configured irradiation profile maps it to Phi(x); conversion to loading
+    current is then deferred to the deposited-charge closure through
+    j(x) = Phi(x)*q_dep(E).
     """
     x_nodes, _, _ = build_temporal_2d_x_mesh(
         cfg,
@@ -207,6 +209,10 @@ def run_operating_point(
             model.cfg,
         )
         _, j = model.source_vector(V)
+        local_flux = model.local_flux_Hz_cm2
+        weighted_mean_flux = float(
+            np.sum(local_flux * model.wx) / np.sum(model.wx)
+        )
         rows.append(
             {
                 "time_s": float(time_s),
@@ -228,6 +234,10 @@ def run_operating_point(
                 "incident_flux_Hz_cm2": float(
                     model.flux_Hz_cm2
                 ),
+                "irradiation_profile": model.irradiation_profile_name,
+                "irradiation_normalization": model.irradiation_normalization,
+                "incident_flux_weighted_mean_Hz_cm2": weighted_mean_flux,
+                "incident_flux_peak_Hz_cm2": float(np.max(local_flux)),
                 "mean_q_dep_pC": float(
                     np.mean(q_dep[active]) * 1e12
                 ),
