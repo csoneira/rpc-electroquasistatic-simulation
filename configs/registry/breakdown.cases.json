@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cases": {
     "parallel_plate_breakdown_comparison": {
       "display_name": "Metallic PPC vs Pestov resistive quenching",
@@ -19,6 +19,16 @@
       },
       "axes": {
         "trigger": ["single_seed_avalanche"]
+      },
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": null,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "This mechanism-only breakdown comparison has no calibrated gas environment yet; null means unspecified, not zero."
       },
       "source_model": {
         "model": "townsend_like_dynamic_feedback",
