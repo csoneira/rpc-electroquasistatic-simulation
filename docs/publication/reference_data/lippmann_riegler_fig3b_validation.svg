@@ -43,11 +43,11 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#111}
 
 <!-- DC Eq. 6 reference curves: color identifies the charge closure. -->
 <path class="const" d="M 85 47.67 L 105 73.01 L 185 174.37 L 285 301.07 L 385 427.77"/>
-<path class="qe" d="M 85 47.67 L 185 151.11 L 285 219.54 L 385 268.20 L 485 305.43 L 585 342.71 L 685 374.19"/>
+<path class="qe" d="M 85 47.67 L 185 148.61 L 285 216.06 L 385 264.38 L 485 300.67 L 585 337.48 L 685 368.85"/>
 
 <!-- Direct branch labels -->
 <text x="242" y="343" font-size="14" font-weight="bold" fill="#1f77b4" transform="rotate(28 242 343)">q_av = const. (3 pC)</text>
-<text x="470" y="276" font-size="14" font-weight="bold" fill="#ff7f0e" transform="rotate(12 470 276)">q_av = q(E)</text>
+<text x="430" y="268" font-size="13" font-weight="bold" fill="#ff7f0e" transform="rotate(11 430 268)">q_av = q(E), q(E0)=3 pC</text>
 
 <!-- Digitized Lippmann-Riegler Monte Carlo means: filled circles. -->
 <circle cx="105" cy="71.48" r="5" fill="#1f77b4" stroke="white" stroke-width="1"/>
@@ -68,12 +68,12 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#111}
 <path d="M 285 295.6 L 290.5 301.07 L 285 306.6 L 279.5 301.07 Z" fill="white" stroke="#1f77b4" stroke-width="1.7"/>
 <path d="M 385 422.3 L 390.5 427.77 L 385 433.3 L 379.5 427.77 Z" fill="white" stroke="#1f77b4" stroke-width="1.7"/>
 
-<path d="M 185 145.6 L 190.5 151.11 L 185 156.6 L 179.5 151.11 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 285 214.0 L 290.5 219.54 L 285 225.0 L 279.5 219.54 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 385 262.7 L 390.5 268.20 L 385 273.7 L 379.5 268.20 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 485 299.9 L 490.5 305.43 L 485 310.9 L 479.5 305.43 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 585 337.2 L 590.5 342.71 L 585 348.2 L 579.5 342.71 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 685 368.7 L 690.5 374.19 L 685 379.7 L 679.5 374.19 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
+<path d="M 185 143.11 L 190.5 148.61 L 185 154.11 L 179.5 148.61 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
+<path d="M 285 210.56 L 290.5 216.06 L 285 221.56 L 279.5 216.06 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
+<path d="M 385 258.88 L 390.5 264.38 L 385 269.88 L 379.5 264.38 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
+<path d="M 485 295.17 L 490.5 300.67 L 485 306.17 L 479.5 300.67 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
+<path d="M 585 331.98 L 590.5 337.48 L 585 342.98 L 579.5 337.48 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
+<path d="M 685 363.35 L 690.5 368.85 L 685 374.35 L 679.5 368.85 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
 
 <!-- Compact semantic legend: line/marker meaning only. -->
 <rect x="520" y="62" width="205" height="96" rx="6" fill="white" fill-opacity="0.92"/>
