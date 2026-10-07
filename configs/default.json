@@ -40,6 +40,11 @@
     "current_response_width_over_E0": 0.045,
     "efficiency_threshold_electrons": 1000000
   },
+  "irradiation": {
+    "profile": "uniform",
+    "normalization": "mean",
+    "parameters": {}
+  },
   "simulation": {
     "high_rate_end_s": 300,
     "cosmic_end_s": 10000,

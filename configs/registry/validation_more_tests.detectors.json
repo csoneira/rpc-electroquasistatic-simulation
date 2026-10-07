@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "detectors": {
+    "liu_2019_normal_6gap": {
+      "display_name": "Liu 2019 normal 6-gap MRPC",
+      "status": "ready",
+      "backend": "layered_glass_planar_validation",
+      "description": "Single-stack six-gap chamber used as the high-resistivity reference in Liu et al. 2019.",
+      "geometry": {
+        "n_gaps": 6,
+        "gap_mm": 0.22,
+        "active_area_cm2": [18.0, 18.0],
+        "glass_plates": [
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"}
+        ],
+        "spacer": {"source_geometry": "220 um fishing line", "validation_representation": "planar_no_spacer_intersection"}
+      },
+      "materials": {"gas": "reference_gas", "glass": "liu_float_glass_21C"},
+      "electrodes": {"surface_resistivity_Mohm_per_square": 5.0}
+    },
+    "liu_2019_inner_lowR_6gap": {
+      "display_name": "Liu 2019 inner-low-R 6-gap MRPC",
+      "status": "ready",
+      "backend": "layered_glass_planar_validation",
+      "description": "Six-gap chamber with two external soda-lime plates and five inner low-resistivity plates.",
+      "geometry": {
+        "n_gaps": 6,
+        "gap_mm": 0.22,
+        "active_area_cm2": [18.0, 18.0],
+        "glass_plates": [
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.28, "material": "liu_float_glass_21C"}
+        ],
+        "spacer": {"source_geometry": "220 um fishing line", "validation_representation": "planar_no_spacer_intersection"}
+      },
+      "materials": {
+        "gas": "reference_gas",
+        "outer_glass": "liu_float_glass_21C",
+        "inner_glass": "liu_lowR_glass_21C"
+      },
+      "electrodes": {"surface_resistivity_Mohm_per_square": 5.0}
+    },
+    "liu_2019_all_lowR_6gap": {
+      "display_name": "Liu 2019 all-low-R 6-gap MRPC",
+      "status": "ready",
+      "backend": "layered_glass_planar_validation",
+      "description": "Companion six-gap chamber with all seven plates made from low-resistivity glass.",
+      "geometry": {
+        "n_gaps": 6,
+        "gap_mm": 0.22,
+        "active_area_cm2": [5.0, 6.0],
+        "glass_plates": [
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"},
+          {"thickness_mm": 0.40, "material": "liu_lowR_glass_21C"}
+        ],
+        "spacer": {"source_geometry": "220 um fishing line", "validation_representation": "planar_no_spacer_intersection"}
+      },
+      "materials": {"gas": "reference_gas", "glass": "liu_lowR_glass_21C"},
+      "electrodes": {"surface_resistivity_Mohm_per_square": 5.0}
+    },
+    "zhu_2013_float_0p70mm": {
+      "display_name": "Zhu thin-glass MRPC, 0.70 mm",
+      "status": "ready",
+      "backend": "layered_glass_planar_validation",
+      "description": "One electrically representative five-gap stack from the source double-stack 2x5-gap MRPC.",
+      "geometry": {"source_stacks": 2, "modeled_stacks": 1, "n_gaps": 5, "gap_mm": 0.25, "glass_thickness_mm": 0.70, "active_area_cm2": [20.0, 12.5]},
+      "materials": {"gas": "reference_gas", "glass": "zhu_float_glass_0p70mm"}
+    },
+    "zhu_2013_float_0p50mm": {
+      "display_name": "Zhu thin-glass MRPC, 0.50 mm",
+      "status": "ready",
+      "backend": "layered_glass_planar_validation",
+      "description": "One electrically representative five-gap stack from the source double-stack 2x5-gap MRPC.",
+      "geometry": {"source_stacks": 2, "modeled_stacks": 1, "n_gaps": 5, "gap_mm": 0.25, "glass_thickness_mm": 0.50, "active_area_cm2": [20.0, 12.5]},
+      "materials": {"gas": "reference_gas", "glass": "zhu_float_glass_0p50_0p35mm"}
+    },
+    "zhu_2013_float_0p35mm": {
+      "display_name": "Zhu thin-glass MRPC, 0.35 mm",
+      "status": "ready",
+      "backend": "layered_glass_planar_validation",
+      "description": "One electrically representative five-gap stack from the source double-stack 2x5-gap MRPC; the 0.35 mm plate was polished from the 0.50 mm glass.",
+      "geometry": {"source_stacks": 2, "modeled_stacks": 1, "n_gaps": 5, "gap_mm": 0.25, "glass_thickness_mm": 0.35, "active_area_cm2": [20.0, 12.5]},
+      "materials": {"gas": "reference_gas", "glass": "zhu_float_glass_0p50_0p35mm"}
+    }
+  }
+}

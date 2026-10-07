@@ -5,27 +5,35 @@
 For the present mean-loading model, the detector source is constructed as
 
 \[
-\boxed{j(x,t)=\Phi\,q_{\rm dep}(E_{\rm eff}(x,t))}
+\boxed{j(x,t)=\Phi(x,t)\,q_{\rm dep}(E_{\rm eff}(x,t))}
 \]
 
 with
 
-- `Phi`: incident particle flux density [Hz/cm²];
+- `Phi(x,t)`: prescribed incident particle flux density [Hz/cm²];
 - `q_dep(E_eff)`: mean net charge transferred/deposited on the gas-facing resistive-electrode surfaces per incident particle and per modeled gap [C/event];
 - `j`: impressed mean interface current density [A/cm²].
 
-The current density is therefore **not** an independently fitted function `j(E)`. Once the incident flux is specified, the strong detector-response phenomenology in the rate-loading layer is the deposited-charge closure `q_dep`.
+In the current implementation the spatial shape is fixed by the irradiation configuration,
+
+\[
+\Phi(x,t)=\Phi_{\rm ref}(t)f(x),
+\]
+
+where `Phi_ref` is the scalar operating-point flux and `f(x)` is a normalized non-negative lateral density profile. The historical uniform source is the exact special case `f(x)=1`. See `docs/IRRADIATION_PROFILES.md` for the built-in uniform, Gaussian, box/square and delta-like profiles, normalization conventions, scan coordinates and dimensionality limitations.
+
+The current density is therefore **not** an independently fitted function `j(E)`. Once the incident-flux distribution is specified, the strong detector-response phenomenology in the rate-loading layer is the deposited-charge closure `q_dep`.
 
 The complete feedback loop is
 
 ```text
-incident flux Phi
+prescribed incident flux Phi_ref * f(x)
         |
         v
 q_dep(E_eff)
         |
         v
-j = Phi * q_dep
+j(x) = Phi(x) * q_dep
         |
         v
 conservative equal/opposite interface loading
@@ -62,7 +70,7 @@ For a fixed gas, pressure, temperature, detector geometry and other configured m
 q_{\rm dep}=q_{\rm dep}(E_{\rm eff}).
 \]
 
-There is no additional hidden explicit dependence on flux or irradiation history at fixed field. All currently modeled rate feedback therefore enters through the EQS-induced field change.
+There is no additional hidden explicit dependence on flux, irradiation position or irradiation history at fixed field. Spatial non-uniformity is carried by the independent prescribed factor `Phi(x)`, not absorbed into `q_dep`. All currently modeled rate feedback into the charge closure therefore enters through the EQS-induced field change.
 
 If future data require an explicit dependence such as
 
@@ -70,9 +78,34 @@ If future data require an explicit dependence such as
 q_{\rm dep}(E,\Phi,T,\text{history},\ldots),
 \]
 
-that should be introduced as an explicit extension of the source closure rather than absorbed into the passive EQS matrices.
+that should be introduced as an explicit extension of the source closure rather than absorbed into the passive EQS matrices or into the irradiation profile.
 
-## 4. Interface source versus passive material currents
+## 4. Spatial incident-flux layer
+
+The spatial irradiation layer is implemented separately in `src/mrpc_sim/irradiation.py`. The canonical nodal model evaluates a mesh-resolved `local_flux_Hz_cm2` and multiplies it by the charge returned by `q_dep(E_eff)` at each active x column.
+
+The default configuration is
+
+```json
+"irradiation": {
+  "profile": "uniform",
+  "normalization": "mean",
+  "parameters": {}
+}
+```
+
+so existing uniform-flux studies retain their historical meaning.
+
+Two normalization conventions are available:
+
+- `mean`: the dual-width-weighted mean of `f(x)` is one, so the scalar reference flux is the domain-average incident flux and the integrated incident rate per unit omitted depth is preserved when profile shape changes;
+- `peak`: the maximum of `f(x)` is one, so the scalar reference flux is the local peak flux.
+
+The production solver is x-z and translationally invariant in the omitted y direction. A localized profile is therefore a localized **stripe** in the represented detector surface, not a finite x-y beam spot. This distinction must be preserved in experimental comparisons.
+
+The same incident profile is applied to every modeled gas gap. Spacer-blocked columns still receive zero deposition current after the incident profile is evaluated.
+
+## 5. Interface source versus passive material currents
 
 The production nodal solver deposits equal and opposite source currents on the two gas-facing interface rows of every active gas column. The source therefore transfers charge across a gap without creating net detector charge.
 
@@ -92,7 +125,7 @@ At equilibrium,
 
 The familiar planar estimate `Delta V ~ j rho t` is one limiting case of this same electrodynamic response.
 
-## 5. Built-in deposited-charge models
+## 6. Built-in deposited-charge models
 
 All production closures are implemented in `src/mrpc_sim/rate_loading.py` and selected through
 
@@ -160,7 +193,7 @@ Native source curves are interpolated in log charge, intermediate gaps are inter
 
 This closure underlies the current Lippmann-Riegler and qualitative Carboni high-rate studies. See `src/mrpc_sim/lippmann_riegler_lut.py` and the validation documents under `docs/publication/reference_data/`.
 
-## 6. Registering a custom charge model
+## 7. Registering a custom charge model
 
 The consolidated code preserves runtime extensibility from the earlier deposited-charge refactor:
 
@@ -182,11 +215,14 @@ If an analytic derivative `dq/d(E/E0)` is supplied, it is used by the nonlinear 
 
 Built-in names cannot be overwritten accidentally.
 
-## 7. What remains outside the scalar closure
+Spatial density functions have a separate runtime registry in `mrpc_sim.irradiation`; registering an irradiation function does not modify the charge-closure registry.
+
+## 8. What remains outside the scalar closure
 
 Calling `q_dep(E)` the strong detector-response phenomenology does not make the whole simulation assumption-free. The macroscopic model also assumes, as configured for a given study:
 
 - two-dimensional translational invariance in the omitted direction;
+- a prescribed spatial incident-flux shape rather than event-level particle positions;
 - linear permittivities;
 - specified bulk conductivities for glass, gas and spacer;
 - ideal external Dirichlet HV boundaries;
@@ -196,8 +232,8 @@ Calling `q_dep(E)` the strong detector-response phenomenology does not make the 
 
 The separate exploratory efficiency estimator is a post-processing phenomenology and is not part of the canonical rate-loading feedback loop.
 
-## 8. Recommended interpretation
+## 9. Recommended interpretation
 
 A publication-safe statement is:
 
-> Given incident flux, detector geometry and material properties, and a specified mean deposited-charge closure `q_dep(E_eff)`, the distributed electroquasistatic solver predicts the resulting time-dependent potential, electric field, passive material currents and rate-induced field redistribution. The relation `j = Phi q_dep` is charge-flow bookkeeping; detector-response phenomenology resides in the deposited-charge closure.
+> Given an incident-flux distribution, detector geometry and material properties, and a specified mean deposited-charge closure `q_dep(E_eff)`, the distributed electroquasistatic solver predicts the resulting time-dependent potential, electric field, passive material currents and rate-induced field redistribution. The relation `j = Phi q_dep` is charge-flow bookkeeping; the spatial irradiation profile specifies where incident particles arrive, while detector-response phenomenology resides in the deposited-charge closure.

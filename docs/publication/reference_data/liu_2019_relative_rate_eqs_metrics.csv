@@ -1,0 +1,4 @@
+variant,resistance_area_ohm_cm2,Phi_E95_Hz_cm2,Phi_E90_Hz_cm2,Phi_E80_Hz_cm2,relative_to_normal_Phi_E95,inverse_RA_prediction_relative_to_normal,author_simplified_prediction_inner_lowR,source_efficiency_based_relative_rate,notes
+normal_6gap_float,372400000000.00006,1199.1508867230264,3896.7744142332876,30571.112589647495,1.0,1.0,,,,
+inner_lowR_6gap,114000000000.00002,3918.7110811835023,12727.280280511834,99855.7154691599,3.2679049188649985,3.2666666666666666,3.5,2.727272727272727,"Liu gives 7/2=3.5 after neglecting finite inner-low-R resistance; reported 21 C rho and actual thicknesses give RA ratio 3.26667."
+all_lowR_6gap,10640000000.0,41968.843496636895,136383.32770304286,,34.99880120284699,35.00000000000001,,,"EQS Phi_E95 ratio to normal is 34.9988; Liu reports at least one order of magnitude experimentally."

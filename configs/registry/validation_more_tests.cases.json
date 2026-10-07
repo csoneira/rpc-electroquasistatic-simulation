@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "cases": {
+    "liu_2019_relative_rate_capability_eqs": {
+      "display_name": "Liu 2019 six-gap relative rate-capability EQS test",
+      "description": "Mechanism validation of the normal, inner-low-R, and all-low-R six-gap chambers. All variants use the same transferred Lippmann-Riegler q(E,gap) closure so the measured glass-stack resistance change is isolated in the EQS machinery.",
+      "detectors": [
+        "liu_2019_normal_6gap",
+        "liu_2019_inner_lowR_6gap",
+        "liu_2019_all_lowR_6gap"
+      ],
+      "fixed": {
+        "voltage_per_gap_V": 2600.0,
+        "nominal_E0_kV_cm": 118.18181818181819,
+        "glass_resistivity_temperature_C": 21.0
+      },
+      "axes": {
+        "rate_Hz_cm2": [0.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0, 100000.0, 300000.0, 1000000.0]
+      },
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2H2F4", "fraction": 0.95},
+            {"species": "SF6", "fraction": 0.05}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 294.15,
+        "sealed": false,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "The paper reports a 21 C test room and a flushed 95/5 C2H2F4/SF6 mixture. Pressure is not reported; 1013 mbar internal/external is a repository comparison convention used only to evaluate the transferred Riegler LUT."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qEg_lut",
+        "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "controlled_cross_mixture_transfer_for_eqs_mechanism_only",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_applied_in_controlled_transfer"
+        },
+        "notes": "This is intentionally outside the microscopic source gas-mixture domain. It is a common closure used to test relative EQS resistance scaling, not a quantitative avalanche model for the Liu gas."
+      },
+      "observables": {
+        "primary_statistics": ["Phi_E95", "Phi_E90", "Phi_E80"],
+        "full_curves": ["gap_fields", "glass_voltage_drop", "q_dep", "source_current_density", "HV_reaction_current"],
+        "relative_targets": ["author_7_over_2_equals_3p5", "exact_inverse_sum_rho_d", "reported_efficiency_based_factor_about_3"]
+      },
+      "solver": {"mode": "stationary_eqs_layered_glass_validation"}
+    },
+    "zhu_2013_2014_thin_glass_eqs": {
+      "display_name": "Zhu 2013/2014 thin-float-glass thickness EQS test",
+      "description": "Controlled reproduction of the glass-thickness mechanism for the 0.70, 0.50 and 0.35 mm MRPCs. One representative five-gap stack of the source double-stack 2x5-gap chamber is solved with a common 100 kV/cm nominal field and the same transferred Riegler q(E,gap) closure.",
+      "detectors": [
+        "zhu_2013_float_0p70mm",
+        "zhu_2013_float_0p50mm",
+        "zhu_2013_float_0p35mm"
+      ],
+      "fixed": {
+        "nominal_E0_kV_cm": 100.0,
+        "voltage_per_gap_V": 2500.0,
+        "modeled_stack": "one_of_two_symmetric_five_gap_stacks",
+        "irradiation_profile": "uniform"
+      },
+      "axes": {
+        "rate_Hz_cm2": [0.0, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 500.0, 750.0, 1000.0, 3000.0, 3200.0, 10000.0, 20000.0]
+      },
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": null,
+        "sealed": false,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "The source geometry and glass resistivities are reproduced, but no authoritative gas mixture/pressure/temperature values are asserted here. 1013 mbar is solely the common comparison pressure passed to the transferred Riegler LUT."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qEg_lut",
+        "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "controlled_transfer_with_source_gas_unspecified",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_applied_in_controlled_transfer"
+        },
+        "notes": "The common LUT isolates electrical rho*d scaling. The measured efficiency-rate limits are external comparison data, not calibration targets for q(E)."
+      },
+      "irradiation_provenance": {
+        "simulation": "uniform_full_x_domain",
+        "source_conflict": "The IEEE 2013 abstract describes the deuteron irradiation as uniform, while the CBM TOF technical-design report states that the chamber was exposed only on a spot and not over the full surface, causing an overestimate of rate capability.",
+        "policy": "The controlled rho*d validation remains uniform. Localized-profile sensitivity can be studied with the production irradiation-profile layer, but no source beam width or shape is invented."
+      },
+      "observables": {
+        "primary_statistics": ["Phi_E95", "Phi_E90", "Phi_E80"],
+        "full_curves": ["gap_fields", "glass_voltage_drop", "q_dep", "source_current_density", "HV_reaction_current"],
+        "external_comparisons_Hz_cm2": {
+          "IEEE_2013_abstract": {"0.70mm": 500.0, "0.50mm": 750.0, "0.35mm": 3200.0},
+          "CBM_TDR_90pct_efficiency_criterion": {"0.70mm": 500.0, "0.50mm": 1000.0, "0.35mm": 3000.0}
+        }
+      },
+      "solver": {"mode": "stationary_eqs_layered_glass_validation"}
+    },
+    "zhu_2013_2014_reported_working_voltage_eqs": {
+      "display_name": "Zhu 2013/2014 thin-glass EQS test at reported working HV",
+      "description": "Second Zhu comparison preserving the reported working-HV magnitudes instead of forcing a common 100 kV/cm field. One representative five-gap stack is solved for each glass thickness using the same transferred Riegler q(E,gap) closure.",
+      "detectors": [
+        "zhu_2013_float_0p70mm",
+        "zhu_2013_float_0p50mm",
+        "zhu_2013_float_0p35mm"
+      ],
+      "modeled_stack": "one_of_two_symmetric_five_gap_stacks",
+      "working_voltage_mapping": {
+        "interpretation": "symmetric_opposite_polarity_double_stack",
+        "notes": "The CBM TDR states working-HV magnitudes of 6.8, 6.7 and 6.6 kV. The repository interprets these as the magnitude of each opposite-polarity supply in the symmetric double-stack configuration. One five-gap stack therefore spans 2*|HV|. The factor-of-two conversion is an explicit modeling interpretation; the surrounding source paragraph does not state it algebraically.",
+        "0.70mm": {
+          "source_HV_magnitude_kV": 6.8,
+          "modeled_stack_voltage_kV": 13.6,
+          "voltage_per_gap_V": 2720.0,
+          "nominal_E0_kV_cm": 108.8
+        },
+        "0.50mm": {
+          "source_HV_magnitude_kV": 6.7,
+          "modeled_stack_voltage_kV": 13.4,
+          "voltage_per_gap_V": 2680.0,
+          "nominal_E0_kV_cm": 107.2
+        },
+        "0.35mm": {
+          "source_HV_magnitude_kV": 6.6,
+          "modeled_stack_voltage_kV": 13.2,
+          "voltage_per_gap_V": 2640.0,
+          "nominal_E0_kV_cm": 105.6
+        }
+      },
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": null,
+        "sealed": false,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Same controlled environment convention as the common-field Zhu study."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qEg_lut",
+        "pressure_mbar": 1013.0,
+        "notes": "The same transferred LUT is intentionally retained so only the effect of using the three reported working fields is added relative to the common-field comparison."
+      },
+      "irradiation": {
+        "profile": "uniform",
+        "normalization": "mean",
+        "notes": "Uniform irradiation is retained for the voltage-only comparison. The separate general irradiation-profile feature permits controlled Gaussian, box/square and delta-like studies without inventing an experimental beam width."
+      },
+      "observables": {
+        "primary_statistics": ["Phi_E95", "Phi_E90", "Phi_E80"],
+        "full_curves": ["gap_fields", "glass_voltage_drop", "q_dep", "source_current_density", "HV_reaction_current"],
+        "external_comparisons_Hz_cm2": {
+          "IEEE_2013_abstract": {"0.70mm": 500.0, "0.50mm": 750.0, "0.35mm": 3200.0},
+          "CBM_TDR_90pct_efficiency_criterion": {"0.70mm": 500.0, "0.50mm": 1000.0, "0.35mm": 3000.0}
+        }
+      },
+      "solver": {"mode": "stationary_eqs_layered_glass_validation"}
+    }
+  }
+}
