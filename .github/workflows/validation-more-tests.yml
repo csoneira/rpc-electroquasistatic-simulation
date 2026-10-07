@@ -53,6 +53,7 @@ jobs:
           spec = importlib.util.spec_from_file_location("more_validation", path)
           mod = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(mod)
+          mod.SIGMA_GAS_S_M = 0.0
 
           case = {
               "name": "normal_6gap_float",
@@ -64,19 +65,26 @@ jobs:
               "plate_rho_ohm_cm": [1.9e12] * 7,
           }
           model = mod.build_model(case, 0.0)
-          model.sigma_gas = 0.0
-          model.sigma_elem[model.gas_elem] = 0.0
-          model.G = model._build_global_matrix(kind="G")
-          model.Gff = model.G[model.free][:, model.free].tocsr()
-          model.Gfd = model.G[model.free][:, model.dirichlet].tocsr()
+          assert model.sigma_gas == 0.0
+          assert np.all(model.sigma_elem[model.gas_elem] == 0.0)
 
           # Exact zero-rate planar equilibrium: every glass plate is
           # equipotential; each gas gap carries one voltage-per-gap step.
-          z_values = np.repeat(np.arange(model.n_gaps + 1, dtype=float) * case["voltage_per_gap_V"], 2)
+          z_values = np.repeat(
+              np.arange(model.n_gaps + 1, dtype=float) * case["voltage_per_gap_V"],
+              2,
+          )
           assert len(z_values) == model.nz
           V = np.repeat(z_values[:, None], model.nx, axis=1).ravel()
           E0 = np.abs(model.gap_effective_fields(V)) / model.E0
-          print("ZERO baseline median E/E0", np.median(E0), "range", E0.min(), E0.max(), flush=True)
+          print(
+              "ZERO baseline median E/E0",
+              np.median(E0),
+              "range",
+              E0.min(),
+              E0.max(),
+              flush=True,
+          )
 
           for flux in [10.0, 30.0, 100.0, 300.0, 500.0, 1000.0, 3000.0, 10000.0]:
               print(f"SOLVE flux={flux:g}", flush=True)
