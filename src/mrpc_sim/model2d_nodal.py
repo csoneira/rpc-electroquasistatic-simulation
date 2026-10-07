@@ -5,10 +5,11 @@ from scipy.sparse import lil_matrix, coo_matrix, csc_matrix
 from scipy.sparse.linalg import spsolve
 
 from .geometry2d import spacer_centers_by_gap_mm
+from .irradiation import local_flux_density_Hz_cm2
 from .physics import EPS0
 from .rate_loading import (
-    current_density_A_cm2,
-    current_density_derivative_A_cm2_per_ratio,
+    deposited_charge_derivative_C_per_ratio,
+    deposited_charge_per_event_C,
 )
 
 REGION_GLASS = 0
@@ -25,12 +26,14 @@ class RPC2DNodalTemporal:
 
     Rate loading is deliberately factored as
 
-        j = flux * q_dep(E_eff).
+        j(x) = Phi(x) * q_dep(E_eff(x)).
 
-    The incident flux is an operating-point input. The deposited-charge closure
-    q_dep(E_eff) is the detector-response phenomenology. The resulting current
-    is deposited directly on the exact gas-facing interface nodes and the EQS
-    solver determines the subsequent voltage and field redistribution.
+    ``flux_Hz_cm2`` remains the scalar operating-point reference flux. The
+    optional ``irradiation`` configuration converts it into a mesh-resolved
+    ``local_flux_Hz_cm2``. With the default uniform profile the historical
+    behavior is recovered exactly. The deposited-charge closure q_dep(E_eff)
+    remains the detector-response phenomenology and is not modified by the
+    spatial irradiation profile.
 
     Glass, gas, and spacer all participate in the passive EQS conductance matrix.
     Gas/spacer bulk conductivities are configurable and remain distinct from the
@@ -58,9 +61,9 @@ class RPC2DNodalTemporal:
         self.layout = layout
         self.spacer_shape = spacer_shape
         self.rho = float(rho_ohm_m)
-        # Uniform incident particle flux. The detector-response closure is
-        # q_dep(E); current density is always j = flux * q_dep(E).
-        self.flux_Hz_cm2 = float(flux_Hz_cm2)
+        self._flux_Hz_cm2 = float(flux_Hz_cm2)
+        if not np.isfinite(self._flux_Hz_cm2) or self._flux_Hz_cm2 < 0.0:
+            raise ValueError("incident flux must be finite and non-negative")
         self.depth = 1.0
 
         g = cfg["geometry"]
@@ -97,8 +100,6 @@ class RPC2DNodalTemporal:
             centers_mm * 1e-3
             for centers_mm in spacer_centers_by_gap_mm(cfg, layout)
         ]
-        # Preserve the established scalar-per-gap attribute for all historical
-        # one-spacer geometries. Multi-spacer cases must use the explicit list.
         if all(len(centers) == 1 for centers in self.spacer_centers_by_gap):
             self.spacer_centers = np.asarray(
                 [centers[0] for centers in self.spacer_centers_by_gap]
@@ -107,8 +108,35 @@ class RPC2DNodalTemporal:
         self._build_elements()
         self._identify_interface_rows()
         self._build_dual_widths()
+        self._refresh_irradiation_profile()
         self.C, self.G = self._build_matrices()
         self._setup_fixed()
+
+    @property
+    def flux_Hz_cm2(self) -> float:
+        """Scalar reference incident flux used to scale the spatial profile."""
+
+        return self._flux_Hz_cm2
+
+    @flux_Hz_cm2.setter
+    def flux_Hz_cm2(self, value: float) -> None:
+        value = float(value)
+        if not np.isfinite(value) or value < 0.0:
+            raise ValueError("incident flux must be finite and non-negative")
+        self._flux_Hz_cm2 = value
+        if hasattr(self, "wx"):
+            self._refresh_irradiation_profile()
+
+    def _refresh_irradiation_profile(self) -> None:
+        block = self.cfg.get("irradiation", {})
+        self.irradiation_profile_name = str(block.get("profile", "uniform"))
+        self.irradiation_normalization = str(block.get("normalization", "mean"))
+        self.local_flux_Hz_cm2 = local_flux_density_Hz_cm2(
+            self.x,
+            self.wx,
+            self._flux_Hz_cm2,
+            self.cfg,
+        )
 
     def node(self, j, i):
         return j * self.nx + i
@@ -411,12 +439,12 @@ class RPC2DNodalTemporal:
         )
         E = self.gap_effective_fields(V)
         for g in range(self.n_gaps):
-            jmag = current_density_A_cm2(
-                self.flux_Hz_cm2,
-                np.abs(E[g]) / self.E0,
-                self.cfg,
+            ratio = np.abs(E[g]) / self.E0
+            jmag = (
+                self.local_flux_Hz_cm2
+                * deposited_charge_per_event_C(ratio, self.cfg)
             )
-            jmag[self.blocked_columns[g]] = 0
+            jmag[self.blocked_columns[g]] = 0.0
             signed = np.sign(E[g]) * jmag
             jmap[g] = signed
             Icell = (
@@ -438,10 +466,10 @@ class RPC2DNodalTemporal:
         cols = []
         vals = []
         for g in range(self.n_gaps):
-            dj_dratio = current_density_derivative_A_cm2_per_ratio(
-                self.flux_Hz_cm2,
-                np.abs(E[g]) / self.E0,
-                self.cfg,
+            ratio = np.abs(E[g]) / self.E0
+            dj_dratio = (
+                self.local_flux_Hz_cm2
+                * deposited_charge_derivative_C_per_ratio(ratio, self.cfg)
             )
             coeff = (
                 dj_dratio
@@ -450,7 +478,7 @@ class RPC2DNodalTemporal:
                 * self.wx
                 * self.depth
             )
-            coeff[self.blocked_columns[g]] = 0
+            coeff[self.blocked_columns[g]] = 0.0
             lo = self.lower_interface_rows[g]
             hi = self.upper_interface_rows[g]
             for i, value in enumerate(coeff):
