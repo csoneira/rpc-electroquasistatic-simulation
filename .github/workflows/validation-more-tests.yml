@@ -43,7 +43,43 @@ jobs:
           pytest -q tests/test_validation_layered_stack.py tests/test_registry.py
 
       - name: Run Liu and Zhu stationary EQS scans
-        run: python scripts/validation/run_more_rate_capability_validations.py
+        run: |
+          python - <<'PY'
+          import importlib.util
+          from pathlib import Path
+          import pandas as pd
+
+          path = Path("scripts/validation/run_more_rate_capability_validations.py")
+          spec = importlib.util.spec_from_file_location("more_validation", path)
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+
+          original_stationary = mod.stationary
+
+          def debug_scan_spec(case, rates):
+              rates = mod.np.asarray(sorted(set(float(r) for r in rates)), dtype=float)
+              model = mod.build_model(case, rates[0])
+              V = None
+              rows = []
+              for flux in rates:
+                  print(f"SOLVE variant={case['name']} flux={flux:.12g} Hz/cm2", flush=True)
+                  model.flux_Hz_cm2 = float(flux)
+                  V, row = original_stationary(model, V)
+                  rows.append({
+                      "variant": case["name"],
+                      "flux_Hz_cm2": float(flux),
+                      "E0_kV_cm": float(model.E0 / 1e5),
+                      "V_HV_V": float(model.V_HV),
+                      "resistance_area_ohm_cm2": mod.stack_resistance_area_ohm_cm2(
+                          case["plate_thicknesses_mm"], case["plate_rho_ohm_cm"]
+                      ),
+                      **row,
+                  })
+              return pd.DataFrame(rows)
+
+          mod.scan_spec = debug_scan_spec
+          mod.main()
+          PY
 
       - name: Upload validation outputs
         if: always()
