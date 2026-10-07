@@ -37,11 +37,11 @@
     "efficiency_threshold_electrons": 1000000
   },
   "simulation": {
-    "high_rate_end_s": 300.0,
-    "cosmic_end_s": 300.0,
+    "high_rate_end_s": 100.0,
+    "cosmic_end_s": 100.0,
     "case_end_times_s": {},
     "equilibrium_max_snapshot_change_kVcm": 0.001,
-    "equilibrium_checkpoints_s": [0.01, 0.1, 1.0, 10.0, 100.0, 300.0]
+    "equilibrium_checkpoints_s": [0.01, 0.1, 1.0, 10.0, 50.0, 100.0]
   },
   "electrostatics2d": {
     "dx_mm": 0.005,
@@ -101,6 +101,6 @@
     "gas_mixture_reported": "97.5% C2H2F4 + 2.5% SF6",
     "source_model_warning": "The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture. Treat quantitative high-rate results as a source-model transfer/design study.",
     "stagger_pattern_warning": "The five offsets form a deliberately non-monotonic zig-zag x pattern for the controlled 2D aligned-versus-staggered study; they are not asserted to reproduce the actual 2D spacer placement of a built DFH chamber.",
-    "mesh_note": "Incrementally refined temporal2d mesh relative to the first presentation campaign: x fine/medium/coarse = 0.045/0.22/1.5 mm and z gap/glass = 0.015/0.060 mm, with increased Newton iteration allowance."
+    "mesh_note": "Incrementally refined temporal2d mesh relative to the first presentation campaign: x fine/medium/coarse = 0.045/0.22/1.5 mm and z gap/glass = 0.015/0.060 mm. The comparison uses the 100 s late-time state; the previous converged 300 s run showed negligible mean-field change after 100 s."
   }
 }
