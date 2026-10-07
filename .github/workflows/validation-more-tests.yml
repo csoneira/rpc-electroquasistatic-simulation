@@ -42,43 +42,48 @@ jobs:
         run: |
           pytest -q tests/test_validation_layered_stack.py tests/test_registry.py
 
-      - name: Run Liu and Zhu stationary EQS scans
+      - name: Diagnose Liu stationary continuation
         run: |
           python - <<'PY'
           import importlib.util
           from pathlib import Path
-          import pandas as pd
+          import numpy as np
 
           path = Path("scripts/validation/run_more_rate_capability_validations.py")
           spec = importlib.util.spec_from_file_location("more_validation", path)
           mod = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(mod)
 
-          original_stationary = mod.stationary
+          case = {
+              "name": "normal_6gap_float",
+              "n_gaps": 6,
+              "gap_mm": 0.22,
+              "voltage_per_gap_V": 2600.0,
+              "area_cm2": 18.0 * 18.0,
+              "plate_thicknesses_mm": [0.28] * 7,
+              "plate_rho_ohm_cm": [1.9e12] * 7,
+          }
+          model = mod.build_model(case, 0.0)
+          model.sigma_gas = 0.0
+          model.sigma_elem[model.gas_elem] = 0.0
+          model.G = model._build_global_matrix(kind="G")
+          model.Gff = model.G[model.free][:, model.free].tocsr()
+          model.Gfd = model.G[model.free][:, model.dirichlet].tocsr()
 
-          def debug_scan_spec(case, rates):
-              rates = mod.np.asarray(sorted(set(float(r) for r in rates)), dtype=float)
-              model = mod.build_model(case, rates[0])
-              V = None
-              rows = []
-              for flux in rates:
-                  print(f"SOLVE variant={case['name']} flux={flux:.12g} Hz/cm2", flush=True)
-                  model.flux_Hz_cm2 = float(flux)
-                  V, row = original_stationary(model, V)
-                  rows.append({
-                      "variant": case["name"],
-                      "flux_Hz_cm2": float(flux),
-                      "E0_kV_cm": float(model.E0 / 1e5),
-                      "V_HV_V": float(model.V_HV),
-                      "resistance_area_ohm_cm2": mod.stack_resistance_area_ohm_cm2(
-                          case["plate_thicknesses_mm"], case["plate_rho_ohm_cm"]
-                      ),
-                      **row,
-                  })
-              return pd.DataFrame(rows)
+          # Exact zero-rate planar equilibrium: every glass plate is
+          # equipotential; each gas gap carries one voltage-per-gap step.
+          z_values = np.repeat(np.arange(model.n_gaps + 1, dtype=float) * case["voltage_per_gap_V"], 2)
+          assert len(z_values) == model.nz
+          V = np.repeat(z_values[:, None], model.nx, axis=1).ravel()
+          E0 = np.abs(model.gap_effective_fields(V)) / model.E0
+          print("ZERO baseline median E/E0", np.median(E0), "range", E0.min(), E0.max(), flush=True)
 
-          mod.scan_spec = debug_scan_spec
-          mod.main()
+          for flux in [10.0, 30.0, 100.0, 300.0, 500.0, 1000.0, 3000.0, 10000.0]:
+              print(f"SOLVE flux={flux:g}", flush=True)
+              model.flux_Hz_cm2 = flux
+              V = model.implicit_step(V, 1e30, tol=1e-9, max_iter=240)
+              ratio = np.abs(model.gap_effective_fields(V)) / model.E0
+              print("  median", np.median(ratio), "range", ratio.min(), ratio.max(), flush=True)
           PY
 
       - name: Upload validation outputs
