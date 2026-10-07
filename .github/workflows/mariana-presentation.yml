@@ -8,9 +8,13 @@ on:
     paths:
       - "scripts/run_mariana_presentation_campaign.py"
       - "scripts/run_mariana_presentation_extras.py"
+      - "scripts/run_mariana_presentation_refinements.py"
       - "scripts/run_mariana_dfh_charge_anchor.py"
       - "scripts/run_microgap_local.py"
-      - "scripts/validation/run_carboni_lut_validation.py"
+      - "scripts/validation/plot_lippmann_riegler_fig3b.py"
+      - "scripts/validation/run_carboni_production_eqs.py"
+      - "src/mrpc_sim/microgap_local.py"
+      - "tests/test_microgap_local.py"
       - "configs/mariana_dfh_disk_study.json"
       - ".github/workflows/mariana-presentation.yml"
 
@@ -46,7 +50,7 @@ jobs:
             tests/test_lippmann_riegler_fig3b_validation.py \
             tests/test_microgap_local.py
 
-      - name: Regenerate canonical Lippmann-Riegler validation figure
+      - name: Regenerate dense Lippmann-Riegler validation figure
         run: |
           python scripts/validation/plot_lippmann_riegler_fig3b.py
 
@@ -57,10 +61,11 @@ jobs:
           python scripts/run_mariana_dfh_charge_anchor.py
           python scripts/run_microgap_local.py \
             --out docs/publication/mariana_presentation_results/07_microgap
+          python scripts/run_mariana_presentation_refinements.py
 
       - name: Generate Carboni qualitative mechanism figures with production EQS
         run: |
-          python scripts/validation/run_carboni_lut_validation.py
+          python scripts/validation/run_carboni_production_eqs.py
           mkdir -p docs/publication/mariana_presentation_results/06_carboni
           cp results/validation/carboni_eqs/carboni_fig5_style_production_eqs.png \
              docs/publication/mariana_presentation_results/06_carboni/
@@ -77,9 +82,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/publication/mariana_presentation_results \
-                  docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
+                  docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg \
+                  docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
           if ! git diff --cached --quiet; then
-            git commit -m "Regenerate Mariana presentation simulations [skip ci]"
+            git commit -m "Regenerate refined Mariana presentation simulations [skip ci]"
             git push origin HEAD:presentation-mariana
           fi
 
@@ -91,5 +97,6 @@ jobs:
           path: |
             docs/publication/mariana_presentation_results
             docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
+            docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
           if-no-files-found: error
           retention-days: 30
