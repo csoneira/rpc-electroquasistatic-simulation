@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .geometry2d import all_spacer_centers_mm
+
 
 def _mesh_config(cfg: dict, spacer_shape: str | None = None) -> dict:
     mesh = dict(cfg["temporal2d"]["mesh"])
@@ -83,21 +85,7 @@ def build_temporal_2d_x_mesh(
     g = cfg["geometry"]
     m = _mesh_config(cfg, spacer_shape)
     domain_mm = float(g["domain_mm"])
-    center_mm = 0.5 * domain_mm
-
-    if layout == "aligned":
-        centers_mm = [
-            center_mm + float(g["aligned_offset_mm"])
-        ] * int(g["n_gaps"])
-    elif layout == "staggered":
-        centers_mm = [
-            center_mm + float(v)
-            for v in g["stagger_offsets_mm"]
-        ]
-    else:
-        raise ValueError(
-            "layout must be 'aligned' or 'staggered'"
-        )
+    centers_mm = all_spacer_centers_mm(cfg, layout)
 
     feature_mm = []
     critical_mm = [0.0, domain_mm]

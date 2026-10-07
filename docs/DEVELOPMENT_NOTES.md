@@ -226,3 +226,61 @@ explicit tolerances, exact zero source in spacer-blocked columns, and numerical
 agreement with `j = flux*q_dep` in every active column. CI artifacts retain the
 generated diagnostic tree for 14 days without treating it as tracked science
 output.
+
+## One-way electromechanical test layer
+
+The `test_electromechanical_two_lines` case extends the FAST geometry with two
+fishing-line supports. Multiple spacer centers are represented directly in the
+same canonical x-z mesh and material masks; the electrical equations are
+unchanged. After equilibrium, `postprocess_electromechanics.py` computes gas
+Maxwell quantities, regularizes the unresolved tangent-contact surface traction
+conservatively, and compares simply supported Euler–Bernoulli and Timoshenko
+glass-beam deflections. This layer is intentionally uncoupled and must not be
+read as a plate/3D fracture calculation. Its assumptions and outputs are in
+`docs/ELECTROMECHANICAL_POSTPROCESS.md`.
+
+The local mechanics configurations explicitly set gas and spacer conductivity
+to zero because their recorded exploratory results predate the consolidated
+finite-leakage defaults. This makes that historical baseline reproducible
+rather than silently changing it during branch integration. A future
+finite-leakage mechanics comparison should be a separately labelled rerun.
+
+The follow-up `electromechanical_250um_distance_scan` scales the one-gap case
+to 250 µm glass, gas, and fishing-line diameter at the requested timing-RPC
+nominal field of 100 kV/cm by using 2.5 kV. Twelve independent 300 s equilibria vary the symmetric support
+separation from 1 to 18 mm. The aggregate post-processor records and plots
+`max(abs(w(x)))` for both glass surfaces and both beam formulations, with an
+equivalent `w/gap` secondary axis. This is a geometry/loading scan of the same
+one-way mechanics layer, not coupled electromechanics.
+
+## Timing-RPC local-field flux-saturation test
+
+The `timing_rpc_flux_saturation` scan holds the 250 µm one-gap geometry at
+2.5 kV (100 kV/cm), Low-R glass, and 10 mm separation between two 250 µm
+fishing lines. Fifteen independent 300 s equilibria span 100–1e9 Hz/cm². The
+dedicated observable is the median local field magnitude at the gap midplane in
+the central x = 10 ± 0.5 mm window, far from both spacers; current is not used
+as the response variable.
+
+For the present normalized-logistic `q_dep(E)` closure, the field decreases
+from 99.98 kV/cm at 100 Hz/cm² to 48.76 kV/cm at 1e9 Hz/cm². It changes by a
+further -16.24% from 1e8 to 1e9 Hz/cm², so an explicit less-than-1% final-decade
+plateau criterion is not met. This does not contradict or verify an
+experimentally observed saturation of total RPC current: current and local
+field are different observables, and the high-flux behavior here depends
+strongly on the selected deposited-charge closure.
+
+## Future high-rate disk-diameter scan
+
+The named but intentionally unrun `disk_diameter_high_rate` scan makes disk
+diameter an explicit phase-space coordinate. It holds the reference three-gap
+Low-R chamber at 10 kHz/cm² and 3 kV/gap, preserves aligned and staggered
+comparisons, and varies 0.25–4 mm diameter. The scientific question is whether
+reducing the spacer-blocked region can preserve more usable gas field at high
+rate and reduce the spatial field perturbation.
+
+The scan-facing coordinate is `disk_spacer_diameter_mm`; it maps to the legacy
+internal `geometry.spacer_width_mm` value. Configurations specifying both names
+are rejected. This remains an x-z through-gap cross-section sensitivity study,
+not a 3D circular-disk calculation, so it cannot establish quantitative
+out-of-plane current spreading or physical edge-peak behavior.

@@ -156,8 +156,9 @@ See `docs/ELECTROSTATICS_2D.md`, `docs/TRANSIENT_2D.md` and `docs/TEMPORAL_2D_VA
 
 The temporal 2D solver can also run arbitrary named scans instead of only the
 four historical rate/resistivity corners. The supplied catalog has `rate_test`,
-`width_test_fixed_hv`, `width_test_fixed_reduced_field`, `hv_scan`, the dedicated
-`minitrasgo_rpc` geometry, `minitrasgo_hv_scan`, and
+`disk_diameter_high_rate`, `width_test_fixed_hv`,
+`width_test_fixed_reduced_field`, `hv_scan`, the dedicated `minitrasgo_rpc`
+geometry, `minitrasgo_hv_scan`, and
 `minitrasgo_noise_scan`; every scan writes its numerical data and figures under
 its own `results/scans/<label>/` directory and resumes exact completed points
 automatically. Independent axes form a Cartesian product, while coupled axes
@@ -166,18 +167,59 @@ together.
 
 Physics-regression presets are also available. `test_physics_fast` is a small
 one-gap, one-point fishing-line run intended for quick checks after model
-changes. `test_physics_charge_models` duplicates that same operating point for
-the constant and normalized-logistic deposited-charge closures and generates a
-direct `q_dep` versus field comparison. The plotted model list comes from the
-scan axis, so a newly registered third closure can be added to both simulation
-and figure by adding its name there. `test_physics_complete` retains the
-original narrow three-gap chamber and covers both rate/resistivity corners with
-staggered fishing lines. Their full point-level field, current, profile, and
-temporal diagnostics use the same scan plotting pipeline.
+changes. `test_physics_charge_models` is the consolidated 18-point 250 µm scan:
+six ALICE-TOF field/HV setpoints crossed with constant, normalized-logistic,
+and absolute-field `alice_250um_empirical` deposited-charge closures. It also
+generates direct `q_dep` versus field and nominal-charge versus HV comparisons.
+`test_physics_complete` retains the original narrow three-gap chamber and
+covers both rate/resistivity corners with staggered fishing lines. Their full
+point-level field, current, profile, and temporal diagnostics use the same scan
+plotting pipeline.
+
+`test_electromechanical_two_lines` is a separate exploratory one-way test. It
+uses the FAST one-gap detector with two fishing-line supports, then converts
+the saved equilibrium field into Maxwell surface traction and independent
+Euler–Bernoulli/Timoshenko glass-beam deflections. Run both stages with:
+
+```bash
+make PYTHON=.venv/bin/python electromechanics-test
+```
+
+This does not feed deformation back into the electrical calculation. See
+`docs/ELECTROMECHANICAL_POSTPROCESS.md` before interpreting its stress or
+deflection outputs. Its configuration explicitly preserves the historical
+zero-gas/zero-spacer-conductivity baseline under which the local results were
+obtained; it does not silently inherit the newer finite-leakage defaults.
+
+The related `electromechanical_250um_distance_scan` repeats the full 300 s
+electrical solution for twelve two-spacer separations using 250 µm glass, gas,
+and fishing lines at a fixed 100 kV/cm nominal field. It then plots maximum
+Euler–Bernoulli/Timoshenko deflection versus support distance, with a secondary
+axis normalized by the gas-gap thickness:
+
+```bash
+make PYTHON=.venv/bin/python electromechanics-250um-scan
+```
+
+The `timing_rpc_flux_saturation` scan tests a distinct question using the same
+250 µm timing-RPC geometry at 100 kV/cm: whether the equilibrium local field at
+the gas-gap midplane, far from both fishing lines, approaches a high-flux
+plateau. It spans 100 to 1e9 Hz/cm² and generates
+`midgap_far_field_vs_flux.png`:
+
+```bash
+make PYTHON=.venv/bin/python flux-saturation-test
+```
+
+With the present normalized-logistic `q_dep(E)` closure, the calculated local
+field does **not** saturate over that range; it continues decreasing through the
+highest simulated decade. This field result should not be conflated with an
+experimental claim that total RPC current saturates.
 
 ```bash
 make PYTHON=.venv/bin/python scan2d-list
 make PYTHON=.venv/bin/python scan2d SCAN=rate_test
+make PYTHON=.venv/bin/python scan2d SCAN=disk_diameter_high_rate SCAN_FLAGS=--dry-run
 make PYTHON=.venv/bin/python scan2d SCAN=rate_test SCAN_FLAGS=--ask-for-confirm
 ```
 
@@ -196,6 +238,13 @@ command is rerun, so missing/new figures do not require recomputation.
 The scan catalog is `configs/parameter_scans.json`. See
 `docs/PHASE_SPACE.md` for the complete coordinate list, the fixed and swept
 variables in each supplied scan, interpretation cautions, outputs, and examples.
+
+The stored `disk_diameter_high_rate` case is an unrun future sensitivity scan:
+seven disk diameters from 0.25 to 4 mm, at 10 kHz/cm² and with both aligned and
+staggered layouts. In the x-z solver, diameter sets the lateral width of the
+through-gap disk cross-section; it does not reproduce the out-of-plane current
+flow around a real 3D circular button. See `docs/PHASE_SPACE.md` before drawing
+quantitative experimental conclusions from it.
 
 ### Final 2D visualization and border-refinement workflow
 
@@ -477,7 +526,7 @@ This is **not** yet a detector-performance prediction.
 3. The gas is still an effective model, not yet a named mixture with Magboltz tables.
 4. Microscopic electron/ion transport is not simulated.
 5. The ideal tangent fishing-line/glass contact has a mesh-sensitive local field tail. The brute-force local border refinement improves spatial resolution but does not regularize that singular contact.
-6. No reliable mechanical fracture/stress conclusion should be drawn from this model.
+6. The optional one-way Maxwell-traction/beam post-processor provides exploratory pressure, load, and deflection scale estimates only; no reliable fracture/stress conclusion should be drawn from it.
 7. Quantitative contact-peak claims require an experimentally justified finite contact patch, rounding/deformation model, and eventually a 3D treatment if out-of-plane geometry matters.
 
 For the detailed theory sequence, begin with
@@ -543,7 +592,7 @@ The current choices are deliberate. In particular:
 5. scan applied HV and compare requested nominal field against median achieved field;
 6. upgrade to 2D/3D electrostatic/conduction geometry for true disk spacers;
 7. calibrate the efficiency model against measurement or microscopic simulation;
-8. only then consider coupled mechanical stress calculations.
+8. validate the one-way beam estimate against plate/solid mechanics and measured contact geometry before considering coupled electromechanics.
 
 ## Research status and licensing
 

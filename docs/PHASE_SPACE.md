@@ -41,7 +41,8 @@ remains constant for the whole scan.
 | `gap_mm` | gas-gap thickness | 0.25 mm |
 | `glass_thickness_mm` | thickness of every glass plate | 0.35 mm |
 | `voltage_per_gap_V` | requested nominal voltage per gas gap | 3,000 V |
-| `spacer_width_mm` | disk width in the x-z model | 2.0 mm |
+| `disk_spacer_diameter_mm` | physical disk diameter represented as its lateral through-gap cross-section in the x-z model | 2.0 mm |
+| `spacer_width_mm` | legacy alias for `disk_spacer_diameter_mm`; do not specify both | 2.0 mm |
 | `fishing_line_diameter_mm` | fishing-line diameter | configured in the base file |
 | `epsilon_r_gas` | relative gas permittivity | configured in the base file |
 | `epsilon_r_glass` | relative glass permittivity | configured in the base file |
@@ -49,6 +50,7 @@ remains constant for the whole scan.
 | `sigma_gas_S_m` | passive gas bulk conductivity | configured in the base file; default 1e-17 S/m |
 | `sigma_spacer_S_m` | passive spacer bulk conductivity | configured in the base file; default 1e-16 S/m |
 | `deposited_charge_model` | registered `q_dep(E_eff)` closure | `constant`, `normalized_logistic`, or another registered model |
+| `spacer_distance_mm` | center-to-center separation of a symmetric two-spacer pair | electromechanical scans only |
 
 The required coordinates are rate, resistivity, layout, spacer shape, gas-gap
 thickness, glass thickness, and voltage per gap. They must be present either as
@@ -64,9 +66,12 @@ question explicitly concerns only one layout.
 | Label | Swept coordinates | Fixed coordinates | Points |
 |---|---|---|---:|
 | `test_physics_fast` | one aligned point | 1 gap, 1 mm gas, two 2 mm Low-R plates, 6 kV, 10 kHz/cm², 1 mm fishing line, 20 mm domain | 1 |
-| `test_physics_charge_models` | 2 deposited-charge closures | otherwise identical to `test_physics_fast` | 2 |
+| `test_physics_charge_models` | 6 HV values × 3 deposited-charge closures | one 250 µm gap, Low-R glass, 10 kHz/cm², aligned 250 µm fishing line | 18 |
+| `electromechanical_250um_distance_scan` | 12 spacer separations from 1–18 mm | 250 µm gas/glass/line, 2.5 kV (100 kV/cm), 10 kHz/cm², Low-R glass | 12 |
+| `timing_rpc_flux_saturation` | 15 fluxes from 100–1e9 Hz/cm² | 250 µm gas/glass/line, 2.5 kV, Low-R glass, two lines separated by 10 mm | 15 |
 | `test_physics_complete` | 2 rates × 2 resistivities | original 3-gap narrow geometry, 3 kV/gap, staggered 0.25 mm fishing lines | 4 |
 | `rate_test` | 7 rates × 2 resistivities × 2 layouts | disk, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 28 |
+| `disk_diameter_high_rate` | 7 disk diameters × 2 layouts | 10 kHz/cm², Low-R glass, 0.25 mm gap, 0.35 mm glass, 3 kV/gap | 14 |
 | `width_test_fixed_hv` | 4 gap widths × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 3 kV/gap | 32 |
 | `width_test_fixed_reduced_field` | 4 coupled gap/HV pairs × 4 glass thicknesses × 2 layouts | 10 kHz/cm², Low-R glass, disk, 120 kV/cm nominal field | 32 |
 | `minitrasgo_rpc` | aligned and staggered layouts | cosmic rate, float glass, two 1 mm gaps, three 2 mm electrodes, 12 kV total, 1 mm fishing line | 2 |
@@ -78,6 +83,23 @@ question explicitly concerns only one layout.
 conservative 50,000 s endpoint because the high-resistivity, low-rate region is
 the slowest to relax. This is scientifically safer than applying the 300 s
 high-rate endpoint everywhere, but it makes the complete scan expensive.
+
+`disk_diameter_high_rate` is deliberately stored for a future high-rate study
+and has not been run as part of the reference results. It varies disk diameter
+over 0.25, 0.5, 1.0, 1.5, 2.0, 3.0, and 4.0 mm at 10 kHz/cm², while retaining
+both aligned and staggered layouts. The motivation is that a smaller blocked
+area may materially improve the usable high-rate field and reduce the spatial
+extent of the perturbation. The scan should compare far-field response,
+near-spacer field spread, loading current, and layout dependence—not only raw
+contact maxima.
+
+This diameter scan is a sensitivity study within the canonical x-z model. A
+disk spacer is represented there by a through-gap strip whose lateral width is
+the requested diameter. The model therefore captures changes to the x-z
+blocked width and local field redistribution, but not current paths around a
+finite circular button in the missing out-of-plane direction. Quantitative
+claims for real disk area, 3D current spreading, edge circumference, or peak
+fields require a true 3D calculation and a regularized contact geometry.
 
 Both width scans vary the gap from 0.25 to 1.0 mm and the glass from 0.35 to
 1.4 mm. `width_test_fixed_hv` keeps 3,000 V per gap fixed, so the nominal field
@@ -106,14 +128,14 @@ has no inter-gap alignment degree of freedom, so only the `aligned` label is
 calculated; a `staggered` duplicate would be physically identical.
 
 `test_physics_charge_models` (display name **TEST PHYSICS CHARGE MODELS**)
-holds every FAST geometry, operating-point, mesh, and runtime coordinate fixed
-while changing only `deposited_charge_model`. It currently compares `constant`
-and `normalized_logistic`. Its aggregate
-`deposited_charge_models_q_vs_E.png` evaluates the configured closures directly
-over 0–1.25 times the nominal field. Both the solver points and plot are driven
-by the same model-name axis. After a third closure is registered in
-`src/mrpc_sim/rate_loading.py` and configured in the base file, adding its name
-to that axis includes it in both places automatically.
+uses the consolidated 250 µm one-gap ALICE regression geometry. It crosses six
+per-gap voltages from 2.3 to 2.8 kV (92–112 kV/cm) with `constant`,
+`normalized_logistic`, and the measurement-anchored absolute-field
+`alice_250um_empirical` closure, giving 18 points. Its aggregate figures compare
+the three configured charge curves over an absolute field axis and show charge
+at the nominal field versus HV. See
+`publication/ALICE_250UM_EMPIRICAL_CHARGE.md` for the digitization and per-gap
+mapping assumptions.
 
 `test_physics_complete` (display name **TEST PHYSICS COMPLETE**) returns to the
 reference narrow chamber: three 0.25 mm gas gaps, four 0.35 mm glass plates,
@@ -231,6 +253,7 @@ Run by label:
 
 ```bash
 make PYTHON=.venv/bin/python scan2d SCAN=rate_test
+make PYTHON=.venv/bin/python scan2d SCAN=disk_diameter_high_rate
 make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_hv
 make PYTHON=.venv/bin/python scan2d SCAN=width_test_fixed_reduced_field
 make PYTHON=.venv/bin/python scan2d SCAN=hv_scan
@@ -240,6 +263,8 @@ make PYTHON=.venv/bin/python scan2d SCAN=minitrasgo_noise_scan
 make PYTHON=.venv/bin/python scan2d SCAN=test_physics_fast
 make PYTHON=.venv/bin/python scan2d SCAN=test_physics_charge_models
 make PYTHON=.venv/bin/python scan2d SCAN=test_physics_complete
+make PYTHON=.venv/bin/python electromechanics-250um-scan
+make PYTHON=.venv/bin/python flux-saturation-test
 ```
 
 The scan command performs both stages: it solves/resumes every numerical point
@@ -262,6 +287,7 @@ results/scans/<label>/
 │   ├── scan_definition_snapshot.json
 │   ├── scan_points.csv
 │   ├── scan_summary.csv
+│   ├── electromechanical_deflection_vs_spacer_distance.csv  # distance scan
 │   └── points/p0001/
 │       ├── point_spec.json
 │       ├── resolved_config.json
@@ -269,9 +295,11 @@ results/scans/<label>/
 │       ├── equilibrium_2d.npz
 │       ├── equilibrium_gap_profiles_2d.csv
 │       ├── time_history_2d.csv
-│       └── time_snapshots_2d.npz
+│       ├── time_snapshots_2d.npz
+│       └── electromechanics/       # only when separately requested
 └── figures/
     ├── response_vs_<axis>.png
+    ├── max_deflection_vs_spacer_distance.png
     ├── deposited_charge_models_q_vs_E.png
     ├── comparisons/p0001_p0002_full_stack_field.png
     ├── comparisons/p0001_p0002_glass_current_zoom.png
@@ -327,7 +355,7 @@ Edit `configs/parameter_scans.json` and add another object under `scans`:
   },
   "axes": {
     "layout": ["aligned", "staggered"],
-    "spacer_width_mm": [1.0, 2.0, 3.0]
+    "disk_spacer_diameter_mm": [1.0, 2.0, 3.0]
   }
 }
 ```
@@ -359,7 +387,10 @@ first-class scan schema:
 - number of gaps and independently varying plate/gap dimensions;
 - spacer conductivity, finite contact radius, and true 3D disk geometry;
 - irradiation nonuniformity in x or z;
-- mechanical properties, stress, and strain.
+- mechanical properties and coupled deformation remain outside the scan axes.
+  The dedicated `test_electromechanical_two_lines` point can be passed to the
+  separate one-way Maxwell-traction/beam post-processor for exploratory scale
+  estimates; see `ELECTROMECHANICAL_POSTPROCESS.md`.
 
 Some are ordinary future configuration mappings; others require a new physical
 model. In particular, the current solver is a macroscopic 2D x-z

@@ -254,7 +254,9 @@ a macroscopic detector model rather than a microscopic avalanche simulation.
   values, not yet calibrated to a specified gas mixture, spacer polymer,
   humidity, temperature, or irradiation history;
 - the fishing-line/glass tangency is geometrically sharp;
-- mechanical stress/strain is not included.
+- mechanical deformation is not coupled into the temporal solve. A separate
+  one-way equilibrium Maxwell-traction/beam post-processor is available for
+  exploratory scale estimates; see `ELECTROMECHANICAL_POSTPROCESS.md`.
 
 For publication-quality peak-field statements at the fishing-line contact, a
 finite contact patch, rounding radius or experimentally justified deformation

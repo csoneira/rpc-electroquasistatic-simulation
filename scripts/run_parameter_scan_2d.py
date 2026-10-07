@@ -19,6 +19,10 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 from mrpc_sim.progress import ProgressBar
 from mrpc_sim.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
+from mrpc_sim.geometry2d import (
+    all_spacer_centers_mm,
+    spacer_centers_by_gap_mm,
+)
 from mrpc_sim.mesh2d import (
     build_temporal_2d_x_mesh,
     build_temporal_2d_z_mesh,
@@ -184,14 +188,8 @@ def _representative_gap_index(cfg: dict) -> int:
     return int(cfg["geometry"]["n_gaps"]) // 2
 
 
-def _representative_spacer_center(cfg: dict, layout: str) -> float:
-    geometry = cfg["geometry"]
-    center = 0.5 * float(geometry["domain_mm"])
-    if layout == "aligned":
-        return center + float(geometry["aligned_offset_mm"])
-    return center + float(
-        geometry["stagger_offsets_mm"][_representative_gap_index(cfg)]
-    )
+def _representative_spacer_centers(cfg: dict, layout: str) -> np.ndarray:
+    return spacer_centers_by_gap_mm(cfg, layout)[_representative_gap_index(cfg)]
 
 
 def _plot_point(npz_path: Path, cfg: dict, parameters: dict, path: Path) -> None:
@@ -221,35 +219,37 @@ def _plot_point(npz_path: Path, cfg: dict, parameters: dict, path: Path) -> None
     )
     gap_index = _representative_gap_index(cfg)
     z0, z1 = _gap_bounds(cfg)[gap_index]
-    center = _representative_spacer_center(cfg, str(parameters["layout"]))
+    centers = _representative_spacer_centers(cfg, str(parameters["layout"]))
     shape = str(parameters["spacer_shape"])
     if shape == "disk":
         width = float(cfg["geometry"]["spacer_width_mm"])
-        axis.add_patch(
-            Rectangle(
-                (center - width / 2, z0),
-                width,
-                z1 - z0,
-                facecolor="0.35",
-                edgecolor="0.1",
-                zorder=4,
+        for center in centers:
+            axis.add_patch(
+                Rectangle(
+                    (center - width / 2, z0),
+                    width,
+                    z1 - z0,
+                    facecolor="0.35",
+                    edgecolor="0.1",
+                    zorder=4,
+                )
             )
-        )
-        halfwidth = width / 2 + 0.75
+        margin = width / 2 + 0.75
     else:
         diameter = float(cfg["temporal2d"]["fishing_line_diameter_mm"])
-        axis.add_patch(
-            Circle(
-                (center, 0.5 * (z0 + z1)),
-                diameter / 2,
-                facecolor="0.35",
-                edgecolor="0.1",
-                zorder=4,
+        for center in centers:
+            axis.add_patch(
+                Circle(
+                    (center, 0.5 * (z0 + z1)),
+                    diameter / 2,
+                    facecolor="0.35",
+                    edgecolor="0.1",
+                    zorder=4,
+                )
             )
-        )
-        halfwidth = diameter / 2 + 0.4
+        margin = diameter / 2 + 0.4
     glass = float(cfg["geometry"]["glass_thickness_mm"])
-    axis.set_xlim(center - halfwidth, center + halfwidth)
+    axis.set_xlim(float(np.min(centers)) - margin, float(np.max(centers)) + margin)
     axis.set_ylim(z0 - glass, z1 + glass)
     axis.set_aspect("equal", adjustable="box")
     axis.grid(True, alpha=0.2)
@@ -280,37 +280,34 @@ def _draw_stack(ax, cfg: dict, parameters: dict, all_spacers: bool = True) -> No
 
     layout = str(parameters["layout"])
     shape = str(parameters["spacer_shape"])
-    center = 0.5 * domain
-    if layout == "aligned":
-        centers = np.full(n_gaps, center + float(geometry["aligned_offset_mm"]))
-    else:
-        centers = center + np.asarray(geometry["stagger_offsets_mm"], dtype=float)
+    centers_by_gap = spacer_centers_by_gap_mm(cfg, layout)
     gaps = range(n_gaps) if all_spacers else [_representative_gap_index(cfg)]
     bounds = _gap_bounds(cfg)
     for gap_index in gaps:
         z0, z1 = bounds[gap_index]
-        if shape == "disk":
-            width = float(geometry["spacer_width_mm"])
-            patch = Rectangle(
-                (centers[gap_index] - width / 2, z0),
-                width,
-                z1 - z0,
-                facecolor="0.33",
-                edgecolor="0.08",
-                linewidth=0.7,
-                zorder=5,
-            )
-        else:
-            diameter = float(cfg["temporal2d"]["fishing_line_diameter_mm"])
-            patch = Circle(
-                (centers[gap_index], 0.5 * (z0 + z1)),
-                diameter / 2,
-                facecolor="0.33",
-                edgecolor="0.08",
-                linewidth=0.7,
-                zorder=5,
-            )
-        ax.add_patch(patch)
+        for center in centers_by_gap[gap_index]:
+            if shape == "disk":
+                width = float(geometry["spacer_width_mm"])
+                patch = Rectangle(
+                    (center - width / 2, z0),
+                    width,
+                    z1 - z0,
+                    facecolor="0.33",
+                    edgecolor="0.08",
+                    linewidth=0.7,
+                    zorder=5,
+                )
+            else:
+                diameter = float(cfg["temporal2d"]["fishing_line_diameter_mm"])
+                patch = Circle(
+                    (center, 0.5 * (z0 + z1)),
+                    diameter / 2,
+                    facecolor="0.33",
+                    edgecolor="0.08",
+                    linewidth=0.7,
+                    zorder=5,
+                )
+            ax.add_patch(patch)
 
 
 def _point_title(parameters: dict) -> str:
@@ -377,17 +374,7 @@ def _plot_spacer_region_equal_aspect(
 ) -> None:
     """Plot the complete z stack at true aspect around every spacer center."""
     geometry = cfg["geometry"]
-    n_gaps = int(geometry["n_gaps"])
-    domain_center = 0.5 * float(geometry["domain_mm"])
-    if parameters["layout"] == "aligned":
-        centers = np.full(
-            n_gaps,
-            domain_center + float(geometry["aligned_offset_mm"]),
-        )
-    else:
-        centers = domain_center + np.asarray(
-            geometry["stagger_offsets_mm"], dtype=float
-        )
+    centers = all_spacer_centers_mm(cfg, str(parameters["layout"]))
     if parameters["spacer_shape"] == "disk":
         spacer_halfwidth = 0.5 * float(geometry["spacer_width_mm"])
     else:
@@ -483,7 +470,7 @@ def _add_current_panel(
     if zoom:
         gap_index = _representative_gap_index(cfg)
         z0, z1 = _gap_bounds(cfg)[gap_index]
-        center = _representative_spacer_center(cfg, str(parameters["layout"]))
+        centers = _representative_spacer_centers(cfg, str(parameters["layout"]))
         if parameters["spacer_shape"] == "disk":
             halfwidth = float(cfg["geometry"]["spacer_width_mm"]) / 2 + 1.0
         else:
@@ -491,7 +478,10 @@ def _add_current_panel(
                 float(cfg["temporal2d"]["fishing_line_diameter_mm"]) / 2 + 0.75
             )
         glass_t = float(cfg["geometry"]["glass_thickness_mm"])
-        xlim = (center - halfwidth, center + halfwidth)
+        xlim = (
+            float(np.min(centers)) - halfwidth,
+            float(np.max(centers)) + halfwidth,
+        )
         ylim = (z0 - glass_t, z1 + glass_t)
         axis.set_xlim(*xlim)
         axis.set_ylim(*ylim)
@@ -1072,16 +1062,8 @@ def _spatial_field_distribution_metrics(
     """Summarize |E| far from and close to spacers without signed averaging."""
     geometry = cfg["geometry"]
     n_gaps = int(geometry["n_gaps"])
-    domain_center = 0.5 * float(geometry["domain_mm"])
-    if parameters["layout"] == "aligned":
-        centers = np.full(
-            n_gaps,
-            domain_center + float(geometry["aligned_offset_mm"]),
-        )
-    else:
-        centers = domain_center + np.asarray(
-            geometry["stagger_offsets_mm"], dtype=float
-        )
+    centers_by_gap = spacer_centers_by_gap_mm(cfg, str(parameters["layout"]))
+    centers = np.unique(np.concatenate(centers_by_gap))
     if parameters["spacer_shape"] == "disk":
         spacer_radius = 0.5 * float(geometry["spacer_width_mm"])
     else:
@@ -1103,9 +1085,12 @@ def _spatial_field_distribution_metrics(
         np.abs(x_grid[..., None] - centers[None, None, :]), axis=2
     )
     relevant_distance = np.full_like(field, np.inf, dtype=float)
-    for gap_index, center in enumerate(centers):
+    for gap_index, gap_centers in enumerate(centers_by_gap):
         in_gap = gas & (data["gap_index_elem"] == gap_index)
-        relevant_distance[in_gap] = np.abs(x_grid[in_gap] - center)
+        relevant_distance[in_gap] = np.min(
+            np.abs(x_grid[in_gap][:, None] - gap_centers[None, :]),
+            axis=1,
+        )
 
     far_values = field[gas & (distance_from_all >= far_cut)]
     near_values = field[gas & (relevant_distance <= near_cut)]

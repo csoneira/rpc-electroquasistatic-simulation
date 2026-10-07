@@ -1,0 +1,21 @@
+{
+  "_extends": "test_physics_fast.json",
+  "geometry": {
+    "spacer_center_offsets_mm_by_gap": [[-5.0, 5.0]]
+  },
+  "electrical": {
+    "sigma_gas_S_m": 0.0,
+    "sigma_spacer_S_m": 0.0
+  },
+  "mechanics": {
+    "enabled": true,
+    "gap_index": 0,
+    "youngs_modulus_Pa": 70000000000.0,
+    "poisson_ratio": 0.22,
+    "shear_correction_factor": 0.8333333333333334,
+    "beam_width_m": 1.0,
+    "beam_nodes": 401,
+    "pressure_regularization_sigma_mm": 0.25,
+    "load_model": "maxwell_normal"
+  }
+}

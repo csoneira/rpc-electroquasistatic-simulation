@@ -4,6 +4,7 @@ import numpy as np
 from scipy.sparse import lil_matrix, coo_matrix, csc_matrix
 from scipy.sparse.linalg import spsolve
 
+from .geometry2d import spacer_centers_by_gap_mm
 from .physics import EPS0
 from .rate_loading import (
     current_density_A_cm2,
@@ -92,20 +93,16 @@ class RPC2DNodalTemporal:
         self.V_HV = self.n_gaps * self.V_per_gap
         self.E0 = self.V_per_gap / self.gap
 
-        center = 0.5 * self.domain
-        if layout == "aligned":
-            offsets = np.full(
-                self.n_gaps,
-                float(g["aligned_offset_mm"]),
-            ) * 1e-3
-        elif layout == "staggered":
-            offsets = np.asarray(
-                g["stagger_offsets_mm"],
-                float,
-            ) * 1e-3
-        else:
-            raise ValueError("layout must be 'aligned' or 'staggered'")
-        self.spacer_centers = center + offsets
+        self.spacer_centers_by_gap = [
+            centers_mm * 1e-3
+            for centers_mm in spacer_centers_by_gap_mm(cfg, layout)
+        ]
+        # Preserve the established scalar-per-gap attribute for all historical
+        # one-spacer geometries. Multi-spacer cases must use the explicit list.
+        if all(len(centers) == 1 for centers in self.spacer_centers_by_gap):
+            self.spacer_centers = np.asarray(
+                [centers[0] for centers in self.spacer_centers_by_gap]
+            )
 
         self._build_elements()
         self._identify_interface_rows()
@@ -155,20 +152,23 @@ class RPC2DNodalTemporal:
                 self.gap_index_elem[j, :] = gap
                 self.epsr_elem[j, :] = self.epsr_gas
                 self.sigma_elem[j, :] = self.sigma_gas
-                center = self.spacer_centers[gap]
                 if self.spacer_shape == "disk":
-                    spacer = np.abs(xc - center) <= 0.5 * self.spacer_width
+                    spacer = np.zeros_like(xc, dtype=bool)
+                    for center in self.spacer_centers_by_gap[gap]:
+                        spacer |= np.abs(xc - center) <= 0.5 * self.spacer_width
                 elif self.spacer_shape == "fishing_line":
                     lower = self.glass_t + gap * (
                         self.gap + self.glass_t
                     )
                     zmid = lower + 0.5 * self.gap
                     radius = 0.5 * self.fishing_line_diameter
-                    spacer = (
-                        (xc - center) ** 2
-                        + (zz - zmid) ** 2
-                        <= radius**2
-                    )
+                    spacer = np.zeros_like(xc, dtype=bool)
+                    for center in self.spacer_centers_by_gap[gap]:
+                        spacer |= (
+                            (xc - center) ** 2
+                            + (zz - zmid) ** 2
+                            <= radius**2
+                        )
                 else:
                     raise ValueError(
                         "spacer_shape must be 'disk' or 'fishing_line'"
@@ -206,17 +206,19 @@ class RPC2DNodalTemporal:
             (self.n_gaps, self.nx),
             bool,
         )
-        for g, center in enumerate(self.spacer_centers):
+        for g, centers in enumerate(self.spacer_centers_by_gap):
             if self.spacer_shape == "disk":
-                blocked[g] = (
-                    np.abs(self.x - center)
-                    <= 0.5 * self.spacer_width + 1e-15
-                )
+                for center in centers:
+                    blocked[g] |= (
+                        np.abs(self.x - center)
+                        <= 0.5 * self.spacer_width + 1e-15
+                    )
             else:
-                blocked[g] = (
-                    np.abs(self.x - center)
-                    <= 0.5 * self.fishing_line_diameter + 1e-15
-                )
+                for center in centers:
+                    blocked[g] |= (
+                        np.abs(self.x - center)
+                        <= 0.5 * self.fishing_line_diameter + 1e-15
+                    )
         self.blocked_columns = blocked
 
     def _build_dual_widths(self):

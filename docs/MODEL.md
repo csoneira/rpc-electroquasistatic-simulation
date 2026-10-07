@@ -95,3 +95,13 @@ layer changes configuration and operating-point inputs; it does not substitute
 a different solver. Rate-loading studies may deliberately select a different
 `q_dep(E)` closure while leaving the field solver unchanged. See
 `PHASE_SPACE.md`.
+
+## Optional one-way mechanics layer
+
+An explicitly separate equilibrium post-processor evaluates gas Maxwell stress
+from the final saved 2D field, extracts gas-side surface traction, and solves
+simply supported Euler–Bernoulli and Timoshenko beam models for glass between
+two fishing-line supports. It neither changes the canonical electrical
+equations nor feeds deformation back into them. See
+`ELECTROMECHANICAL_POSTPROCESS.md` for its equations, configuration, outputs,
+and limitations.

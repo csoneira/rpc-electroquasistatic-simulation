@@ -15,6 +15,10 @@ from .rate_loading import CHARGE_MODELS
 CONFIG_PARAMETER_PATHS = {
     "gap_mm": ("geometry", "gap_mm"),
     "glass_thickness_mm": ("geometry", "glass_thickness_mm"),
+    # Preferred scan-facing name. In the x-z model this is the lateral width
+    # of the through-gap disk cross-section stored by the historical geometry
+    # key ``spacer_width_mm``.
+    "disk_spacer_diameter_mm": ("geometry", "spacer_width_mm"),
     "spacer_width_mm": ("geometry", "spacer_width_mm"),
     "voltage_per_gap_V": ("electrical", "voltage_per_gap_V"),
     "epsilon_r_glass": ("electrical", "epsilon_r_glass"),
@@ -38,6 +42,11 @@ OPERATING_PARAMETERS = {
     "spacer_shape",
 }
 AUXILIARY_PARAMETERS = {
+    "baseline_rate_Hz_cm2",
+    "noise_rate_Hz_cm2",
+    "spacer_distance_mm",
+}
+RATE_COMPONENT_PARAMETERS = {
     "baseline_rate_Hz_cm2",
     "noise_rate_Hz_cm2",
 }
@@ -84,6 +93,10 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
         groups[1] & groups[2]
     )
     unknown = set().union(*groups) - SUPPORTED_PARAMETERS
+    diameter_alias_conflict = {
+        "disk_spacer_diameter_mm",
+        "spacer_width_mm",
+    } <= set().union(*groups)
     empty = [
         name
         for name, values in axes.items()
@@ -99,12 +112,23 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
         if not coupled_empty
         else set()
     )
-    if overlap or unknown or empty or coupled_empty or len(coupled_lengths) > 1:
+    if (
+        overlap
+        or unknown
+        or diameter_alias_conflict
+        or empty
+        or coupled_empty
+        or len(coupled_lengths) > 1
+    ):
         details = []
         if overlap:
             details.append(f"fixed/axes/coupled overlap: {sorted(overlap)}")
         if unknown:
             details.append(f"unsupported: {sorted(unknown)}")
+        if diameter_alias_conflict:
+            details.append(
+                "disk_spacer_diameter_mm and legacy spacer_width_mm are aliases"
+            )
         if empty:
             details.append(f"empty/non-list axes: {sorted(empty)}")
         if coupled_empty:
@@ -137,6 +161,13 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
         if parameters["spacer_shape"] not in {"disk", "fishing_line"}:
             raise ValueError("spacer_shape must be disk or fishing_line")
         if (
+            "disk_spacer_diameter_mm" in parameters
+            and parameters["spacer_shape"] != "disk"
+        ):
+            raise ValueError(
+                "disk_spacer_diameter_mm is valid only for spacer_shape='disk'"
+            )
+        if (
             "deposited_charge_model" in parameters
             and parameters["deposited_charge_model"] not in CHARGE_MODELS
         ):
@@ -150,13 +181,17 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
             "gap_mm",
             "glass_thickness_mm",
             "voltage_per_gap_V",
+            "disk_spacer_diameter_mm",
+            "spacer_width_mm",
+            "fishing_line_diameter_mm",
+            "spacer_distance_mm",
         ):
-            if float(parameters[positive]) <= 0:
+            if positive in parameters and float(parameters[positive]) <= 0:
                 raise ValueError(f"{positive} must be positive")
         for nonnegative in ("baseline_rate_Hz_cm2", "noise_rate_Hz_cm2"):
             if nonnegative in parameters and float(parameters[nonnegative]) < 0:
                 raise ValueError(f"{nonnegative} must be nonnegative")
-        if AUXILIARY_PARAMETERS <= set(parameters):
+        if RATE_COMPONENT_PARAMETERS <= set(parameters):
             expected_rate = float(parameters["baseline_rate_Hz_cm2"]) + float(
                 parameters["noise_rate_Hz_cm2"]
             )
@@ -196,4 +231,23 @@ def config_for_point(base_cfg: dict, parameters: dict[str, Any]) -> dict:
         for part in path[:-1]:
             node = node[part]
         node[path[-1]] = parameters[parameter]
+    if "spacer_distance_mm" in parameters:
+        distance_mm = float(parameters["spacer_distance_mm"])
+        half_distance_mm = 0.5 * distance_mm
+        shape = str(parameters.get("spacer_shape", "fishing_line"))
+        if shape == "fishing_line":
+            spacer_radius_mm = 0.5 * float(
+                cfg["temporal2d"]["fishing_line_diameter_mm"]
+            )
+        else:
+            spacer_radius_mm = 0.5 * float(cfg["geometry"]["spacer_width_mm"])
+        half_domain_mm = 0.5 * float(cfg["geometry"]["domain_mm"])
+        if distance_mm <= 2.0 * spacer_radius_mm:
+            raise ValueError("spacer_distance_mm must exceed the spacer diameter")
+        if half_distance_mm + spacer_radius_mm >= half_domain_mm:
+            raise ValueError("both spacers must fit completely inside the x domain")
+        n_gaps = int(cfg["geometry"]["n_gaps"])
+        cfg["geometry"]["spacer_center_offsets_mm_by_gap"] = [
+            [-half_distance_mm, half_distance_mm] for _ in range(n_gaps)
+        ]
     return cfg

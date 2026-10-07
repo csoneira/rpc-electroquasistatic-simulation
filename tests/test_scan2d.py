@@ -21,8 +21,12 @@ def test_reference_scan_catalog_has_expected_point_counts():
     expected = {
         "test_physics_fast": 1,
         "test_physics_charge_models": 18,
+        "test_electromechanical_two_lines": 1,
+        "electromechanical_250um_distance_scan": 12,
+        "timing_rpc_flux_saturation": 15,
         "test_physics_complete": 4,
         "rate_test": 28,
+        "disk_diameter_high_rate": 14,
         "width_test_fixed_hv": 32,
         "width_test_fixed_reduced_field": 32,
         "minitrasgo_rpc": 2,
@@ -50,6 +54,46 @@ def test_rate_scan_sweeps_only_declared_axes():
         "aligned",
         "staggered",
     }
+
+
+def test_high_rate_disk_diameter_scan_maps_physical_diameter():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "disk_diameter_high_rate")
+    _, base = resolve_base_config(CATALOG_PATH, definition)
+    assert definition["end_time_s"] == 300
+    assert len(points) == 14
+    assert {
+        point["parameters"]["disk_spacer_diameter_mm"] for point in points
+    } == {0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0}
+    assert {point["parameters"]["layout"] for point in points} == {
+        "aligned",
+        "staggered",
+    }
+    assert {point["parameters"]["rate_Hz_cm2"] for point in points} == {
+        10000
+    }
+    assert {point["parameters"]["spacer_shape"] for point in points} == {
+        "disk"
+    }
+    smallest = config_for_point(base, points[0]["parameters"])
+    assert smallest["geometry"]["spacer_width_mm"] == 0.25
+
+
+def test_disk_diameter_aliases_cannot_be_used_together():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition = catalog["scans"]["disk_diameter_high_rate"]
+    definition["fixed"]["spacer_width_mm"] = 2.0
+    with pytest.raises(ValueError, match="are aliases"):
+        expand_scan(catalog, "disk_diameter_high_rate")
+
+
+def test_disk_diameter_coordinate_requires_disk_shape():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    catalog["scans"]["disk_diameter_high_rate"]["fixed"][
+        "spacer_shape"
+    ] = "fishing_line"
+    with pytest.raises(ValueError, match="valid only"):
+        expand_scan(catalog, "disk_diameter_high_rate")
 
 
 def test_point_configuration_is_independent_and_maps_geometry_and_hv():
@@ -226,6 +270,83 @@ def test_unregistered_charge_model_scan_is_rejected():
     ].append("future_unregistered_model")
     with pytest.raises(ValueError, match="registered model"):
         expand_scan(catalog, "test_physics_charge_models")
+
+
+def test_electromechanical_case_has_two_lines_and_fast_operating_point():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(
+        catalog, "test_electromechanical_two_lines"
+    )
+    _, cfg = resolve_base_config(CATALOG_PATH, definition)
+    assert definition["end_time_s"] == 300
+    assert len(points) == 1
+    assert cfg["geometry"]["n_gaps"] == 1
+    assert cfg["geometry"]["spacer_center_offsets_mm_by_gap"] == [[-5.0, 5.0]]
+    assert cfg["electrical"]["sigma_gas_S_m"] == 0.0
+    assert cfg["electrical"]["sigma_spacer_S_m"] == 0.0
+    assert cfg["mechanics"]["enabled"] is True
+    assert cfg["mechanics"]["load_model"] == "maxwell_normal"
+    parameters = points[0]["parameters"]
+    assert parameters["rate_Hz_cm2"] == 10000
+    assert parameters["rho_ohm_cm"] == 2.1e10
+    assert parameters["layout"] == "aligned"
+
+
+def test_250um_electromechanical_scan_maps_distance_to_symmetric_supports():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(
+        catalog, "electromechanical_250um_distance_scan"
+    )
+    _, base = resolve_base_config(CATALOG_PATH, definition)
+    assert len(points) == 12
+    assert {point["parameters"]["gap_mm"] for point in points} == {0.25}
+    assert {
+        point["parameters"]["glass_thickness_mm"] for point in points
+    } == {0.25}
+    assert {point["parameters"]["voltage_per_gap_V"] for point in points} == {
+        2500
+    }
+    assert {
+        point["parameters"]["voltage_per_gap_V"]
+        / point["parameters"]["gap_mm"]
+        / 100.0
+        for point in points
+    } == {100.0}
+    last = config_for_point(base, points[-1]["parameters"])
+    assert last["geometry"]["spacer_center_offsets_mm_by_gap"] == [
+        [-9.0, 9.0]
+    ]
+    assert last["temporal2d"]["fishing_line_diameter_mm"] == 0.25
+    assert last["mechanics"]["pressure_regularization_sigma_mm"] == 0.0625
+
+
+def test_spacer_distance_rejects_overlapping_or_out_of_domain_supports():
+    base = load_config("configs/test_electromechanical_250um_scan.json")
+    common = {"spacer_shape": "fishing_line"}
+    with pytest.raises(ValueError, match="exceed the spacer diameter"):
+        config_for_point(base, {**common, "spacer_distance_mm": 0.25})
+    with pytest.raises(ValueError, match="fit completely"):
+        config_for_point(base, {**common, "spacer_distance_mm": 19.9})
+
+
+def test_timing_rpc_flux_saturation_scan_holds_geometry_and_field_fixed():
+    catalog = load_scan_catalog(CATALOG_PATH)
+    definition, points = expand_scan(catalog, "timing_rpc_flux_saturation")
+    _, base = resolve_base_config(CATALOG_PATH, definition)
+    assert len(points) == 15
+    assert points[0]["parameters"]["rate_Hz_cm2"] == 100
+    assert points[-1]["parameters"]["rate_Hz_cm2"] == 1_000_000_000
+    assert {point["parameters"]["spacer_distance_mm"] for point in points} == {
+        10
+    }
+    assert {
+        point["parameters"]["voltage_per_gap_V"]
+        / point["parameters"]["gap_mm"]
+        / 100.0
+        for point in points
+    } == {100.0}
+    cfg = config_for_point(base, points[0]["parameters"])
+    assert cfg["geometry"]["spacer_center_offsets_mm_by_gap"] == [[-5.0, 5.0]]
 
 
 def test_complete_physics_regression_covers_original_four_corners():

@@ -147,6 +147,28 @@ def test_fishing_line_is_true_2d_material_region():
     )
 
 
+def test_multiple_fishing_lines_are_meshed_and_block_both_supports():
+    cfg = load_config("configs/test_electromechanical_two_lines.json")
+    x_nodes, _, _ = build_temporal_2d_x_mesh(cfg, "aligned", "fishing_line")
+    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg)
+    model = RPC2DNodalTemporal(
+        x_nodes,
+        z_nodes,
+        "aligned",
+        "fishing_line",
+        2.1e8,
+        1.0e4,
+        cfg,
+    )
+    assert np.allclose(model.spacer_centers_by_gap[0], [0.005, 0.015])
+    for center_m in (0.005, 0.015):
+        column = int(np.argmin(np.abs(model.x - center_m)))
+        assert model.blocked_columns[0, column]
+    middle = int(np.argmin(np.abs(model.x - 0.010)))
+    assert not model.blocked_columns[0, middle]
+    assert np.count_nonzero(model.region_elem == REGION_SPACER) > 0
+
+
 
 def test_canonical_source_is_flux_times_q_dep():
     cfg = _small_cfg()

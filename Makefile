@@ -3,7 +3,7 @@ SCAN ?= rate_test
 SCAN_DEFINITIONS ?= configs/parameter_scans.json
 SCAN_FLAGS ?=
 
-.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final currents2d gifs2d refine-line-border validate2d scan2d scan2d-list all2d-very-fine all
+.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final currents2d gifs2d refine-line-border validate2d scan2d scan2d-list electromechanics-test electromechanics-250um-scan flux-saturation-test all2d-very-fine all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -56,6 +56,18 @@ scan2d-list:
 
 scan2d:
 	$(PYTHON) scripts/run_parameter_scan_2d.py $(SCAN) --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+
+electromechanics-test:
+	$(PYTHON) scripts/run_parameter_scan_2d.py test_electromechanical_two_lines --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) scripts/postprocess_electromechanics.py
+
+electromechanics-250um-scan:
+	$(PYTHON) scripts/run_parameter_scan_2d.py electromechanical_250um_distance_scan --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) scripts/postprocess_electromechanical_scan.py
+
+flux-saturation-test:
+	$(PYTHON) scripts/run_parameter_scan_2d.py timing_rpc_flux_saturation --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) scripts/make_flux_saturation_figure.py
 
 all2d-very-fine: validate2d
 	$(PYTHON) scripts/run_2d_spacer_comparison.py --config configs/temporal2d_very_fine.json --out results/electrostatics2d_very_fine
