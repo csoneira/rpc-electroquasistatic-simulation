@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "materials": {
+    "liu_float_glass_21C": {
+      "display_name": "Liu soda-lime float glass at 21 C",
+      "kind": "resistive_glass",
+      "epsilon_r": 7.0,
+      "rho_ohm_cm": 1900000000000.0,
+      "notes": "Liu et al. report rho=1.9e12 ohm cm at 21 C and 1.3e12 ohm cm at 24 C. epsilon_r=7 is a repository EQS convention, not a value extracted from that paper."
+    },
+    "liu_lowR_glass_21C": {
+      "display_name": "Liu low-resistivity glass at 21 C",
+      "kind": "resistive_glass",
+      "epsilon_r": 7.0,
+      "rho_ohm_cm": 38000000000.0,
+      "notes": "Liu et al. report rho=3.8e10 ohm cm at 21 C and 2.1e10 ohm cm at 24 C. epsilon_r=7 is a repository EQS convention."
+    },
+    "zhu_float_glass_0p70mm": {
+      "display_name": "Zhu 0.70 mm commercial float glass",
+      "kind": "resistive_glass",
+      "epsilon_r": 7.0,
+      "rho_ohm_cm": 4200000000000.0,
+      "notes": "Zhu et al. report 4.2e12 ohm cm for the commercial 0.70 mm glass. epsilon_r=7 is a repository EQS convention."
+    },
+    "zhu_float_glass_0p50_0p35mm": {
+      "display_name": "Zhu 0.50/0.35 mm float glass",
+      "kind": "resistive_glass",
+      "epsilon_r": 7.0,
+      "rho_ohm_cm": 4300000000000.0,
+      "notes": "The 0.50 mm commercial glass is reported at 4.3e12 ohm cm. The 0.35 mm glass was polished from it and the measured bulk resistivity remained the same. epsilon_r=7 is a repository EQS convention."
+    }
+  }
+}
