@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "cases": {
     "microgap_fishing_line_defect_demo": {
       "description": "Illustrative local field-enhancement case for a defective fishing-line spacer that leaves a finite gas microgap to one electrode.",
@@ -8,6 +9,16 @@
       },
       "fixed": {
         "purpose": "local_geometry_field_enhancement"
+      },
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": null,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "This local electrostatic geometry demonstration does not yet assign gas-state conditions; null means unspecified, not zero."
       },
       "source_model": {
         "type": "none",
