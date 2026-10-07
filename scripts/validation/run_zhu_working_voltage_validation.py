@@ -3,14 +3,20 @@ from __future__ import annotations
 
 """Repeat the Zhu thin-glass EQS study at the reported working voltages.
 
-The CBM TOF technical-design documentation reports working voltages of 6.8,
-6.7 and 6.6 kV for the 0.70, 0.50 and 0.35 mm chambers. The detector is a
-symmetric double-stack MRPC with two five-gap stacks. This validation models one
-electrically representative five-gap stack and therefore interprets the quoted
-HV magnitude as the voltage across one five-gap stack: 1360, 1340 and 1320 V
-per 250 um gap respectively.
+The CBM TOF technical-design documentation reports working-HV magnitudes of
+6.8, 6.7 and 6.6 kV for the 0.70, 0.50 and 0.35 mm chambers. The detector is a
+symmetric double-stack MRPC with two five-gap stacks. The standard differential
+double-stack convention applies opposite-polarity HV magnitudes to the stack
+boundaries, so one five-gap stack spans twice the quoted magnitude. This
+validation therefore uses 2720, 2680 and 2640 V per 250 um gap, corresponding
+to 108.8, 107.2 and 105.6 kV/cm.
 
-That stack-voltage mapping is an explicit repository modeling interpretation.
+The source text states the working-HV magnitudes but does not spell out this
+conversion in the surrounding paragraph. The factor-of-two mapping is therefore
+recorded explicitly as the repository interpretation of the symmetric
+opposite-polarity double-stack bias. It is consistent with the usual ~100 kV/cm
+operating field of 250 um timing MRPCs.
+
 The common 100 kV/cm study in run_more_rate_capability_validations.py remains
 the controlled rho*d mechanism test and is not replaced by this script.
 """
@@ -42,15 +48,17 @@ def specs() -> list[dict]:
         ("float_0p35mm_working_hv", 0.35, 4.3e12, 6.6, 3200.0, 3000.0),
     ]
     out = []
-    for name, thickness_mm, rho, stack_hv_kv, conference, progress90 in variants:
+    for name, thickness_mm, rho, hv_magnitude_kv, conference, progress90 in variants:
         n_gaps = 5
+        stack_voltage_V = 2.0 * hv_magnitude_kv * 1000.0
         out.append(
             {
                 "name": name,
                 "n_gaps": n_gaps,
                 "gap_mm": 0.25,
-                "source_working_HV_kV": stack_hv_kv,
-                "voltage_per_gap_V": stack_hv_kv * 1000.0 / n_gaps,
+                "source_working_HV_magnitude_kV": hv_magnitude_kv,
+                "modeled_stack_voltage_V": stack_voltage_V,
+                "voltage_per_gap_V": stack_voltage_V / n_gaps,
                 "area_cm2": 20.0 * 12.5,
                 "plate_thicknesses_mm": [thickness_mm] * 6,
                 "plate_rho_ohm_cm": [rho] * 6,
@@ -63,7 +71,7 @@ def specs() -> list[dict]:
 
 def main() -> None:
     variants = specs()
-    rates = np.unique(np.r_[0.0, np.geomspace(1.0, 1.0e8, 161)])
+    rates = np.unique(np.r_[0.0, np.geomspace(1.0, 2.0e4, 121)])
     scans = pd.concat([scan_spec(s, rates) for s in variants], ignore_index=True)
     validate_numerics(scans, "Zhu 2013/2014 reported working voltages")
 
@@ -81,7 +89,10 @@ def main() -> None:
     source = pd.DataFrame(
         {
             "variant": [s["name"] for s in variants],
-            "source_working_HV_kV": [s["source_working_HV_kV"] for s in variants],
+            "source_working_HV_magnitude_kV": [
+                s["source_working_HV_magnitude_kV"] for s in variants
+            ],
+            "modeled_stack_voltage_V": [s["modeled_stack_voltage_V"] for s in variants],
             "voltage_per_gap_V": [s["voltage_per_gap_V"] for s in variants],
             "E0_kV_cm": [s["voltage_per_gap_V"] / 25.0 for s in variants],
             "reported_conference_rate_Hz_cm2": [
