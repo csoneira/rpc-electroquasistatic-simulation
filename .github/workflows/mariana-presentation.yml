@@ -8,6 +8,7 @@ on:
     paths:
       - "scripts/run_mariana_presentation_campaign.py"
       - "scripts/run_mariana_presentation_extras.py"
+      - "scripts/run_mariana_dfh_charge_anchor.py"
       - "scripts/run_microgap_local.py"
       - "scripts/validation/run_carboni_lut_validation.py"
       - "configs/mariana_dfh_disk_study.json"
@@ -53,6 +54,7 @@ jobs:
         run: |
           python scripts/run_mariana_presentation_campaign.py --mode full
           python scripts/run_mariana_presentation_extras.py
+          python scripts/run_mariana_dfh_charge_anchor.py
           python scripts/run_microgap_local.py \
             --out docs/publication/mariana_presentation_results/07_microgap
 
