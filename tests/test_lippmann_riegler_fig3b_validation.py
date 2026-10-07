@@ -6,10 +6,14 @@ from scipy.sparse.linalg import spsolve
 
 from mrpc_sim.config import load_config
 from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.rate_loading import deposited_charge_per_event_C
 
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / "docs" / "publication" / "reference_data"
+FIG3B_REFERENCE_Q_PC = 3.0
+FIG11A_PRESSURE_MBAR = 970.0
+FIG3B_PRESSURE_MBAR = 1013.0
 
 
 def _benchmark_cfg(charge_model):
@@ -90,7 +94,7 @@ def _field_reduction_percent(flux_Hz_cm2, cfg):
     return 100.0 * (E / model.E0 - 1.0)
 
 
-def _fig11a_pressure_rescaled_cfg():
+def _fig11a_pressure_rescaled_cfg(*, anchor_q_at_reference=True):
     cfg = _benchmark_cfg("tabulated")
     raw = np.genfromtxt(
         REF / "lippmann_riegler_2004_fig11a_digitized.csv",
@@ -104,7 +108,19 @@ def _fig11a_pressure_rescaled_cfg():
     # The microscopic timing-RPC curve is documented at ~970 mbar. The
     # validation maps it to nominal 1013 mbar by equal reduced field E/p:
     # E_970 = E_1013 * 970/1013.
-    field_1013_kV_mm = field_970_kV_mm * (1013.0 / 970.0)
+    field_1013_kV_mm = field_970_kV_mm * (
+        FIG3B_PRESSURE_MBAR / FIG11A_PRESSURE_MBAR
+    )
+
+    if anchor_q_at_reference:
+        # The Fig. 3b timing-RPC benchmark is defined at 3 kV across 0.3 mm,
+        # E0 = 10 kV/mm, and the companion constant-charge branch uses 3 pC.
+        # After only the E/p mapping the digitized Fig. 11a curve gives
+        # q(E0)=3.09355 pC. Apply one global charge-axis normalization so the
+        # field-dependent branch has the same 3 pC zero-rate reference charge.
+        q_at_E0_pC = float(np.interp(10.0, field_1013_kV_mm, q_pC))
+        q_pC = q_pC * (FIG3B_REFERENCE_Q_PC / q_at_E0_pC)
+
     cfg["rate_loading"]["tabulated"] = {
         "E_over_E0": (field_1013_kV_mm / 10.0).tolist(),
         "q_pC": q_pC.tolist(),
@@ -134,12 +150,19 @@ def test_lippmann_riegler_constant_3pC_dc_limit():
     assert np.allclose(got, expected, rtol=0.0, atol=1e-8)
 
 
+def test_lippmann_riegler_pressure_mapped_q_is_anchored_to_3pC_at_E0():
+    cfg = _fig11a_pressure_rescaled_cfg(anchor_q_at_reference=True)
+    q_pC = float(deposited_charge_per_event_C(np.array([1.0]), cfg)[0] / 1e-12)
+    assert q_pC == np.testing.assert_allclose(q_pC, 3.0, rtol=0.0, atol=1e-12)
+
+
 def test_lippmann_riegler_field_dependent_q_matches_dc_model():
-    cfg = _fig11a_pressure_rescaled_cfg()
+    cfg = _fig11a_pressure_rescaled_cfg(anchor_q_at_reference=True)
     table = _validation_table()
-    mask = np.isfinite(table["DC_model_q_of_E_Eoverp_rescaled_percent"])
+    column = "DC_model_q_of_E_Eoverp_rescaled_q3pC_anchored_percent"
+    mask = np.isfinite(table[column])
     flux = table["flux_Hz_cm2"][mask]
-    dc = table["DC_model_q_of_E_Eoverp_rescaled_percent"][mask]
+    dc = table[column][mask]
 
     got = np.array([_field_reduction_percent(f, cfg) for f in flux])
 
@@ -149,7 +172,7 @@ def test_lippmann_riegler_field_dependent_q_matches_dc_model():
 
 
 def test_lippmann_riegler_field_dependent_q_agrees_with_fig3b_mc():
-    cfg = _fig11a_pressure_rescaled_cfg()
+    cfg = _fig11a_pressure_rescaled_cfg(anchor_q_at_reference=True)
     ref = np.genfromtxt(
         REF / "lippmann_riegler_fig3b_reference_points.csv",
         delimiter=",",
@@ -164,6 +187,7 @@ def test_lippmann_riegler_field_dependent_q_agrees_with_fig3b_mc():
     got = np.array([_field_reduction_percent(f, cfg) for f in flux])
     rms_pp = float(np.sqrt(np.mean((got - literature) ** 2)))
 
-    # Archived reproduction gives ~0.326 percentage points RMS. Keep a modest
-    # margin for harmless numerical changes while still catching physics drift.
-    assert rms_pp < 0.40
+    # The explicit 3 pC anchoring gives ~0.420 percentage points RMS for the
+    # current digitization. Keep a modest margin for harmless numerical changes
+    # while still catching physics drift.
+    assert rms_pp < 0.50
