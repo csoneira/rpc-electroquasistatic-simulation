@@ -54,27 +54,15 @@ jobs:
         run: |
           python scripts/validation/plot_lippmann_riegler_fig3b.py
 
-      - name: Generate presentation simulations
+      - name: Regenerate requested presentation refinements
         run: |
-          python scripts/run_mariana_presentation_campaign.py --mode full
-          python scripts/run_mariana_presentation_extras.py
-          python scripts/run_mariana_dfh_charge_anchor.py
+          python scripts/run_mariana_presentation_refinements.py
           python scripts/run_microgap_local.py \
             --out docs/publication/mariana_presentation_results/07_microgap
-          python scripts/run_mariana_presentation_refinements.py
 
-      - name: Generate Carboni qualitative mechanism figures with production EQS
+      - name: Regenerate refined DFH aligned-staggered sensitivity
         run: |
-          python scripts/validation/run_carboni_production_eqs.py
-          mkdir -p docs/publication/mariana_presentation_results/06_carboni
-          cp results/validation/carboni_eqs/carboni_fig5_style_production_eqs.png \
-             docs/publication/mariana_presentation_results/06_carboni/
-          cp results/validation/carboni_eqs/carboni_fig6_style_production_eqs.png \
-             docs/publication/mariana_presentation_results/06_carboni/
-          cp results/validation/carboni_eqs/carboni_eqs_current_vs_flux_points.csv \
-             docs/publication/mariana_presentation_results/06_carboni/
-          cp results/validation/carboni_eqs/carboni_eqs_IV_points.csv \
-             docs/publication/mariana_presentation_results/06_carboni/
+          python scripts/run_mariana_dfh_charge_anchor.py
 
       - name: Archive generated presentation results on branch
         if: always()
@@ -85,7 +73,7 @@ jobs:
                   docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg \
                   docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
           if ! git diff --cached --quiet; then
-            git commit -m "Regenerate refined Mariana presentation simulations [skip ci]"
+            git commit -m "Regenerate requested Mariana refinements [skip ci]"
             git push origin HEAD:presentation-mariana
           fi
 
