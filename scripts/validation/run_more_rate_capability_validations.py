@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-"""Relative rate-capability validations with the production EQS machinery.
+"""Relative rate-capability validations with the canonical EQS machinery.
 
-Two deliberately controlled studies are implemented:
+The two studies are intentionally controlled electrical tests:
 
-1. Liu et al. (NIM A 928 (2019) 7-12): normal six-gap float-glass MRPC,
-   inner-low-resistivity six-gap MRPC, and the all-low-resistivity companion.
-   The main target is the relative rate-capability scaling with the total
-   resistance-area product of the glass stack.
-2. Zhu et al. (2013 NSS/MIC; NIM A 735 (2014) 277-282): the 0.70, 0.50 and
-   0.35 mm float-glass thickness series.  The source detector is a double stack
-   of two five-gap stacks; one electrically representative five-gap stack is
-   solved here because the thickness-scaling question is per stack.
+* Liu et al. 2019: normal six-gap float glass, inner-low-resistivity six-gap,
+  and all-low-resistivity six-gap chambers.
+* Zhu et al. 2013/2014: 0.70, 0.50 and 0.35 mm float-glass electrodes.
 
-Every point uses the same Lippmann-Riegler q(E,gap) closure.  This is a
-controlled closure-transfer test of the electroquasistatic machinery, NOT a
-claim that the Riegler gas-response LUT quantitatively describes the gases used
-by Liu or Zhu.  No efficiency model is fitted.  The primary compact statistic
-is Phi_E95, the flux where the stationary median effective gap field reaches
-0.95 E0.  Phi_E90 and Phi_E80 plus complete field/current/charge/voltage-drop
-curves are retained so the result is not hidden behind one scalar.
+Every variant uses the same transferred Lippmann-Riegler q(E,gap) LUT. This is
+therefore a test of the EQS resistance/thickness mechanism, not a claim that the
+Riegler microscopic gas-response model is quantitatively valid for the gases in
+either external experiment. No efficiency model is fitted.
+
+The compact comparison statistics are Phi_E95, Phi_E90 and Phi_E80: the fluxes
+at which the stationary median effective gas field reaches 0.95, 0.90 and 0.80
+of its zero-rate value. Full field, voltage-drop, deposited-charge and terminal-
+current curves are retained as first-class outputs so no conclusion depends on
+one threshold alone.
 """
 
 from pathlib import Path
@@ -45,13 +43,12 @@ from mrpc_sim.validation_layered_stack import (
 )
 
 OUT = REPO / "results" / "validation" / "more_rate_capability"
-
-# Riegler/Lippmann microscopic source curves are stored at 970 mbar and the
-# production LUT pressure-maps them to the requested nominal pressure.  Neither
-# Liu nor Zhu gives us a basis for transferring the gas-mixture dependence, so
-# 1013 mbar is a repository comparison convention, not an experimental claim.
 LUT_PRESSURE_MBAR = 1013.0
-SIGMA_GAS_S_M = 1e-17
+
+# These tests isolate event-driven rate loading. Passive gas leakage is
+# deliberately disabled; it is a separate constitutive effect and would obscure
+# the resistance-area scaling being tested here.
+SIGMA_GAS_S_M = 0.0
 
 
 def base_config(
@@ -62,10 +59,8 @@ def base_config(
     area_cm2: float,
     representative_glass_mm: float,
 ) -> dict:
-    # The production model has unit out-of-plane depth.  Choosing x length equal
-    # to the physical area in m^2 makes the planar extrusion area-equivalent for
-    # terminal-current diagnostics.  Fields and the relative thresholds do not
-    # depend on this bookkeeping choice.
+    # The production 2D extrusion has unit out-of-plane depth. Choosing x length
+    # equal to the physical area in m^2 makes terminal currents area-equivalent.
     area_m2 = float(area_cm2) * 1e-4
     domain_mm = area_m2 * 1e3
     return {
@@ -75,8 +70,6 @@ def base_config(
             "glass_thickness_mm": float(representative_glass_mm),
             "domain_mm": float(domain_mm),
             "spacer_width_mm": 0.01,
-            # Put the formal disk center far outside the planar validation
-            # domain, exactly as done by the Carboni planar validation.
             "aligned_offset_mm": 1000.0,
             "stagger_offsets_mm": [1000.0] * int(n_gaps),
         },
@@ -123,12 +116,26 @@ def build_model(spec: dict, flux_Hz_cm2: float) -> LayeredGlassRPC2DNodalTempora
     )
 
 
-def stationary(model: LayeredGlassRPC2DNodalTemporal, start=None) -> tuple[np.ndarray, dict]:
-    """Stationary fixed point through the production implicit Newton path."""
-    if start is None:
-        start = model.initial_state()
-    V = model.implicit_step(start, 1e30, tol=1e-10, max_iter=160)
+def exact_zero_rate_state(model: LayeredGlassRPC2DNodalTemporal) -> np.ndarray:
+    """Planar zero-rate equilibrium for insulating gas and conducting glass.
 
+    With no impressed event current, every glass plate is equipotential and the
+    full applied voltage is shared equally by the gas gaps. The validation mesh
+    has one element per homogeneous z layer, so each plate potential appears on
+    its two bounding z nodes.
+    """
+
+    voltage_per_gap = model.V_HV / model.n_gaps
+    z_values = np.repeat(
+        np.arange(model.n_gaps + 1, dtype=float) * voltage_per_gap,
+        2,
+    )
+    if len(z_values) != model.nz:
+        raise RuntimeError("layered validation mesh does not match planar zero-rate state")
+    return np.repeat(z_values[:, None], model.nx, axis=1).ravel()
+
+
+def observables(model: LayeredGlassRPC2DNodalTemporal, V: np.ndarray) -> dict:
     reaction = backward_euler_reaction(model, V, V, 1.0)
     direct = direct_boundary_flux_reaction(model, V, V, 1.0)
     E_abs = np.abs(model.gap_effective_fields(V))
@@ -141,8 +148,7 @@ def stationary(model: LayeredGlassRPC2DNodalTemporal, start=None) -> tuple[np.nd
         [np.mean(ratio[g, ~model.blocked_columns[g]]) for g in range(model.n_gaps)],
         dtype=float,
     )
-    gap_E_kV_cm = gap_ratio * model.E0 / 1e5
-    actual_gas_voltage_V = float(np.sum(gap_E_kV_cm * 1e5 * model.gap))
+    actual_gas_voltage_V = float(np.sum(gap_ratio * model.E0 * model.gap))
     area_m2 = float((model.x[-1] - model.x[0]) * model.depth)
     I_plus_A = float(reaction["I_plus_A"])
 
@@ -167,13 +173,29 @@ def stationary(model: LayeredGlassRPC2DNodalTemporal, start=None) -> tuple[np.nd
     }
     for i, value in enumerate(gap_ratio, start=1):
         row[f"gap{i}_E_over_E0"] = float(value)
-    return V, row
+    return row
+
+
+def stationary(
+    model: LayeredGlassRPC2DNodalTemporal,
+    start: np.ndarray | None = None,
+) -> tuple[np.ndarray, dict]:
+    """Stationary fixed point through the production implicit Newton path."""
+
+    if start is None:
+        start = exact_zero_rate_state(model)
+
+    if model.flux_Hz_cm2 == 0.0:
+        V = np.asarray(start, dtype=float).copy()
+    else:
+        V = model.implicit_step(start, 1e30, tol=1e-9, max_iter=240)
+    return V, observables(model, V)
 
 
 def scan_spec(spec: dict, rates) -> pd.DataFrame:
     rates = np.asarray(sorted(set(float(r) for r in rates)), dtype=float)
     model = build_model(spec, rates[0])
-    V = None
+    V = exact_zero_rate_state(model)
     rows = []
     for flux in rates:
         model.flux_Hz_cm2 = float(flux)
@@ -234,7 +256,9 @@ def validate_numerics(scans: pd.DataFrame, label: str) -> None:
     plus = scans.I_plus_A.to_numpy(float)
     minus = scans.I_minus_A.to_numpy(float)
     direct = scans.I_plus_direct_A.to_numpy(float)
-    scale = np.maximum.reduce([np.abs(plus), np.abs(minus), np.full_like(plus, 1e-12)])
+    scale = np.maximum.reduce(
+        [np.abs(plus), np.abs(minus), np.full_like(plus, 1e-12)]
+    )
     if np.any(np.abs(plus + minus) > 1e-12 + 1e-7 * scale):
         raise RuntimeError(f"{label}: terminal-current conservation failed")
     if np.any(np.abs(plus - direct) > 1e-12 + 1e-7 * scale):
@@ -244,7 +268,11 @@ def validate_numerics(scans: pd.DataFrame, label: str) -> None:
 
 
 def validate_order(metrics: pd.DataFrame, expected_order: list[str], label: str) -> None:
-    values = metrics.set_index("variant").loc[expected_order, "Phi_E95_Hz_cm2"].to_numpy(float)
+    values = (
+        metrics.set_index("variant")
+        .loc[expected_order, "Phi_E95_Hz_cm2"]
+        .to_numpy(float)
+    )
     if not np.isfinite(values).all():
         raise RuntimeError(f"{label}: Phi_E95 was not crossed inside the scan range")
     if not np.all(np.diff(values) > 0.0):
@@ -278,56 +306,32 @@ def plot_family(scans: pd.DataFrame, prefix: str, title: str) -> None:
     fig.savefig(OUT / f"{prefix}_field_vs_flux.svg")
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(8.2, 5.6))
-    for name, d in scans.groupby("variant", sort=False):
-        d = d[d.flux_Hz_cm2 > 0]
-        ax.plot(d.flux_Hz_cm2, d.stack_glass_voltage_drop_V, label=name)
-    ax.set_xscale("log")
-    ax.set_xlabel("Incident flux [Hz/cm²]")
-    ax.set_ylabel("Total voltage drop across glass stack [V]")
-    ax.set_title(title + " — resistive voltage drop")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(OUT / f"{prefix}_voltage_drop_vs_flux.png", dpi=180)
-    fig.savefig(OUT / f"{prefix}_voltage_drop_vs_flux.svg")
-    plt.close(fig)
-
-    fig, ax = plt.subplots(figsize=(8.2, 5.6))
-    for name, d in scans.groupby("variant", sort=False):
-        d = d[d.flux_Hz_cm2 > 0]
-        ax.plot(d.flux_Hz_cm2, d.mean_q_dep_pC, label=name)
-    ax.set_xscale("log")
-    ax.set_xlabel("Incident flux [Hz/cm²]")
-    ax.set_ylabel("Mean q_dep [pC / incident particle / gap]")
-    ax.set_title(title + " — common Riegler-Lippmann closure")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(OUT / f"{prefix}_qdep_vs_flux.png", dpi=180)
-    fig.savefig(OUT / f"{prefix}_qdep_vs_flux.svg")
-    plt.close(fig)
-
-    fig, ax = plt.subplots(figsize=(8.2, 5.6))
-    for name, d in scans.groupby("variant", sort=False):
-        d = d[d.flux_Hz_cm2 > 0]
-        ax.plot(d.flux_Hz_cm2, np.abs(d.reaction_current_density_nA_cm2), label=name)
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    ax.set_xlabel("Incident flux [Hz/cm²]")
-    ax.set_ylabel("|HV reaction current density| [nA/cm²]")
-    ax.set_title(title + " — source/electrode current")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(OUT / f"{prefix}_current_vs_flux.png", dpi=180)
-    fig.savefig(OUT / f"{prefix}_current_vs_flux.svg")
-    plt.close(fig)
+    plots = [
+        ("stack_glass_voltage_drop_V", "Total voltage drop across glass stack [V]", "voltage_drop"),
+        ("mean_q_dep_pC", "Mean q_dep [pC / incident particle / gap]", "qdep"),
+        ("reaction_current_density_nA_cm2", "|HV reaction current density| [nA/cm²]", "current"),
+    ]
+    for column, ylabel, suffix in plots:
+        fig, ax = plt.subplots(figsize=(8.2, 5.6))
+        for name, d in scans.groupby("variant", sort=False):
+            d = d[d.flux_Hz_cm2 > 0]
+            values = np.abs(d[column]) if column == "reaction_current_density_nA_cm2" else d[column]
+            ax.plot(d.flux_Hz_cm2, values, label=name)
+        ax.set_xscale("log")
+        if column == "reaction_current_density_nA_cm2":
+            ax.set_yscale("log")
+        ax.set_xlabel("Incident flux [Hz/cm²]")
+        ax.set_ylabel(ylabel)
+        ax.set_title(title + " — " + suffix.replace("_", " "))
+        ax.grid(True, which="both", alpha=0.3)
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(OUT / f"{prefix}_{suffix}_vs_flux.png", dpi=180)
+        fig.savefig(OUT / f"{prefix}_{suffix}_vs_flux.svg")
+        plt.close(fig)
 
 
 def run_liu() -> tuple[pd.DataFrame, pd.DataFrame]:
-    # Test-beam temperature is 21 C.  Use the resistivities reported by Liu at
-    # that same temperature rather than mixing in the 24 C material values.
     high_rho = 1.9e12
     low_rho = 3.8e10
     specs = [
@@ -373,27 +377,32 @@ def run_liu() -> tuple[pd.DataFrame, pd.DataFrame]:
     normal_ra = float(m.loc["normal_6gap_float", "resistance_area_ohm_cm2"])
     mixed_ra = float(m.loc["inner_lowR_6gap", "resistance_area_ohm_cm2"])
     normal_phi = float(m.loc["normal_6gap_float", "Phi_E95_Hz_cm2"])
-    mixed_phi = float(m.loc["inner_lowR_6gap", "Phi_E95_Hz_cm2"])
     all_low_phi = float(m.loc["all_lowR_6gap", "Phi_E95_Hz_cm2"])
     metrics["relative_to_normal_Phi_E95"] = metrics.Phi_E95_Hz_cm2 / normal_phi
-    metrics["inverse_RA_prediction_relative_to_normal"] = normal_ra / metrics.resistance_area_ohm_cm2
+    metrics["inverse_RA_prediction_relative_to_normal"] = (
+        normal_ra / metrics.resistance_area_ohm_cm2
+    )
     metrics["author_simplified_prediction_inner_lowR"] = np.nan
     metrics.loc[
-        metrics.variant == "inner_lowR_6gap", "author_simplified_prediction_inner_lowR"
+        metrics.variant == "inner_lowR_6gap",
+        "author_simplified_prediction_inner_lowR",
     ] = 3.5
     metrics["source_efficiency_based_relative_rate"] = np.nan
     metrics.loc[
-        metrics.variant == "inner_lowR_6gap", "source_efficiency_based_relative_rate"
+        metrics.variant == "inner_lowR_6gap",
+        "source_efficiency_based_relative_rate",
     ] = 30.0 / 11.0
     metrics["notes"] = ""
     metrics.loc[metrics.variant == "inner_lowR_6gap", "notes"] = (
-        "Liu discussion gives 7/2=3.5 after neglecting the finite inner-low-R contribution; "
-        f"using the reported 21 C rho and actual plate thicknesses gives RA ratio {normal_ra/mixed_ra:.6g}."
+        "Liu gives 7/2=3.5 after neglecting finite inner-low-R resistance; "
+        f"reported 21 C rho and actual thicknesses give RA ratio {normal_ra/mixed_ra:.6g}."
     )
     metrics.loc[metrics.variant == "all_lowR_6gap", "notes"] = (
-        f"EQS Phi_E95 ratio to normal is {all_low_phi/normal_phi:.6g}; Liu reports at least one order of magnitude experimentally."
+        f"EQS Phi_E95 ratio to normal is {all_low_phi/normal_phi:.6g}; "
+        "Liu reports at least one order of magnitude experimentally."
     )
 
+    OUT.mkdir(parents=True, exist_ok=True)
     scans.to_csv(OUT / "liu_2019_flux_scan.csv", index=False)
     metrics.to_csv(OUT / "liu_2019_metrics.csv", index=False)
     plot_family(scans, "liu_2019", "Liu 2019 six-gap resistance scaling")
@@ -401,11 +410,9 @@ def run_liu() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def run_zhu() -> tuple[pd.DataFrame, pd.DataFrame]:
-    # The source detector is a symmetric double stack with two five-gap stacks
-    # and 250 um gaps.  One five-gap stack is sufficient for the relative
-    # thickness scaling.  A common 100 kV/cm operating point is deliberately
-    # chosen so all three variants use the same Riegler-Lippmann q(E) closure in
-    # its timing-RPC field range; it is not claimed to be the source beam-test HV.
+    # One electrically representative five-gap stack is solved. The common
+    # 100 kV/cm operating point is a controlled comparison convention, not a
+    # claim about the source beam-test HV.
     specs = [
         {
             "name": "float_0p70mm",
@@ -454,13 +461,19 @@ def run_zhu() -> tuple[pd.DataFrame, pd.DataFrame]:
     source = pd.DataFrame(
         {
             "variant": [s["name"] for s in specs],
-            "reported_conference_rate_Hz_cm2": [s["reported_conference_rate"] for s in specs],
-            "reported_progress90_rate_Hz_cm2": [s["reported_progress90_rate"] for s in specs],
+            "reported_conference_rate_Hz_cm2": [
+                s["reported_conference_rate"] for s in specs
+            ],
+            "reported_progress90_rate_Hz_cm2": [
+                s["reported_progress90_rate"] for s in specs
+            ],
         }
     )
     metrics = metrics.merge(source, on="variant", how="left")
     ref = metrics.set_index("variant").loc["float_0p70mm"]
-    metrics["relative_to_0p70_Phi_E95"] = metrics.Phi_E95_Hz_cm2 / float(ref.Phi_E95_Hz_cm2)
+    metrics["relative_to_0p70_Phi_E95"] = (
+        metrics.Phi_E95_Hz_cm2 / float(ref.Phi_E95_Hz_cm2)
+    )
     metrics["inverse_RA_prediction_relative_to_0p70"] = (
         float(ref.resistance_area_ohm_cm2) / metrics.resistance_area_ohm_cm2
     )
@@ -473,6 +486,7 @@ def run_zhu() -> tuple[pd.DataFrame, pd.DataFrame]:
         / float(ref.reported_progress90_rate_Hz_cm2)
     )
 
+    OUT.mkdir(parents=True, exist_ok=True)
     scans.to_csv(OUT / "zhu_2013_2014_flux_scan.csv", index=False)
     metrics.to_csv(OUT / "zhu_2013_2014_metrics.csv", index=False)
     plot_family(scans, "zhu_2013_2014", "Zhu thin-float-glass thickness scaling")
@@ -481,8 +495,8 @@ def run_zhu() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    liu_scans, liu_metrics = run_liu()
-    zhu_scans, zhu_metrics = run_zhu()
+    _, liu_metrics = run_liu()
+    _, zhu_metrics = run_zhu()
 
     summary = pd.concat(
         [
