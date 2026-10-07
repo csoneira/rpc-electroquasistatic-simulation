@@ -4,10 +4,10 @@
   "rho_ohm_cm": 15000000000.0,
   "end_time_s": 100.0,
   "stagger_offsets_mm": [
-    -35.0,
-    -17.5,
     0.0,
+    -35.0,
     17.5,
+    -17.5,
     35.0
   ],
   "interpretation": "Representative published-geometry IFIN/CBM disk-spacer electrical half-stack. The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture; constant-q is matched to the LUT at nominal field to isolate source-feedback sensitivity."
