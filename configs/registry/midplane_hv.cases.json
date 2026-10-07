@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "cases": {
     "intermediate_electrode_charge_escape_comparison": {
       "display_name": "Intermediate-electrode charge-escape comparison",
@@ -13,6 +14,16 @@
       "axes": {
         "rate_Hz_cm2": [0.0, 300.0, 50000.0, 1000000.0],
         "rho_ohm_cm": [21000000000.0, 1300000000000.0]
+      },
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": null,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "The present charge-escape comparison does not yet assign a calibrated gas environment; null means unspecified, not zero."
       },
       "source_model": {
         "deposited_charge_model": "normalized_logistic"
