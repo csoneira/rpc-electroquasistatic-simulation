@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cases": {
     "canonical_irradiation_rates": {
       "display_name": "Canonical irradiation-rate ladder",
@@ -7,6 +7,16 @@
       "detectors": ["reference_mrpc_3gap_staggered_disk"],
       "fixed": {"voltage_per_gap_V": 3000.0},
       "axes": {"rate_Hz_cm2": [0.0, 0.013, 300.0, 50000.0, 1000000.0]},
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": null,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Environmental metadata has not yet been fixed for this generic reference study. Null means unspecified, not zero."
+      },
       "source_model": {"deposited_charge_model": "normalized_logistic"},
       "solver": {"mode": "transient_eqs"}
     },
@@ -16,6 +26,16 @@
       "detectors": ["reference_mrpc_3gap_staggered_disk", "reference_mrpc_3gap_staggered_fishing_line"],
       "fixed": {"voltage_per_gap_V": 3000.0},
       "axes": {"rate_Hz_cm2": [0.0, 300.0, 50000.0, 1000000.0]},
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": null,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Environmental metadata has not yet been fixed for this generic geometry comparison. Null means unspecified, not zero."
+      },
       "source_model": {"deposited_charge_model": "normalized_logistic"},
       "solver": {"mode": "transient_eqs"}
     },
@@ -25,7 +45,46 @@
       "detector": "riegler_exact",
       "fixed": {"HV_kV": 3.0},
       "axes": {"rate_Hz_cm2": [100.0, 200.0, 300.0, 400.0, 500.0, 600.0]},
-      "source_model": {"deposited_charge_model": "lippmann_riegler_qE_0p3mm", "pressure_mbar": 1013.0},
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2F4H2", "fraction": 0.85},
+            {"species": "i-C4H10", "fraction": 0.05},
+            {"species": "SF6", "fraction": 0.10}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 296.15,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Target environment adopted by the Fig. 3b reconstruction. Equal internal/external pressure is modeled; the chamber sealing state is not asserted."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qE_0p3mm",
+        "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "same_as_reference_required_for_quantitative_use",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_implemented"
+        }
+      },
       "solver": {"mode": "stationary_eqs"}
     },
     "riegler_exact_vs_expanded_validation": {
@@ -34,7 +93,46 @@
       "detectors": ["riegler_exact", "riegler_expanded"],
       "fixed": {"HV_kV": 3.0},
       "axes": {"rate_Hz_cm2": [100.0, 200.0, 300.0, 400.0, 500.0, 600.0]},
-      "source_model": {"deposited_charge_model": "lippmann_riegler_qE_0p3mm", "pressure_mbar": 1013.0},
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2F4H2", "fraction": 0.85},
+            {"species": "i-C4H10", "fraction": 0.05},
+            {"species": "SF6", "fraction": 0.10}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 296.15,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Target environment adopted by the validation hierarchy; source-curve conditions are stored separately under source_model.reference_environment."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qE_0p3mm",
+        "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "same_as_reference_required_for_quantitative_use",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_implemented"
+        }
+      },
       "solver": {"mode": "stationary_eqs"}
     },
     "riegler_hv_rate_scan": {
@@ -45,7 +143,46 @@
         "HV_kV": [1.5, 1.7, 1.9, 2.1, 2.3, 2.5, 2.7, 2.9, 3.1, 3.3],
         "rate_Hz_cm2": [0.0, 0.013, 300.0, 50000.0, 1000000.0]
       },
-      "source_model": {"deposited_charge_model": "lippmann_riegler_qE_0p3mm", "pressure_mbar": 1013.0},
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2F4H2", "fraction": 0.85},
+            {"species": "i-C4H10", "fraction": 0.05},
+            {"species": "SF6", "fraction": 0.10}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 296.15,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Target environment for the operating map; pressure and temperature may later be promoted to environment_axes."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qE_0p3mm",
+        "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "same_as_reference_required_for_quantitative_use",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_implemented"
+        }
+      },
       "solver": {"mode": "stationary_eqs"}
     },
     "lippmann_like_staggered_demo": {
@@ -53,13 +190,62 @@
       "detector": "lippmann_like_3gap_staggered_disk",
       "fixed": {"voltage_per_gap_V": 3000.0},
       "axes": {"rate_Hz_cm2": [300.0, 50000.0, 1000000.0]},
-      "source_model": {"deposited_charge_model": "lippmann_riegler_qE_0p3mm", "pressure_mbar": 1013.0},
+      "environment": {
+        "gas_mixture": {
+          "status": "specified",
+          "basis": "volume_fraction",
+          "components": [
+            {"species": "C2F4H2", "fraction": 0.85},
+            {"species": "i-C4H10", "fraction": 0.05},
+            {"species": "SF6", "fraction": 0.10}
+          ]
+        },
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": 1013.0,
+        "temperature_K": 296.15,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Modeling environment chosen to remain within the documented domain of the imported Lippmann-Riegler charge closure."
+      },
+      "source_model": {
+        "deposited_charge_model": "lippmann_riegler_qE_0p3mm",
+        "pressure_mbar": 1013.0,
+        "reference_environment": {
+          "gas_mixture": {
+            "status": "specified",
+            "basis": "volume_fraction",
+            "components": [
+              {"species": "C2F4H2", "fraction": 0.85},
+              {"species": "i-C4H10", "fraction": 0.05},
+              {"species": "SF6", "fraction": 0.10}
+            ]
+          },
+          "pressure_mbar": 970.0,
+          "temperature_K": 296.15
+        },
+        "applicability": {
+          "gas_mixture_policy": "same_as_reference_required_for_quantitative_use",
+          "pressure_scaling": "equal_reduced_field_E_over_p_at_fixed_temperature",
+          "temperature_scaling": "not_implemented"
+        }
+      },
       "solver": {"mode": "transient_eqs"}
     },
     "minitrasgo_reference_scan": {
       "display_name": "miniTRASGO reference scan",
       "detector": "minitrasgo_rpc",
       "axes": {"rate_Hz_cm2": [0.0, 0.013, 300.0, 50000.0]},
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": null,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "No authoritative miniTRASGO environmental conditions are encoded in the current repository; values remain explicitly unspecified."
+      },
       "source_model": {"deposited_charge_model": "normalized_logistic"},
       "solver": {"mode": "transient_eqs"}
     }
