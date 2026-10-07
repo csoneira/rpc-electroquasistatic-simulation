@@ -27,8 +27,12 @@ def main():
     eqs_const = data["solver_EQS_constant_q_3pC_percent"]
 
     mc_qe = data["digitized_MC_q_of_E_percent"]
-    dc_qe = data["DC_model_q_of_E_Eoverp_rescaled_percent"]
-    eqs_qe = data["solver_EQS_q_of_E_Eoverp_rescaled_percent"]
+    dc_qe = data[
+        "DC_model_q_of_E_Eoverp_rescaled_q3pC_anchored_percent"
+    ]
+    eqs_qe = data[
+        "solver_EQS_q_of_E_Eoverp_rescaled_q3pC_anchored_percent"
+    ]
 
     m_const = np.isfinite(dc_const)
     m_qe = np.isfinite(dc_qe)
@@ -117,11 +121,11 @@ def main():
         rotation_mode="anchor",
     )
     ax.text(
-        405,
-        -5.65,
-        "q_av = q(E)",
+        365,
+        -5.35,
+        "q_av = q(E), q(E0)=3 pC",
         color=COLOR_QE,
-        fontsize=10.5,
+        fontsize=10.0,
         fontweight="bold",
         rotation=-11,
         rotation_mode="anchor",
