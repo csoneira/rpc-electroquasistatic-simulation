@@ -50,7 +50,7 @@
     "fishing_line_halfwidth_mm": 0.475,
     "fishing_line_diameter_mm": 0.17
   },
-  "transient2d": {
+  "temporal2d": {
     "spacer_shapes": ["disk"],
     "fishing_line_diameter_mm": 0.17,
     "mesh": {
