@@ -54,17 +54,17 @@
     "spacer_shapes": ["disk"],
     "fishing_line_diameter_mm": 0.17,
     "mesh": {
-      "x_fine_dx_mm": 0.04,
-      "x_medium_dx_mm": 0.18,
-      "x_coarse_dx_mm": 1.0,
+      "x_fine_dx_mm": 0.045,
+      "x_medium_dx_mm": 0.22,
+      "x_coarse_dx_mm": 1.5,
       "x_fine_halfwidth_mm": 0.50,
       "x_medium_halfwidth_mm": 1.8,
-      "z_gap_dz_mm": 0.014,
-      "z_glass_dz_mm": 0.055
+      "z_gap_dz_mm": 0.015,
+      "z_glass_dz_mm": 0.060
     },
     "newton": {
       "tol_V": 1e-7,
-      "max_iter": 40
+      "max_iter": 80
     },
     "adaptive_time": {
       "dt_min_s": 0.0005,
@@ -101,6 +101,6 @@
     "gas_mixture_reported": "97.5% C2H2F4 + 2.5% SF6",
     "source_model_warning": "The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture. Treat quantitative high-rate results as a source-model transfer/design study.",
     "stagger_pattern_warning": "The five offsets form a deliberately non-monotonic zig-zag x pattern for the controlled 2D aligned-versus-staggered study; they are not asserted to reproduce the actual 2D spacer placement of a built DFH chamber.",
-    "mesh_note": "Refined temporal2d mesh remains materially denser than the first presentation campaign while avoiding the Newton instability of the over-refined trial: x fine/medium/coarse = 0.04/0.18/1.0 mm, z gap/glass = 0.014/0.055 mm."
+    "mesh_note": "Incrementally refined temporal2d mesh relative to the first presentation campaign: x fine/medium/coarse = 0.045/0.22/1.5 mm and z gap/glass = 0.015/0.060 mm, with increased Newton iteration allowance."
   }
 }
