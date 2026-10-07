@@ -7,7 +7,9 @@ on:
       - presentation-mariana
     paths:
       - "scripts/run_mariana_presentation_campaign.py"
+      - "scripts/run_mariana_presentation_extras.py"
       - "scripts/run_microgap_local.py"
+      - "scripts/validation/run_carboni_lut_validation.py"
       - "configs/mariana_dfh_disk_study.json"
       - ".github/workflows/mariana-presentation.yml"
 
@@ -43,25 +45,39 @@ jobs:
             tests/test_lippmann_riegler_fig3b_validation.py \
             tests/test_microgap_local.py
 
+      - name: Regenerate canonical Lippmann-Riegler validation figure
+        run: |
+          python scripts/validation/plot_lippmann_riegler_fig3b.py
+
       - name: Generate presentation simulations
         run: |
-          python scripts/run_mariana_presentation_campaign.py --mode pilot
+          python scripts/run_mariana_presentation_campaign.py --mode full
+          python scripts/run_mariana_presentation_extras.py
           python scripts/run_microgap_local.py \
             --out docs/publication/mariana_presentation_results/07_microgap
 
-      - name: Audit Carboni mechanism reproduction
-        continue-on-error: true
+      - name: Generate Carboni qualitative mechanism figures with production EQS
         run: |
           python scripts/validation/run_carboni_lut_validation.py
+          mkdir -p docs/publication/mariana_presentation_results/06_carboni
+          cp results/validation/carboni_eqs/carboni_fig5_style_production_eqs.png \
+             docs/publication/mariana_presentation_results/06_carboni/
+          cp results/validation/carboni_eqs/carboni_fig6_style_production_eqs.png \
+             docs/publication/mariana_presentation_results/06_carboni/
+          cp results/validation/carboni_eqs/carboni_eqs_current_vs_flux_points.csv \
+             docs/publication/mariana_presentation_results/06_carboni/
+          cp results/validation/carboni_eqs/carboni_eqs_IV_points.csv \
+             docs/publication/mariana_presentation_results/06_carboni/
 
       - name: Archive generated presentation results on branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/publication/mariana_presentation_results
+          git add docs/publication/mariana_presentation_results \
+                  docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
           if ! git diff --cached --quiet; then
-            git commit -m "Add Mariana presentation pilot simulation results [skip ci]"
+            git commit -m "Regenerate Mariana presentation simulations [skip ci]"
             git push origin HEAD:presentation-mariana
           fi
 
@@ -70,6 +86,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mariana-presentation-results
-          path: docs/publication/mariana_presentation_results
+          path: |
+            docs/publication/mariana_presentation_results
+            docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
           if-no-files-found: error
           retention-days: 30
