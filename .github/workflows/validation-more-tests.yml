@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - validation_more_tests
+      - feature/irradiation-profiles-zhu-voltage
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   rate-capability-validations:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       MPLBACKEND: Agg
       PYTHONUNBUFFERED: "1"
@@ -38,12 +39,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e '.[dev]'
 
-      - name: Test layered-glass validation extension and registry
+      - name: Test irradiation, layered-glass validation, and registry
         run: |
-          pytest -q tests/test_validation_layered_stack.py tests/test_registry.py
+          pytest -q tests/test_irradiation_profiles.py tests/test_validation_layered_stack.py tests/test_registry.py
 
       - name: Run Liu and Zhu stationary EQS scans
         run: python scripts/validation/run_more_rate_capability_validations.py
+
+      - name: Run Zhu reported-working-voltage scan
+        run: python scripts/validation/run_zhu_working_voltage_validation.py
 
       - name: Upload validation outputs
         if: always()
