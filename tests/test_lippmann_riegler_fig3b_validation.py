@@ -153,7 +153,7 @@ def test_lippmann_riegler_constant_3pC_dc_limit():
 def test_lippmann_riegler_pressure_mapped_q_is_anchored_to_3pC_at_E0():
     cfg = _fig11a_pressure_rescaled_cfg(anchor_q_at_reference=True)
     q_pC = float(deposited_charge_per_event_C(np.array([1.0]), cfg)[0] / 1e-12)
-    assert q_pC == np.testing.assert_allclose(q_pC, 3.0, rtol=0.0, atol=1e-12)
+    np.testing.assert_allclose(q_pC, 3.0, rtol=0.0, atol=1e-12)
 
 
 def test_lippmann_riegler_field_dependent_q_matches_dc_model():
