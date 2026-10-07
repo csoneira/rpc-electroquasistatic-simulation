@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from .config import load_config
+from .irradiation import IRRADIATION_PROFILES
 from .rate_loading import CHARGE_MODELS
 
 
@@ -34,6 +35,12 @@ CONFIG_PARAMETER_PATHS = {
         "rate_loading",
         "deposited_charge_model",
     ),
+    "irradiation_profile": ("irradiation", "profile"),
+    "irradiation_normalization": ("irradiation", "normalization"),
+    "irradiation_center_mm": ("irradiation", "parameters", "center_mm"),
+    "irradiation_sigma_mm": ("irradiation", "parameters", "sigma_mm"),
+    "irradiation_x_min_mm": ("irradiation", "parameters", "x_min_mm"),
+    "irradiation_x_max_mm": ("irradiation", "parameters", "x_max_mm"),
 }
 OPERATING_PARAMETERS = {
     "rate_Hz_cm2",
@@ -175,6 +182,17 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
             raise ValueError(
                 "deposited_charge_model must be a registered model: " + choices
             )
+        if "irradiation_profile" in parameters:
+            profile = str(parameters["irradiation_profile"])
+            if profile not in IRRADIATION_PROFILES:
+                choices = ", ".join(sorted(IRRADIATION_PROFILES))
+                raise ValueError(
+                    "irradiation_profile must be a registered profile: " + choices
+                )
+        if "irradiation_normalization" in parameters and str(
+            parameters["irradiation_normalization"]
+        ) not in {"mean", "peak"}:
+            raise ValueError("irradiation_normalization must be mean or peak")
         for positive in (
             "rate_Hz_cm2",
             "rho_ohm_cm",
@@ -185,12 +203,22 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
             "spacer_width_mm",
             "fishing_line_diameter_mm",
             "spacer_distance_mm",
+            "irradiation_sigma_mm",
         ):
             if positive in parameters and float(parameters[positive]) <= 0:
                 raise ValueError(f"{positive} must be positive")
         for nonnegative in ("baseline_rate_Hz_cm2", "noise_rate_Hz_cm2"):
             if nonnegative in parameters and float(parameters[nonnegative]) < 0:
                 raise ValueError(f"{nonnegative} must be nonnegative")
+        if {
+            "irradiation_x_min_mm",
+            "irradiation_x_max_mm",
+        } <= set(parameters) and float(parameters["irradiation_x_max_mm"]) <= float(
+            parameters["irradiation_x_min_mm"]
+        ):
+            raise ValueError(
+                "irradiation_x_max_mm must be greater than irradiation_x_min_mm"
+            )
         if RATE_COMPONENT_PARAMETERS <= set(parameters):
             expected_rate = float(parameters["baseline_rate_Hz_cm2"]) + float(
                 parameters["noise_rate_Hz_cm2"]
@@ -229,7 +257,7 @@ def config_for_point(base_cfg: dict, parameters: dict[str, Any]) -> dict:
             continue
         node = cfg
         for part in path[:-1]:
-            node = node[part]
+            node = node.setdefault(part, {})
         node[path[-1]] = parameters[parameter]
     if "spacer_distance_mm" in parameters:
         distance_mm = float(parameters["spacer_distance_mm"])
