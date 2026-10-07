@@ -31,7 +31,7 @@ Columns:
 - `field_kV_per_mm`
 - `mean_total_signal_charge_pC`
 
-The raw digitized data are archival reference values. They should remain unchanged even when a later validation requires a pressure or reduced-field transformation.
+The raw digitized data are archival reference values. They remain unchanged even when a validation applies a pressure/reduced-field transformation or a separate benchmark normalization.
 
 ## Physical role of the data
 
@@ -60,7 +60,7 @@ For the benchmark parameters \(a=3\) mm, \(b=0.3\) mm, \(\rho=10^{12}\ \Omega\,\
 
 ## Pressure / reduced-field mapping used for the Fig. 3b validation
 
-The Timing-RPC microscopic avalanche calculation is documented at approximately 970 mbar. For the nominal 1013 mbar high-rate benchmark, the archived validation uses equal reduced field,
+The Timing-RPC microscopic avalanche calculation is documented at approximately 970 mbar. For the nominal 1013 mbar high-rate benchmark, the validation uses equal reduced field,
 
 \[
 \frac{E_{970}}{970}
@@ -76,25 +76,43 @@ E_{970}=E_{1013}\frac{970}{1013}.
 }
 \]
 
-The 0.3 mm microscopic lookup used in the rate calculation is therefore
+Equivalently, the digitized field coordinates are mapped to 1013 mbar through
+
+\[
+E_{1013}=E_{970}\frac{1013}{970}.
+\]
+
+Using only that pressure mapping, the digitized 0.3 mm curve gives
+
+\[
+q_{\rm av}(E_0=10\ \mathrm{kV/mm})=3.09355\ \mathrm{pC}.
+\]
+
+### Additional Fig. 3b reference-charge anchoring
+
+For the dedicated Fig. 3b reconstruction, the pressure-mapped charge curve is now also given one global charge-axis normalization so that the field-dependent branch shares the same zero-rate reference charge as the companion constant-charge benchmark:
+
+\[
+q_{\rm av}^{\rm anchored}(E_0)=3.000\ \mathrm{pC}.
+\]
+
+The multiplicative factor is therefore
 
 \[
 \boxed{
-q_{\rm av}(E_{1013})
-=
-q_{\rm Fig11a}
-\left(E_{1013}\frac{970}{1013}\right).
+S_q=\frac{3.000}{3.09355}=0.96976,
 }
 \]
 
-At the nominal operating field \(E_{1013}=10\ \mathrm{kV/mm}\), this gives approximately
+and
 
 \[
-q_{\rm av}\simeq3.09\ \mathrm{pC},
+q_{\rm av}^{\rm anchored}(E)
+=S_q\,q_{\rm Fig11a}\!\left(E\frac{970}{1013}\right).
 \]
 
-consistent with the approximately 3 pC scale used in the constant-charge rate benchmark.
+This is a **repository benchmark-alignment convention**, not a claimed prescription from the 2004 or 2006 papers. The 2005 Lippmann-Riegler-Kalweit presentation states that the timing-RPC benchmark uses 3 kV across a 0.3 mm gap and obtains the field-dependent average charge from simulated HV-dependent data; the companion constant-charge examples use a 3 pC scale. The explicit multiplicative anchoring above is our reproducible way of matching those two reference branches at the zero-rate operating point.
 
-The raw untransformed Fig. 11a field axis is **not** used directly as the production validation closure. The source data remain raw in the CSV; the pressure transformation is applied only when constructing the high-rate benchmark.
+The raw Fig. 11a CSV is never altered. The generic `lippmann_riegler_qEg_lut` production closure is also **not** globally rescaled by this factor; the extra 3 pC anchoring is confined to the Fig. 3b validation reconstruction.
 
 The combined rate validation is documented in `lippmann_riegler_fig3b_validation.md`.
