@@ -1,0 +1,3 @@
+condition,dose_uGy_h,gamma_rate_Hz_cm2,HVgas_knee_V,Jgamma_measured_nA_cm2,qgamma_inferred_pC,RI_drop_measured_V,RI_drop_predicted_from_other_condition_q_V,current_error_percent,HVgas_error_V
+ABS=10,510.2040816326532,71.80591805289168,9795.41,3.2379,45.0917,80.95,84.50,4.390,-3.553
+ABS=2.2,2069.515306122449,267.97211565673985,10038.28,12.6138,47.0711,315.34,302.08,-4.205,13.261
