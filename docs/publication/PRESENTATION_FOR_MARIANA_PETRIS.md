@@ -157,6 +157,12 @@ $$
 
 Before applying the heterogeneous solver to spacer geometries, the model is tested in the homogeneous planar limit where the classical high-rate result is known.
 
+## Simulation WORLD
+
+![WORLD of the Lippmann-Riegler planar validation geometry](mariana_presentation_results/06_riegler_world.svg)
+
+The production validation uses a 0.3 mm gas gap between two 1.5 mm resistive plates over the historical 3 × 3 cm² area. The symmetric two-plate representation preserves the 3 mm total resistive thickness and resistance-area product of the historical benchmark; it is an equivalent solver representation, not a claim that the original chamber physically had two identical 1.5 mm plates.
+
 ## Original Lippmann-Riegler-Kalweit result
 
 | Constant avalanche charge | Field-dependent avalanche charge |
@@ -185,6 +191,12 @@ The underlying digitized comparison remains documented in [`reference_data/lippm
 
 Carboni et al. provide an independent check of the **high-rate mechanism**. Their Fig. 5 shows the RPC current at fixed applied voltage while the irradiation is increased. The current progressively approaches a plateau.
 
+## Simulation WORLD
+
+![WORLD of the Carboni planar validation geometry](mariana_presentation_results/06_carboni_world.svg)
+
+The production calculation uses the Carboni-scale single-gap geometry: a 2 mm gas gap between two 2 mm bakelite plates, representing a 50 × 50 cm² active area.
+
 ## Original Carboni et al. result
 
 ![Carboni et al. original Fig. 5](mariana_presentation_results/06_carboni_original_fig5.png)
@@ -204,6 +216,12 @@ The production calculation uses the same Carboni-scale planar chamber and evalua
 # 8 — Carboni: the high-rate $I-V_0$ curve becomes linear
 
 Carboni's second key observation is that, once the detector is strongly irradiated, the current becomes essentially linear in the applied voltage. Their Fig. 6 shows this directly for two RPCs and two source absorption settings.
+
+## Simulation WORLD
+
+![WORLD of the Carboni planar validation geometry used for the high-rate I-V scan](mariana_presentation_results/06_carboni_world.svg)
+
+This is the same 2 mm + 2 mm + 2 mm planar Carboni world as in the preceding rate scan; only the applied voltage and irradiation condition are scanned.
 
 ## Original Carboni et al. result
 
@@ -226,6 +244,12 @@ The production-EQS calculation uses two high model fluxes differing by a factor 
 The Carboni comparison tests the qualitative high-rate mechanism. Abbrescia et al. provide a stronger opportunity: for the ALICE single-gap RPC operated with the **standard gas mixture**, the same campaign reports both the current under irradiation and an independently measured gamma-cluster rate.
 
 The relevant data are taken from Fig. 12 and Fig. 14 of M. Abbrescia et al., “High-rate tests on resistive plate chambers operated with eco-friendly gas mixtures,” *European Physical Journal C* **84** (2024) 300.
+
+## Simulation WORLD
+
+![WORLD of the Abbrescia 2024 ALICE STD validation geometry](mariana_presentation_results/06_abbrescia_world.svg)
+
+The solver uses the 2 mm single-gap / two 2 mm resistive-electrode stack over the 50 × 50 cm² chamber area. Its effective bulk resistivity is chosen to reproduce the approximately $10^7\,\Omega$ total electrode resistance used by the authors in their $RI$ correction; it is not relabelled as an independent bulk-resistivity measurement.
 
 Fig. 14 measures the gamma-cluster rate at the operating knee. Therefore the rate must be compared only with the Fig. 12 current interpolated at that same $HV_{\rm knee}$. After subtracting the source-off current, with all quantities evaluated at the same $HV_{\rm knee}$,
 
