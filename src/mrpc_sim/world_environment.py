@@ -217,12 +217,26 @@ class WorldEnvironment2D:
         except KeyError as exc:
             raise KeyError(f"no environmental state for WORLD region {region_id!r}") from exc
 
-    def state_at(self, world: World2D, x_m: float, z_m: float) -> RegionEnvironmentState:
-        region = world.region_at_point(x_m, z_m)
+    def state_at(
+        self,
+        world: World2D,
+        x_m: float,
+        z_m: float,
+        *,
+        atol_m: float = 1e-15,
+    ) -> RegionEnvironmentState:
+        region = world.region_at_point(x_m, z_m, atol_m=atol_m)
         return self.state_for_region(None if region is None else region.region_id)
 
-    def region_id_at(self, world: World2D, x_m: float, z_m: float) -> str:
-        region = world.region_at_point(x_m, z_m)
+    def region_id_at(
+        self,
+        world: World2D,
+        x_m: float,
+        z_m: float,
+        *,
+        atol_m: float = 1e-15,
+    ) -> str:
+        region = world.region_at_point(x_m, z_m, atol_m=atol_m)
         return WORLD_FILL_REGION_ID if region is None else region.region_id
 
     def surface_sides(
@@ -242,8 +256,8 @@ class WorldEnvironment2D:
             negative_point = (minus, midpoint)
             positive_point = (plus, midpoint)
 
-        negative_id = self.region_id_at(world, *negative_point)
-        positive_id = self.region_id_at(world, *positive_point)
+        negative_id = self.region_id_at(world, *negative_point, atol_m=0.0)
+        positive_id = self.region_id_at(world, *positive_point, atol_m=0.0)
         return SurfaceEnvironmentSides(
             surface_id=surface.surface_id,
             negative_region_id=negative_id,
