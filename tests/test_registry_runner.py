@@ -31,3 +31,14 @@ def test_registry_case_builds_ordinary_and_midplane_hv_backends():
     assert not isinstance(ordinary_model, RPC2DNodalTemporalMidplaneHV)
     assert isinstance(embedded_model, RPC2DNodalTemporalMidplaneHV)
     assert embedded_model.midplane_sheet_potentials_V == [3000.0, 6000.0]
+
+    # The registry environment is a physical case coordinate and must survive
+    # the legacy-config bridge for both detector backends. This case deliberately
+    # leaves p/T/gas identity unspecified; WORLD must preserve that as null,
+    # rather than inventing atmospheric values.
+    for model in (ordinary_model, embedded_model):
+        environment = model.world.environment
+        assert environment is not None
+        assert environment.fill_state.temperature_K is None
+        assert environment.state_for_region("rpc_gap_0").pressure_Pa is None
+        assert environment.state_for_region("rpc_gap_0").gas_mixture.status == "unspecified"
