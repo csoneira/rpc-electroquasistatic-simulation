@@ -1,18 +1,47 @@
-# Step 3: WORLD mechanics
+# Step 3: diagnostic WORLD mechanics
 
 ## Scope
 
-Step 3 is the optional mechanical stage of the slow RPC superstep.
+The mechanical layer is optional and **one-way** in the current project scope.
 
-Its architectural contract is
+The slow electrical state evolution remains
 
 \[
-(t,\; WORLD,\; V) \longrightarrow \text{mechanical loads} \longrightarrow \text{displacement} \longrightarrow \Delta WORLD.
+(t,\; WORLD,\; V_n)
+\rightarrow I_{dep}
+\rightarrow V_{n+1},
 \]
 
-The present implementation establishes the first executable version of this contract while keeping the structural backend intentionally replaceable.
+with fixed WORLD geometry for the complete electrical simulation.
 
-Mechanics remains unplugable. If `mechanics.enabled` is absent or false, Step 3 returns an identity result: no loads are solved, no geometry update is proposed, and no remeshing or potential transfer is requested.
+When requested at a selected electrical state, the mechanical diagnostic layer evaluates
+
+\[
+(WORLD,\;V,\;environment)
+\longrightarrow
+\text{stress/traction diagnostics and plate loads}.
+\]
+
+It does not update WORLD, move mesh nodes, change gas gaps, rebuild `C`/`G`, transfer `V`, or feed any mechanical result back into Step 1 or Step 2.
+
+After an electrical run has ended, a stored mechanical diagnostic state may optionally be passed to the beam equations to estimate bending. That deflection is post-processing only.
+
+## Terminology
+
+The implementation keeps the following quantities distinct:
+
+- **normal stress / traction**: Pa;
+- **thermodynamic pressure**: Pa;
+- **plate line load**: N/m;
+- **beam deflection**: m.
+
+`WorldMechanicalLoadMap2D.total_sigma_zz_Pa` is a simplified applied normal-stress diagnostic,
+
+\[
+\sigma_{zz}=T_{zz}-p.
+\]
+
+It is not a solved solid-mechanics stress tensor inside glass or spacer material. A full internal solid stress field would require a structural finite-element or equivalent mechanics solve, which is outside the present scope.
 
 ## Mechanical load carried by WORLD media
 
@@ -22,9 +51,9 @@ The EQS solution provides the electric field in every element. The existing Maxw
 T_{zz}=\frac{\epsilon}{2}(E_z^2-E_x^2).
 \]
 
-The WORLD environment provides thermodynamic pressure independently of the passive EQS material properties.
+The WORLD environment provides thermodynamic pressure independently of passive EQS material properties.
 
-For a fluid/gas medium the represented normal Cauchy stress is
+For a fluid/gas medium the represented normal stress is
 
 \[
 \sigma_{zz}=T_{zz}-p.
@@ -32,11 +61,11 @@ For a fluid/gas medium the represented normal Cauchy stress is
 
 For a solid region no fictitious thermodynamic gas pressure is introduced. Its environmental pressure contribution is zero.
 
-Unknown gas pressure remains unknown. Step 3 does not silently replace a missing pressure by atmosphere or vacuum.
+Unknown gas pressure remains unknown. The mechanics layer does not silently replace missing pressure by atmosphere or vacuum.
 
 ## Load on one resistive plate
 
-For a horizontal plate, Step 3 samples the WORLD medium immediately above and below the plate.
+For a horizontal plate, the diagnostic layer samples the WORLD medium immediately above and below the plate.
 
 The signed global-`+z` line load is
 
@@ -44,39 +73,46 @@ The signed global-`+z` line load is
 q_z(x)=b\left[\sigma_{zz}^{top}(x)-\sigma_{zz}^{bottom}(x)\right],
 \]
 
-where `b` is the represented out-of-plane beam width.
+where `b` is the represented out-of-plane width.
 
-This construction has several useful properties:
+This construction means:
 
-- internal and external gas pressure enter through the same WORLD environment mechanism;
-- an external atmosphere is included only when it is actually inside WORLD;
+- internal and external gas pressure use the same WORLD environment mechanism;
+- external atmosphere contributes only when it is actually represented inside WORLD;
 - a spacer touching a plate naturally appears as the adjacent medium at that `x` position;
 - both sides of the plate contribute;
-- pressure and electrostatic components remain separately inspectable.
+- pressure and electrostatic terms remain separately inspectable.
 
-If a plate face coincides with the outer WORLD boundary, no external medium is invented. That side is labeled `__outside_world_not_modelled__` and contributes no modeled traction. A simulation that needs atmospheric loading must include the atmosphere inside WORLD.
+If a plate face coincides with the outer WORLD boundary, no external medium is invented. That side is labeled `__outside_world_not_modelled__` and contributes no modeled traction. A simulation requiring atmospheric loading must include atmosphere inside WORLD.
 
-## Current structural backend
+## In-run diagnostic API
 
-The first Step-3 structural backend is `beam_2d`.
+The canonical entry point is
 
-It reuses the tested Euler-Bernoulli and Timoshenko beam solvers already present in `mrpc_sim.electromechanics`.
+```python
+run_mechanical_diagnostics(model, potential_V)
+```
 
-For the selected gap, the two bounding resistive plates are solved between two supports. Support positions are obtained either from
+`run_step3_mechanics(...)` remains as a compatibility alias but has exactly the same diagnostic-only behavior.
 
-- exactly two spacers in the selected gap, or
-- an explicit `mechanics.support_positions_mm` pair.
+If `mechanics.enabled` is false or absent, the result is a strict no-op diagnostic result.
 
-The raw WORLD line load is conservatively Gaussian-regularized over the support span before the beam solve. This retains the previous contact-regularization mechanism while moving the load definition to the two-sided WORLD formulation.
+When enabled, the result contains:
 
-The selectable beam theories are
+- the reference WORLD;
+- the full element-centred Maxwell/pressure normal-stress diagnostic map;
+- per-plate two-sided load profiles;
+- explanatory notes.
 
-- `euler_bernoulli`;
-- `timoshenko`.
+It deliberately contains no:
 
-The default selection is Timoshenko.
+- beam response;
+- displacement;
+- geometry update;
+- remeshing request;
+- potential-transfer request.
 
-This beam backend is not claimed to be the final mechanical model. A finite-width plate/shell or full solid/contact solver can replace it later without changing the Step-3 input/output boundary.
+The caller may evaluate this layer at any selected simulation time and store the resulting maps/profiles.
 
 ## Load-model compatibility
 
@@ -84,53 +120,41 @@ Two load modes are accepted.
 
 ### `maxwell_plus_pressure`
 
-This is the preferred new Step-3 mode. It uses
+Preferred diagnostic mode:
 
 \[
-\sigma_{zz}=T_{zz}-p
+\sigma_{zz}=T_{zz}-p.
 \]
-
-on the two plate sides.
 
 ### `maxwell_normal`
 
-This retains compatibility with the older electromechanical post-processing studies. Pressure is omitted and the load contains only the Maxwell-normal contribution.
+Compatibility mode for older electromechanical studies. Pressure is omitted and the plate load contains only the Maxwell-normal contribution.
 
-The older `scripts/postprocess_electromechanics.py` remains a one-way post-processor. `mrpc_sim.mechanics_step` is the superstep-facing API.
+## Optional post-run beam estimate
 
-## Geometry-update boundary
+After the electrical simulation has completed, a stored diagnostic result may be passed explicitly to
 
-The beam response is a nonuniform displacement field `w(x)`.
+```python
+estimate_beam_bending(model, diagnostics)
+```
 
-The canonical RPC WORLD currently represents plate/gap interfaces as axis-aligned regions, and Step 1 currently assumes horizontal gas-gap interfaces. Therefore Step 3 does **not** replace a bent plate by a rigidly shifted rectangle.
+The current post-processing backend reuses the tested Euler-Bernoulli and Timoshenko beam solvers in `mrpc_sim.electromechanics`.
 
-Instead it returns a `WorldGeometryUpdateProposal` for every solved plate:
+For the selected gap, the two bounding resistive plates are estimated between two supports. Support positions are obtained either from
 
-- region id;
-- support-span `x` coordinates;
-- vertical displacement `w(x)`;
-- reference lower and upper plate surfaces;
-- an explicit declaration that thickness is preserved by the beam kinematics.
+- exactly two spacers in the selected gap, or
+- an explicit `mechanics.support_positions_mm` pair.
 
-A nonzero proposal sets
+The raw WORLD line load is conservatively Gaussian-regularized over the support span before the beam estimate.
 
-- `remesh_required = True`;
-- `potential_transfer_required = True`.
+Selectable beam theories are
 
-This is the intended coupling boundary for the next implementation slice.
+- `euler_bernoulli`;
+- `timoshenko`.
 
-The next geometry layer must teach WORLD/meshing/Step 1 to consume non-horizontal material and gas interfaces before the proposed deformation is fed back into the EQS step.
+The default selection is Timoshenko.
 
-## Why the proposal is not applied yet
-
-Applying the beam deflection directly to the present `WorldRegion2D` box would either
-
-1. discard the spatially varying deformation and use a rigid translation, or
-2. create a geometry the current source-interface representation cannot solve consistently.
-
-Both would hide an uncontrolled approximation.
-
-The explicit proposal keeps the current result physically interpretable and makes the remaining coupling work visible.
+The resulting `PlateBeamResponse` contains the estimated deflection but **does not modify WORLD**. It is a derived engineering estimate from a frozen electrical/mechanical load state.
 
 ## Configuration
 
@@ -140,36 +164,37 @@ A representative configuration is
 {
   "mechanics": {
     "enabled": true,
+    "load_model": "maxwell_plus_pressure",
     "backend": "beam_2d",
     "gap_index": 0,
-    "load_model": "maxwell_plus_pressure",
     "beam_theory": "timoshenko",
     "youngs_modulus_Pa": 70000000000.0,
     "poisson_ratio": 0.22,
     "shear_correction_factor": 0.8333333333333334,
     "beam_width_m": 1.0,
     "beam_nodes": 401,
-    "pressure_regularization_sigma_mm": 0.25,
-    "small_deflection_limit_fraction_of_gap": 0.1
+    "pressure_regularization_sigma_mm": 0.25
   }
 }
 ```
 
-For the current legacy bridge, the elastic constants remain explicit mechanics parameters. Moving validated mechanical constitutive properties into the controlled material registry is a later cleanup and should include provenance rather than silently assigning generic glass constants to every detector.
+Only `enabled` and `load_model` matter for the in-run diagnostic calculation. The beam/backend/material-elasticity parameters are consumed only if post-run beam bending is explicitly requested.
+
+The elastic constants remain explicit mechanics parameters for backward compatibility. Moving validated mechanical constitutive properties into the controlled material registry would require provenance and is a separate future cleanup.
 
 ## Sign conventions
 
-All Step-3 plate loads and displacements are stored in global coordinates.
+All plate loads and post-processed deflections use global coordinates.
 
 - positive line load: `+z`;
-- positive displacement: `+z`.
+- positive beam deflection: `+z`.
 
-For a one-gap detector under a nominal vertical electric field with equal gas pressures, the expected signs are therefore
+For a one-gap detector under a nominal vertical electric field with equal gas pressures:
 
-- bottom plate: positive load/displacement, toward the gap;
-- top plate: negative load/displacement, toward the gap.
+- bottom plate load is positive, toward the gap;
+- top plate load is negative, toward the gap.
 
-For internal overpressure relative to exterior WORLD air and zero electric field,
+For internal overpressure relative to exterior WORLD air and zero electric field:
 
 - bottom outer plate is pushed toward `-z`;
 - top outer plate is pushed toward `+z`.
@@ -178,23 +203,26 @@ These sign relations are regression-tested.
 
 ## Implemented tests
 
-The Step-3 tests verify:
+The mechanics tests verify:
 
-- disabled mechanics is an exact no-op contract;
-- equal internal/external pressure cancels at zero field;
-- a known pressure difference produces the expected opposite outer-plate loads;
+- disabled mechanics is an exact diagnostic no-op;
+- equal internal/external fluid pressure cancels away from solid spacer-contact cells;
+- a pressure difference produces the expected opposite outer-plate loads;
 - the nominal electrostatic field attracts the two outer plates toward the gas gap;
-- a solved mechanical response returns piecewise geometry-update proposals;
-- nonzero proposals request remeshing and explicit potential transfer;
-- a plate face on the outer WORLD boundary is reported as outside the modeled WORLD rather than assigned an implicit atmosphere.
+- in-run diagnostics expose no displacement/geometry/remeshing contract;
+- beam bending occurs only through the explicit post-processing function and leaves WORLD unchanged;
+- a plate face on the outer WORLD boundary is reported as outside modeled WORLD rather than assigned an implicit atmosphere.
 
-## Remaining work
+## Explicitly out of scope for now
 
-The next coupling slice should implement, in order:
+The current project does not mechanically feed back into the electrical solver. In particular it does not implement:
 
-1. a WORLD geometry representation for piecewise/non-horizontal plate interfaces;
-2. rasterization or a more suitable mesh treatment for those interfaces;
-3. Step-1 deposition geometry on deformed gap surfaces;
-4. explicit transfer/reconstruction of `V` from the old mesh to the new mesh;
-5. a configurable superstep coupling policy deciding when Step 3 is called and whether electromechanical iteration is required within one global timestep;
-6. later replacement/extension of the beam backend by plate/shell/contact mechanics.
+- deformable WORLD geometry;
+- moving or unstructured meshes for mechanics;
+- mechanically modified gap sizes;
+- remeshing after bending;
+- transfer of `V` between mechanical geometries;
+- electromechanical fixed-point iteration;
+- deformation-dependent Step-1 deposition.
+
+These are not prerequisites for the present slow RPC solver. The mechanics layer is a diagnostic/post-processing facility while Step 1 and Step 2 remain the state-evolution engine.
