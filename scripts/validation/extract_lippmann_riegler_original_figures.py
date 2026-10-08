@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-"""Extract the original Lippmann-Riegler-Kalweit high-rate plots.
+"""Extract the original Lippmann-Riegler-Kalweit high-rate validation plots.
 
 Source: the open RPC 2005 author presentation hosted on Christian Lippmann's
 GSI page. Slides 15 and 16 contain the constant-charge and field-dependent
@@ -26,32 +26,15 @@ def render(page: fitz.Page, clip: fitz.Rect, target: Path, zoom: float = 3.0) ->
     pix.save(target)
 
 
-def likely_plot_clip(page: fitz.Page) -> fitz.Rect:
-    """Prefer the largest substantial embedded image; otherwise use slide body."""
-    candidates: list[fitz.Rect] = []
-    page_area = page.rect.width * page.rect.height
-    for image in page.get_images(full=True):
-        xref = image[0]
-        for rect in page.get_image_rects(xref):
-            area = rect.width * rect.height
-            if rect.width > 120 and rect.height > 80 and area > 0.08 * page_area:
-                candidates.append(rect)
-
-    if candidates:
-        rect = max(candidates, key=lambda r: r.width * r.height)
-        margin = 8.0
-        return fitz.Rect(
-            max(page.rect.x0, rect.x0 - margin),
-            max(page.rect.y0, rect.y0 - margin),
-            min(page.rect.x1, rect.x1 + margin),
-            min(page.rect.y1, rect.y1 + margin),
-        )
-
-    # Vector-graphics fallback: omit the PowerPoint title/footer and retain the
-    # central figure body.
+def validation_plot_clip(page: fitz.Page) -> fitz.Rect:
+    """Crop the lower-right DC-versus-MC comparison panel on slides 15 and 16."""
     r = page.rect
-    return fitz.Rect(r.x0 + 0.06 * r.width, r.y0 + 0.15 * r.height,
-                     r.x1 - 0.06 * r.width, r.y1 - 0.10 * r.height)
+    return fitz.Rect(
+        r.x0 + 0.50 * r.width,
+        r.y0 + 0.48 * r.height,
+        r.x0 + 0.91 * r.width,
+        r.y0 + 0.90 * r.height,
+    )
 
 
 def main() -> None:
@@ -72,7 +55,7 @@ def main() -> None:
     DEBUG.mkdir(parents=True, exist_ok=True)
     for page_index, filename in specs:
         page = doc[page_index]
-        render(page, likely_plot_clip(page), OUT / filename)
+        render(page, validation_plot_clip(page), OUT / filename)
         render(page, page.rect, DEBUG / f"rpc2005_slide_{page_index + 1:02d}_full.png", zoom=2.0)
 
     (DEBUG / "source.txt").write_text(
