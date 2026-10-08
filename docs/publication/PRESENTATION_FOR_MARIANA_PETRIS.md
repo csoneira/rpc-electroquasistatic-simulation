@@ -251,6 +251,18 @@ The more stringent test is **leave-one-condition-out**. The charge inferred at o
 | ABS = 10 → ABS = 2.2 | -4.21% | +13.26 V | 315.34 / 302.08 V |
 | ABS = 2.2 → ABS = 10 | +4.39% | -3.55 V | 80.95 / 84.50 V |
 
+### DC limit versus EQS
+
+For this homogeneous stationary planar chamber, the full EQS model must reduce to the ordinary DC result:
+
+$$
+j=\Phi q, \qquad \Delta V=RI.
+$$
+
+Using the same charge anchor and measured rate, **DC and EQS give the same predicted drops to numerical precision**: 302.08 V and 84.50 V for the two cross-predictions above.
+
+**So this experiment validates the rate-loading mechanism, not an improvement over DC.** The advantage of the EQS formulation appears when the detector is no longer reducible to one scalar resistance and current: multiple gaps, floating plates, spacers, local $q(E)$ feedback and transients.
+
 No efficiency-vs-rate point from the target condition is used to normalize either prediction.
 
 **Interpretation:** this is a quantitative experimental cross-validation of the macroscopic chain
