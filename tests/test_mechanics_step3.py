@@ -81,7 +81,7 @@ def test_step3_is_strictly_unplugged_when_disabled():
     assert not result.potential_transfer_required
 
 
-def test_equal_internal_external_pressure_cancels_without_electric_field():
+def test_equal_fluid_pressure_cancels_away_from_solid_spacer_contacts():
     model = _model(_mechanical_cfg())
     V = np.zeros(model.N)
     _, profiles = plate_load_profiles(model, V, include_pressure=True)
@@ -92,9 +92,29 @@ def test_equal_internal_external_pressure_cancels_without_electric_field():
             (profile.x_m >= model.detector_x_min_m)
             & (profile.x_m <= model.detector_x_max_m)
         )
+        spacer_contact = np.asarray(
+            [
+                str(bottom).startswith("rpc_spacer_")
+                or str(top).startswith("rpc_spacer_")
+                for bottom, top in zip(
+                    profile.bottom_medium_region_id,
+                    profile.top_medium_region_id,
+                )
+            ],
+            dtype=bool,
+        )
+        fluid_span = active & ~spacer_contact
+
+        assert np.any(fluid_span)
+        assert np.any(active & spacer_contact)
         assert np.all(profile.pressure_known[active])
-        assert np.max(np.abs(profile.pressure_line_load_N_m[active])) < 1e-9
-        assert np.max(np.abs(profile.total_line_load_N_m[active])) < 1e-9
+        assert np.max(np.abs(profile.pressure_line_load_N_m[fluid_span])) < 1e-9
+        assert np.max(np.abs(profile.total_line_load_N_m[fluid_span])) < 1e-9
+
+        # A solid spacer does not inherit the gas pressure.  Contact/support
+        # forces are a separate mechanical contribution, so the local fluid
+        # pressure term need not cancel at spacer-contact cells.
+        assert np.max(np.abs(profile.pressure_line_load_N_m[active & spacer_contact])) > 0.0
 
 
 def test_overpressure_pushes_outer_plates_apart_with_expected_sign():
