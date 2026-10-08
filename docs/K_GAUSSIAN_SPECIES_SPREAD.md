@@ -1,130 +1,194 @@
-# Nonlocal K backend: Gaussian species spreading
+# Physical K receivers and lightweight transport backends
 
-## Purpose
+## Scope
 
-This backend is the first nonlocal implementation of the Step-1 deposition operator `K`.
+Step 1 maps an incident-source phase-space bin to deposited charge on physical
+receiver surfaces. The EQS solver downstream consumes only the part of that
+deposition that currently maps to EQS nodes.
 
-It is deliberately modest in physical scope. The configured charge closure `q(E)` still determines the mean deposited endpoint-charge magnitude per incident event and modeled gas gap. The new backend changes only the spatial distribution of the two signed endpoint contributions over the gas-facing detector surfaces.
-
-It is therefore an approximate transport surrogate, **not** a microscopic avalanche/transport calculation and **not** a replacement for Garfield++.
-
-The backend identifier is
-
-```text
-local_gap_column_qE_gaussian_species_spread
-```
-
-The historical
+The implemented local-gap K backends are:
 
 ```text
 local_gap_column_qE_zero_spread
+local_gap_column_qE_gaussian_species_spread
+local_gap_column_qE_lightweight_monte_carlo
 ```
 
-backend remains the default and remains the canonical compatibility path for the existing production validations.
+All three use the same q(E) closure for the total endpoint-charge magnitude per
+incident event and modeled gas gap. They differ only in the transport map from a
+source bin to physical receiving surfaces.
 
-## Generalized K representation
+The nonzero-spread backends remain transport surrogates. They are not
+Garfield++ and the default widths are not claimed to be measured transport
+constants.
 
-For source bin `s` and receiver surface element `r`,
+## First-class physical receiver surfaces
+
+The K rows no longer need to be interpreted as anonymous EQS nodes.
+
+Each receiver row carries:
+
+- a physical `receiver_surface_id`;
+- a receiver kind;
+- physical receiver area;
+- optional metadata;
+- an EQS node index, or `-1` when that physical surface is not yet represented
+  by a dedicated EQS state/DOF.
+
+For the current local-gap implementation the physical surface IDs include, for
+example,
+
+```text
+rpc_detector_0:gap0:lower_resistive_surface
+rpc_detector_0:gap0:upper_resistive_surface
+rpc_detector_0:gap0:spacer0:left_side
+rpc_detector_0:gap0:spacer0:right_side
+```
+
+The resistive-plate gas faces map to EQS nodes.
+
+The spacer sides currently have `receiver_node = -1`. This is deliberate.
+Charge intercepted by a dielectric spacer is physically recorded in K, but the
+present EQS state does not yet contain a dedicated spacer-surface-charge DOF.
+The implementation therefore does **not** inject spacer-intercepted current into
+an arbitrary neighbouring glass node.
+
+This produces two distinct accounting quantities:
+
+```text
+assembled EQS current
+physical receiver current
+```
+
+For a closed K column, physical receiver charge still satisfies
 
 \[
-K_{rs}
+\sum_r A_r K_{rs} \simeq 0.
 \]
 
-has units
+The assembled EQS current need not sum to zero when part of the event charge is
+stored on a physical receiver that has no EQS state yet.
 
-\[
-\mathrm{C\,m^{-2}\,event^{-1}}.
-\]
+That distinction is intentional and prevents hidden charge reassignment.
 
-The K container is not intrinsically local. A source column may populate multiple receiver rows. Locality or nonlocality is a property of the selected K generator.
+## Species resolution
 
-The kernel can also retain named sparse components. The built-in q(E) generators currently expose
+The built-in q(E) transport generators retain
 
 ```text
 positive_ion
 electron
 ```
 
-with
+components, with
 
 \[
-K = K_{\mathrm{ion}} + K_e.
+K = K_{\rm ion} + K_e.
 \]
 
-The implementation verifies that the component sum reproduces the total sparse K operator.
+Each species component can be integrated separately by source column or by
+physical receiver surface.
 
-For every source/event column the integrated signed charge is available through the K conservation diagnostic
+For every active event/source column,
 
 \[
-Q_s = \sum_r A_r K_{rs}.
+Q_{\rm ion}=+q(E),
+\qquad
+Q_e=-q(E),
 \]
 
-For this closed two-surface model,
+up to floating-point precision.
+
+## Corrected spacer-interception semantics
+
+The previous Gaussian surrogate restricted spreading to the connected
+unblocked glass segment and then renormalized the remaining Gaussian weight.
+That effectively reassigned charge that would have encountered the spacer onto
+nearby glass.
+
+That behavior is no longer used.
+
+For a source at x_s, the unconstrained deterministic transport weight is still
 
 \[
-Q_s \simeq 0
+w_a(x|x_s)
+\propto
+\exp\left[-\frac{(x-x_s)^2}{2\sigma_a^2}\right].
 \]
 
-up to floating-point precision. The individual species components integrate to equal-and-opposite endpoint charges.
+The distribution is normalized over the modeled detector span before spacer
+interception is applied.
 
-## Gaussian species-spread model
+A candidate trajectory that enters or crosses a spacer is assigned to the first
+spacer side encountered.
 
-For a source position `x_s`, the endpoint charge density assigned to receiver position `x_r` is proportional to
+Thus, schematically,
 
 \[
-w_a(x_r|x_s) = \exp\left[-\frac{(x_r-x_s)^2}{2\sigma_a^2}\right],
+q_a
+=
+q_{a,\mathrm{plate}}
++
+q_{a,\mathrm{spacer}},
 \]
 
-where `a` is either the electron or positive-ion component.
+rather than
 
-The electron and ion widths are independent model parameters:
+\[
+q_{a,\mathrm{plate}}
+\rightarrow
+q_a
+\]
+
+by post-interception renormalization.
+
+The plate density on the accessible side of a spacer therefore does not receive
+an artificial compensating enhancement.
+
+The corresponding regression test explicitly compares the open-surface and
+spacer cases and requires the near-side plate K density to remain unchanged.
+
+### Spacer receiver area
+
+Finite spreading near a spacer requires the geometry to provide
 
 ```text
-electron_sigma_mm
-ion_sigma_mm
+spacer_side_area_m2
 ```
 
-The discrete weights are normalized using the physical receiving patch areas, not merely by summing node weights. Consequently the integrated charge of each species is preserved when the Gaussian is truncated or clipped by a detector edge.
+for one represented gas-facing spacer side.
 
-The support is truncated at
+This makes the spacer K rows true charge-density rows with units
+C/m2/event rather than dimensionless bookkeeping buckets.
+
+For a rectangular spacer extruded through an out-of-plane depth b, a natural
+choice is
+
+\[
+A_{\rm side}=d_{\rm gap} b.
+\]
+
+For a circular fishing line, the appropriate gas-facing surface area should be
+chosen consistently with the 2D extrusion convention, for example using the
+represented half-cylinder surface when one side is treated as one receiver.
+
+The generator refuses finite spacer interception if this physical area is not
+provided.
+
+## Deterministic Gaussian backend
+
+Backend:
 
 ```text
-truncate_sigma * sigma
+local_gap_column_qE_gaussian_species_spread
 ```
 
-for numerical sparsity.
-
-A zero width is handled exactly as a local delta-like deposition on the source receiver patch. Setting both species widths to zero recovers the historical zero-spread K operator exactly.
-
-## Field direction and species endpoints
-
-The sign of the local effective gap field determines which gas-facing interface receives each species.
-
-For one field orientation, positive ions are deposited on the lower interface and electrons on the upper interface. Reversing the field swaps those endpoint surfaces.
-
-The total event charge remains balanced in either orientation.
-
-## Spacer-blocked surface segments
-
-By default,
-
-```text
-respect_blocked_segments = true
-```
-
-restricts spreading to the connected active surface segment containing the source bin.
-
-Thus a spacer-blocked column acts as a break in the simple lateral transport surrogate: Gaussian charge from one side is not allowed to jump numerically to the other side merely because the Gaussian tail extends across the spacer.
-
-This is a conservative geometrical rule for the present surrogate. It should not be interpreted as a microscopic statement that real carrier transport has exactly zero probability around a three-dimensional spacer. A future microscopic K provider may model such transport explicitly.
-
-## Configuration
-
-The Step-1 API accepts a configuration of the form
+Configuration:
 
 ```yaml
 deposition:
   backend: local_gap_column_qE_gaussian_species_spread
+
   gaussian_species_spread:
     electron_sigma_mm: 0.20
     ion_sigma_mm: 0.05
@@ -132,56 +196,192 @@ deposition:
     respect_blocked_segments: true
 ```
 
-The numerical defaults currently used by the backend are the values shown above.
+The defaults remain
 
-**These default widths are engineering/model defaults only. They are not claimed to be literature-derived or experimentally validated electron/ion transport widths.** A scientific production case using nonzero widths should state the provenance or calibration of those parameters.
+\[
+\sigma_e=0.20\ {\rm mm},
+\qquad
+\sigma_i=0.05\ {\rm mm}.
+\]
 
-The total charge magnitude continues to come from the separately selected charge closure, for example a Lippmann-Riegler LUT, an empirical table, or another registered `q(E)` model.
+They are model defaults only.
+
+`respect_blocked_segments: true` now means first-hit spacer interception:
+transport to a target patch beyond a spacer does not pass through the spacer.
+It is assigned to the side of the first spacer encountered.
+
+It does **not** mean "truncate the Gaussian and renormalize the glass side".
+
+With `respect_blocked_segments: false`, targets physically inside the spacer
+footprint are still intercepted, but an endpoint target beyond a spacer is not
+treated as a first-hit obstruction. This switch exists mainly for controlled
+transport comparisons.
+
+Numerical `truncate_sigma` still limits the Gaussian support. Truncation and the
+current detector-edge conditioning are numerical/domain policies; neither is
+used to redistribute spacer-intercepted charge onto the plate.
+
+Setting both species widths to zero exactly recovers the historical zero-spread
+operator.
+
+## Extremely lightweight Monte Carlo backend
+
+Backend:
+
+```text
+local_gap_column_qE_lightweight_monte_carlo
+```
+
+Example:
+
+```yaml
+deposition:
+  backend: local_gap_column_qE_lightweight_monte_carlo
+
+  lightweight_monte_carlo:
+    electron_sigma_mm: 0.20
+    ion_sigma_mm: 0.05
+    truncate_sigma: 4.0
+    samples_per_species: 256
+    seed: 1729
+    respect_blocked_segments: true
+```
+
+The MC is intentionally minimal.
+
+For each active `(gap, x)` source bin and each carrier species it:
+
+1. samples a lateral endpoint displacement from a truncated normal distribution;
+2. maps the endpoint to the structured receiver patches;
+3. checks whether the source-to-endpoint path first encounters a spacer;
+4. assigns a first-hit sample to the corresponding physical spacer side;
+5. otherwise deposits it on the appropriate resistive-plate gas face;
+6. converts sample fractions into K surface charge density.
+
+The total event charge magnitude is still q(E). The MC only supplies the
+receiver fractions.
+
+The default sample count is only
+
+```text
+256 samples per species per source bin
+```
+
+so this is intended as an inexpensive bridge between the deterministic Gaussian
+surrogate and a future microscopic transport provider.
+
+### Deterministic seed policy
+
+The MC K must remain stable inside the implicit Newton solve.
+
+Therefore each source/species stream is generated from a deterministic seed
+constructed from
+
+```text
+base seed
+gap index
+source x index
+species code
+```
+
+Repeated evaluations at the same geometry/configuration generate exactly the
+same transport fractions.
+
+This means q(E) can change continuously during Newton iteration without
+resampling noise entering the source Jacobian.
+
+A regression test requires bitwise-identical K matrices for repeated calls with
+the same seed.
+
+### Monte Carlo conservation
+
+Every accepted sample is assigned to exactly one physical receiver.
+
+Consequently each species still integrates exactly to its endpoint charge:
+
+\[
+\sum_r A_r K^{\rm ion}_{rs}=+q_s,
+\]
+
+\[
+\sum_r A_r K^e_{rs}=-q_s.
+\]
+
+The combined K column therefore remains charge balanced to floating-point
+precision.
+
+### Current edge policy
+
+For this lightweight implementation, samples outside the modeled detector span
+are resampled. This intentionally matches the current deterministic backend's
+conditioned finite-domain behavior.
+
+This is separate from spacer interception.
+
+No sample intercepted by a spacer is resampled or reassigned to glass.
+
+A future WORLD-level transport provider may instead introduce explicit outer
+surfaces and allow charge to leave the detector object into other WORLD
+receivers.
 
 ## Newton coupling
 
-Nonlocal deposition means one source field coordinate can change current deposited onto several receiver nodes. The previous local Jacobian assumption is therefore insufficient.
+For both Gaussian and lightweight-MC transport, the spatial transport pattern is
+independent of q(E) magnitude for a fixed geometry/configuration.
 
-`DepositionResult` now carries a sparse operator
-
-\[
-\frac{\partial \mathbf I_{dep}}{\partial \mathbf r},
-\]
-
-where `r` is the vector of source-bin field ratios `|E|/E0`.
-
-The Step-1 Jacobian then applies the chain rule through the local source-coordinate definition
+Step 1 therefore constructs
 
 \[
-r_s = \frac{|V_{u,s}-V_{l,s}|}{E_0 d},
+\frac{\partial \mathbf I_{\rm dep}}{\partial \mathbf r}
 \]
 
-while allowing the current response itself to be nonlocal.
+with
 
-A finite-difference regression test verifies this generalized Jacobian for the Gaussian species-spread backend.
+\[
+r_s=\frac{|E_s|}{E_0},
+\]
 
-## Current limitations
+and applies the same nonlocal chain rule used by the existing implicit solver.
 
-The backend remains a local-gap source model even though its receiver response is nonlocal. In particular:
+For the Monte Carlo backend the fixed seed guarantees that the physical K and
+the derivative K use the same sampled transport map.
 
-- source bins are still `(gap, x)` columns rather than arbitrary particle-track phase-space bins;
-- total event charge is supplied by a macroscopic q(E) closure;
-- spreading is one-dimensional along `x` on the two gas-facing surfaces;
-- there is no explicit diffusion/drift-time calculation;
-- there is no particle-angle or energy dependence;
-- there is no transport around three-dimensional spacer geometry;
-- the Gaussian widths are not inferred automatically from gas, pressure, temperature or field;
-- the production nodal model continues to use the zero-spread backend unless the new backend is explicitly integrated into that runtime path in a later validated change.
+Finite-difference tests cover both deterministic Gaussian and lightweight-MC
+Jacobians.
 
-These limitations are intentional. This backend establishes and tests the nonlocal, species-resolved K machinery before importing a more microscopic provider.
+## What is not yet modeled
 
-## Validation invariants
+The following limitations are explicit:
 
-The dedicated Step-1 tests require that:
+- source bins are still local `(gap, x)` columns rather than general track
+  phase-space states;
+- the q(E) closure still determines total event charge;
+- the transport surrogate is one-dimensional in x;
+- no explicit drift time, diffusion coefficient, attachment, space charge or
+  microscopic collision process is simulated;
+- spacer-side charge is physically accounted in K but is not yet evolved as a
+  dedicated EQS surface-charge state;
+- no current is fabricated on the glass to compensate spacer interception;
+- default sigma values remain unvalidated engineering/model values;
+- the canonical production nodal model still uses the historical zero-spread
+  entry point unless a nonlocal backend is explicitly invoked through the K
+  generation API.
 
-1. every physical K column is signed-charge conserving;
-2. positive-ion and electron components integrate to equal-and-opposite event charges;
-3. a wider configured electron Gaussian has a larger charge-weighted lateral variance than the ion distribution;
-4. zero species widths reproduce the historical zero-spread K exactly;
-5. blocked surface segments are not crossed when the corresponding policy is enabled;
-6. the generalized nonlocal Newton Jacobian agrees with finite differences.
+The lightweight MC is therefore a deliberately small K generator, not a
+microscopic detector simulator.
+
+## Regression invariants
+
+The Step-1 tests require that:
+
+1. zero-spread behavior remains exactly backward compatible;
+2. receiver surfaces have stable physical IDs and kinds;
+3. each physical K column is charge conserving over all receiver surfaces;
+4. species components integrate to equal-and-opposite endpoint charges;
+5. introducing a spacer does not boost the surviving glass-side Gaussian
+   density;
+6. intercepted charge is assigned to a spacer-side receiver;
+7. finite spacer spreading requires a physical spacer-side area;
+8. repeated lightweight-MC calls with the same seed produce identical K;
+9. the MC dispatcher selects the requested backend;
+10. Gaussian and MC nonlocal source Jacobians agree with finite differences.
