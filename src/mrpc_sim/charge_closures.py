@@ -9,6 +9,7 @@ solver must not need to know where a particular q(E) closure came from.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 from pathlib import Path
 from typing import Any
@@ -62,9 +63,17 @@ def _load_payload(path: str | Path | None = None) -> dict[str, Any]:
     return table
 
 
+@lru_cache(maxsize=8)
 def load_charge_closure_registry(
     path: str | Path | None = None,
 ) -> dict[str, ChargeClosureSpec]:
+    """Load and cache closure metadata.
+
+    Step 1 may be evaluated many times inside a nonlinear solve, so provenance
+    lookup must not introduce repeated JSON I/O in the hot path. Callers should
+    treat the returned dictionary as read-only.
+    """
+
     table = _load_payload(path)
     out: dict[str, ChargeClosureSpec] = {}
     required = {
