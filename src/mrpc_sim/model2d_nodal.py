@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.sparse import lil_matrix, coo_matrix, csc_matrix
+from scipy.sparse import lil_matrix, csc_matrix
 from scipy.sparse.linalg import spsolve
 
+from .deposition import (
+    LocalGapColumnGeometry,
+    evaluate_local_gap_column_deposition,
+    local_gap_column_residual_jacobian,
+)
 from .geometry2d import spacer_centers_by_gap_mm
 from .irradiation import local_flux_density_Hz_cm2
 from .physics import EPS0
-from .rate_loading import (
-    deposited_charge_derivative_C_per_ratio,
-    deposited_charge_per_event_C,
-)
 
 REGION_GLASS = 0
 REGION_GAS = 1
@@ -24,20 +25,20 @@ class RPC2DNodalTemporal:
     potential degree of freedom is shared by glass/gas/spacer at the interface,
     enforcing potential continuity.
 
-    Rate loading is deliberately factored as
+    Microscopic/rate-loading physics is delegated to the Step-1 deposition
+    layer. The current compatibility backend is the local zero-spread K model,
+    which recovers
 
         j(x) = Phi(x) * q_dep(E_eff(x)).
 
     ``flux_Hz_cm2`` remains the scalar operating-point reference flux. The
     optional ``irradiation`` configuration converts it into a mesh-resolved
     ``local_flux_Hz_cm2``. With the default uniform profile the historical
-    behavior is recovered exactly. The deposited-charge closure q_dep(E_eff)
-    remains the detector-response phenomenology and is not modified by the
-    spatial irradiation profile.
+    behavior is recovered exactly.
 
     Glass, gas, and spacer all participate in the passive EQS conductance matrix.
     Gas/spacer bulk conductivities are configurable and remain distinct from the
-    rate-loading interface source.
+    Step-1 deposition source.
     """
 
     def __init__(
@@ -108,6 +109,7 @@ class RPC2DNodalTemporal:
         self._build_elements()
         self._identify_interface_rows()
         self._build_dual_widths()
+        self._build_deposition_geometry()
         self._refresh_irradiation_profile()
         self.C, self.G = self._build_matrices()
         self._setup_fixed()
@@ -261,6 +263,23 @@ class RPC2DNodalTemporal:
         self.wz[-1] = 0.5 * self.dz[-1]
         self.wz[1:-1] = 0.5 * (
             self.dz[:-1] + self.dz[1:]
+        )
+
+    def _build_deposition_geometry(self):
+        x_index = np.arange(self.nx, dtype=int)
+        lower_nodes = np.vstack(
+            [row * self.nx + x_index for row in self.lower_interface_rows]
+        )
+        upper_nodes = np.vstack(
+            [row * self.nx + x_index for row in self.upper_interface_rows]
+        )
+        self.deposition_geometry = LocalGapColumnGeometry(
+            lower_nodes=lower_nodes,
+            upper_nodes=upper_nodes,
+            dual_width_x_m=self.wx,
+            depth_m=self.depth,
+            blocked_columns=self.blocked_columns,
+            n_eqs_nodes=self.N,
         )
 
     @staticmethod
@@ -432,76 +451,33 @@ class RPC2DNodalTemporal:
             ) / self.gap
         return out
 
-    def source_vector(self, V):
-        I = np.zeros(self.N)
-        jmap = np.zeros(
-            (self.n_gaps, self.nx)
-        )
-        E = self.gap_effective_fields(V)
-        for g in range(self.n_gaps):
-            ratio = np.abs(E[g]) / self.E0
-            jmag = (
-                self.local_flux_Hz_cm2
-                * deposited_charge_per_event_C(ratio, self.cfg)
-            )
-            jmag[self.blocked_columns[g]] = 0.0
-            signed = np.sign(E[g]) * jmag
-            jmap[g] = signed
-            Icell = (
-                signed
-                * 1e4
-                * self.wx
-                * self.depth
-            )
-            lo = self.lower_interface_rows[g]
-            hi = self.upper_interface_rows[g]
-            for i, current in enumerate(Icell):
-                I[self.node(lo, i)] += current
-                I[self.node(hi, i)] -= current
-        return I, jmap
+    def deposition_result(self, V):
+        """Run Step 1 for the current state and return the assembled I_dep."""
 
-    def _source_jac(self, V):
-        E = self.gap_effective_fields(V)
-        rows = []
-        cols = []
-        vals = []
-        for g in range(self.n_gaps):
-            ratio = np.abs(E[g]) / self.E0
-            dj_dratio = (
-                self.local_flux_Hz_cm2
-                * deposited_charge_derivative_C_per_ratio(ratio, self.cfg)
-            )
-            coeff = (
-                dj_dratio
-                / (self.E0 * self.gap)
-                * 1e4
-                * self.wx
-                * self.depth
-            )
-            coeff[self.blocked_columns[g]] = 0.0
-            lo = self.lower_interface_rows[g]
-            hi = self.upper_interface_rows[g]
-            for i, value in enumerate(coeff):
-                if value == 0:
-                    continue
-                nlo = self.node(lo, i)
-                nhi = self.node(hi, i)
-                flo = self.global_to_free[nlo]
-                fhi = self.global_to_free[nhi]
-                rows.extend(
-                    [flo, flo, fhi, fhi]
-                )
-                cols.extend(
-                    [flo, fhi, flo, fhi]
-                )
-                vals.extend(
-                    [value, -value, -value, value]
-                )
-        nf = len(self.free_idx)
-        return coo_matrix(
-            (vals, (rows, cols)),
-            shape=(nf, nf),
-        ).tocsc()
+        return evaluate_local_gap_column_deposition(
+            E_V_m=self.gap_effective_fields(V),
+            E0_V_m=self.E0,
+            local_flux_Hz_cm2=self.local_flux_Hz_cm2,
+            geometry=self.deposition_geometry,
+            cfg=self.cfg,
+        )
+
+    def source_vector(self, V):
+        """Compatibility wrapper returning (I_dep, local gap j)."""
+
+        deposition = self.deposition_result(V)
+        return deposition.current_A, deposition.gap_current_density_A_cm2
+
+    def _source_jac(self, V, deposition=None):
+        if deposition is None:
+            deposition = self.deposition_result(V)
+        return local_gap_column_residual_jacobian(
+            result=deposition,
+            geometry=self.deposition_geometry,
+            E0_V_m=self.E0,
+            gap_m=self.gap,
+            global_to_free=self.global_to_free,
+        )
 
     def implicit_step(
         self,
@@ -519,7 +495,8 @@ class RPC2DNodalTemporal:
 
         for _ in range(max_iter):
             vf = V[self.free_idx]
-            I, _ = self.source_vector(V)
+            deposition = self.deposition_result(V)
+            I = deposition.current_A
             F = (
                 base @ vf
                 - rhs_const
@@ -527,7 +504,7 @@ class RPC2DNodalTemporal:
             )
             J = (
                 base
-                + self._source_jac(V)
+                + self._source_jac(V, deposition)
             )
             delta = spsolve(J, -F)
             old = float(
