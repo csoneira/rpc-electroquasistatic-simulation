@@ -8,13 +8,14 @@ from scipy.sparse.linalg import spsolve
 
 from .deposition import (
     LocalGapColumnGeometry,
-    evaluate_local_gap_column_deposition,
+    evaluate_gap_column_deposition,
     local_gap_column_residual_jacobian,
 )
 from .geometry2d import spacer_centers_by_gap_mm
 from .irradiation import local_flux_density_Hz_cm2
 from .physics import EPS0
 from .rpc_world import RPC_OBJECT_ID, build_rpc_world_setup
+from .spacer_idep import assemble_spacer_idep_to_eqs, spacer_side_area_m2
 from .world import World2D, WorldDefinitionError
 from .world_mesh import (
     EQSMaterial2D,
@@ -41,6 +42,10 @@ class RPC2DNodalTemporal:
     backend remains the local zero-spread K model recovering
 
         j(x) = Phi(x) * q_dep(E_eff(x)).
+
+    Finite-spread K backends may also deposit charge on spacer gas-facing
+    surfaces. Those physical receivers are conservatively split onto the
+    corresponding spacer-boundary EQS nodes before Step 2 consumes I_dep.
 
     The legacy integer region masks are retained for analysis scripts, but they
     are derived from WORLD region roles rather than used to construct physics.
@@ -305,6 +310,14 @@ class RPC2DNodalTemporal:
             depth_m=self.depth,
             blocked_columns=self.blocked_columns,
             n_eqs_nodes=self.N,
+            x_m=self.x,
+            spacer_side_area_m2=spacer_side_area_m2(
+                self.spacer_shape,
+                gap_m=self.gap,
+                fishing_line_diameter_m=self.fishing_line_diameter,
+                depth_m=self.depth,
+            ),
+            surface_id_prefix=RPC_OBJECT_ID,
         )
 
     @staticmethod
@@ -509,14 +522,24 @@ class RPC2DNodalTemporal:
         return out
 
     def deposition_result(self, V):
-        """Run Step 1 for the current state and return the assembled I_dep."""
+        """Run Step 1 and assemble all physical receivers into EQS I_dep."""
 
-        return evaluate_local_gap_column_deposition(
+        result = evaluate_gap_column_deposition(
             E_V_m=self.gap_effective_fields(V),
             E0_V_m=self.E0,
             local_flux_Hz_cm2=self.local_flux_Hz_cm2,
             geometry=self.deposition_geometry,
             cfg=self.cfg,
+        )
+        return assemble_spacer_idep_to_eqs(
+            result,
+            local_flux_Hz_cm2=self.local_flux_Hz_cm2,
+            x_m=self.x,
+            z_m=self.z,
+            nx=self.nx,
+            gap_bounds_z_m=self.gap_bounds_z_m,
+            spacer_shape=self.spacer_shape,
+            depth_m=self.depth,
         )
 
     def source_vector(self, V):
