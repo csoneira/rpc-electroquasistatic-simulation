@@ -16,10 +16,14 @@ No avalanche/source physics is changed. The same electroquasistatic equation
 and the same interface source j = Phi*q_dep(E) are used.
 """
 
+from dataclasses import replace
+
 import numpy as np
 
 from .mesh2d import build_temporal_2d_x_mesh, build_temporal_2d_z_mesh
 from .model2d_nodal import RPC2DNodalTemporal
+from .rpc_environment import build_rpc_world_environment
+from .rpc_world import build_rpc_world_setup
 
 
 BC_KEY = "intermediate_plate_midplane_hv"
@@ -171,6 +175,11 @@ def build_midplane_hv_model(
             "be true for build_midplane_hv_model"
         )
 
+    rho_ohm_m = float(rho_ohm_cm) / 100.0
+    setup = build_rpc_world_setup(cfg, layout, shape, rho_ohm_m)
+    environment = build_rpc_world_environment(setup.world, setup.materials, cfg)
+    world = replace(setup.world, environment=environment)
+
     x_nodes, _, _ = build_temporal_2d_x_mesh(cfg, layout, shape)
     z_nodes, _, _ = build_midplane_hv_z_mesh(cfg, shape)
     return RPC2DNodalTemporalMidplaneHV(
@@ -178,7 +187,9 @@ def build_midplane_hv_model(
         z_nodes,
         layout,
         shape,
-        float(rho_ohm_cm) / 100.0,
+        rho_ohm_m,
         float(rate_hz_cm2),
         cfg,
+        world=world,
+        materials=setup.materials,
     )

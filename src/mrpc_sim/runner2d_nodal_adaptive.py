@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
 
 from .model2d_nodal import RPC2DNodalTemporal
 from .rate_loading import deposited_charge_per_event_C
+from .rpc_environment import build_rpc_world_environment
 from .rpc_world import build_rpc_world_mesh, build_rpc_world_setup
 from .runner import (
     case_definitions,
@@ -55,9 +56,10 @@ def build_operating_point_model(
 
     The current RPC configuration is first converted into an RPC object inside
     WORLD. The detector-local historical mesh is then embedded in that WORLD;
-    optional exterior WORLD margins are meshed too. Step-1 deposition remains
-    confined to the detector surfaces while the passive EQS matrices span the
-    complete WORLD.
+    optional exterior WORLD margins are meshed too. Environmental metadata is
+    spatialized onto the WORLD fill and material regions before the EQS model is
+    constructed. Step-1 deposition remains confined to the detector surfaces
+    while the passive EQS matrices span the complete WORLD.
     """
 
     rho_ohm_m = float(rho_ohm_cm) / 100.0
@@ -67,6 +69,12 @@ def build_operating_point_model(
         shape,
         rho_ohm_m,
     )
+    environment = build_rpc_world_environment(
+        setup.world,
+        setup.materials,
+        cfg,
+    )
+    world = replace(setup.world, environment=environment)
     x_nodes, z_nodes = build_rpc_world_mesh(
         cfg,
         setup,
@@ -81,7 +89,7 @@ def build_operating_point_model(
         rho_ohm_m,
         float(rate_hz_cm2),
         cfg,
-        world=setup.world,
+        world=world,
         materials=setup.materials,
     )
 
