@@ -27,13 +27,13 @@ def render(page: fitz.Page, clip: fitz.Rect, target: Path, zoom: float = 3.0) ->
 
 
 def validation_plot_clip(page: fitz.Page) -> fitz.Rect:
-    """Crop the lower-right DC-versus-MC comparison panel on slides 15 and 16."""
+    """Crop exactly the lower-right DC-versus-MC comparison panel."""
     r = page.rect
     return fitz.Rect(
-        r.x0 + 0.50 * r.width,
-        r.y0 + 0.48 * r.height,
-        r.x0 + 0.91 * r.width,
-        r.y0 + 0.90 * r.height,
+        r.x0 + 0.48 * r.width,
+        r.y0 + 0.505 * r.height,
+        r.x0 + 0.92 * r.width,
+        r.y0 + 0.93 * r.height,
     )
 
 
