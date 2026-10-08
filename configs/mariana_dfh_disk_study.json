@@ -19,9 +19,9 @@
     "rho_high_ohm_cm": 1.3e12
   },
   "mesh": {
-    "fine_dx_mm": 0.05,
-    "medium_dx_mm": 0.15,
-    "coarse_dx_mm": 0.4,
+    "fine_dx_mm": 0.06,
+    "medium_dx_mm": 0.18,
+    "coarse_dx_mm": 0.6,
     "fine_halfwidth_mm": 2.0,
     "medium_halfwidth_mm": 5.0
   },
@@ -54,13 +54,13 @@
     "spacer_shapes": ["disk"],
     "fishing_line_diameter_mm": 0.17,
     "mesh": {
-      "x_fine_dx_mm": 0.025,
-      "x_medium_dx_mm": 0.10,
-      "x_coarse_dx_mm": 0.50,
-      "x_fine_halfwidth_mm": 0.60,
-      "x_medium_halfwidth_mm": 2.0,
-      "z_gap_dz_mm": 0.0085,
-      "z_glass_dz_mm": 0.035
+      "x_fine_dx_mm": 0.035,
+      "x_medium_dx_mm": 0.15,
+      "x_coarse_dx_mm": 0.75,
+      "x_fine_halfwidth_mm": 0.75,
+      "x_medium_halfwidth_mm": 2.5,
+      "z_gap_dz_mm": 0.012,
+      "z_glass_dz_mm": 0.045
     },
     "newton": {
       "tol_V": 1e-7,
@@ -101,6 +101,6 @@
     "gas_mixture_reported": "97.5% C2H2F4 + 2.5% SF6",
     "source_model_warning": "The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture. Treat quantitative high-rate results as a source-model transfer/design study.",
     "stagger_pattern_warning": "The five offsets are ordered by gas gap as [0, -35, +17.5, -17.5, +35] mm, giving a deliberately non-monotonic zig-zag x pattern for the controlled 2D aligned-versus-staggered study; they are not asserted to reproduce the actual 2D spacer placement of a built DFH chamber.",
-    "mesh_note": "Second refinement requested for presentation: temporal2d x fine/medium/coarse = 0.025/0.10/0.50 mm, z gap/glass = 0.0085/0.035 mm. This resolves each 170 um gas gap with about 20 z cells and gives substantially denser lateral sampling around each 2 mm disk spacer."
+    "mesh_note": "Presentation refinement: temporal2d x fine/medium/coarse = 0.035/0.15/0.75 mm and z gap/glass = 0.012/0.045 mm. This is materially finer than the original 0.045/0.22/1.5 mm and 0.015/0.060 mm discretization while remaining practical for the adaptive physical relaxation."
   }
 }
