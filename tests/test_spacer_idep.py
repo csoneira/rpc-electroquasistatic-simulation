@@ -170,13 +170,22 @@ def test_canonical_model_dispatches_gaussian_k_and_injects_spacer_idep():
         "deposition": {
             "backend": GAUSSIAN_SPECIES_SPREAD_BACKEND,
             "gaussian_species_spread": {
+                # Make interception unambiguous: only the electron endpoint has
+                # lateral spread in this end-to-end test.
                 "electron_sigma_mm": 0.40,
-                "ion_sigma_mm": 0.10,
+                "ion_sigma_mm": 0.0,
                 "truncate_sigma": 4.0,
                 "respect_blocked_segments": True,
             },
         },
-        "irradiation": {"profile": "uniform", "normalization": "mean"},
+        # Localize the source immediately to the left of the spacer. Uniform
+        # illumination is a poor test here because signed electron/ion spacer
+        # currents can cancel by symmetry even though both are nonzero.
+        "irradiation": {
+            "profile": "delta",
+            "normalization": "mean",
+            "parameters": {"center_mm": 4.0},
+        },
         "avalanche": {},
     }
     x = np.array([0.0, 0.0040, 0.00475, 0.0050, 0.00525, 0.0060, 0.0100])
