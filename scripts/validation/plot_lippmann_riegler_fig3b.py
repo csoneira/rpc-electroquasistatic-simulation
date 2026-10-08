@@ -80,7 +80,7 @@ def main():
         comments="",
     )
 
-    fig, ax = plt.subplots(figsize=(8.4, 5.8))
+    fig, ax = plt.subplots(figsize=(8.4, 6.1))
 
     ax.plot(flux_dense, dc_const_dense, color=COLOR_CONST, linewidth=2.3, zorder=1)
     ax.plot(flux_dense, dc_qe_dense, color=COLOR_QE, linewidth=2.3, zorder=1)
@@ -109,9 +109,15 @@ def main():
         ),
     ]
 
-    branch_legend = ax.legend(handles=branch_handles, frameon=False, fontsize=9.3, loc="lower left")
-    ax.add_artist(branch_legend)
     ax.legend(handles=method_handles, frameon=False, fontsize=9.3, loc="upper right")
+    fig.legend(
+        handles=branch_handles,
+        frameon=False,
+        fontsize=9.3,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.01),
+        ncol=2,
+    )
 
     ax.set_xlim(0, 650)
     ax.set_ylim(-20, 0.5)
@@ -120,19 +126,7 @@ def main():
     ax.set_title("Planar stationary validation: EQS recovers the Riegler DC limit")
     ax.grid(True, alpha=0.20, linewidth=0.7)
 
-    dc_const_at_eqs = np.interp(flux[m_eqs_const], flux_dense, dc_const_dense)
-    dc_qe_at_eqs = np.interp(flux[m_eqs_qe], flux_dense, dc_qe_dense)
-    max_diff = max(
-        float(np.max(np.abs(eqs_const[m_eqs_const] - dc_const_at_eqs))),
-        float(np.max(np.abs(eqs_qe[m_eqs_qe] - dc_qe_at_eqs))),
-    )
-    ax.text(
-        0.02, 0.03,
-        f"max |EQS - DC| at sampled points = {max_diff:.1e} pp",
-        transform=ax.transAxes, fontsize=8.8, color="0.30",
-    )
-
-    fig.tight_layout()
+    fig.tight_layout(rect=(0.0, 0.08, 1.0, 1.0))
     fig.savefig(OUT)
     plt.close(fig)
     print(OUT)
