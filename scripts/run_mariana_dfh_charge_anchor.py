@@ -9,12 +9,11 @@ Mariana Petris' 2021 CBM-TOF design-review material. DSRPC2015 is a 2x5-gap,
 convert that total ten-gap charge to an unconditional per-gap scale by the
 explicit assumption q_dep,gap = 4.6 pC / 10 = 0.46 pC.
 
-Because this sensitivity deliberately uses a constant deposited charge, its
-stationary source vector is independent of V. The late-time state is therefore
-obtained exactly from the production EQS conductance matrix rather than by
-marching the same linear system for hundreds of seconds:
-
-    Gff Vf + Gfb Vfixed = I_dep,free.
+The deposited-charge magnitude is constant in this sensitivity study, but the
+production source vector still assigns the current direction from the local
+gap-field sign. The stationary state is therefore solved self-consistently with
+the production Newton residual in the dt -> infinity limit, rather than by
+freezing the source sign or integrating an unnecessary long transient.
 
 This is a sensitivity study, not a calibration of the 170 um direct-flow DFH
 chamber or of its 97.5% C2H2F4 + 2.5% SF6 gas mixture.
@@ -28,7 +27,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
-from scipy.sparse.linalg import spsolve
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -55,7 +53,7 @@ def stationary_constant_q_result(
     rate_hz_cm2: float,
     layout: str,
 ):
-    """Solve the constant-q production-EQS stationary state exactly."""
+    """Solve the constant-|q| production-EQS stationary state self-consistently."""
     local = deepcopy(cfg)
     local["rate_loading"]["deposited_charge_model"] = "constant"
     local["rate_loading"]["reference_charge"] = {
@@ -70,18 +68,21 @@ def stationary_constant_q_result(
         "disk",
     )
 
-    # For the constant-q closure I_dep is field independent. The value of the
-    # seed state passed to source_vector is therefore immaterial.
-    I_dep, _ = model.source_vector(model.initial_state())
-    rhs = np.asarray(I_dep[model.free_idx], dtype=float) - model.Gfb @ model.fixed_V
-    vf = np.asarray(spsolve(model.Gff, rhs), dtype=float)
-    if not np.all(np.isfinite(vf)):
+    # dt=1e30 s makes C/dt negligible while retaining the exact production
+    # Newton residual and source-sign update at every iteration.
+    V0 = model.initial_state()
+    V = model.implicit_step(V0, 1e30, tol=1e-8, max_iter=160)
+    if not np.all(np.isfinite(V)):
         raise RuntimeError(f"non-finite stationary DFH solution for {layout}, {rate_hz_cm2:g}")
-    V = model.full_from_free(vf)
 
+    vf = V[model.free_idx]
+    I_dep, _ = model.source_vector(V)
     residual = model.Gff @ vf + model.Gfb @ model.fixed_V - I_dep[model.free_idx]
     residual_max_A = float(np.max(np.abs(residual))) if residual.size else 0.0
-    source_scale_A = max(float(np.max(np.abs(I_dep[model.free_idx]))) if model.free_idx.size else 0.0, 1e-30)
+    source_scale_A = max(
+        float(np.max(np.abs(I_dep[model.free_idx]))) if model.free_idx.size else 0.0,
+        1e-30,
+    )
     residual_rel = residual_max_A / source_scale_A
     if residual_max_A > 1e-10 and residual_rel > 1e-8:
         raise RuntimeError(
@@ -89,21 +90,19 @@ def stationary_constant_q_result(
             f"{residual_max_A:.3e} A ({residual_rel:.3e} relative)"
         )
 
+    gap_fields = model.gap_effective_fields(V)
+    n_reversed = int(np.sum(gap_fields < 0.0))
     history = pd.DataFrame([
         {
             "time_s": np.inf,
-            "solver": "direct stationary constant-q production EQS",
+            "solver": "production Newton stationary dt->infinity",
             "free_residual_max_A": residual_max_A,
             "free_residual_relative": residual_rel,
+            "reversed_gap_samples": n_reversed,
             "max_gap_field_change_fraction": 0.0,
         }
     ])
-    result = SimpleNamespace(
-        model=model,
-        V=V,
-        layout=layout,
-        history=history,
-    )
+    result = SimpleNamespace(model=model, V=V, layout=layout, history=history)
     return local, result
 
 
@@ -119,7 +118,8 @@ def main() -> None:
             _, result = stationary_constant_q_result(cfg, rho, rate, layout)
             results[layout] = result
             row, usable = _result_metrics(result, "constant_0p46pC_per_gap", rate)
-            row["stationary_solver"] = "direct Gff solve"
+            row["stationary_solver"] = "production Newton dt->infinity"
+            row["reversed_gap_samples"] = int(result.history.iloc[-1]["reversed_gap_samples"])
             rows.append(row)
             usable.to_csv(
                 OUT / f"08_dfh_anchor_usable_gaps_{rate:g}_{layout}.csv",
@@ -163,7 +163,7 @@ def main() -> None:
         "q_dep_per_gap_pC": Q_PER_GAP_PC,
         "target_geometry": "representative DFH 2x5 architecture modeled as one five-gap 170 um half-stack",
         "target_gas_mixture": "97.5% C2H2F4 + 2.5% SF6",
-        "stationary_method": "exact constant-source production-EQS solve Gff Vf = I_dep,free - Gfb Vfixed",
+        "stationary_method": "production implicit Newton solve in dt->infinity limit; local source direction updated self-consistently from the gap-field sign",
         "interpretation": "sensitivity anchor only; not a calibrated q(E) closure for the target chamber",
         "source_reference": "Mariana Petris, CBM-TOF MRPC design change review, 23 Nov 2021; DSRPC2015 avalanche charge 4.6 pC estimated from mCBM beam time",
     }
