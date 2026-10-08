@@ -9,6 +9,10 @@ on:
       - "scripts/render_mariana_dfh_local_field.py"
       - ".github/workflows/mariana-local-field-map.yml"
 
+concurrency:
+  group: mariana-dfh-local-field-map
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
