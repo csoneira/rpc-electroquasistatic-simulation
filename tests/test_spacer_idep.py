@@ -114,7 +114,6 @@ def test_fishing_line_spacer_current_is_injected_at_midplane_nodes():
         [i for i, kind in enumerate(result.kernel.receiver_kinds) if kind == "spacer_gas_face"]
     )
     spacer_nodes = np.unique(result.kernel.receiver_nodes[spacer_rows])
-    # z midpoint is row 1 for the toy mesh; left/right x indices are 1 and 3.
     assert set(spacer_nodes).issubset({6, 8})
     assert np.sum(np.abs(result.current_A[spacer_nodes])) > 0.0
     assert np.isclose(result.net_deposition_current_A, 0.0, atol=1e-24)
@@ -151,8 +150,10 @@ def test_canonical_model_dispatches_gaussian_k_and_injects_spacer_idep():
             "glass_thickness_mm": 0.35,
             "spacer_width_mm": 0.50,
             "domain_mm": 10.0,
-            "aligned_offset_mm": 5.0,
-            "stagger_offsets_mm": [5.0],
+            # Historical values are offsets from the domain center. Zero puts
+            # this test spacer at x=5 mm.
+            "aligned_offset_mm": 0.0,
+            "stagger_offsets_mm": [0.0],
         },
         "electrical": {
             "voltage_per_gap_V": 2500.0,
@@ -170,17 +171,12 @@ def test_canonical_model_dispatches_gaussian_k_and_injects_spacer_idep():
         "deposition": {
             "backend": GAUSSIAN_SPECIES_SPREAD_BACKEND,
             "gaussian_species_spread": {
-                # Make interception unambiguous: only the electron endpoint has
-                # lateral spread in this end-to-end test.
                 "electron_sigma_mm": 0.40,
                 "ion_sigma_mm": 0.0,
                 "truncate_sigma": 4.0,
                 "respect_blocked_segments": True,
             },
         },
-        # Localize the source immediately to the left of the spacer. Uniform
-        # illumination is a poor test here because signed electron/ion spacer
-        # currents can cancel by symmetry even though both are nonzero.
         "irradiation": {
             "profile": "delta",
             "normalization": "mean",
