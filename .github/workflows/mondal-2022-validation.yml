@@ -8,6 +8,7 @@ on:
     paths:
       - 'scripts/validation/run_mondal_2022_gifpp.py'
       - 'scripts/validation/run_mondal_2022_qe_closures.py'
+      - 'scripts/validation/run_mondal_2022_current_anchored_gamma.py'
       - 'data/mondal_2022/**'
       - 'src/mrpc_sim/**'
       - 'configs/default.json'
@@ -34,6 +35,7 @@ jobs:
         run: |
           python -m py_compile scripts/validation/run_mondal_2022_gifpp.py
           python -m py_compile scripts/validation/run_mondal_2022_qe_closures.py
+          python -m py_compile scripts/validation/run_mondal_2022_current_anchored_gamma.py
 
       - name: Focused model tests
         run: |
@@ -45,10 +47,14 @@ jobs:
       - name: Run Mondal 2022 field-dependent q(E) closures
         run: python scripts/validation/run_mondal_2022_qe_closures.py
 
+      - name: Run independent-current-anchored gamma validation
+        run: python scripts/validation/run_mondal_2022_current_anchored_gamma.py
+
       - name: Show numerical summary
         run: |
           cat results/validation/mondal_2022_gifpp/electrical_scan_summary.txt
           cat results/validation/mondal_2022_gifpp/field_dependent_qE_summary.txt
+          cat results/validation/mondal_2022_gifpp/current_anchored_gamma_summary.txt
 
       - name: Upload validation outputs
         uses: actions/upload-artifact@v4
