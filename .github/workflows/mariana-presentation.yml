@@ -1,7 +1,13 @@
-name: Mariana presentation campaign
+name: Mariana presentation core campaign
 
 on:
   workflow_dispatch:
+    inputs:
+      run_dfh:
+        description: "Also run the expensive DFH aligned/staggered sensitivity"
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - presentation-mariana
@@ -10,13 +16,11 @@ on:
       - "scripts/run_mariana_presentation_extras.py"
       - "scripts/run_mariana_presentation_refinements.py"
       - "scripts/run_mariana_presentation_refinements_stable.py"
-      - "scripts/run_mariana_dfh_charge_anchor.py"
       - "scripts/run_microgap_local.py"
       - "scripts/validation/plot_lippmann_riegler_fig3b.py"
       - "scripts/validation/run_carboni_production_eqs.py"
       - "src/mrpc_sim/microgap_local.py"
       - "tests/test_microgap_local.py"
-      - "configs/mariana_dfh_disk_study.json"
       - ".github/workflows/mariana-presentation.yml"
 
 permissions:
@@ -62,6 +66,7 @@ jobs:
             --out docs/publication/mariana_presentation_results/07_microgap
 
       - name: Regenerate refined DFH aligned-staggered sensitivity
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_dfh == true }}
         run: |
           python scripts/run_mariana_dfh_charge_anchor.py
 
@@ -74,11 +79,11 @@ jobs:
                   docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg \
                   docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
           if ! git diff --cached --quiet; then
-            git commit -m "Regenerate requested Mariana refinements [skip ci]"
+            git commit -m "Regenerate Mariana core presentation figures [skip ci]"
             git push origin HEAD:presentation-mariana
           fi
 
-      - name: Upload complete result package
+      - name: Upload core result package
         if: always()
         uses: actions/upload-artifact@v4
         with:
