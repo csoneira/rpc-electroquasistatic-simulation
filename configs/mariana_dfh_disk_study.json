@@ -19,9 +19,9 @@
     "rho_high_ohm_cm": 1.3e12
   },
   "mesh": {
-    "fine_dx_mm": 0.1,
-    "medium_dx_mm": 0.25,
-    "coarse_dx_mm": 0.5,
+    "fine_dx_mm": 0.05,
+    "medium_dx_mm": 0.15,
+    "coarse_dx_mm": 0.4,
     "fine_halfwidth_mm": 2.0,
     "medium_halfwidth_mm": 5.0
   },
@@ -54,13 +54,13 @@
     "spacer_shapes": ["disk"],
     "fishing_line_diameter_mm": 0.17,
     "mesh": {
-      "x_fine_dx_mm": 0.045,
-      "x_medium_dx_mm": 0.22,
-      "x_coarse_dx_mm": 1.5,
-      "x_fine_halfwidth_mm": 0.50,
-      "x_medium_halfwidth_mm": 1.8,
-      "z_gap_dz_mm": 0.015,
-      "z_glass_dz_mm": 0.060
+      "x_fine_dx_mm": 0.025,
+      "x_medium_dx_mm": 0.10,
+      "x_coarse_dx_mm": 0.50,
+      "x_fine_halfwidth_mm": 0.60,
+      "x_medium_halfwidth_mm": 2.0,
+      "z_gap_dz_mm": 0.0085,
+      "z_glass_dz_mm": 0.035
     },
     "newton": {
       "tol_V": 1e-7,
@@ -100,7 +100,7 @@
     "geometry_basis": "symmetric 2x5 architecture represented as one five-gap electrical half-stack; 0.7 mm low-R glass; 170 um commercial polyimide disk thickness; 2 mm disk diameter; 5.7 kV per half-stack",
     "gas_mixture_reported": "97.5% C2H2F4 + 2.5% SF6",
     "source_model_warning": "The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture. Treat quantitative high-rate results as a source-model transfer/design study.",
-    "stagger_pattern_warning": "The five offsets form a deliberately non-monotonic zig-zag x pattern for the controlled 2D aligned-versus-staggered study; they are not asserted to reproduce the actual 2D spacer placement of a built DFH chamber.",
-    "mesh_note": "Incrementally refined temporal2d mesh relative to the first presentation campaign: x fine/medium/coarse = 0.045/0.22/1.5 mm and z gap/glass = 0.015/0.060 mm. The comparison uses the 100 s late-time state; the previous converged 300 s run showed negligible mean-field change after 100 s."
+    "stagger_pattern_warning": "The five offsets are ordered by gas gap as [0, -35, +17.5, -17.5, +35] mm, giving a deliberately non-monotonic zig-zag x pattern for the controlled 2D aligned-versus-staggered study; they are not asserted to reproduce the actual 2D spacer placement of a built DFH chamber.",
+    "mesh_note": "Second refinement requested for presentation: temporal2d x fine/medium/coarse = 0.025/0.10/0.50 mm, z gap/glass = 0.0085/0.035 mm. This resolves each 170 um gas gap with about 20 z cells and gives substantially denser lateral sampling around each 2 mm disk spacer."
   }
 }
