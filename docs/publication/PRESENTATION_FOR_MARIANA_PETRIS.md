@@ -312,3 +312,37 @@ The presentation establishes, in order:
 7. that the same production solver reproduces the characteristic Carboni high-rate saturation and linear $I$–$V_0$ mechanisms;
 8. that the same machinery resolves fishing-line contacts and microgaps;
 9. that glass resistivity controls the rate-capability degradation.
+
+---
+
+# 12 — Final multigap stress test: staggered disk spacers can drive local gap fields below the usable band
+
+The final figure returns to the original design question in a representative **five-gap disk-spacer half-stack** under strong irradiation. The modeled geometry uses 170 µm gas gaps, 0.7 mm low-resistivity glass, 2 mm disk spacers and the staggered offsets defined for the DFH presentation study. The applied voltage is 1.14 kV per gap and the irradiation rate is 50 kHz/cm².
+
+For this stress test the deposited charge is fixed to **0.46 pC per modeled gap**, obtained by dividing the 4.6 pC total avalanche-charge scale quoted for the ten-gap DSRPC2015 by ten. This is deliberately an **experimental sensitivity anchor**, not a calibrated $q(E)$ law for the target DFH chamber or gas mixture.
+
+![Local reduced field in the five-gap staggered disk-spacer configuration at 50 kHz/cm²](mariana_presentation_results/08_dfh_anchor_reduced_field_50000_staggered.svg)
+
+The plotted quantity is the local reduced field,
+
+$$
+100\left(\frac{|E|}{E_0}-1\right)\,[\%].
+$$
+
+For the quantitative usability criterion, take an active gap column to be acceptable when
+
+$$
+\frac{E_{\rm eff}}{E_0} \ge 0.95,
+$$
+
+i.e. no more than a 5% loss relative to the nominal gap field. In this staggered 50 kHz/cm² sensitivity case, **26.3% of active gap columns fall below $0.95E_0$**, and the 5th percentile of the active-column distribution is only
+
+$$
+P_5\left(\frac{E_{\rm eff}}{E_0}\right)\approx 0.563.
+$$
+
+Thus the high-rate response is not merely a small perturbation around the spacer. The staggered multigap topology redistributes the field strongly: some regions are enhanced while substantial active regions are driven **below the adopted permissible field band**.
+
+Numerical metrics: [`08_dfh_anchor_layout_metrics.csv`](mariana_presentation_results/08_dfh_anchor_layout_metrics.csv).
+
+Provenance and charge-anchor assumptions: [`08_dfh_anchor_provenance.json`](mariana_presentation_results/08_dfh_anchor_provenance.json).
