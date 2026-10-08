@@ -32,17 +32,25 @@ The heterogeneous MRPC is solved as one continuous two-dimensional $x-z$ electro
 
 ## Full detector
 
-| Potential | Local field magnitude |
-|---|---|
-| ![Source-free staggered MRPC potential](mariana_presentation_results/02_static_staggered_potential_full.svg) | ![Source-free staggered MRPC local field magnitude](mariana_presentation_results/02_static_staggered_field_magnitude_full.svg) |
+**Potential**
+
+![Source-free staggered MRPC potential](mariana_presentation_results/02_static_staggered_potential_full.svg)
+
+**Local field magnitude**
+
+![Source-free staggered MRPC local field magnitude](mariana_presentation_results/02_static_staggered_field_magnitude_full.svg)
 
 The material interfaces and spacer boundaries are deliberately drawn over the colour maps with thicker lines so the gas, glass and spacer regions remain visible.
 
 ## Zoom around one disk spacer
 
-| Potential | Local field magnitude |
-|---|---|
-| ![Potential zoom around one disk spacer](mariana_presentation_results/02_static_staggered_potential_zoom.svg) | ![Local field magnitude zoom around one disk spacer](mariana_presentation_results/02_static_staggered_field_magnitude_zoom.svg) |
+**Potential**
+
+![Potential zoom around one disk spacer](mariana_presentation_results/02_static_staggered_potential_zoom.svg)
+
+**Local field magnitude**
+
+![Local field magnitude zoom around one disk spacer](mariana_presentation_results/02_static_staggered_field_magnitude_zoom.svg)
 
 **First conclusion:** staggering does not create a global electrostatic instability. The potential remains regular across the stack, while the local field magnitude $|\mathbf E|$ shows the expected localized perturbation around the spacer.
 
@@ -320,9 +328,13 @@ For the local fishing-line study, use exactly the same idealized local problem a
 - nominal field: 120 kV/cm;
 - local mesh: 2.5 µm.
 
-| Potential | Local field magnitude |
-|---|---|
-| ![Full-contact fishing-line potential](mariana_presentation_results/07_fishing_line_potential_map.svg) | ![Full-contact fishing-line local field](mariana_presentation_results/07_fishing_line_reduced_field_map.svg) |
+**Potential**
+
+![Full-contact fishing-line potential](mariana_presentation_results/07_fishing_line_potential_map.svg)
+
+**Local field magnitude**
+
+![Full-contact fishing-line local field](mariana_presentation_results/07_fishing_line_reduced_field_map.svg)
 
 The perturbation is narrow in $x$, but the field is locally enhanced close to the idealized tangent contact. In this solve the gas-field distribution has approximately
 
@@ -350,9 +362,13 @@ For the demonstrated case:
 - applied voltage: 3 kV;
 - nominal field: 120 kV/cm.
 
-| Potential | Local reduced field |
-|---|---|
-| ![Solved microgap potential map](mariana_presentation_results/07_microgap/microgap_potential_map.png) | ![Solved microgap reduced-field map](mariana_presentation_results/07_microgap/microgap_reduced_field_map.png) |
+**Potential**
+
+![Solved microgap potential map](mariana_presentation_results/07_microgap/microgap_potential_map.png)
+
+**Local reduced field**
+
+![Solved microgap reduced-field map](mariana_presentation_results/07_microgap/microgap_reduced_field_map.png)
 
 The solved center-microgap mean field is approximately **297.4 kV/cm**, corresponding to
 
