@@ -80,6 +80,8 @@ jobs:
                   docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
           if ! git diff --cached --quiet; then
             git commit -m "Regenerate Mariana core presentation figures [skip ci]"
+            git fetch origin presentation-mariana
+            git rebase origin/presentation-mariana
             git push origin HEAD:presentation-mariana
           fi
 
