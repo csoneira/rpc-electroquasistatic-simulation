@@ -6,8 +6,6 @@
 
 Every quantitative map, profile, transient and validation curve below is generated from the repository model or its archived validation data. No numerical figure in the presentation is an illustrative placeholder.
 
-**Rendering note:** this file deliberately contains no live LaTeX. Display equations are pre-rendered as repository-local SVGs, and inline scientific notation uses Unicode/plain text. The presentation therefore remains readable in Markdown viewers without MathJax or KaTeX.
-
 ---
 
 # 1 — The original design question: can staggering reduce dead area?
@@ -26,9 +24,11 @@ At this point the argument is purely geometrical. No avalanche or rate-loading p
 
 Start from the passive/source-free detector:
 
-![q dep equals zero and deposited-current source equals zero](mariana_presentation_results/equations/eq01_passive_source_free.svg)
+$$
+q_{\rm dep}=0,\qquad \mathbf I_{\rm dep}=0.
+$$
 
-The heterogeneous MRPC is solved as one continuous two-dimensional x-z electroquasistatic domain with fixed external HV and floating internal glass plates.
+The heterogeneous MRPC is solved as one continuous two-dimensional $x-z$ electroquasistatic domain with fixed external HV and floating internal glass plates.
 
 ## Full detector
 
@@ -44,7 +44,7 @@ The material interfaces and spacer boundaries are deliberately drawn over the co
 |---|---|
 | ![Potential zoom around one disk spacer](mariana_presentation_results/02_static_staggered_potential_zoom.svg) | ![Local field magnitude zoom around one disk spacer](mariana_presentation_results/02_static_staggered_field_magnitude_zoom.svg) |
 
-**First conclusion:** staggering does not create a global electrostatic instability. The potential remains regular across the stack, while the local field magnitude |E| shows the expected localized perturbation around the spacer.
+**First conclusion:** staggering does not create a global electrostatic instability. The potential remains regular across the stack, while the local field magnitude $|\mathbf E|$ shows the expected localized perturbation around the spacer.
 
 ---
 
@@ -54,15 +54,17 @@ The next question is whether the resistive-capacitive stack actually evolves tow
 
 For the source-free case the production model solves
 
-![Passive EQS evolution equation](mariana_presentation_results/equations/eq02_passive_evolution.svg)
+$$
+\mathbf C\,\dot{\mathbf V}+\mathbf G\,\mathbf V=0.
+$$
 
-The external high voltage is applied as an **ideal Dirichlet voltage step**. The first state is therefore the instantaneous capacitive state at t = 0⁺, followed by the slower electroquasistatic relaxation of the floating structure. This is not a finite-rise-time power-supply model.
+The external high voltage is applied as an **ideal Dirichlet voltage step**. The first state is therefore the instantaneous capacitive state at $t=0^+$, followed by the slower electroquasistatic relaxation of the floating structure. This is not a finite-rise-time power-supply model.
 
 For this demonstration the high-resistivity, float-glass-scale case is used so the relaxation is visually resolvable. The plotted frames are not arbitrary equally spaced times. They are selected from the actual solver snapshots according to the progress of the relaxation toward the final state.
 
 Selected frames:
 
-| t [s] | Relaxation progress |
+| $t$ [s] | Relaxation progress |
 |---:|---:|
 | 0 | 0% |
 | 0.3 | 15% |
@@ -91,19 +93,27 @@ Numerical history: [`03_passive_relaxation_history.csv`](mariana_presentation_re
 
 For a planar RPC the familiar stationary intuition is a resistive voltage loss of the form
 
-![Planar resistive voltage-drop intuition](mariana_presentation_results/equations/eq03_planar_drop.svg)
+$$
+\Delta V \sim j\,\rho\,t,
+$$
 
 with the exact geometrical factor determined by the electrode configuration.
 
 In the heterogeneous MRPC we do not prescribe a local voltage loss. Instead, the incident flux creates an internal interface-current source:
 
-![Deposited current density as flux times deposited charge](mariana_presentation_results/equations/eq04_rate_source.svg)
+$$
+j(x,t)=\Phi\,q_{\rm dep}\!\left(E_{\rm eff}(x,t)\right),
+$$
 
 and the production model solves
 
-![Loaded EQS evolution equation](mariana_presentation_results/equations/eq05_loaded_evolution.svg)
+$$
+\mathbf C\,\dot{\mathbf V}
++\mathbf G\,\mathbf V
+=\mathbf I_{\rm dep}(\mathbf V).
+$$
 
-The source is deposited with equal and opposite signs on the two gas-facing interfaces. Passive conduction through glass, gas and spacer remains separately encoded in the conductance matrix G.
+The source is deposited with equal and opposite signs on the two gas-facing interfaces. Passive conduction through glass, gas and spacer remains separately encoded in $\mathbf G$.
 
 The previous two-dimensional source image was difficult to read because the physical source lives on interfaces, not throughout the bulk. The presentation therefore shows the directly relevant one-dimensional interface profile around a spacer:
 
@@ -115,13 +125,15 @@ Numerical history: [`04_high_rate_loading_history.csv`](mariana_presentation_res
 
 ---
 
-# 5 — The closure problem: where does q(E) come from?
+# 5 — The closure problem: where does $q(E)$ come from?
 
 A pedagogical avalanche model can use regular Townsend multiplication,
 
-![Townsend multiplication](mariana_presentation_results/equations/eq06_townsend.svg)
+$$
+N\sim N_0\,e^{\alpha d},
+$$
 
-and then impose an artificial space-charge cap, often of order 10⁶ electrons. That is useful for intuition but is too arbitrary for the quantitative rate-loading closure we want here.
+and then impose an artificial space-charge cap, often of order $10^6$ electrons. That is useful for intuition but is too arbitrary for the quantitative rate-loading closure we want here.
 
 Instead, the repository reconstructs the Lippmann-Riegler microscopic average-charge curves and uses them as a field- and gap-dependent lookup table.
 
@@ -131,7 +143,15 @@ The 0.1, 0.2 and 0.3 mm curves are the native reconstructed source family. Inter
 
 The modelling chain is
 
-![Rate-loading modelling chain](mariana_presentation_results/equations/eq07_loading_chain.svg)
+$$
+\Phi
+\longrightarrow
+q_{\rm dep}(E)
+\longrightarrow
+j=\Phi q_{\rm dep}
+\longrightarrow
+\text{EQS field redistribution}.
+$$
 
 ---
 
@@ -153,7 +173,7 @@ The figure compares the published planar Monte Carlo result, the dense DC refere
 
 # 7 — Independent qualitative check: Carboni high-rate trends
 
-Carboni et al. provide an independent check of the **mechanism**, but not an absolute-flux calibration for this model. Their irradiation coordinate is not directly the same as the absolute avalanche-trigger flux Φ used here, so no fit between the two rate axes is made.
+Carboni et al. provide an independent check of the **mechanism**, but not an absolute-flux calibration for this model. Their irradiation coordinate is not directly the same as the absolute avalanche-trigger flux $\Phi$ used here, so no fit between the two rate axes is made.
 
 The dedicated production-EQS validation solves the plotted operating points with `RPC2DNodalTemporal` and reconstructs the external HV current from the Dirichlet reaction current.
 
@@ -161,7 +181,7 @@ The dedicated production-EQS validation solves the plotted operating points with
 |---|---|
 | ![Carboni-style current saturation](mariana_presentation_results/06_carboni_current_vs_flux_production_eqs.svg) | ![Carboni-style high-rate IV](mariana_presentation_results/06_carboni_iv_production_eqs.svg) |
 
-Two qualitative effects emerge from the same q(E) feedback mechanism:
+Two qualitative effects emerge from the same $q(E)$ feedback mechanism:
 
 - at fixed HV, the current approaches a high-rate plateau as the gas field is driven toward avalanche turn-off;
 - at high irradiation, the current becomes approximately linear with applied voltage above the turn-on region.
@@ -185,9 +205,13 @@ For the local fishing-line study, use exactly the same idealized local problem a
 |---|---|
 | ![Full-contact fishing-line potential](mariana_presentation_results/07_fishing_line_potential_map.svg) | ![Full-contact fishing-line local field](mariana_presentation_results/07_fishing_line_reduced_field_map.svg) |
 
-The perturbation is narrow in x, but the field is locally enhanced close to the idealized tangent contact. In this solve the gas-field distribution has approximately
+The perturbation is narrow in $x$, but the field is locally enhanced close to the idealized tangent contact. In this solve the gas-field distribution has approximately
 
-![Fishing-line field percentiles](mariana_presentation_results/equations/eq08_fishing_percentiles.svg)
+$$
+P_{50}\!\left(\frac{|E|}{E_0}\right)=1.00,\qquad
+P_{95}\!\left(\frac{|E|}{E_0}\right)=1.12,\qquad
+P_{99}\!\left(\frac{|E|}{E_0}\right)=1.70.
+$$
 
 These percentiles are more robust than quoting the raw pointwise maximum at the mathematical tangent contact.
 
@@ -213,7 +237,9 @@ For the demonstrated case:
 
 The solved center-microgap mean field is approximately **297.4 kV/cm**, corresponding to
 
-![Microgap mean field relative to nominal](mariana_presentation_results/equations/eq09_microgap_ratio.svg)
+$$
+\frac{\langle |E|\rangle_{\rm microgap}}{E_0}\approx 2.48.
+$$
 
 This is an idealized local-defect calculation. Its purpose is to show how strongly the unresolved contact geometry can affect the local field even when the nominal chamber field is moderate.
 
@@ -231,10 +257,10 @@ At **50 kHz/cm²** the calculated stationary field reductions are approximately:
 
 | Glass resistivity | Reduced field at 50 kHz/cm² |
 |---:|---:|
-| 2.1 × 10¹⁰ Ω·cm | -3.95% |
-| 1.0 × 10¹¹ Ω·cm | -8.93% |
-| 5.0 × 10¹¹ Ω·cm | -14.31% |
-| 1.3 × 10¹² Ω·cm | -17.10% |
+| $2.1\times10^{10}\ \Omega\,\mathrm{cm}$ | -3.95% |
+| $1.0\times10^{11}\ \Omega\,\mathrm{cm}$ | -8.93% |
+| $5.0\times10^{11}\ \Omega\,\mathrm{cm}$ | -14.31% |
+| $1.3\times10^{12}\ \Omega\,\mathrm{cm}$ | -17.10% |
 
 This shows the continuous material trend directly: increasing glass resistivity produces progressively larger field degradation with rate.
 
@@ -251,8 +277,8 @@ The requested DFH comparison will use:
 - one five-gap half-stack of the symmetric 2×5 architecture;
 - 0.17 mm gas gaps;
 - 0.7 mm low-resistivity glass;
-- ρ = 1.5 × 10¹⁰ Ω·cm;
-- 1.14 kV per gap, E₀ ≈ 67.1 kV/cm;
+- $\rho=1.5\times10^{10}\ \Omega\,\mathrm{cm}$;
+- 1.14 kV per gap, $E_0\approx67.1$ kV/cm;
 - 2 mm disk spacers;
 - cosmic reference rate 0.013 Hz/cm²;
 - high-rate point 50 kHz/cm²;
@@ -260,7 +286,9 @@ The requested DFH comparison will use:
 
 The staggered geometry is defined **gap by gap** with the non-monotonic zig-zag offsets
 
-![Non-monotonic DFH spacer offsets](mariana_presentation_results/equations/eq10_dfh_offsets.svg)
+$$
+[0,\,-35,\,+17.5,\,-17.5,\,+35]\ \mathrm{mm}.
+$$
 
 The previous coarse-mesh DFH result is deliberately not used here. A moderately finer adaptive production-EQS calculation will be completed and checked separately before any aligned-versus-staggered design conclusion is restored to the presentation.
 
@@ -276,7 +304,7 @@ The presentation now establishes, in order:
 2. that the staggered detector has a regular passive electrostatic solution;
 3. that the resistive-capacitive stack dynamically relaxes toward equilibrium;
 4. how irradiation enters as an internal interface-current source;
-5. how q(E) is supplied by a microscopic charge closure;
+5. how $q(E)$ is supplied by a microscopic charge closure;
 6. that the EQS model reproduces the planar Lippmann-Riegler validation limit;
 7. that it reproduces the expected Carboni-type qualitative high-rate mechanisms;
 8. that the same machinery resolves fishing-line contacts and microgaps;
@@ -287,12 +315,6 @@ The only intentionally deferred step is the refined **DFH aligned-versus-stagger
 ---
 
 # Reproducibility
-
-Equation assets:
-
-```bash
-python scripts/render_mariana_equations.py
-```
 
 Core presentation refinements:
 
