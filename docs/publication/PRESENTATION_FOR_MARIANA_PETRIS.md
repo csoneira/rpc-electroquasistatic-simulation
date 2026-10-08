@@ -227,13 +227,10 @@ The Carboni comparison tests the qualitative high-rate mechanism. Abbrescia et a
 
 The relevant data are taken from Fig. 12 and Fig. 14 of M. Abbrescia et al., “High-rate tests on resistive plate chambers operated with eco-friendly gas mixtures,” *European Physical Journal C* **84** (2024) 300.
 
-Fig. 14 measures the gamma-cluster rate at the operating knee. Therefore the rate must be compared only with the Fig. 12 current interpolated at that same $HV_{\rm knee}$. After subtracting the source-off current at the same corrected gas voltage,
+Fig. 14 measures the gamma-cluster rate at the operating knee. Therefore the rate must be compared only with the Fig. 12 current interpolated at that same $HV_{\rm knee}$. After subtracting the source-off current, with all quantities evaluated at the same $HV_{\rm knee}$,
 
 $$
-q_{\gamma,\rm knee}
-=
-\frac{J_{\rm irr}(HV_{\rm knee})-J_0(HV_{\rm knee})}
-{\Phi_\gamma(HV_{\rm knee})}.
+q_{\gamma,\rm knee}=\frac{J_{\rm irr}-J_0}{\Phi_\gamma}.
 $$
 
 The two independent irradiation conditions give:
