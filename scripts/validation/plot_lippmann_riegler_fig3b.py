@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 import numpy as np
 
 
@@ -11,15 +10,8 @@ DATA = REF / "lippmann_riegler_fig3b_validation.csv"
 OUT = REF / "lippmann_riegler_fig3b_validation.svg"
 
 
-# One color identifies each physical charge closure. Marker/line style then
-# identifies literature Monte Carlo, DC reference, or the present EQS result.
-COLOR_CONST = "tab:blue"
-COLOR_QE = "tab:orange"
-
-
 def main():
     data = np.genfromtxt(DATA, delimiter=",", names=True)
-
     flux = data["flux_Hz_cm2"]
 
     mc_const = data["digitized_MC_constant_q_percent"]
@@ -27,142 +19,177 @@ def main():
     eqs_const = data["solver_EQS_constant_q_3pC_percent"]
 
     mc_qe = data["digitized_MC_q_of_E_percent"]
-    dc_qe = data[
-        "DC_model_q_of_E_Eoverp_rescaled_q3pC_anchored_percent"
-    ]
-    eqs_qe = data[
-        "solver_EQS_q_of_E_Eoverp_rescaled_q3pC_anchored_percent"
-    ]
+    q_literature = data["literature_implied_qav_pC"]
 
-    m_const = np.isfinite(dc_const)
-    m_qe = np.isfinite(dc_qe)
-    m_mc_const = np.isfinite(mc_const)
-    m_mc_qe = np.isfinite(mc_qe)
-    m_eqs_const = np.isfinite(eqs_const)
-    m_eqs_qe = np.isfinite(eqs_qe)
+    dc_lut = data["DC_model_lippmann_riegler_qEg_lut_percent"]
+    eqs_lut = data["solver_EQS_lippmann_riegler_qEg_lut_percent"]
+    q_lut = data["lut_qav_pC"]
 
-    fig, ax = plt.subplots(figsize=(7.8, 5.5))
+    # Legacy direct piecewise-linear interpolation of the same pressure-mapped
+    # 0.3 mm source points. It is retained only to expose interpolation effects.
+    dc_linear = data["DC_model_q_of_E_Eoverp_rescaled_percent"]
+    q_linear = data["reconstructed_qav_pC"]
 
-    # DC references: solid lines, one color per charge closure.
-    ax.plot(
-        np.r_[0.0, flux[m_const]],
-        np.r_[0.0, dc_const[m_const]],
-        color=COLOR_CONST,
-        linewidth=2.0,
-        zorder=1,
-    )
-    ax.plot(
-        np.r_[0.0, flux[m_qe]],
-        np.r_[0.0, dc_qe[m_qe]],
-        color=COLOR_QE,
-        linewidth=2.0,
-        zorder=1,
+    m_const = np.isfinite(mc_const)
+    m_const_model = np.isfinite(dc_const)
+    m_qe = np.isfinite(mc_qe)
+    m_lut = np.isfinite(dc_lut)
+    m_linear = np.isfinite(dc_linear)
+
+    fig, (ax, aq) = plt.subplots(
+        2,
+        1,
+        figsize=(8.7, 8.2),
+        sharex=True,
+        gridspec_kw={"height_ratios": [1.45, 1.0]},
     )
 
-    # Lippmann-Riegler Monte Carlo means: filled circles.
+    # Constant-charge branch: fully specified independent electrodynamic test.
     ax.plot(
-        flux[m_mc_const],
-        mc_const[m_mc_const],
+        np.r_[0.0, flux[m_const_model]],
+        np.r_[0.0, dc_const[m_const_model]],
+        linewidth=1.8,
+        color="0.45",
+        label="Eq. 6, constant $q_{av}=3$ pC",
+    )
+    ax.plot(
+        flux[m_const],
+        mc_const[m_const],
+        linestyle="none",
+        marker="o",
+        markersize=5.5,
+        markerfacecolor="0.45",
+        markeredgecolor="white",
+        markeredgewidth=0.6,
+        label="Published MC, constant $q_{av}$ (digitized)",
+    )
+    ax.plot(
+        flux[m_const_model],
+        eqs_const[m_const_model],
+        linestyle="none",
+        marker="s",
+        markersize=5.5,
+        markerfacecolor="white",
+        markeredgecolor="0.25",
+        markeredgewidth=1.2,
+        label="Present EQS, constant $q_{av}$",
+    )
+
+    # Published field-dependent means. The paper states that the corresponding
+    # published DC curve has the same mean; no author-supplied numerical table
+    # of that broken line is available here.
+    ax.plot(
+        flux[m_qe],
+        mc_qe[m_qe],
         linestyle="none",
         marker="o",
         markersize=6.5,
-        color=COLOR_CONST,
+        markerfacecolor="black",
         markeredgecolor="white",
         markeredgewidth=0.7,
+        label="Published MC mean, field-dependent $q_{av}$ (digitized)",
+        zorder=5,
+    )
+
+    # Canonical source reconstruction: production q(E,gap) LUT derived from
+    # Fig. 11a, using log10(q) monotone PCHIP and the documented 970->1013 mbar
+    # field-axis mapping. The EQS markers must lie on the corresponding DC line.
+    ax.plot(
+        np.r_[0.0, flux[m_lut]],
+        np.r_[0.0, dc_lut[m_lut]],
+        linewidth=2.3,
+        color="tab:orange",
+        label="Canonical Fig. 11a $q(E,g)$ LUT + Eq. 6 fixed point",
         zorder=3,
     )
     ax.plot(
-        flux[m_mc_qe],
-        mc_qe[m_mc_qe],
-        linestyle="none",
-        marker="o",
-        markersize=6.5,
-        color=COLOR_QE,
-        markeredgecolor="white",
-        markeredgewidth=0.7,
-        zorder=3,
-    )
-
-    # Present EQS: open diamonds. These lie on the corresponding DC curves in
-    # the planar stationary limit, so draw them on top of the lines.
-    ax.plot(
-        flux[m_eqs_const],
-        eqs_const[m_eqs_const],
+        flux[m_lut],
+        eqs_lut[m_lut],
         linestyle="none",
         marker="D",
-        markersize=6.0,
+        markersize=5.8,
         markerfacecolor="white",
-        markeredgecolor=COLOR_CONST,
+        markeredgecolor="tab:orange",
         markeredgewidth=1.5,
-        zorder=4,
-    )
-    ax.plot(
-        flux[m_eqs_qe],
-        eqs_qe[m_eqs_qe],
-        linestyle="none",
-        marker="D",
-        markersize=6.0,
-        markerfacecolor="white",
-        markeredgecolor=COLOR_QE,
-        markeredgewidth=1.5,
+        label="Present EQS with the same LUT",
         zorder=4,
     )
 
-    # Direct labels identify the two physics branches so the legend only needs
-    # to explain the meaning of line/marker style.
-    ax.text(
-        225,
-        -7.25,
-        "q_av = const. (3 pC)",
-        color=COLOR_CONST,
-        fontsize=10.5,
-        fontweight="bold",
-        rotation=-29,
-        rotation_mode="anchor",
-    )
-    ax.text(
-        365,
-        -5.35,
-        "q_av = q(E), q(E0)=3 pC",
-        color=COLOR_QE,
-        fontsize=10.0,
-        fontweight="bold",
-        rotation=-11,
-        rotation_mode="anchor",
+    # Legacy interpolation diagnostic. This is deliberately visually secondary.
+    ax.plot(
+        np.r_[0.0, flux[m_linear]],
+        np.r_[0.0, dc_linear[m_linear]],
+        linewidth=1.1,
+        linestyle=":",
+        color="0.55",
+        label="Legacy linear interpolation diagnostic",
+        zorder=1,
     )
 
-    # Compact semantic legend: data source / solution type only.
-    legend_handles = [
-        Line2D([0], [0], color="0.25", linewidth=2.0, label="DC model (Eq. 6)"),
-        Line2D(
-            [0],
-            [0],
-            linestyle="none",
-            marker="o",
-            markersize=6.5,
-            markerfacecolor="0.25",
-            markeredgecolor="white",
-            label="Lippmann-Riegler MC",
-        ),
-        Line2D(
-            [0],
-            [0],
-            linestyle="none",
-            marker="D",
-            markersize=6.0,
-            markerfacecolor="white",
-            markeredgecolor="0.25",
-            markeredgewidth=1.5,
-            label="Present EQS",
-        ),
-    ]
-
-    ax.set_xlim(0, 650)
-    ax.set_ylim(-10, 0.3)
-    ax.set_xlabel("Particle flux [Hz/cm²]")
+    ax.axhline(0.0, color="0.2", linewidth=0.8)
     ax.set_ylabel("Average field reduction [%]")
+    ax.set_ylim(-10.0, 0.35)
     ax.grid(alpha=0.18, linewidth=0.7)
-    ax.legend(handles=legend_handles, frameon=False, fontsize=9, loc="upper right")
+    ax.legend(frameon=False, fontsize=8.0, loc="lower left")
+    ax.set_title(
+        "Lippmann–Riegler Fig. 3b: stationary EQS validation and source audit"
+    )
+    ax.text(
+        0.99,
+        0.03,
+        "Canonical LUT: EQS = Eq. 6 to numerical precision",
+        transform=ax.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=8.5,
+        color="tab:orange",
+    )
+
+    # Invert Eq. 6 at each published field-dependent point. This is not a new
+    # measurement of q(E): it is the effective mean charge required by the
+    # published Fig. 3b mean at the nominal rate.
+    aq.plot(
+        flux[m_qe],
+        q_literature[m_qe],
+        marker="o",
+        linewidth=1.8,
+        color="black",
+        label="$q_{av}$ implied by published Fig. 3b mean via Eq. 6",
+    )
+    aq.plot(
+        flux[m_lut],
+        q_lut[m_lut],
+        marker="D",
+        markersize=5.2,
+        linewidth=1.9,
+        color="tab:orange",
+        markerfacecolor="white",
+        label="$q_{av}$ from canonical Fig. 11a LUT fixed point",
+    )
+    aq.plot(
+        flux[m_linear],
+        q_linear[m_linear],
+        linewidth=1.0,
+        linestyle=":",
+        color="0.55",
+        label="Legacy linear interpolation diagnostic",
+    )
+    aq.set_xlabel("Particle flux [Hz/cm²]")
+    aq.set_ylabel("Effective mean avalanche charge [pC]")
+    aq.set_xlim(0.0, 650.0)
+    aq.set_ylim(1.15, 3.15)
+    aq.grid(alpha=0.18, linewidth=0.7)
+    aq.legend(frameon=False, fontsize=8.0, loc="upper right")
+    aq.text(
+        0.02,
+        0.05,
+        "Residual difference from the published mean is in the reconstructed source, not the stationary EQS solve",
+        transform=aq.transAxes,
+        ha="left",
+        va="bottom",
+        fontsize=8.2,
+    )
+
     fig.tight_layout()
     fig.savefig(OUT)
     plt.close(fig)

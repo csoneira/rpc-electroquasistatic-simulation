@@ -79,9 +79,9 @@ These same rate anchors are used in the planar current/HV study before moving to
 
 ---
 
-# 6 — Example: move the validated source into a staggered MRPC
+# 6 — Example: move a literature-based source into a staggered MRPC
 
-A first demonstration places the validated Lippmann-Riegler 0.3 mm field-dependent charge closure inside a three-gap staggered MRPC.
+A first archived demonstration places a pressure-mapped Lippmann-Riegler 0.3 mm `q(E)` reconstruction inside a three-gap staggered MRPC.
 
 At **300 Hz/cm2**:
 
@@ -93,17 +93,21 @@ At **300 Hz/cm2**:
 
 ![300 Hz/cm2 gap profiles](status_figures/mrpc_staggered_gap_profiles_300.svg)
 
-This is an illustrative bridge from the validated planar closure to the heterogeneous MRPC problem.
+This is an illustrative bridge from a literature-based microscopic source reconstruction to the heterogeneous MRPC problem. It is **not** evidence that the reconstructed `q(E)` is numerically identical to the unpublished effective source used in the 2006 Fig. 3b calculation.
 
 ---
 
 # 7 — The microscopic input comes from Lippmann and Riegler
 
-The current simplified source model uses their simulated average avalanche/signal charge versus electric field for timing RPC gaps.
+The simplified source family is derived from their simulated average avalanche/signal charge versus electric field for timing RPC gaps.
 
 ![Lippmann Riegler q(E) reference](reference_data/lippmann_riegler_fig11a_reconstructed.svg)
 
-For the 0.3 mm curve, the lowest pressure-mapped point is about **59.2 kV/cm**, equivalent to about **1.78 kV** across the gap. Below this point the extended I-V study sets the avalanche-deposition contribution to zero; irradiation may still be present, but the field is too low to sustain avalanche charge.
+The **canonical production reconstruction** is now the project-wide `lippmann_riegler_qEg_lut`: it uses all archived Fig. 11a gap curves, maps the field axis from the documented 970 mbar source convention to the requested pressure, and uses monotone PCHIP interpolation in `log10(q)` on each native curve. Every native digitized source point is recovered exactly.
+
+For the 0.3 mm curve, the lowest pressure-mapped point is about **59.2 kV/cm**. The production LUT applies a smooth 10 kV/cm low-field turn-off below the supported source region rather than extending a non-zero avalanche tail indefinitely.
+
+The 2004 Fig. 11a curves are public microscopic input. The exact iterative mapping used to obtain the field-dependent effective mean charge in the 2006 rate calculation is not supplied as a numerical table, so that reconstruction uncertainty must be kept separate from the EQS validation.
 
 ---
 
@@ -117,7 +121,7 @@ For the extended I-V study the passive gas conductivity already used elsewhere i
 
 ![Combined log I-V curves](reference_data/lippmann_riegler_Imean_vs_HV_by_rate.svg)
 
-Below about **1.78 kV**, all irradiation curves collapse onto the same passive branch. Above avalanche onset they separate rapidly according to rate.
+Below the avalanche-support region, irradiation curves approach the same passive branch. Above avalanche onset they separate rapidly according to rate.
 
 ---
 
@@ -131,17 +135,13 @@ For the 3 x 3 cm2 planar chamber the low-field branch gives an equivalent full-s
 
 The leakage is therefore extremely small: about **0.09 pA at 3 kV** for this conductivity choice.
 
-At 3.0 kV the irradiation contribution dominates:
-
-- 300 Hz/cm2 -> **4.70 nA**;
-- 50 kHz/cm2 -> **20.84 nA**;
-- 1 MHz/cm2 -> **26.43 nA**.
+At 3.0 kV the irradiation contribution dominates in the archived scan. These high-rate extrapolations should be interpreted as studies of the selected source closure, not as independent experimental calibration.
 
 ---
 
-# 10 — Exact Riegler becomes the bulk limit of a finite detector
+# 10 — Exact planar geometry becomes the bulk limit of a finite detector
 
-| Exact Riegler | Expanded Riegler |
+| Exact-Riegler geometry | Expanded-Riegler geometry |
 |---|---|
 | ![Exact Riegler geometry](reference_data/exact_riegler_components.svg) | ![Expanded Riegler geometry](reference_data/expanded_riegler_components.svg) |
 | one 3 mm resistive plate + 0.3 mm gas + ideal electrode | same stack inside a 100 mm finite chamber with spacers, side closures and an inset HV coating |
@@ -150,30 +150,59 @@ The expanded chamber is deliberately large enough to contain a genuine planar bu
 
 ![Exact versus expanded center reduced field](reference_data/exact_vs_expanded_center_reduced_field_vs_HV.svg)
 
-At 3 kV the Expanded-Riegler center differs from Exact Riegler by less than about **0.0001%**, while spacer and border regions remain fully resolved away from the center.
+Both calculations now use the **same canonical `lippmann_riegler_qEg_lut` source**. At 3 kV the Expanded-Riegler center differs from the corresponding planar solution by less than about **0.0001%**, while spacer and border regions remain fully resolved away from the center.
 
-**Interpretation:** the classical planar solution is recovered locally inside the generalized finite detector; the new solver capability is what happens when moving away from that bulk region.
+**Interpretation:** for the same specified source closure, the generalized finite detector recovers the planar bulk solution. This tests the geometry/EQS generalization; it is independent of whether the reconstructed microscopic source is exactly the one used by the historical authors.
 
 ---
 
-# 11 — Final validation hierarchy: plane to finite detector
+# 11 — Transparent Lippmann-Riegler validation
 
-The last step is to put the finite-detector center directly on the classical Lippmann-Riegler rate plot.
+The validation separates **stationary electrodynamics** from **source reconstruction**, and the primary field-dependent source is now the same canonical LUT used by the production solver.
 
-This uses the same observable as the published validation:
+![Lippmann-Riegler Fig. 3b validation](reference_data/lippmann_riegler_fig3b_validation.svg)
 
-`100 * (E / E0 - 1)` at 3 kV, with `E0 = 100 kV/cm`.
+The upper panel shows:
+
+- the constant-3-pC Eq. 6 benchmark and the present EQS result;
+- the digitized published field-dependent Monte Carlo means;
+- the independent Eq. 6 fixed point obtained with the canonical Fig. 11a `q(E,g)` LUT;
+- the present EQS result using exactly that same LUT;
+- the former direct piecewise-linear interpolation only as a secondary dotted diagnostic.
+
+For the canonical LUT,
+
+`present EQS = LUT-based Eq. 6 fixed point`
+
+to numerical precision.
+
+The lower panel shows the remaining difference: the effective mean avalanche charge implied by the published Fig. 3b means is not exactly the same as the effective charge produced by our public-data LUT reconstruction.
+
+At 600 Hz/cm2:
+
+- published Fig. 3b mean implies about **1.364 pC**;
+- canonical LUT fixed point gives about **1.278 pC**.
+
+The canonical-LUT curve differs from the seven digitized field-dependent literature means by about **0.346 percentage points RMS**. The older piecewise-linear interpolation happens to give about **0.308 pp RMS**, but it is not preferred: the validation must use the defined production source model rather than choosing the interpolation that happens to fit Fig. 3b better.
+
+**Conclusion:** no stationary electrodynamic incompatibility has been identified. If the same effective `q_av` prescription is supplied, the present planar EQS solver reproduces the same DC mean. What remains uncertain is the exact unpublished microscopic/iterative source prescription used to generate the 2006 field-dependent branch.
+
+---
+
+# 12 — Finite-detector transfer is a separate validation layer
 
 ![Expanded center on Lippmann Riegler validation](reference_data/expanded_center_on_lippmann_riegler_validation.svg)
 
-The hierarchy is now explicit:
+This figure is a **geometry-transfer test using the canonical LUT**, not an independent reconstruction of the historical microscopic input.
 
-`published planar Monte Carlo -> exact planar EQS -> expanded finite RPC center`
+The hierarchy is:
 
-For the field-dependent `q(E)` branch, the expanded-center points are fresh finite-geometry solves at 100, 200, 300, 400, 500 and 600 Hz/cm2. Their maximum difference from Exact Riegler is only about **7.7e-5 percentage points**.
+`canonical LUT -> planar stationary solution -> expanded finite RPC center`
+
+For 100, 200, 300, 400, 500 and 600 Hz/cm2, the maximum difference between the finite-detector center and the corresponding planar canonical-LUT solution is only about **7.70e-5 percentage points**.
 
 ## Final message
 
-**The Lippmann-Riegler planar RPC is a validation limit of the present framework, not the limit of what the framework can calculate.**
+**The stationary planar electrodynamics of Lippmann-Riegler is a validation limit of the present framework. The remaining numerical difference to the published field-dependent Fig. 3b branch is a reconstruction uncertainty in the effective avalanche-charge source, not a demonstrated failure of the EQS equations.**
 
-The same continuous EQS framework continues into finite borders, spacers, multigap stacks, fishing lines, finite conductivity and, in the planned coupled model, mechanically deformed detector geometry.
+The same continuous EQS framework then continues into finite borders, spacers, multigap stacks, fishing lines, finite conductivity and, in the planned coupled model, mechanically deformed detector geometry.

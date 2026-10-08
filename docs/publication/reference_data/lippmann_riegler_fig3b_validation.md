@@ -1,56 +1,92 @@
 # Lippmann–Riegler high-rate validation
 
-## Scope
+## Purpose: separate electrodynamics from the avalanche-charge closure
 
-This note documents a reproducible validation of the planar high-rate EQS model against the classical timing-RPC calculation of C. Lippmann, W. Riegler and A. Kalweit, *Rate effects in resistive plate chambers*, Nucl. Phys. B Proc. Suppl. 158 (2006) 127–130.
+This benchmark compares the planar stationary limit of the present EQS solver with C. Lippmann, W. Riegler and A. Kalweit, *Rate effects in resistive plate chambers*, Nucl. Phys. B Proc. Suppl. 158 (2006) 127–130, especially their Fig. 3b.
 
-The benchmark reproduces the two cases shown together in their Fig. 3b:
+The validation deliberately separates two questions:
 
-1. a constant mean avalanche charge, \(q_{\rm av}=\mathrm{const}\);
-2. a field-dependent mean avalanche charge, \(q_{\rm av}=q_{\rm av}(E)\).
+1. **Macroscopic electrodynamics:** for a specified mean avalanche/deposited-charge law, does the present EQS solver reproduce the stationary Riegler DC relation?
+2. **Microscopic-source reconstruction:** does the charge law reconstructed in this repository from the published Lippmann–Riegler Fig. 11a avalanche calculations reproduce the effective rate-dependent mean charge used in the 2006 Fig. 3b calculation?
 
-The second closure is taken from the 0.3 mm timing-RPC avalanche simulations of C. Lippmann and W. Riegler, *Space charge effects in Resistive Plate Chambers*, Nucl. Instrum. Meth. A 517 (2004) 54–76, Fig. 11a. The digitized 0.1, 0.2 and 0.3 mm curves are archived separately in this directory.
+The first question is a solver validation. The second is a reconstruction of literature input that is not fully tabulated in the 2006 paper.
 
-The purpose is not to reproduce the event-by-event stochastic fluctuations of the original Monte Carlo. It is to verify that the present distributed EQS model reproduces the same **mean high-rate field-reduction mechanism** in the homogeneous planar limit.
+A discrepancy with the published field-dependent Fig. 3b symbols is therefore **not automatically an EQS failure** when the EQS solution already coincides with the DC equation for the source closure actually supplied to it.
 
-## What is compared in the original Fig. 3b
+---
 
-The distinction between the plotted objects is important. In the published figure:
+## 1. What the original Fig. 3b establishes
 
-- the **symbols** are the mean field reductions obtained from the discrete-charge Monte Carlo histograms;
-- the **DC model is a line**, calculated with Eq. 6 of the paper;
-- one branch uses a constant average avalanche charge;
-- the other branch lets the total avalanche charge change with the electric field.
+The published figure contains two branches:
 
-The accompanying 2005 Lippmann-Riegler-Kalweit presentation states that the timing-RPC benchmark uses a 0.3 mm gas gap at 3 kV, hence \(E_0=100\) kV/cm, and obtains the field-dependent average total signal charge from simulated HV-dependent data. The presentation also uses 3 pC as the representative constant-charge scale.
+- constant mean avalanche charge, approximately \(q_{\rm av}=3\) pC;
+- field-dependent mean avalanche charge.
 
-There is no separate published numerical table for the DC line. In this repository the DC curve is reconstructed and sampled at the same nominal flux values as the digitized Monte Carlo points.
+For each branch:
 
-## Archived source data
+- the symbols are mean field reductions from the discrete-charge Monte Carlo;
+- the line is the stationary DC model, Eq. 6 of the paper.
 
-The raw digitized literature inputs are stored as:
+The authors state that the **average** Monte Carlo field reduction is the same as the DC-model prediction. The Monte Carlo therefore adds the local/event-by-event field distribution and fluctuations around the mean; it is not presented as a different stationary mean-field law.
 
-- `lippmann_riegler_fig3b_reference_points.csv`: digitized Fig. 3b Monte Carlo mean-field reductions for both series;
-- `lippmann_riegler_2004_fig11a_digitized.csv`: digitized Fig. 11a mean total signal charge versus electric field for 0.1, 0.2 and 0.3 mm gaps;
-- `lippmann_riegler_fig11a_reconstructed.svg`: reconstruction of the original charge-vs-field curves;
-- `lippmann_riegler_fig11a_reference.md`: source and transformation notes;
-- `lippmann_riegler_fig3b_validation.csv`: combined Monte Carlo, reconstructed DC-model and EQS comparison table.
+For the field-dependent branch, however, the publication does not provide an author-supplied numerical table of the broken DC line or of the effective \(q_{\rm av}(\Phi)\) values used to generate it. The paper describes an iterative rate-dependent determination of the mean avalanche charge and refers to the earlier avalanche simulations as starting input.
 
-The digitized source values are preserved at full precision and are never overwritten by interpolated, pressure-mapped or normalized values.
-
-## RPC configuration used for the benchmark
-
-The rate-effect calculation corresponds to a planar single-gap timing RPC with
+Therefore these two objects must not be conflated:
 
 \[
-b=0.3\ \mathrm{mm},
-\qquad
+\boxed{\text{published Riegler field-dependent DC/MC mean}}
+\]
+
+and
+
+\[
+\boxed{\text{our DC/EQS result using our reconstructed Fig. 11a source}.}
+\]
+
+The second is reproducible from the archived published figures. It is not guaranteed to be numerically identical to the unpublished intermediate charge prescription used by the authors in 2006.
+
+---
+
+## 2. Archived Fig. 3b digitization
+
+`lippmann_riegler_fig3b_reference_points.csv` preserves both the nominal rate and the raw x coordinate obtained during digitization.
+
+### Constant-charge branch
+
+| nominal rate [Hz/cm²] | digitized x [Hz/cm²] | digitized mean reduction [%] |
+|---:|---:|---:|
+| 20 | 19.949622 | -0.566351 |
+| 100 | 99.748111 | -2.919389 |
+| 200 | 199.798489 | -5.933016 |
+| 300 | 299.848866 | -8.827147 |
+
+### Field-dependent branch
+
+| nominal rate [Hz/cm²] | digitized x [Hz/cm²] | digitized mean reduction [%] |
+|---:|---:|---:|
+| 20 | 19.345088 | -0.566345 |
+| 100 | 99.748111 | -2.378509 |
+| 200 | 199.496222 | -4.121693 |
+| 300 | 299.848866 | -5.474946 |
+| 400 | 399.899244 | -6.501152 |
+| 500 | 500.251889 | -7.464468 |
+| 600 | 600.000000 | -8.182494 |
+
+The model calculations use the nominal rates. The raw digitized x values remain archived so digitization uncertainty is visible rather than silently rounded away.
+
+---
+
+## 3. Benchmark geometry and stationary DC equation
+
+The timing-RPC benchmark uses
+
+\[
+b=0.3\ \mathrm{mm},\qquad
 E_0=100\ \mathrm{kV/cm}=10\ \mathrm{kV/mm},
 \]
 
 \[
-V_{\rm gap}=3\ \mathrm{kV},
-\qquad
+V_{\rm gap}=3\ \mathrm{kV},\qquad
 \rho=10^{12}\ \Omega\,\mathrm{cm},
 \]
 
@@ -60,217 +96,253 @@ and total resistive thickness
 a=3\ \mathrm{mm}.
 \]
 
-The original geometry contains one 3 mm resistive plate and one ideal electrode. The current `RPC2DNodalTemporal` one-gap model constructs two resistive plates. For this **stationary planar validation only**, the same total resistance-area product is represented by two 1.5 mm plates with the same resistivity:
+The historical geometry has one 3 mm resistive plate and one ideal counterelectrode. The generic one-gap `RPC2DNodalTemporal` model contains two resistive plates, so this stationary regression test uses two 1.5 mm plates with the same resistivity. This preserves the total resistance-area product \(\rho a\) and therefore the stationary voltage drop. It is not claimed to reproduce the one-plate transient relaxation spectrum.
 
-\[
-2\times1.5\ \mathrm{mm}=3\ \mathrm{mm}.
-\]
-
-This preserves the stationary voltage drop \(\Delta V=\rho a j\). It is not claimed to reproduce the detailed one-plate transient relaxation spectrum.
-
-No spacer is present in the benchmark.
-
-## Governing DC relation
-
-For uniform particle flux \(\Phi\) and mean deposited charge \(q_{\rm av}\),
-
-\[
-j=\Phi q_{\rm av}.
-\]
-
-Equation 6 of Lippmann, Riegler and Kalweit gives, in the stationary planar limit,
+For uniform particle flux \(\Phi\) and mean avalanche charge \(q_{\rm av}\), Eq. 6 gives
 
 \[
 \Delta E_{\rm gap}
-=-\frac{\rho a}{b}\,\Phi q_{\rm av}.
+=-\frac{\rho a}{b}\Phi q_{\rm av}.
 \]
 
-With the benchmark parameters this becomes
+For this benchmark,
 
 \[
 \boxed{
 \delta_E[\%]
-=-0.01\,\Phi[\mathrm{Hz/cm^2}]\,q_{\rm av}[\mathrm{pC}]
+=-0.01\,\Phi[\mathrm{Hz/cm^2}]\,q_{\rm av}[\mathrm{pC}],
 }
 \]
 
 where
 
 \[
-\delta_E
-=100\frac{\langle E\rangle-E_0}{E_0}.
+\delta_E=100\frac{\langle E\rangle-E_0}{E_0}.
 \]
 
-## Test 1: constant avalanche charge
+This equation is the macroscopic reference law.
 
-For
+---
 
-\[
-q_{\rm av}=3\ \mathrm{pC},
-\]
+## 4. Independent electrodynamic check: constant \(q_{\rm av}=3\) pC
 
-the DC prediction is
+For \(q_{\rm av}=3\) pC,
 
 \[
-\boxed{
-\delta_E[\%]=-0.03\,\Phi[\mathrm{Hz/cm^2}].
-}
+\boxed{\delta_E[\%]=-0.03\Phi[\mathrm{Hz/cm^2}].}
 \]
 
 The present EQS solver reproduces this relation to floating-point precision.
 
-| Flux [Hz/cm²] | Lippmann–Riegler MC [%] | DC Eq. 6 [%] | Present EQS [%] | MC − DC [pp] |
+| rate [Hz/cm²] | published MC [%] | Eq. 6 [%] | present EQS [%] | MC − Eq. 6 [pp] |
 |---:|---:|---:|---:|---:|
-| 20 | -0.5638 | -0.6000 | -0.6000 | +0.0362 |
-| 100 | -2.9131 | -3.0000 | -3.0000 | +0.0869 |
-| 200 | -5.9264 | -6.0000 | -6.0000 | +0.0736 |
-| 300 | -8.8207 | -9.0000 | -9.0000 | +0.1793 |
+| 20 | -0.56635 | -0.60000 | -0.60000 | +0.03365 |
+| 100 | -2.91939 | -3.00000 | -3.00000 | +0.08061 |
+| 200 | -5.93302 | -6.00000 | -6.00000 | +0.06698 |
+| 300 | -8.82715 | -9.00000 | -9.00000 | +0.17285 |
 
-## Test 2: field-dependent avalanche charge
-
-### Step A: reduced-field pressure mapping
-
-The microscopic 0.3 mm charge curve is documented at approximately 970 mbar. The high-rate benchmark is treated at nominal 1013 mbar, so equal reduced field gives
+The small offsets of digitized Monte Carlo symbols from the exact straight line are compatible with the published plot/Monte Carlo representation. The solver statement is unambiguous:
 
 \[
-\frac{E_{970}}{970}
-=
-\frac{E_{1013}}{1013},
+\boxed{\delta_E^{\rm EQS}=\delta_E^{\rm DC}}
 \]
 
-or
+for the specified source.
+
+---
+
+## 5. Canonical reconstruction of the Fig. 11a source: use the production LUT
+
+The primary field-dependent validation now uses the same production closure as the rest of the project:
+
+`deposited_charge_model = "lippmann_riegler_qEg_lut"`.
+
+This is important. Earlier versions of the Fig. 3b benchmark bypassed the canonical LUT and passed the pressure-mapped 0.3 mm points through the generic piecewise-linear `tabulated` interpolator. That construction is retained only as an audit diagnostic.
+
+The canonical LUT is defined in `src/mrpc_sim/lippmann_riegler_lut.py`. Its source of truth is the digitized 0.1, 0.2 and 0.3 mm Fig. 11a data. For each native gap, including the 0.3 mm validation case, it performs a monotone PCHIP interpolation in
+
+\[
+\log_{10}q
+\]
+
+rather than linear interpolation in \(q\). Every native digitized source point is recovered exactly.
+
+The field axis is mapped from the approximately 970 mbar microscopic source convention to 1013 mbar using equal reduced field. Internally the LUT therefore uses
+
+\[
+E_{1013}=E_{970}\frac{1013}{970}.
+\]
+
+For this benchmark the LUT configuration is frozen explicitly to
+
+- gap: 0.3 mm;
+- pressure: 1013 mbar;
+- low-field smooth turn-off width: 10 kV/cm;
+- Newton derivative step: \(10^{-3}\) kV/cm.
+
+The Fig. 3b stationary fields lie well above the low-field support edge of the 0.3 mm source, so the smooth low-field turn-off does not alter the values in this validation range.
+
+At the nominal 100 kV/cm field, the canonical LUT gives
+
+\[
+\boxed{q_{\rm LUT}(100\ \mathrm{kV/cm})=3.06421\ \mathrm{pC}.}
+\]
+
+For comparison, the legacy direct piecewise-linear interpolation gives approximately 3.09355 pC at the same field. No 3 pC normalization is applied to the canonical validation curve.
+
+---
+
+## 6. Canonical LUT stationary fixed point
+
+For each rate the independent DC calculation solves
+
+\[
+\delta_E
+=-0.01\Phi\,q_{\rm LUT}(100+\delta_E),
+\]
+
+where, because \(E_0=100\) kV/cm, the numerical value \(100+\delta_E\) is the self-consistent gap field in kV/cm.
+
+The production EQS solver is then run with the same `lippmann_riegler_qEg_lut` source. The two solutions coincide to numerical precision.
+
+| rate [Hz/cm²] | published mean [%] | canonical LUT DC [%] | present EQS with LUT [%] | LUT effective \(q_{\rm av}\) [pC] | published − LUT [pp] |
+|---:|---:|---:|---:|---:|---:|
+| 20 | -0.56635 | -0.58277 | -0.58277 | 2.91387 | +0.01643 |
+| 100 | -2.37851 | -2.44901 | -2.44901 | 2.44901 | +0.07050 |
+| 200 | -4.12169 | -4.02543 | -4.02543 | 2.01271 | -0.09626 |
+| 300 | -5.47495 | -5.15958 | -5.15958 | 1.71986 | -0.31537 |
+| 400 | -6.50115 | -6.09461 | -6.09461 | 1.52365 | -0.40655 |
+| 500 | -7.46447 | -6.92527 | -6.92527 | 1.38505 | -0.53920 |
+| 600 | -8.18249 | -7.66679 | -7.66679 | 1.27780 | -0.51570 |
+
+The RMS field difference between the canonical LUT reconstruction and the seven digitized field-dependent published means is
+
+\[
+\boxed{0.346\ \text{percentage points}.}
+\]
+
+This residual is **not** a mismatch between EQS and Riegler Eq. 6. It is the difference between our reproducible reconstruction of the avalanche-charge source and the effective mean source implicit in the 2006 calculation.
+
+---
+
+## 7. What effective charge does the published Fig. 3b mean require?
+
+Because the paper states that the Monte Carlo mean follows Eq. 6, each digitized field-dependent point can be inverted to determine the effective mean charge required by the published mean:
 
 \[
 \boxed{
-E_{970}=E_{1013}\frac{970}{1013}.
+q_{\rm av}^{\rm Fig3b}(\Phi)
+=-\frac{\delta_E^{\rm Fig3b}}{0.01\Phi}.
 }
 \]
 
-The pressure-only closure is therefore
+This inversion is not an independent measurement of \(q(E)\). It is a compatibility diagnostic that makes the required effective mean source explicit.
+
+| rate [Hz/cm²] | published mean [%] | implied effective \(q_{\rm av}\) [pC] | canonical LUT effective \(q_{\rm av}\) [pC] |
+|---:|---:|---:|---:|
+| 20 | -0.56635 | 2.83173 | 2.91387 |
+| 100 | -2.37851 | 2.37851 | 2.44901 |
+| 200 | -4.12169 | 2.06085 | 2.01271 |
+| 300 | -5.47495 | 1.82498 | 1.71986 |
+| 400 | -6.50115 | 1.62529 | 1.52365 |
+| 500 | -7.46447 | 1.49289 | 1.38505 |
+| 600 | -8.18249 | 1.36375 | 1.27780 |
+
+At 600 Hz/cm², for example, the published mean corresponds to approximately 1.364 pC, while the canonical LUT fixed point gives approximately 1.278 pC. The published effective charge is therefore about 6.7% larger at that point, which accounts for the full stationary field difference through Eq. 6.
+
+If the literature-implied effective charges are supplied directly to the present stationary EQS solver, the solver reproduces the published means to numerical precision. A dedicated regression test performs exactly this check.
+
+This is deliberately labeled a **compatibility diagnostic, not an independent microscopic validation**, because the charge is inferred from the same Fig. 3b points.
+
+---
+
+## 8. Why keep the old linear interpolation?
+
+The old pressure-mapped piecewise-linear reconstruction is retained in `lippmann_riegler_fig3b_validation.csv` and is shown as a secondary dotted curve in the validation figure.
+
+Its purpose is only to expose interpolation sensitivity. It is no longer the canonical source model.
+
+For the current digitization its seven-point RMS difference from the published field-dependent means is approximately
 
 \[
-q_{\rm pressure}(E)
-=q_{\rm Fig11a}\!\left(E\frac{970}{1013}\right).
+0.308\ \text{percentage points},
 \]
 
-At the reference field \(E_0=10\) kV/mm this digitized/interpolated curve gives
+slightly smaller than the canonical LUT value of 0.346 pp. This does **not** justify selecting the linear interpolation. The production LUT is preferred because it is the explicitly defined project-wide reconstruction, it interpolates the highly dynamic charge data in log space, preserves monotonicity, and exactly recovers every native Fig. 11a point.
 
-\[
-q_{\rm pressure}(E_0)=3.09355\ \mathrm{pC}.
-\]
+The validation must not tune the interpolation method merely to reduce the residual against Fig. 3b.
 
-### Step B: common 3 pC reference-charge anchor
+The old global 3 pC normalization is also retained in the CSV only for auditability and is not used as the primary validation curve.
 
-The revised validation additionally aligns the field-dependent branch with the companion constant-charge benchmark at the zero-rate operating point. A single global multiplicative factor is applied to the pressure-mapped charge curve:
+---
 
-\[
-S_q
-=\frac{3.000\ \mathrm{pC}}{3.09355\ \mathrm{pC}}
-=0.96976.
-\]
-
-The validation closure becomes
-
-\[
-\boxed{
-q_{\rm anchored}(E)
-=S_q\,q_{\rm Fig11a}\!\left(E\frac{970}{1013}\right),
-}
-\]
-
-with
-
-\[
-\boxed{q_{\rm anchored}(E_0)=3.000\ \mathrm{pC}.}
-\]
-
-This extra factor is a **repository benchmark-alignment convention**. It is motivated by comparing the field-dependent reconstruction with the 3 pC reference branch at the same 3 kV / 0.3 mm operating point; it is not asserted to be a normalization formula stated by Lippmann, Riegler or Kalweit.
-
-It is also intentionally local to this Fig. 3b validation. The raw Fig. 11a data and the generic production `lippmann_riegler_qEg_lut` are not globally multiplied by \(S_q\).
-
-### Self-consistent stationary solution
-
-For each flux, the field-dependent DC equation is solved self-consistently:
-
-\[
-E
-\longrightarrow
-q_{\rm anchored}(E)
-\longrightarrow
-j=\Phi q_{\rm anchored}(E)
-\longrightarrow
-E.
-\]
-
-The revised comparison is:
-
-| Flux [Hz/cm²] | Lippmann–Riegler MC [%] | DC Eq. 6, pressure + 3 pC anchor [%] | Present EQS [%] | MC − DC [pp] |
-|---:|---:|---:|---:|---:|
-| 100 | -2.3681 | -2.3902 | -2.3902 | +0.0221 |
-| 200 | -4.1159 | -3.9872 | -3.9872 | -0.1287 |
-| 300 | -5.4691 | -5.1312 | -5.1312 | -0.3378 |
-| 400 | -6.4965 | -5.9906 | -5.9906 | -0.5058 |
-| 500 | -7.4487 | -6.8622 | -6.8622 | -0.5865 |
-| 600 | -8.1754 | -7.6049 | -7.6049 | -0.5705 |
-
-The EQS and reconstructed DC values coincide to numerical precision, as they must in this homogeneous stationary limit.
-
-## Does the 3 pC normalization improve agreement?
-
-For the **current digitization**, the answer depends on what is meant by “improve”.
-
-The pressure-only reconstruction had an RMS difference from the six digitized field-dependent Monte Carlo means of
-
-\[
-0.326\ \text{percentage points}.
-\]
-
-After enforcing the common 3 pC zero-rate reference charge, the RMS difference is
-
-\[
-\boxed{0.420\ \text{percentage points}.}
-\]
-
-Thus the explicit 3 pC anchor improves the lowest-rate 100 Hz/cm² point substantially, from about 0.081 pp to about 0.022 pp, and makes the normalization of the two Fig. 3b branches conceptually cleaner. It does **not**, with the current digitized Fig. 11a shape, improve the global six-point RMS.
-
-This distinction is worth preserving. A single multiplicative charge normalization can align the zero-rate reference scale, but it cannot correct differences in the **shape** of the recovered \(q(E)\) curve. At the larger rates the self-consistent solution samples lower fields, where the present digitization/pressure mapping falls below what would be needed to reproduce the published MC means exactly.
-
-Both the former pressure-only columns and the new pressure-plus-3-pC-anchor columns remain in `lippmann_riegler_fig3b_validation.csv` so this effect is auditable rather than hidden.
-
-## Combined validation figure
-
-The main validation figure now uses the pressure-mapped, 3 pC-anchored field-dependent reconstruction:
+## 9. Validation figure
 
 ![Lippmann–Riegler Fig. 3b validation](lippmann_riegler_fig3b_validation.svg)
 
-- blue branch: constant \(q_{\rm av}=3\) pC;
-- orange branch: field-dependent \(q_{\rm av}(E)\), pressure mapped and normalized to \(q(E_0)=3\) pC;
-- filled circles: digitized Lippmann–Riegler Monte Carlo means;
-- solid lines: reconstructed DC Eq. 6;
-- open diamonds: present EQS results.
+The figure is deliberately split into two panels.
 
-## Validation status
+### Upper panel: field reduction
 
-The benchmark establishes four separate facts:
+- gray line: exact Eq. 6 constant-3-pC reference;
+- gray filled circles: digitized published constant-charge Monte Carlo means;
+- gray open squares: present EQS constant-charge results;
+- black filled circles: digitized published field-dependent Monte Carlo means;
+- orange line: independent Eq. 6 fixed point using the canonical `lippmann_riegler_qEg_lut`;
+- orange open diamonds: present EQS using that same LUT;
+- gray dotted line: legacy direct linear interpolation diagnostic.
+
+The orange diamonds lie on the orange line to numerical precision. This is the field-dependent stationary electrodynamic validation.
+
+### Lower panel: effective mean charge
+
+- black: effective \(q_{\rm av}\) implied by the published Fig. 3b means through Eq. 6;
+- orange: effective \(q_{\rm av}\) produced by the canonical LUT self-consistent fixed point;
+- gray dotted: legacy linear interpolation diagnostic.
+
+This lower panel makes the remaining source-reconstruction difference explicit rather than disguising it as an electrodynamic discrepancy.
+
+---
+
+## 10. Validation status
+
+The benchmark establishes the following results.
 
 1. **Constant-charge planar DC limit:** passed exactly.
-2. **Field-dependent stationary DC limit:** passed exactly for the selected transformed \(q(E)\) closure.
-3. **Reference operating-point normalization:** the revised field-dependent closure satisfies \(q(E_0)=3.000\) pC by construction after the pressure mapping.
-4. **Comparison with the published discrete-charge Monte Carlo:** agreement remains close but is not exact; the current 3 pC-anchored reconstruction has 0.420 pp RMS over the six digitized field-dependent points.
+2. **Canonical field-dependent LUT integrity:** the 0.3 mm LUT recovers every native pressure-mapped Fig. 11a source point exactly.
+3. **Canonical field-dependent stationary DC limit:** passed exactly; production EQS with `lippmann_riegler_qEg_lut` coincides with an independent Eq. 6 fixed-point solve using the same LUT.
+4. **Compatibility with the published mean when the same effective source is supplied:** passed exactly as a diagnostic.
+5. **Independent reconstruction of the unpublished 2006 effective source:** close but not exact; the canonical LUT reconstruction differs from the digitized field-dependent Fig. 3b means by about 0.346 percentage points RMS.
 
-The first two items validate the EQS solver in the planar stationary limit. The third is a benchmark convention. The fourth tests how well the recovered microscopic charge closure reproduces the literature rate curve and should not be conflated with solver verification.
+The first three items are genuine numerical/physics validation statements about the implemented model and source representation. Item 4 isolates macroscopic compatibility but is not independent because the source is inferred from Fig. 3b. Item 5 is a literature-source reconstruction problem and must not be described as solver failure.
 
-## Reproducibility
+The strongest justified conclusion is therefore:
 
-The regression test is stored at
+\[
+\boxed{
+\text{No stationary electrodynamic incompatibility with the Riegler mean has been identified.}
+}
+\]
+
+The remaining historical reproduction uncertainty is upstream, in the precise effective avalanche-charge prescription used in the 2006 calculation.
+
+---
+
+## 11. Reproducibility
+
+The permanent regression tests are in
 
 `tests/test_lippmann_riegler_fig3b_validation.py`.
 
-It checks that:
+They verify that:
 
-- the constant-3 pC planar case reproduces the exact DC field reduction;
-- the pressure-mapped field-dependent table is globally scaled so that \(q(E_0)=3\) pC;
-- the EQS solution reproduces the corresponding nonlinear DC samples to numerical precision;
-- the result remains inside a documented tolerance envelope relative to the digitized literature MC means.
+- the constant-3-pC planar case reproduces exact Eq. 6;
+- the canonical LUT recovers the native pressure-mapped 0.3 mm Fig. 11a data exactly;
+- the LUT value at 100 kV/cm is reproducible;
+- an independent Eq. 6 fixed-point solve with the canonical LUT agrees with the production EQS solver to numerical precision;
+- the archived canonical-LUT validation values match the independent fixed-point calculation;
+- the legacy linear reconstruction remains reproducible as an audit diagnostic;
+- the literature-implied charge column is exactly the Eq. 6 inversion of the archived Fig. 3b points;
+- the EQS solver reproduces the published means when supplied with those literature-implied effective charges.
 
-The raw digitized data files remain the source of truth for the literature reference values.
+The raw digitized literature values remain unchanged and are the source of truth for comparisons to the published figures.

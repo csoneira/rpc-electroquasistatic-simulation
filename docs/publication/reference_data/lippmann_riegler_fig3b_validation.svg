@@ -1,86 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="540" viewBox="0 0 760 540">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="760" viewBox="0 0 900 760">
 <rect width="100%" height="100%" fill="white"/>
-<style>
-text{font-family:Arial,Helvetica,sans-serif;fill:#111}
-.axis{stroke:#111;stroke-width:1.2}
-.tick{stroke:#111;stroke-width:1}
-.grid{stroke:#999;stroke-width:0.7;stroke-opacity:0.18}
-.const{fill:none;stroke:#1f77b4;stroke-width:2.2}
-.qe{fill:none;stroke:#ff7f0e;stroke-width:2.2}
-</style>
-
-<!-- light grid -->
-<line class="grid" x1="85" y1="47.67" x2="735" y2="47.67"/>
-<line class="grid" x1="85" y1="132.14" x2="735" y2="132.14"/>
-<line class="grid" x1="85" y1="216.60" x2="735" y2="216.60"/>
-<line class="grid" x1="85" y1="301.07" x2="735" y2="301.07"/>
-<line class="grid" x1="85" y1="385.53" x2="735" y2="385.53"/>
-<line class="grid" x1="85" y1="470" x2="735" y2="470"/>
-
-<!-- axes -->
-<line class="axis" x1="85" y1="47.67" x2="735" y2="47.67"/>
-<line class="axis" x1="85" y1="35" x2="85" y2="470"/>
-
-<!-- x ticks -->
-<line class="tick" x1="85" y1="47.67" x2="85" y2="53.67"/><text x="85" y="498" font-size="13" text-anchor="middle">0</text>
-<line class="tick" x1="185" y1="47.67" x2="185" y2="53.67"/><text x="185" y="498" font-size="13" text-anchor="middle">100</text>
-<line class="tick" x1="285" y1="47.67" x2="285" y2="53.67"/><text x="285" y="498" font-size="13" text-anchor="middle">200</text>
-<line class="tick" x1="385" y1="47.67" x2="385" y2="53.67"/><text x="385" y="498" font-size="13" text-anchor="middle">300</text>
-<line class="tick" x1="485" y1="47.67" x2="485" y2="53.67"/><text x="485" y="498" font-size="13" text-anchor="middle">400</text>
-<line class="tick" x1="585" y1="47.67" x2="585" y2="53.67"/><text x="585" y="498" font-size="13" text-anchor="middle">500</text>
-<line class="tick" x1="685" y1="47.67" x2="685" y2="53.67"/><text x="685" y="498" font-size="13" text-anchor="middle">600</text>
-
-<!-- y ticks -->
-<line class="tick" x1="79" y1="47.67" x2="85" y2="47.67"/><text x="73" y="51.67" font-size="13" text-anchor="end">0</text>
-<line class="tick" x1="79" y1="132.14" x2="85" y2="132.14"/><text x="73" y="136.14" font-size="13" text-anchor="end">-2</text>
-<line class="tick" x1="79" y1="216.60" x2="85" y2="216.60"/><text x="73" y="220.60" font-size="13" text-anchor="end">-4</text>
-<line class="tick" x1="79" y1="301.07" x2="85" y2="301.07"/><text x="73" y="305.07" font-size="13" text-anchor="end">-6</text>
-<line class="tick" x1="79" y1="385.53" x2="85" y2="385.53"/><text x="73" y="389.53" font-size="13" text-anchor="end">-8</text>
-<line class="tick" x1="79" y1="470" x2="85" y2="470"/><text x="73" y="474" font-size="13" text-anchor="end">-10</text>
-
-<text x="410" y="520" font-size="15" text-anchor="middle">Particle flux [Hz/cm²]</text>
-<text transform="translate(22 252.5) rotate(-90)" font-size="15" text-anchor="middle">Average field reduction [%]</text>
-
-<!-- DC Eq. 6 reference curves: color identifies the charge closure. -->
-<path class="const" d="M 85 47.67 L 105 73.01 L 185 174.37 L 285 301.07 L 385 427.77"/>
-<path class="qe" d="M 85 47.67 L 185 148.61 L 285 216.06 L 385 264.38 L 485 300.67 L 585 337.48 L 685 368.85"/>
-
-<!-- Direct branch labels -->
-<text x="242" y="343" font-size="14" font-weight="bold" fill="#1f77b4" transform="rotate(28 242 343)">q_av = const. (3 pC)</text>
-<text x="430" y="268" font-size="13" font-weight="bold" fill="#ff7f0e" transform="rotate(11 430 268)">q_av = q(E), q(E0)=3 pC</text>
-
-<!-- Digitized Lippmann-Riegler Monte Carlo means: filled circles. -->
-<circle cx="105" cy="71.48" r="5" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<circle cx="185" cy="170.70" r="5" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<circle cx="285" cy="297.96" r="5" fill="#1f77b4" stroke="white" stroke-width="1"/>
-<circle cx="385" cy="420.19" r="5" fill="#1f77b4" stroke="white" stroke-width="1"/>
-
-<circle cx="185" cy="147.68" r="5" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<circle cx="285" cy="221.50" r="5" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<circle cx="385" cy="278.65" r="5" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<circle cx="485" cy="322.04" r="5" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<circle cx="585" cy="362.25" r="5" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-<circle cx="685" cy="392.94" r="5" fill="#ff7f0e" stroke="white" stroke-width="1"/>
-
-<!-- Present EQS points: open diamonds, lying on the DC curves in this limit. -->
-<path d="M 105 67.5 L 110.5 73.01 L 105 78.5 L 99.5 73.01 Z" fill="white" stroke="#1f77b4" stroke-width="1.7"/>
-<path d="M 185 168.9 L 190.5 174.37 L 185 179.9 L 179.5 174.37 Z" fill="white" stroke="#1f77b4" stroke-width="1.7"/>
-<path d="M 285 295.6 L 290.5 301.07 L 285 306.6 L 279.5 301.07 Z" fill="white" stroke="#1f77b4" stroke-width="1.7"/>
-<path d="M 385 422.3 L 390.5 427.77 L 385 433.3 L 379.5 427.77 Z" fill="white" stroke="#1f77b4" stroke-width="1.7"/>
-
-<path d="M 185 143.11 L 190.5 148.61 L 185 154.11 L 179.5 148.61 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 285 210.56 L 290.5 216.06 L 285 221.56 L 279.5 216.06 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 385 258.88 L 390.5 264.38 L 385 269.88 L 379.5 264.38 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 485 295.17 L 490.5 300.67 L 485 306.17 L 479.5 300.67 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 585 331.98 L 590.5 337.48 L 585 342.98 L 579.5 337.48 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-<path d="M 685 363.35 L 690.5 368.85 L 685 374.35 L 679.5 368.85 Z" fill="white" stroke="#ff7f0e" stroke-width="1.7"/>
-
-<!-- Compact semantic legend: line/marker meaning only. -->
-<rect x="520" y="62" width="205" height="96" rx="6" fill="white" fill-opacity="0.92"/>
-<line x1="535" y1="84" x2="570" y2="84" stroke="#444" stroke-width="2.2"/>
-<text x="580" y="89" font-size="12">DC model (Eq. 6)</text>
-<circle cx="552" cy="112" r="5" fill="#444" stroke="white" stroke-width="1"/>
-<text x="580" y="117" font-size="12">Lippmann-Riegler MC</text>
-<path d="M 552 134 L 557.5 139.5 L 552 145 L 546.5 139.5 Z" fill="white" stroke="#444" stroke-width="1.7"/>
-<text x="580" y="144" font-size="12">Present EQS</text>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#111}.grid{stroke:#bbb;stroke-width:.7;stroke-opacity:.35}.axis{stroke:#111;stroke-width:1.1}</style>
+<text x="450.0" y="28" text-anchor="middle" font-size="19" font-weight="600">Lippmann–Riegler Fig. 3b: stationary EQS validation and source audit</text>
+<line class="grid" x1="90.00" y1="60" x2="90.00" y2="690"/><text x="90.00" y="718" text-anchor="middle" font-size="12">0</text>
+<line class="grid" x1="210.77" y1="60" x2="210.77" y2="690"/><text x="210.77" y="718" text-anchor="middle" font-size="12">100</text>
+<line class="grid" x1="331.54" y1="60" x2="331.54" y2="690"/><text x="331.54" y="718" text-anchor="middle" font-size="12">200</text>
+<line class="grid" x1="452.31" y1="60" x2="452.31" y2="690"/><text x="452.31" y="718" text-anchor="middle" font-size="12">300</text>
+<line class="grid" x1="573.08" y1="60" x2="573.08" y2="690"/><text x="573.08" y="718" text-anchor="middle" font-size="12">400</text>
+<line class="grid" x1="693.85" y1="60" x2="693.85" y2="690"/><text x="693.85" y="718" text-anchor="middle" font-size="12">500</text>
+<line class="grid" x1="814.62" y1="60" x2="814.62" y2="690"/><text x="814.62" y="718" text-anchor="middle" font-size="12">600</text>
+<line class="grid" x1="90" y1="71.84" x2="875" y2="71.84"/><text x="78" y="75.84" text-anchor="end" font-size="12">0</text>
+<line class="grid" x1="90" y1="139.47" x2="875" y2="139.47"/><text x="78" y="143.47" text-anchor="end" font-size="12">-2</text>
+<line class="grid" x1="90" y1="207.10" x2="875" y2="207.10"/><text x="78" y="211.10" text-anchor="end" font-size="12">-4</text>
+<line class="grid" x1="90" y1="274.73" x2="875" y2="274.73"/><text x="78" y="278.73" text-anchor="end" font-size="12">-6</text>
+<line class="grid" x1="90" y1="342.37" x2="875" y2="342.37"/><text x="78" y="346.37" text-anchor="end" font-size="12">-8</text>
+<line class="grid" x1="90" y1="410.00" x2="875" y2="410.00"/><text x="78" y="414.00" text-anchor="end" font-size="12">-10</text>
+<rect x="90" y="60" width="785" height="350" fill="none" class="axis"/><text transform="translate(25 235.0) rotate(-90)" text-anchor="middle" font-size="14">Average field reduction [%]</text>
+<polyline points="90.00,71.84 114.15,92.13 210.77,173.29 331.54,274.73 452.31,376.18" fill="none" stroke="#777" stroke-width="2"/>
+<circle cx="114.15" cy="90.99" r="4.5" fill="#777" stroke="white" stroke-width="1"/><circle cx="210.77" cy="170.56" r="4.5" fill="#777" stroke="white" stroke-width="1"/><circle cx="331.54" cy="272.47" r="4.5" fill="#777" stroke="white" stroke-width="1"/><circle cx="452.31" cy="370.34" r="4.5" fill="#777" stroke="white" stroke-width="1"/>
+<rect x="110.15" y="88.13" width="8.0" height="8.0" fill="white" stroke="#444" stroke-width="1.3"/><rect x="206.77" y="169.29" width="8.0" height="8.0" fill="white" stroke="#444" stroke-width="1.3"/><rect x="327.54" y="270.73" width="8.0" height="8.0" fill="white" stroke="#444" stroke-width="1.3"/><rect x="448.31" y="372.18" width="8.0" height="8.0" fill="white" stroke="#444" stroke-width="1.3"/>
+<polyline points="90.00,71.84 114.15,91.54 210.77,154.65 331.54,207.96 452.31,246.31 573.08,277.93 693.85,306.02 814.62,331.10" fill="none" stroke="#ff7f0e" stroke-width="2.6"/>
+<path d="M 114.15 86.54 L 119.15 91.54 L 114.15 96.54 L 109.15 91.54 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 210.77 149.65 L 215.77 154.65 L 210.77 159.65 L 205.77 154.65 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 331.54 202.96 L 336.54 207.96 L 331.54 212.96 L 326.54 207.96 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 452.31 241.31 L 457.31 246.31 L 452.31 251.31 L 447.31 246.31 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 573.08 272.93 L 578.08 277.93 L 573.08 282.93 L 568.08 277.93 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 693.85 301.02 L 698.85 306.02 L 693.85 311.02 L 688.85 306.02 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 814.62 326.10 L 819.62 331.10 L 814.62 336.10 L 809.62 331.10 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/>
+<circle cx="114.15" cy="90.99" r="5.2" fill="#111" stroke="white" stroke-width="1"/><circle cx="210.77" cy="152.27" r="5.2" fill="#111" stroke="white" stroke-width="1"/><circle cx="331.54" cy="211.22" r="5.2" fill="#111" stroke="white" stroke-width="1"/><circle cx="452.31" cy="256.98" r="5.2" fill="#111" stroke="white" stroke-width="1"/><circle cx="573.08" cy="291.68" r="5.2" fill="#111" stroke="white" stroke-width="1"/><circle cx="693.85" cy="324.26" r="5.2" fill="#111" stroke="white" stroke-width="1"/><circle cx="814.62" cy="348.54" r="5.2" fill="#111" stroke="white" stroke-width="1"/>
+<polyline points="90.00,71.84 114.15,91.71 210.77,154.66 331.54,209.45 452.31,248.42 573.08,278.22 693.85,308.08 814.62,333.29" fill="none" stroke="#999" stroke-width="1.3" stroke-dasharray="3,4"/>
+<rect x="93" y="58" width="485" height="112" rx="6" fill="white" fill-opacity=".92" stroke="#ddd"/><line x1="105" y1="78" x2="137" y2="78" stroke="#777" stroke-width="2.4"/><text x="147" y="82" font-size="11.5">Eq. 6, constant q_av = 3 pC</text><circle cx="121" cy="95" r="4.5" fill="#777" stroke="white"/><text x="147" y="99" font-size="11.5">Published MC, constant q_av (digitized)</text><circle cx="121" cy="112" r="4.5" fill="#111" stroke="white"/><text x="147" y="116" font-size="11.5">Published MC mean, field-dependent q_av (digitized)</text><line x1="105" y1="129" x2="137" y2="129" stroke="#ff7f0e" stroke-width="2.4"/><text x="147" y="133" font-size="11.5">Canonical Fig. 11a q(E,g) LUT + Eq. 6 fixed point</text><path d="M 121 141 L 126 146 L 121 151 L 116 146 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><text x="147" y="150" font-size="11.5">Present EQS with the same LUT</text><line x1="105" y1="163" x2="137" y2="163" stroke="#999" stroke-width="1.3" stroke-dasharray="3,4"/><text x="147" y="167" font-size="11.5">Legacy linear interpolation diagnostic</text>
+<text x="867" y="398" text-anchor="end" font-size="12" fill="#ff7f0e">Canonical LUT: EQS = Eq. 6 to numerical precision</text>
+<line class="grid" x1="90" y1="684.88" x2="875" y2="684.88"/><text x="78" y="688.88" text-anchor="end" font-size="12">1.2</text><line class="grid" x1="90" y1="643.88" x2="875" y2="643.88"/><text x="78" y="647.88" text-anchor="end" font-size="12">1.6</text><line class="grid" x1="90" y1="602.88" x2="875" y2="602.88"/><text x="78" y="606.88" text-anchor="end" font-size="12">2.0</text><line class="grid" x1="90" y1="561.88" x2="875" y2="561.88"/><text x="78" y="565.88" text-anchor="end" font-size="12">2.4</text><line class="grid" x1="90" y1="520.88" x2="875" y2="520.88"/><text x="78" y="524.88" text-anchor="end" font-size="12">2.8</text><rect x="90" y="485" width="785" height="205" fill="none" class="axis"/><text transform="translate(25 587.5) rotate(-90)" text-anchor="middle" font-size="14">Effective mean avalanche charge [pC]</text><text x="482.5" y="748" text-anchor="middle" font-size="14">Particle flux [Hz/cm²]</text>
+<polyline points="114.15,517.62 210.77,564.08 331.54,596.64 452.31,620.81 573.08,641.28 693.85,654.85 814.62,668.09" fill="none" stroke="#111" stroke-width="2"/><circle cx="114.15" cy="517.62" r="4.6" fill="#111" stroke="white" stroke-width="1"/><circle cx="210.77" cy="564.08" r="4.6" fill="#111" stroke="white" stroke-width="1"/><circle cx="331.54" cy="596.64" r="4.6" fill="#111" stroke="white" stroke-width="1"/><circle cx="452.31" cy="620.81" r="4.6" fill="#111" stroke="white" stroke-width="1"/><circle cx="573.08" cy="641.28" r="4.6" fill="#111" stroke="white" stroke-width="1"/><circle cx="693.85" cy="654.85" r="4.6" fill="#111" stroke="white" stroke-width="1"/><circle cx="814.62" cy="668.09" r="4.6" fill="#111" stroke="white" stroke-width="1"/>
+<polyline points="114.15,509.20 210.77,556.85 331.54,601.57 452.31,631.59 573.08,651.70 693.85,665.91 814.62,676.90" fill="none" stroke="#ff7f0e" stroke-width="2.2"/><path d="M 114.15 504.50 L 118.85 509.20 L 114.15 513.90 L 109.45 509.20 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 210.77 552.15 L 215.47 556.85 L 210.77 561.55 L 206.07 556.85 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 331.54 596.87 L 336.24 601.57 L 331.54 606.27 L 326.84 601.57 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 452.31 626.89 L 457.01 631.59 L 452.31 636.29 L 447.61 631.59 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 573.08 647.00 L 577.78 651.70 L 573.08 656.40 L 568.38 651.70 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 693.85 661.21 L 698.55 665.91 L 693.85 670.61 L 688.85 665.91 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/><path d="M 814.62 672.20 L 819.32 676.90 L 814.62 681.60 L 809.92 676.90 Z" fill="white" stroke="#ff7f0e" stroke-width="1.6"/>
+<polyline points="114.15,506.64 210.77,556.83 331.54,599.31 452.31,629.46 573.08,651.48 693.85,664.66 814.62,675.80" fill="none" stroke="#999" stroke-width="1.2" stroke-dasharray="3,4"/>
+<rect x="378" y="487" width="480" height="65" rx="6" fill="white" fill-opacity=".92" stroke="#ddd"/><line x1="390" y1="505" x2="422" y2="505" stroke="#111" stroke-width="2"/><text x="432" y="509" font-size="11.5">q_av implied by published Fig. 3b mean via Eq. 6</text><line x1="390" y1="524" x2="422" y2="524" stroke="#ff7f0e" stroke-width="2"/><text x="432" y="528" font-size="11.5">q_av from canonical Fig. 11a LUT fixed point</text><line x1="390" y1="543" x2="422" y2="543" stroke="#999" stroke-width="2" stroke-dasharray="3,4"/><text x="432" y="547" font-size="11.5">Legacy linear interpolation diagnostic</text><text x="98" y="680" font-size="11.5">Residual difference from the published mean is upstream of the stationary EQS solve.</text>
 </svg>
