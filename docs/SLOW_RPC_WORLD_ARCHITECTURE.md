@@ -2,11 +2,18 @@
 
 ## Purpose
 
-This document defines the target architecture of the repository.
+This document defines the controlling architecture of the repository.
 
-The solver is a **slow-timescale multiphysics RPC framework**. Microscopic avalanche development and ion transport are too fast to be time-resolved by the slow solver. Their effect enters the slow problem only through charge deposited on surfaces per unit time.
+The solver is a **slow-timescale RPC multiphysics framework**. Microscopic avalanche development and ion transport are too fast to be time-resolved by the slow solver. Their effect enters the slow problem through charge deposited on surfaces per unit time.
 
-The architecture is therefore organized around one physical state and three modular steps.
+The architecture is organized around:
+
+1. a physical phase-space definition;
+2. Step 1: deposited-current generation;
+3. Step 2: electroquasistatic evolution;
+4. Step 3: optional mechanical diagnostics and post-processing.
+
+In the current project scope, only Steps 1 and 2 evolve the simulation state. Step 3 never changes geometry or feeds back into the electrical solution.
 
 ## 1. WORLD is the simulation domain
 
@@ -22,39 +29,43 @@ Every simulation happens inside a 2D `WORLD` in the x-z plane.
 
 The detector is therefore **not** synonymous with the computational domain.
 
-A WORLD has a mandatory fill material. Embedded regions override that fill. This guarantees that no point of the computational domain is physically undefined.
+A WORLD has a mandatory fill material. Embedded regions override that fill. No point of the computational domain is physically undefined.
 
 ### 1.1 Zoomed Riegler example
 
-A stationary plane-parallel validation can intentionally choose a WORLD that is only the simulated detector slice. There is no requirement to add external air merely because a real detector exists in air.
-
-In that case the WORLD may coincide with the zoomed detector model.
+A stationary plane-parallel validation may intentionally choose a WORLD that is only the simulated detector slice. There is no requirement to add external air merely because a real detector exists in air.
 
 ### 1.2 Sealed-chamber example
 
-A mechanical study may instead define WORLD larger than the detector and fill the surrounding part of WORLD with air.
+A mechanical diagnostic study may instead define WORLD larger than the detector and fill the surrounding part with air.
 
-The detector enclosure and internal gas then live as embedded regions. External atmospheric pressure is a property of the surrounding WORLD material, not a manually attached mechanical boundary load.
+The detector enclosure and internal gas then live as embedded regions. External atmospheric pressure is a property of the surrounding WORLD environment, not a manually attached pressure boundary condition.
 
-The pressure force on an enclosure can therefore emerge from the pressure difference between the material regions on its two sides.
+This lets pressure loads be derived from the media actually present on the two sides of a detector surface.
 
 ## 2. Physical state and numerical state
 
-The fundamental slow physical state is
+The fundamental slow electrical state is
 
 \[
-(t,\; \mathcal W(t),\; V(\mathbf x,t)),
+(t,\; \mathcal W,\; V(\mathbf x,t)),
 \]
 
 where
 
 - `t` is global time;
-- `WORLD` contains the current geometry and material assignment;
+- `WORLD` contains the geometry, material assignment and environment;
 - `V` is the electric potential field.
 
-The mesh is numerical state, not a physical phase-space coordinate. It is nevertheless carried with the discretized solution because the nodal representation of `V` depends on it.
+For the current project scope,
 
-If mechanics changes geometry and causes remeshing, projection of the old potential onto the new mesh must be explicit and tested.
+\[
+\mathcal W(t)=\mathcal W_0
+\]
+
+throughout one simulation. Mechanics does not modify WORLD.
+
+The mesh is numerical state, not a physical phase-space coordinate. It is carried with the discretized solution because the nodal representation of `V` depends on it.
 
 ## 3. Step 0: choose the physical phase-space point
 
@@ -80,19 +91,14 @@ Numerical policy is separate:
 - mesh construction/adaptation;
 - timestep policy;
 - nonlinear solver tolerances;
-- coupling policy between deposition, EQS and mechanics.
+- Step-1/Step-2 coupling policy;
+- when optional mechanical diagnostics are sampled.
 
 Changing mesh resolution must not silently create a different physical phase-space point.
 
-## 4. Superstep
+## 4. Slow electrical superstep
 
-A slow-timescale superstep advances the state through three modular stages:
-
-1. surface deposition;
-2. electroquasistatic field evolution;
-3. mechanics, optionally disabled.
-
-The high-level flow is
+The state-evolving slow loop is
 
 ```text
 physical phase-space point
@@ -112,14 +118,24 @@ STEP 2: EQS
         |
         | V_new
         v
-STEP 3: mechanics [optional]
-        |
-        | WORLD_new
-        v
-next superstep
+next electrical superstep
 ```
 
-The ordering and internal iteration policy may later be configurable, but the module boundaries should remain stable.
+At any selected state, an optional diagnostic branch may be evaluated:
+
+```text
+WORLD + V + environment
+        |
+        v
+STEP 3: mechanical diagnostics [optional]
+        |
+        +--> stress/traction maps
+        +--> plate load profiles
+```
+
+The diagnostic branch does not alter the main electrical state.
+
+After the electrical run has ended, stored Step-3 loads may optionally be passed to a beam post-processor to estimate deflection. That estimate remains one-way and does not update WORLD.
 
 # 5. Step 1: deposition
 
@@ -150,13 +166,13 @@ Avalanche development and ion transport end at this interface.
 
 ## 5.2 Controlled q(E) closure registry
 
-The existing local approximation is
+The local approximation is
 
 \[
 j = \Phi q(E).
 \]
 
-The repository now separates the **physical identity and provenance** of a closure from its numerical implementation.
+The repository separates the physical identity/provenance of a closure from its numerical implementation.
 
 Controlled metadata lives in
 
@@ -177,7 +193,7 @@ For every built-in closure the registry records, where applicable:
 
 The historical normalized logistic closure is retained only for backward compatibility and is explicitly marked as a legacy toy parametrization.
 
-The Riegler-Lippmann LUT and the ALICE-derived empirical closure are not treated as interchangeable black-box functions; their different origins and scopes remain visible.
+The Riegler-Lippmann LUT and ALICE-derived empirical closure are not treated as interchangeable black-box functions; their different origins and scopes remain visible.
 
 ## 5.3 K formalism
 
@@ -191,7 +207,7 @@ K_{rs}
 
 as the signed surface charge density deposited on receiver `r` by one event in source bin `s`.
 
-The units used by the current discrete API are
+The current discrete API uses
 
 \[
 [K_{rs}] = C\,m^{-2}\,event^{-1}.
@@ -219,43 +235,31 @@ This is the only quantity Step 2 requires.
 
 ## 5.4 First K backend: local q(E), zero spread
 
-The first implementation is deliberately a compatibility backend.
+The first implementation is a compatibility backend.
 
-Each source bin corresponds to one modeled `(gap, x)` gas column. The selected q(E) closure determines the total event charge, and the K column deposits that charge locally on the two gas-facing surfaces with no lateral spread.
+Each source bin corresponds to one modeled `(gap, x)` gas column. The selected q(E) closure determines total event charge, and the K column deposits that charge locally on the two gas-facing surfaces with no lateral spread.
 
-This recovers the existing equation exactly:
+This recovers
 
 \[
-j(x) = \Phi(x) q(E(x)).
+j(x)=\Phi(x)q(E(x)).
 \]
 
-Therefore the previous validated planar/local model is not discarded. It becomes the simplest K backend.
-
-This backend is identified as
+The backend is identified as
 
 `local_gap_column_qE_zero_spread`.
 
-It is not intended to be the final heterogeneous track-level microscopic model.
-
 ## 5.5 Future K generators
 
-The K interface is intentionally independent of how K is produced. Planned generators can include:
+The K interface is intentionally independent of how K is produced. Planned generators may include:
 
-### Local q(E), zero spread
+- local q(E), zero spread;
+- q(E) plus approximate electron/ion transport spread;
+- small Monte Carlo transport;
+- external Garfield++ or equivalent microscopic transport;
+- species-resolved electron/ion K contributions.
 
-Recovers the current production approximation.
-
-### q(E) plus approximate transport spread
-
-A small transport/Monte-Carlo model can distribute electronic and ionic deposition among nearby surfaces while retaining a q(E) closure for total charge.
-
-### External microscopic transport
-
-Garfield++ or another external simulation can provide event-level electronic and ionic endpoint deposition directly.
-
-### Species-resolved K
-
-Future microscopic generators should preferably retain separate electron and ion contributions before final assembly. This provides an explicit charge-conservation diagnostic and avoids hiding asymmetric transport assumptions inside the EQS model.
+Future microscopic generators should preserve charge accounting explicitly. Charge leaving modeled WORLD must be represented as a physical reservoir/boundary process rather than silently deleting one species.
 
 ## 5.6 Charge conservation
 
@@ -269,8 +273,6 @@ The local compatibility backend is constructed with equal-and-opposite receiving
 
 up to floating-point error.
 
-If a future microscopic model allows charge to leave the modeled WORLD, that loss must be represented explicitly as a physical reservoir/boundary process rather than silently deleting one species from the EQS source.
-
 # 6. Step 2: EQS
 
 Step 2 is intentionally agnostic to microscopic detector physics.
@@ -283,7 +285,7 @@ C(WORLD)\dot V + G(WORLD)V = I_{dep}.
 
 Input:
 
-- current WORLD geometry/material state;
+- fixed current WORLD geometry/material state;
 - previous potential;
 - Step-1 `I_dep`;
 - numerical timestep/coupling policy.
@@ -294,55 +296,83 @@ Output:
 
 The EQS layer should not contain avalanche, Townsend, Garfield++, ion-drift or charge-closure logic.
 
-The present production solver still uses a fully implicit Newton coupling in which Step 1 is reevaluated at trial potentials. The architectural separation does not require abandoning this scheme. Step 1 additionally exposes the derivative needed by that coupling.
+The production solver currently uses a fully implicit Newton coupling in which Step 1 is reevaluated at trial potentials. Step 1 exposes the derivative needed by that coupling.
 
 A future operator-split mode may instead evaluate Step 1 once from `V_n`, then advance EQS with fixed `I_dep` over the slow timestep.
 
-# 7. Step 3: mechanics
+# 7. Step 3: optional mechanical diagnostics
 
-Mechanics is optional and must remain unplugable.
+Mechanics is optional and strictly one-way.
 
-With mechanics disabled,
+When disabled, nothing is evaluated.
+
+When enabled and explicitly triggered at a selected electrical state, Step 3 uses WORLD, the EQS field and environmental pressure to calculate diagnostic mechanical quantities including:
+
+- Maxwell normal stress;
+- internal gas pressure contribution;
+- external WORLD-medium pressure contribution;
+- simplified applied normal-stress/traction maps;
+- two-sided plate line-load profiles.
+
+The current diagnostic convention is
 
 \[
-WORLD_{n+1}=WORLD_n
+\sigma_{zz}=T_{zz}-p.
 \]
 
-for the mechanical part of the superstep.
+This is an applied normal-stress diagnostic, not a full solved internal solid stress tensor.
 
-When enabled, Step 3 will use the updated electromagnetic state and WORLD materials to construct forces, including at least:
+Step 3 does **not**:
 
-- electrostatic pressure / Maxwell stress;
-- internal gas pressure;
-- external WORLD-medium pressure;
-- support/contact forces as they are introduced.
+- solve a displacement during the electrical run;
+- update WORLD geometry;
+- move or regenerate the mesh;
+- change gap thickness;
+- rebuild `C` or `G` because of deformation;
+- transfer `V` between geometries;
+- feed mechanics back into Step 1 or Step 2.
 
-It will solve for displacement and return an updated WORLD geometry.
+## 7.1 Optional beam post-processing
 
-A later mesh policy then decides whether to deform, locally adapt or rebuild the mesh. Any potential transfer to a new mesh must be explicit.
+After the electrical run has ended, a stored mechanical diagnostic result may optionally be passed to the existing Euler-Bernoulli/Timoshenko beam machinery.
+
+The beam estimate produces a deflection profile
+
+\[
+w(x)
+\]
+
+for engineering interpretation only.
+
+The estimated deflection is never applied to WORLD and therefore never modifies subsequent electrical calculations.
+
+See `docs/STEP3_WORLD_MECHANICS.md` for the detailed mechanics contract and sign conventions.
 
 # 8. Current implementation status
 
-The first architectural slice implements:
+The current architecture implements:
 
 - `mrpc_sim.world.World2D` and related WORLD/object/region/state definitions;
-- `mrpc_sim.phase_space.PhysicalPhaseSpacePoint`;
-- a separate `NumericalPolicy`;
+- complete meshing of operational WORLD, including optional external air;
+- internal detector electrode surfaces independent of outer WORLD boundaries;
+- spatial WORLD environment state with pressure, temperature and gas identity;
+- `mrpc_sim.phase_space.PhysicalPhaseSpacePoint` and separate numerical policy;
 - controlled built-in charge-closure metadata;
 - `mrpc_sim.deposition.SurfaceDepositionKernel`;
 - the `local_gap_column_qE_zero_spread` K backend;
 - Step-1 `DepositionResult` including assembled `I_dep`;
 - charge-conserving kernel integration;
 - the source derivative needed by the existing implicit Newton solver;
-- production `RPC2DNodalTemporal.source_vector()` routed through Step 1 as a backward-compatible wrapper.
+- production `RPC2DNodalTemporal.source_vector()` routed through Step 1;
+- optional mechanical stress/traction and plate-load diagnostics;
+- optional post-run Euler-Bernoulli/Timoshenko beam bending estimates.
 
-Not yet implemented in this slice:
+Important items not yet implemented include:
 
-- a generic WORLD-to-mesh compiler;
 - track-level source bins crossing multiple gaps/objects;
 - nonlocal electron/ion K generation;
 - Garfield++ import;
 - configurable Step-1/Step-2 operator splitting;
-- mechanical WORLD deformation/remeshing.
+- a full structural stress/contact solver.
 
-These omissions are deliberate. The purpose of this first slice is to establish stable module boundaries without changing validated production physics.
+Mechanical feedback into WORLD geometry is intentionally out of scope for the present solver architecture.
