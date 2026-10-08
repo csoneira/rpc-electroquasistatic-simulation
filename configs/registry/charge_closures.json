@@ -1,0 +1,69 @@
+{
+  "charge_closures": {
+    "zero": {
+      "implementation_model": "zero",
+      "category": "physical_limit",
+      "status": "canonical",
+      "provenance": "analytic zero-source limit",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "none",
+      "source": "src/mrpc_sim/rate_loading.py",
+      "notes": "Explicit passive limit q_dep(E)=0."
+    },
+    "constant": {
+      "implementation_model": "constant",
+      "category": "configurable_reference",
+      "status": "supported",
+      "provenance": "user-configured reference charge",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "field independent",
+      "source": "src/mrpc_sim/rate_loading.py",
+      "notes": "Useful for analytic limits and controlled validation; not a detector-response prediction by itself."
+    },
+    "normalized_logistic": {
+      "implementation_model": "normalized_logistic",
+      "category": "legacy_toy",
+      "status": "legacy_not_recommended",
+      "provenance": "historical repository sigmoid parametrization",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "E/E0",
+      "source": "src/mrpc_sim/rate_loading.py",
+      "notes": "Retained for backward compatibility only. It must not be presented as a literature- or experiment-derived charge closure."
+    },
+    "tabulated": {
+      "implementation_model": "tabulated",
+      "category": "generic_empirical_table",
+      "status": "supported",
+      "provenance": "user-supplied table",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "E/E0",
+      "source": "rate_loading.tabulated configuration",
+      "notes": "The physical meaning, gas, gap, environment and provenance are supplied by the case using the table."
+    },
+    "alice_250um_empirical": {
+      "implementation_model": "alice_250um_empirical",
+      "category": "experimental_empirical",
+      "status": "supported_with_scope",
+      "provenance": "digitized ALICE-TOF charge data with repository per-gap mapping",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "absolute |E| in kV/cm",
+      "gap_support_mm": [0.25],
+      "source": "docs/publication/ALICE_250UM_EMPIRICAL_CHARGE.md",
+      "notes": "The division of total ten-gap charge into a per-gap closure is an explicit repository-level macroscopic mapping assumption."
+    },
+    "lippmann_riegler_qEg_lut": {
+      "implementation_model": "lippmann_riegler_qEg_lut",
+      "category": "literature_simulation_digitization",
+      "status": "canonical_for_riegler_validation",
+      "provenance": "digitized Lippmann-Riegler simulation results",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "absolute |E| with gap and pressure dependence",
+      "gap_support_mm": [0.1, 0.2, 0.3],
+      "reference_environment": {
+        "pressure_mbar": 970
+      },
+      "source": "docs/publication/LIPPMANN_RIEGLER_FIG11A_REFERENCE.md",
+      "notes": "Production interpolation is implemented in src/mrpc_sim/lippmann_riegler_lut.py; pressure transfer is handled there by equal reduced field."
+    }
+  }
+}
