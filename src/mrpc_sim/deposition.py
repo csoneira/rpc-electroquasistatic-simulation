@@ -11,7 +11,7 @@ Microscopic avalanche and ion-transport decisions are contained here.
 
 The first backend is intentionally the historical local-column approximation.
 It rewrites the existing ``j = Phi q(E)`` model as a discrete K operator with
-zero lateral spread.  This preserves validated results while making that model a
+zero lateral spread. This preserves validated results while making that model a
 special case of the general K formalism rather than a hard-coded EQS source.
 """
 
@@ -35,9 +35,13 @@ class SurfaceDepositionKernel:
     """Discrete surface-deposition operator K.
 
     ``K_sigma`` maps source-bin event rates [event/s] to signed receiver-surface
-    current density [A/m^2].  Therefore each matrix element has units
-    [C/m^2/event].  Receiver current density is integrated over receiver area and
+    current density [A/m^2]. Therefore each matrix element has units
+    [C/m^2/event]. Receiver current density is integrated over receiver area and
     accumulated onto the EQS node indicated by ``receiver_nodes``.
+
+    Zero-area bins are permitted for inactive source/receiver slots introduced
+    by embedding a detector surface in a larger WORLD mesh. Their K entries must
+    be zero, so they make no contribution to I_dep.
     """
 
     K_sigma_C_m2_per_event: csc_matrix
@@ -65,10 +69,16 @@ class SurfaceDepositionKernel:
             raise DepositionError("n_eqs_nodes must be positive")
         if np.any(receiver_nodes < 0) or np.any(receiver_nodes >= self.n_eqs_nodes):
             raise DepositionError("receiver node index lies outside the EQS vector")
-        if np.any(~np.isfinite(receiver_area)) or np.any(receiver_area <= 0.0):
-            raise DepositionError("receiver areas must be finite and positive")
-        if np.any(~np.isfinite(source_area)) or np.any(source_area <= 0.0):
-            raise DepositionError("source areas must be finite and positive")
+        if np.any(~np.isfinite(receiver_area)) or np.any(receiver_area < 0.0):
+            raise DepositionError("receiver areas must be finite and non-negative")
+        if np.any(~np.isfinite(source_area)) or np.any(source_area < 0.0):
+            raise DepositionError("source areas must be finite and non-negative")
+        if not np.any(source_area > 0.0):
+            raise DepositionError("K must contain at least one positive-area source bin")
+        zero_receiver_rows = np.where(receiver_area == 0.0)[0]
+        if len(zero_receiver_rows):
+            if self.K_sigma_C_m2_per_event[zero_receiver_rows, :].nnz:
+                raise DepositionError("zero-area receiver rows must have zero K entries")
         object.__setattr__(self, "receiver_nodes", receiver_nodes)
         object.__setattr__(self, "receiver_area_m2", receiver_area)
         object.__setattr__(self, "source_area_m2", source_area)
@@ -123,8 +133,15 @@ class LocalGapColumnGeometry:
             raise DepositionError("blocked_columns must share the (gap, x) shape")
         if not np.isfinite(self.depth_m) or self.depth_m <= 0.0:
             raise DepositionError("depth_m must be finite and positive")
-        if np.any(~np.isfinite(widths)) or np.any(widths <= 0.0):
-            raise DepositionError("dual x widths must be finite and positive")
+        if np.any(~np.isfinite(widths)) or np.any(widths < 0.0):
+            raise DepositionError("dual x widths must be finite and non-negative")
+        if not np.any(widths > 0.0):
+            raise DepositionError("at least one local-column width must be positive")
+        zero_width = widths == 0.0
+        if np.any(zero_width) and np.any(~blocked[:, zero_width]):
+            raise DepositionError(
+                "zero-width local columns are legal only when blocked in every gap"
+            )
         if np.any(lower < 0) or np.any(upper < 0):
             raise DepositionError("surface node indices must be non-negative")
         if np.any(lower >= self.n_eqs_nodes) or np.any(upper >= self.n_eqs_nodes):
@@ -176,6 +193,12 @@ def _local_gap_column_kernel(
     q = signed_q.reshape(-1)
     n_sources = q.size
     source_cols = np.arange(n_sources, dtype=int)
+    zero_area = area == 0.0
+    if np.any(np.abs(q[zero_area]) > 0.0):
+        raise DepositionError("zero-area source bins must have zero deposited charge")
+    q_density = np.zeros_like(q)
+    active = area > 0.0
+    q_density[active] = q[active] / area[active]
 
     receiver_nodes = np.r_[
         geometry.lower_nodes.reshape(-1),
@@ -184,11 +207,12 @@ def _local_gap_column_kernel(
     receiver_area = np.r_[area, area]
     rows = np.arange(2 * n_sources, dtype=int)
     cols = np.r_[source_cols, source_cols]
-    values = np.r_[q / area, -q / area]
+    values = np.r_[q_density, -q_density]
     kernel = coo_matrix(
         (values, (rows, cols)),
         shape=(2 * n_sources, n_sources),
     ).tocsc()
+    kernel.eliminate_zeros()
     return SurfaceDepositionKernel(
         K_sigma_C_m2_per_event=kernel,
         receiver_nodes=receiver_nodes,
@@ -210,9 +234,9 @@ def evaluate_local_gap_column_deposition(
 ) -> DepositionResult:
     """Evaluate the historical local q(E) source through the K formalism.
 
-    Each source bin is one modeled gas-gap/x column.  Its K column deposits the
+    Each source bin is one modeled gas-gap/x column. Its K column deposits the
     closure charge locally onto the two gas-facing interface patches, with no
-    lateral spread.  This is a compatibility backend, not the final track-level
+    lateral spread. This is a compatibility backend, not the final track-level
     K discretization planned for heterogeneous microscopic transport.
     """
 
@@ -300,7 +324,7 @@ def local_gap_column_residual_jacobian(
             continue
         flo = int(mapping[nlo])
         fhi = int(mapping[nhi])
-        # Residual contribution is -dI_dep/dV.  Include only free rows/columns;
+        # Residual contribution is -dI_dep/dV. Include only free rows/columns;
         # derivatives with respect to prescribed-potential nodes are constants.
         entries = (
             (flo, flo, value),
