@@ -15,6 +15,13 @@
       "sigma_S_m": 0.0,
       "notes": "Used for the strict historical planar Riegler validation."
     },
+    "dry_air_passive": {
+      "display_name": "Dry air (passive EQS WORLD fill)",
+      "kind": "gas",
+      "epsilon_r": 1.0006,
+      "sigma_S_m": 0.0,
+      "notes": "Passive electrical properties for surrounding WORLD air. Thermodynamic pressure and temperature belong to the physical environment/region state and are not hard-coded into this material preset."
+    },
     "reference_spacer": {
       "display_name": "Reference spacer material",
       "kind": "dielectric_spacer",

@@ -5,12 +5,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .mesh2d import (
-    build_temporal_2d_x_mesh,
-    build_temporal_2d_z_mesh,
-)
 from .model2d_nodal import RPC2DNodalTemporal
 from .rate_loading import deposited_charge_per_event_C
+from .rpc_world import build_rpc_world_mesh, build_rpc_world_setup
 from .runner import (
     case_definitions,
     case_end_time,
@@ -54,29 +51,39 @@ def build_operating_point_model(
     layout: str,
     shape: str,
 ):
-    """Build the canonical model for an arbitrary scan operating point.
+    """Build the canonical model for an arbitrary physical operating point.
 
-    The operating point specifies a scalar reference incident flux directly.
-    The configured irradiation profile maps it to Phi(x); conversion to loading
-    current is then deferred to the deposited-charge closure through
-    j(x) = Phi(x)*q_dep(E).
+    The current RPC configuration is first converted into an RPC object inside
+    WORLD. The detector-local historical mesh is then embedded in that WORLD;
+    optional exterior WORLD margins are meshed too. Step-1 deposition remains
+    confined to the detector surfaces while the passive EQS matrices span the
+    complete WORLD.
     """
-    x_nodes, _, _ = build_temporal_2d_x_mesh(
+
+    rho_ohm_m = float(rho_ohm_cm) / 100.0
+    setup = build_rpc_world_setup(
         cfg,
         layout,
         shape,
+        rho_ohm_m,
     )
-    z_nodes, _, _ = build_temporal_2d_z_mesh(cfg, shape)
-    model = RPC2DNodalTemporal(
+    x_nodes, z_nodes = build_rpc_world_mesh(
+        cfg,
+        setup,
+        layout,
+        shape,
+    )
+    return RPC2DNodalTemporal(
         x_nodes,
         z_nodes,
         layout,
         shape,
-        rho_ohm_cm / 100.0,
+        rho_ohm_m,
         float(rate_hz_cm2),
         cfg,
+        world=setup.world,
+        materials=setup.materials,
     )
-    return model
 
 
 def _control(cfg: dict):
@@ -124,11 +131,7 @@ def run_case(
     checkpoints=None,
     progress=None,
 ):
-    """Run one full-stack temporal 2D case.
-
-    Every accepted step advances the same nodal x-z electroquasistatic model.
-    The adaptive controller changes only dt; there is no physical-model switch.
-    """
+    """Run one full-WORLD temporal 2D case."""
 
     label, rho_ohm_cm, rate_hz_cm2 = case_definitions(cfg)[case]
     if end_time_s is None:
@@ -210,8 +213,9 @@ def run_operating_point(
         )
         _, j = model.source_vector(V)
         local_flux = model.local_flux_Hz_cm2
+        source_widths = model.deposition_wx
         weighted_mean_flux = float(
-            np.sum(local_flux * model.wx) / np.sum(model.wx)
+            np.sum(local_flux * source_widths) / np.sum(source_widths)
         )
         rows.append(
             {

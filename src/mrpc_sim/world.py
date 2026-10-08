@@ -2,16 +2,20 @@ from __future__ import annotations
 
 """Foundational WORLD abstractions for the slow RPC multiphysics problem.
 
-WORLD is the complete 2D x-z computational domain.  Every detector, enclosure,
+WORLD is the complete 2D x-z computational domain. Every detector, enclosure,
 spacer, gas volume or external atmosphere used by a simulation exists inside
-WORLD.  The whole WORLD is meshed and is therefore the domain on which the EQS
+WORLD. The whole WORLD is meshed and is therefore the domain on which the EQS
 problem is assembled.
 
 A WORLD has a mandatory fill material, analogous to the world material in
-GEANT4.  Embedded regions override that fill.  Consequently there is no
-undefined geometric space: a zoomed planar Riegler benchmark may use a WORLD
-whose extent is only the detector slice, while a sealed-chamber study may use a
-larger WORLD filled with air around the detector.
+GEANT4. Embedded regions override that fill. Consequently there is no undefined
+geometric space: a zoomed planar Riegler benchmark may use a WORLD whose extent
+is only the detector slice, while a sealed-chamber study may use a larger WORLD
+filled with air around the detector.
+
+Material regions and physical surfaces are deliberately separate concepts.
+A zero-thickness electrode, for example, is represented by a WorldSurface2D and
+can live inside WORLD without pretending to be a finite-thickness material cell.
 """
 
 from dataclasses import dataclass, field
@@ -61,14 +65,24 @@ class WorldBounds2D:
             and other.z_max_m <= self.z_max_m + atol_m
         )
 
+    def contains_point(self, x_m: float, z_m: float, *, atol_m: float = 1e-15) -> bool:
+        return bool(
+            self.x_min_m - atol_m <= x_m <= self.x_max_m + atol_m
+            and self.z_min_m - atol_m <= z_m <= self.z_max_m + atol_m
+        )
+
 
 @dataclass(frozen=True)
 class WorldRegion2D:
     """One material region embedded in WORLD.
 
-    ``bounds`` are required even when ``geometry`` describes a more detailed
-    circle, polygon or future CAD-derived shape.  They allow WORLD containment
-    to be validated independently of the eventual meshing backend.
+    ``bounds`` are mandatory even when ``geometry`` describes a more detailed
+    circle, polygon or future CAD-derived shape. They allow containment and mesh
+    critical coordinates to be validated independently of the shape backend.
+
+    Regions are rasterized in increasing ``priority`` order. A larger priority
+    therefore overrides a smaller one where material regions overlap. This is
+    used, for example, for a spacer embedded in a gas-gap rectangle.
     """
 
     region_id: str
@@ -78,6 +92,7 @@ class WorldRegion2D:
     role: str = "material_region"
     geometry: Mapping[str, Any] = field(default_factory=dict)
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    priority: int = 0
 
     def __post_init__(self) -> None:
         if not self.region_id.strip():
@@ -88,6 +103,60 @@ class WorldRegion2D:
             )
         if self.object_id is not None and not self.object_id.strip():
             raise WorldDefinitionError("object_id must be non-empty when supplied")
+        if not isinstance(self.priority, int):
+            raise WorldDefinitionError("WORLD region priority must be an integer")
+
+
+@dataclass(frozen=True)
+class WorldSurface2D:
+    """Axis-aligned zero-thickness physical surface living inside WORLD.
+
+    ``orientation='horizontal'`` means constant z and an x span.
+    ``orientation='vertical'`` means constant x and a z span.
+
+    A surface may carry a boundary condition, for example
+    ``{'type': 'dirichlet', 'value_V': 6000.0}``. Detector electrodes can
+    therefore be internal WORLD surfaces when the surrounding atmosphere is
+    included in the computational domain.
+    """
+
+    surface_id: str
+    orientation: str
+    coordinate_m: float
+    span_min_m: float
+    span_max_m: float
+    object_id: str | None = None
+    role: str = "surface"
+    boundary_condition: Mapping[str, Any] = field(default_factory=dict)
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.surface_id.strip():
+            raise WorldDefinitionError("surface_id must be non-empty")
+        if self.orientation not in {"horizontal", "vertical"}:
+            raise WorldDefinitionError(
+                "WORLD surface orientation must be 'horizontal' or 'vertical'"
+            )
+        values = np.asarray(
+            [self.coordinate_m, self.span_min_m, self.span_max_m], dtype=float
+        )
+        if np.any(~np.isfinite(values)):
+            raise WorldDefinitionError("WORLD surface coordinates must be finite")
+        if not self.span_max_m > self.span_min_m:
+            raise WorldDefinitionError("WORLD surface requires span_max_m > span_min_m")
+        if self.object_id is not None and not self.object_id.strip():
+            raise WorldDefinitionError("surface object_id must be non-empty when supplied")
+        bc_type = self.boundary_condition.get("type")
+        if bc_type is not None and bc_type not in {"dirichlet", "natural"}:
+            raise WorldDefinitionError(
+                "WORLD surface boundary condition type must be 'dirichlet' or 'natural'"
+            )
+        if bc_type == "dirichlet":
+            value = self.boundary_condition.get("value_V")
+            if value is None or not np.isfinite(float(value)):
+                raise WorldDefinitionError(
+                    f"Dirichlet surface {self.surface_id!r} requires finite value_V"
+                )
 
 
 @dataclass(frozen=True)
@@ -97,6 +166,7 @@ class WorldObject2D:
     object_id: str
     kind: str
     region_ids: tuple[str, ...]
+    surface_ids: tuple[str, ...] = ()
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -110,6 +180,10 @@ class WorldObject2D:
             raise WorldDefinitionError(
                 f"WORLD object {self.object_id!r} contains duplicate region ids"
             )
+        if len(set(self.surface_ids)) != len(self.surface_ids):
+            raise WorldDefinitionError(
+                f"WORLD object {self.object_id!r} contains duplicate surface ids"
+            )
 
 
 @dataclass(frozen=True)
@@ -118,14 +192,15 @@ class World2D:
 
     The outer WORLD boundary is the boundary of the mathematical EQS domain.
     Boundaries of detector objects inside WORLD are internal material interfaces
-    unless their own physics makes them electrodes or prescribed-potential
-    surfaces.
+    or explicit WorldSurface2D instances. They are not silently identified with
+    the outer WORLD boundary.
     """
 
     world_id: str
     bounds: WorldBounds2D
     fill_material_id: str
     regions: tuple[WorldRegion2D, ...] = ()
+    surfaces: tuple[WorldSurface2D, ...] = ()
     objects: tuple[WorldObject2D, ...] = ()
     outer_boundary: Mapping[str, Any] = field(default_factory=dict)
     metadata: Mapping[str, Any] = field(default_factory=dict)
@@ -145,18 +220,46 @@ class World2D:
                     f"WORLD region {region.region_id!r} lies outside WORLD bounds"
                 )
 
+        surface_ids = [surface.surface_id for surface in self.surfaces]
+        if len(set(surface_ids)) != len(surface_ids):
+            raise WorldDefinitionError("WORLD surface ids must be unique")
+        for surface in self.surfaces:
+            if surface.orientation == "horizontal":
+                inside = (
+                    self.bounds.z_min_m <= surface.coordinate_m <= self.bounds.z_max_m
+                    and surface.span_min_m >= self.bounds.x_min_m
+                    and surface.span_max_m <= self.bounds.x_max_m
+                )
+            else:
+                inside = (
+                    self.bounds.x_min_m <= surface.coordinate_m <= self.bounds.x_max_m
+                    and surface.span_min_m >= self.bounds.z_min_m
+                    and surface.span_max_m <= self.bounds.z_max_m
+                )
+            if not inside:
+                raise WorldDefinitionError(
+                    f"WORLD surface {surface.surface_id!r} lies outside WORLD bounds"
+                )
+
         object_ids = [obj.object_id for obj in self.objects]
         if len(set(object_ids)) != len(object_ids):
             raise WorldDefinitionError("WORLD object ids must be unique")
 
         known_regions = set(region_ids)
+        known_surfaces = set(surface_ids)
         known_objects = set(object_ids)
         for obj in self.objects:
-            unknown = sorted(set(obj.region_ids).difference(known_regions))
-            if unknown:
+            unknown_regions = sorted(set(obj.region_ids).difference(known_regions))
+            if unknown_regions:
                 raise WorldDefinitionError(
                     f"WORLD object {obj.object_id!r} references unknown regions: "
-                    + ", ".join(unknown)
+                    + ", ".join(unknown_regions)
+                )
+            unknown_surfaces = sorted(set(obj.surface_ids).difference(known_surfaces))
+            if unknown_surfaces:
+                raise WorldDefinitionError(
+                    f"WORLD object {obj.object_id!r} references unknown surfaces: "
+                    + ", ".join(unknown_surfaces)
                 )
         for region in self.regions:
             if region.object_id is not None and region.object_id not in known_objects:
@@ -164,12 +267,24 @@ class World2D:
                     f"WORLD region {region.region_id!r} references unknown object "
                     f"{region.object_id!r}"
                 )
+        for surface in self.surfaces:
+            if surface.object_id is not None and surface.object_id not in known_objects:
+                raise WorldDefinitionError(
+                    f"WORLD surface {surface.surface_id!r} references unknown object "
+                    f"{surface.object_id!r}"
+                )
 
     def region(self, region_id: str) -> WorldRegion2D:
         for region in self.regions:
             if region.region_id == region_id:
                 return region
         raise KeyError(region_id)
+
+    def surface(self, surface_id: str) -> WorldSurface2D:
+        for surface in self.surfaces:
+            if surface.surface_id == surface_id:
+                return surface
+        raise KeyError(surface_id)
 
     def object(self, object_id: str) -> WorldObject2D:
         for obj in self.objects:
