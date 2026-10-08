@@ -221,7 +221,62 @@ The production-EQS calculation uses two high model fluxes differing by a factor 
 
 ---
 
-# 9 — Once validated: one fishing-line spacer
+# 9 — Abbrescia 2024: quantitative validation with a real irradiated ALICE RPC
+
+The Carboni comparison tests the qualitative high-rate mechanism. Abbrescia et al. provide a stronger opportunity: for the ALICE single-gap RPC operated with the **standard gas mixture**, the same campaign reports both the current under irradiation and an independently measured gamma-cluster rate.
+
+The relevant data are taken from Fig. 12 and Fig. 14 of M. Abbrescia et al., “High-rate tests on resistive plate chambers operated with eco-friendly gas mixtures,” *European Physical Journal C* **84** (2024) 300.
+
+Fig. 14 measures the gamma-cluster rate at the operating knee. Therefore the rate must be compared only with the Fig. 12 current interpolated at that same $HV_{\rm knee}$. After subtracting the source-off current at the same corrected gas voltage,
+
+$$
+q_{\gamma,\rm knee}
+=
+\frac{J_{\rm irr}(HV_{\rm knee})-J_0(HV_{\rm knee})}
+{\Phi_\gamma(HV_{\rm knee})}.
+$$
+
+The two independent irradiation conditions give:
+
+| Condition | Measured $\Phi_\gamma$ [Hz/cm²] | Irradiation current density [nA/cm²] | Inferred $q_\gamma$ [pC] | Measured irradiation-induced $RI$ drop [V] |
+|---|---:|---:|---:|---:|
+| ABS = 10 | 71.81 | 3.238 | 45.09 | 80.95 |
+| ABS = 2.2 | 267.97 | 12.614 | 47.07 | 315.34 |
+
+The inferred charge scales differ by only **4.30%**, although the measured gamma-cluster rate changes by a factor of about 3.73.
+
+![Abbrescia ALICE STD independent rate/current validation](mariana_presentation_results/06_abbrescia_independent_rate_validation.svg)
+
+The more stringent test is **leave-one-condition-out**. The charge inferred at one irradiation condition is used as the source closure for the production EQS calculation at the other independently measured rate:
+
+| Charge anchor → prediction target | Current error | Error in predicted $HV_{\rm gas}$ | Measured / predicted irradiation-induced drop |
+|---|---:|---:|---:|
+| ABS = 10 → ABS = 2.2 | -4.21% | +13.26 V | 315.34 / 302.08 V |
+| ABS = 2.2 → ABS = 10 | +4.39% | -3.55 V | 80.95 / 84.50 V |
+
+No efficiency-vs-rate point from the target condition is used to normalize either prediction.
+
+**Interpretation:** this is a quantitative experimental cross-validation of the macroscopic chain
+
+$$
+\Phi
+\longrightarrow
+q_{\rm dep}
+\longrightarrow
+j=\Phi q_{\rm dep}
+\longrightarrow
+\text{resistive EQS voltage redistribution}.
+$$
+
+A deposited-charge scale obtained from one real irradiation condition predicts the current at the other to about **4%**, and the corresponding corrected gas voltage to within **13 V**.
+
+**Limit of the claim:** the already $RI$-corrected efficiency curves do not superimpose perfectly; their plateau and sigmoid shape retain a residual rate dependence. This result therefore validates the current-loading and resistive field-loss mechanism, not the assertion that every high-rate efficiency effect is explained by the mean voltage drop.
+
+Numerical values: [`abbrescia_2024_alice_std_independent_rate_validation.csv`](reference_data/abbrescia_2024_alice_std_independent_rate_validation.csv).
+
+---
+
+# 10 — Once validated: one fishing-line spacer
 
 For the local fishing-line study, use exactly the same idealized local problem as the microgap calculation but set the microgap to zero. This gives one circular line spanning one 250 µm gas gap at 3 kV.
 
@@ -250,7 +305,7 @@ Numerical summary: [`07_fishing_line_full_contact_summary.csv`](mariana_presenta
 
 ---
 
-# 10 — Microgaps: same local problem with a residual gas layer
+# 11 — Microgaps: same local problem with a residual gas layer
 
 The same local electrostatic machinery can resolve a residual gas layer between a fishing line and the opposing surface.
 
@@ -278,7 +333,7 @@ Numerical summary: [`microgap_summary.csv`](mariana_presentation_results/07_micr
 
 ---
 
-# 11 — Rate capability as a material-property problem
+# 12 — Rate capability as a material-property problem
 
 A planar production-EQS scan isolates the effect of glass resistivity while holding the geometry and deposited-charge closure fixed.
 
@@ -310,12 +365,13 @@ The presentation establishes, in order:
 5. how $q(E)$ is supplied by a microscopic charge closure;
 6. that the EQS model recovers the planar Riegler stationary DC limit, while the separate microscopic-closure reconstruction uncertainty is kept distinct;
 7. that the same production solver reproduces the characteristic Carboni high-rate saturation and linear $I$–$V_0$ mechanisms;
-8. that the same machinery resolves fishing-line contacts and microgaps;
-9. that glass resistivity controls the rate-capability degradation.
+8. that independent ALICE STD measurements quantitatively cross-validate the rate-current-resistive-drop chain to about 4% in current and within 13 V in corrected gas voltage;
+9. that the same machinery resolves fishing-line contacts and microgaps;
+10. that glass resistivity controls the rate-capability degradation.
 
 ---
 
-# 12 — Final multigap stress test: staggered disk spacers can drive local gap fields below the usable band
+# 13 — Final multigap stress test: staggered disk spacers can drive local gap fields below the usable band
 
 The final figure returns to the original design question in a representative **five-gap disk-spacer half-stack** under strong irradiation. The modeled geometry uses 170 µm gas gaps, 0.7 mm low-resistivity glass, 2 mm disk spacers and the staggered offsets defined for the DFH presentation study. The applied voltage is 1.14 kV per gap and the irradiation rate is 50 kHz/cm².
 
