@@ -100,6 +100,40 @@ See `docs/RATE_LOADING_CLOSURE.md` for the robustness/assumption hierarchy and
 `docs/IRRADIATION_PROFILES.md` for the spatial-profile API, normalization,
 parameter-scan coordinates, and limitations.
 
+## Rejected asymmetric ion-collection experiment
+
+A discarded development branch explored a scalar `ion_collection_factor` that
+left the electron-side avalanche source at full magnitude while reducing only
+the positive-ion-side source. For one event the assignment was effectively
+
+\[
+Q_e=-q(E),\qquad Q_i=+f_{\rm ion}q(E),
+\]
+
+so
+
+\[
+Q_e+Q_i=-(1-f_{\rm ion})q(E)\neq0
+\]
+
+for every `f_ion < 1`.
+
+Because the missing positive charge was not represented by another state,
+boundary flux, or external current, that source violates charge conservation in
+the modeled detector domain. The implementation, sweep script, tests,
+configuration parameter and workflow were therefore **not merged into `main`**.
+The production solver continues to use equal-and-opposite avalanche interface
+currents.
+
+The experiment remains useful as scientific provenance because it motivated a
+charge-conserving open-system question: whether sufficiently fast forced gas
+flow could export some positive avalanche ions through a nearby outlet before
+local cathode collection. Such a model would have to represent the ionic outlet
+flux explicitly and is not part of the present solver.
+
+See `docs/ION_COLLECTION_FACTOR.md` for the discarded-model analysis and
+`docs/FAST_GAS_ION_CLEARING_IDEA.md` for the follow-up research idea.
+
 ## Time integration
 
 The passive RC network uses backward Euler. The field-dependent avalanche source is solved implicitly with Newton iterations and backtracking. This was adopted after exploratory explicit/Picard schemes produced numerical oscillations in the most nonlinear high-rate case.
@@ -122,6 +156,9 @@ configuration and operating-point inputs; it does not substitute a different
 solver. Rate-loading studies may deliberately select a different `q_dep(E)`
 closure while leaving the field solver unchanged. See `PHASE_SPACE.md` and
 `IRRADIATION_PROFILES.md`.
+
+The rejected asymmetric ion-collection factor is not a production phase-space
+coordinate.
 
 ## Optional one-way mechanics layer
 
