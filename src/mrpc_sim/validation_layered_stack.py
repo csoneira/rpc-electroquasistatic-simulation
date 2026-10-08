@@ -22,6 +22,12 @@ from .model2d_nodal import (
     REGION_SPACER,
     RPC2DNodalTemporal,
 )
+from .rpc_world import RPC_OBJECT_ID
+from .world import World2D, WorldBounds2D, WorldObject2D, WorldSurface2D
+from .world_mesh import EQSMaterial2D
+
+
+_VALIDATION_FILL_ID = "__layered_validation_fill__"
 
 
 def layered_stack_z_nodes_m(
@@ -76,6 +82,87 @@ def stack_resistance_area_ohm_cm2(
     return float(np.sum(rho * thickness * 0.1))  # mm -> cm
 
 
+def _layered_validation_world(
+    x_nodes_m,
+    z_nodes_m,
+    plate_thicknesses_m,
+    gap_m: float,
+    V_HV: float,
+) -> tuple[World2D, dict[str, EQSMaterial2D]]:
+    """Return the exact computational WORLD for the layered validation stack."""
+
+    x = np.asarray(x_nodes_m, dtype=float)
+    z = np.asarray(z_nodes_m, dtype=float)
+    x_min = float(x[0])
+    x_max = float(x[-1])
+    z_min = float(z[0])
+    z_max = float(z[-1])
+
+    gap_bounds = []
+    cursor = z_min
+    for plate_index, thickness in enumerate(plate_thicknesses_m):
+        cursor += float(thickness)
+        if plate_index < len(plate_thicknesses_m) - 1:
+            gap_bounds.append((cursor, cursor + gap_m))
+            cursor += gap_m
+    if not np.isclose(cursor, z_max, atol=1e-12):
+        raise ValueError("layered z mesh does not match supplied plate/gap stack")
+
+    surfaces = (
+        WorldSurface2D(
+            surface_id="layered_electrode_bottom",
+            orientation="horizontal",
+            coordinate_m=z_min,
+            span_min_m=x_min,
+            span_max_m=x_max,
+            object_id=RPC_OBJECT_ID,
+            role="electrode",
+            boundary_condition={"type": "dirichlet", "value_V": 0.0},
+        ),
+        WorldSurface2D(
+            surface_id="layered_electrode_top",
+            orientation="horizontal",
+            coordinate_m=z_max,
+            span_min_m=x_min,
+            span_max_m=x_max,
+            object_id=RPC_OBJECT_ID,
+            role="electrode",
+            boundary_condition={"type": "dirichlet", "value_V": float(V_HV)},
+        ),
+    )
+    detector = WorldObject2D(
+        object_id=RPC_OBJECT_ID,
+        kind="layered_validation_rpc",
+        region_ids=(),
+        surface_ids=tuple(s.surface_id for s in surfaces),
+        metadata={
+            "origin_x_m": x_min,
+            "origin_z_m": z_min,
+            "width_m": x_max - x_min,
+            "height_m": z_max - z_min,
+            "gap_bounds_z_m": tuple(gap_bounds),
+        },
+    )
+    world = World2D(
+        world_id="layered_validation_world",
+        bounds=WorldBounds2D(x_min, x_max, z_min, z_max),
+        fill_material_id=_VALIDATION_FILL_ID,
+        surfaces=surfaces,
+        objects=(detector,),
+        outer_boundary={"type": "natural_insulating"},
+        metadata={"validation_only": True},
+    )
+    materials = {
+        _VALIDATION_FILL_ID: EQSMaterial2D(
+            _VALIDATION_FILL_ID,
+            epsilon_r=1.0,
+            sigma_S_m=0.0,
+            kind="validation_placeholder",
+        )
+    }
+    return world, materials
+
+
 class LayeredGlassRPC2DNodalTemporal(RPC2DNodalTemporal):
     """Canonical EQS machinery with plate-specific glass thickness and rho.
 
@@ -118,6 +205,14 @@ class LayeredGlassRPC2DNodalTemporal(RPC2DNodalTemporal):
 
         self.plate_thicknesses_m = thickness * 1e-3
         self.plate_rho_ohm_m = rho_cm / 100.0
+        V_HV = n_gaps * float(cfg["electrical"]["voltage_per_gap_V"])
+        world, materials = _layered_validation_world(
+            x_nodes_m,
+            z_nodes_m,
+            self.plate_thicknesses_m,
+            float(cfg["geometry"]["gap_mm"]) * 1e-3,
+            V_HV,
+        )
 
         # The scalar rho argument is retained only because it is part of the
         # parent constructor signature. Our overridden material-map builder
@@ -130,10 +225,12 @@ class LayeredGlassRPC2DNodalTemporal(RPC2DNodalTemporal):
             float(self.plate_rho_ohm_m[0]),
             flux_Hz_cm2,
             cfg,
+            world=world,
+            materials=materials,
         )
 
     def _layer_and_index(self, z: float) -> tuple[int, int]:
-        cursor = 0.0
+        cursor = float(self.z[0])
         for plate_index, thickness in enumerate(self.plate_thicknesses_m):
             if cursor <= z < cursor + thickness:
                 return REGION_GLASS, plate_index
@@ -150,7 +247,8 @@ class LayeredGlassRPC2DNodalTemporal(RPC2DNodalTemporal):
 
     def _gap_lower_z(self, gap_index: int) -> float:
         return float(
-            np.sum(self.plate_thicknesses_m[: gap_index + 1])
+            self.z[0]
+            + np.sum(self.plate_thicknesses_m[: gap_index + 1])
             + gap_index * self.gap
         )
 
@@ -207,7 +305,7 @@ class LayeredGlassRPC2DNodalTemporal(RPC2DNodalTemporal):
     def _identify_interface_rows(self):
         lowers = []
         uppers = []
-        cursor = 0.0
+        cursor = float(self.z[0])
         for gap_index in range(self.n_gaps):
             cursor += self.plate_thicknesses_m[gap_index]
             lo = int(np.argmin(np.abs(self.z - cursor)))
@@ -224,7 +322,14 @@ class LayeredGlassRPC2DNodalTemporal(RPC2DNodalTemporal):
         self.lower_interface_rows = np.asarray(lowers)
         self.upper_interface_rows = np.asarray(uppers)
 
-        blocked = np.zeros((self.n_gaps, self.nx), bool)
+        outside_detector = (
+            (self.x < self.detector_x_min_m - 1e-15)
+            | (self.x > self.detector_x_max_m + 1e-15)
+        )
+        blocked = np.broadcast_to(
+            outside_detector,
+            (self.n_gaps, self.nx),
+        ).copy()
         for gap, centers in enumerate(self.spacer_centers_by_gap):
             if self.spacer_shape == "disk":
                 for center in centers:
