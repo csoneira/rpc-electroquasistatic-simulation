@@ -18,6 +18,7 @@ on:
       - "scripts/run_mariana_presentation_refinements_stable.py"
       - "scripts/run_microgap_local.py"
       - "scripts/validation/plot_lippmann_riegler_fig3b.py"
+      - "scripts/validation/extract_lippmann_riegler_original_figures.py"
       - "scripts/validation/run_carboni_production_eqs.py"
       - "scripts/validation/render_carboni_presentation.py"
       - "scripts/validation/extract_carboni_original_figures.py"
@@ -58,9 +59,10 @@ jobs:
             tests/test_lippmann_riegler_fig3b_validation.py \
             tests/test_microgap_local.py
 
-      - name: Regenerate dense Lippmann-Riegler validation figure
+      - name: Regenerate Lippmann-Riegler presentation validation
         run: |
           python scripts/validation/plot_lippmann_riegler_fig3b.py
+          python scripts/validation/extract_lippmann_riegler_original_figures.py
 
       - name: Regenerate requested presentation refinements
         run: |
@@ -85,7 +87,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/publication/mariana_presentation_results \
-                  docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg \
+                  docs/publication/reference_data/lippmann_riegler_planar_eqs_validation.svg \
                   docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
           if ! git diff --cached --quiet; then
             git commit -m "Regenerate Mariana core presentation figures [skip ci]"
@@ -101,8 +103,10 @@ jobs:
           name: mariana-presentation-results
           path: |
             docs/publication/mariana_presentation_results
+            docs/publication/reference_data/lippmann_riegler_planar_eqs_validation.svg
             docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
             docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
+            results/validation/lippmann_riegler_reference
             results/validation/carboni_eqs
             results/validation/carboni_reference
           if-no-files-found: error

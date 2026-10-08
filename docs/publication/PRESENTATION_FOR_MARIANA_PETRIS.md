@@ -25,7 +25,7 @@ At this point the argument is purely geometrical. No avalanche or rate-loading p
 Start from the passive/source-free detector:
 
 $$
-q_{\rm dep}=0,\qquad \mathbf I_{\rm dep}=0.
+q_{\rm dep}=0, \qquad \mathbf I_{\rm dep}=0.
 $$
 
 The heterogeneous MRPC is solved as one continuous two-dimensional $x-z$ electroquasistatic domain with fixed external HV and floating internal glass plates.
@@ -55,7 +55,7 @@ The next question is whether the resistive-capacitive stack actually evolves tow
 For the source-free case the production model solves
 
 $$
-\mathbf C\,\dot{\mathbf V}+\mathbf G\,\mathbf V=0.
+\mathbf C \frac{d\mathbf V}{dt} + \mathbf G \mathbf V = 0.
 $$
 
 The external high voltage is applied as an **ideal Dirichlet voltage step**. The first state is therefore the instantaneous capacitive state at $t=0^+$, followed by the slower electroquasistatic relaxation of the floating structure. This is not a finite-rise-time power-supply model.
@@ -94,7 +94,7 @@ Numerical history: [`03_passive_relaxation_history.csv`](mariana_presentation_re
 For a planar RPC the familiar stationary intuition is a resistive voltage loss of the form
 
 $$
-\Delta V \sim j\,\rho\,t,
+\Delta V \sim j \rho t,
 $$
 
 with the exact geometrical factor determined by the electrode configuration.
@@ -102,15 +102,13 @@ with the exact geometrical factor determined by the electrode configuration.
 In the heterogeneous MRPC we do not prescribe a local voltage loss. Instead, the incident flux creates an internal interface-current source:
 
 $$
-j(x,t)=\Phi\,q_{\rm dep}\!\left(E_{\rm eff}(x,t)\right),
+j(x,t)=\Phi q_{\rm dep}(E_{\rm eff}(x,t)),
 $$
 
 and the production model solves
 
 $$
-\mathbf C\,\dot{\mathbf V}
-+\mathbf G\,\mathbf V
-=\mathbf I_{\rm dep}(\mathbf V).
+\mathbf C \frac{d\mathbf V}{dt} + \mathbf G \mathbf V = \mathbf I_{\rm dep}(\mathbf V).
 $$
 
 The source is deposited with equal and opposite signs on the two gas-facing interfaces. Passive conduction through glass, gas and spacer remains separately encoded in $\mathbf G$.
@@ -130,7 +128,7 @@ Numerical history: [`04_high_rate_loading_history.csv`](mariana_presentation_res
 A pedagogical avalanche model can use regular Townsend multiplication,
 
 $$
-N\sim N_0\,e^{\alpha d},
+N \sim N_0 e^{\alpha d},
 $$
 
 and then impose an artificial space-charge cap, often of order $10^6$ electrons. That is useful for intuition but is too arbitrary for the quantitative rate-loading closure we want here.
@@ -159,15 +157,27 @@ $$
 
 Before applying the heterogeneous solver to spacer geometries, the model is tested in the homogeneous planar limit where the classical high-rate result is known.
 
-![Lippmann-Riegler Fig. 3b validation](reference_data/lippmann_riegler_fig3b_validation.svg)
+## Original Lippmann-Riegler-Kalweit result
 
-The **DC reference curve is calculated densely**, rather than obtained by visually joining a small number of DC points. The archived dense reference is sampled at 1 Hz/cm² increments over the benchmark range:
+| Constant avalanche charge | Field-dependent avalanche charge |
+|---|---|
+| ![Original Lippmann-Riegler constant-charge rate plot](mariana_presentation_results/06_riegler_original_constant_q.png) | ![Original Lippmann-Riegler field-dependent-charge rate plot](mariana_presentation_results/06_riegler_original_field_dependent_q.png) |
 
-[`lippmann_riegler_fig3b_dc_dense.csv`](reference_data/lippmann_riegler_fig3b_dc_dense.csv)
+*Source: C. Lippmann, W. Riegler and A. Kalweit, “Rate Effects in Resistive Plate Chambers,” RPC 2005 author presentation, slides 15–16. These are the original source plots corresponding to the constant-charge and field-dependent high-rate comparisons later published in the Fig. 3 discussion.*
 
-The figure compares the published planar Monte Carlo result, the dense DC reference and the present EQS solution for the constant-charge and field-dependent-charge cases.
+The important point in the original result is the **mean-field statement**: in the planar timing-RPC geometry, the Monte Carlo mean follows the stationary DC-model prediction. The microscopic fluctuations broaden the instantaneous field distribution, but the mean rate effect is described by the DC limit.
 
-**Interpretation:** the planar Lippmann-Riegler RPC is a quantitative validation limit of the numerical EQS framework. The same equations can then be used when translational symmetry is broken by borders, multiple gaps and spacers.
+## Present EQS calculation of the same stationary limit
+
+![Present EQS versus Riegler DC planar validation](reference_data/lippmann_riegler_planar_eqs_validation.svg)
+
+The validation figure is intentionally restricted to the quantity that validates the electrodynamic solver: the dense Riegler DC Eq. 6 curves and the present EQS samples. The EQS points fall on the DC curves to numerical precision for both the constant-charge and field-dependent closures.
+
+The earlier combined literature-comparison figure also overlays digitized Monte Carlo points reconstructed from the literature. That comparison is useful, but it tests a **different issue**: how accurately our independently reconstructed $q(E)$ curve from Lippmann-Riegler Fig. 11a reproduces the exact microscopic charge closure used in their rate Monte Carlo. The remaining offset in that reconstruction is therefore not an EQS-solver discrepancy and is no longer mixed into the main presentation validation plot.
+
+The underlying digitized comparison remains documented in [`reference_data/lippmann_riegler_fig3b_validation.md`](reference_data/lippmann_riegler_fig3b_validation.md), together with the original combined figure.
+
+**Interpretation:** the planar Riegler DC limit is recovered by the present EQS formulation. This is the relevant quantitative electrodynamic validation before translational symmetry is broken by borders, multiple gaps and spacers.
 
 ---
 
@@ -229,9 +239,9 @@ For the local fishing-line study, use exactly the same idealized local problem a
 The perturbation is narrow in $x$, but the field is locally enhanced close to the idealized tangent contact. In this solve the gas-field distribution has approximately
 
 $$
-P_{50}\!\left(\frac{|E|}{E_0}\right)=1.00,\qquad
-P_{95}\!\left(\frac{|E|}{E_0}\right)=1.12,\qquad
-P_{99}\!\left(\frac{|E|}{E_0}\right)=1.70.
+P_{50}\left(\frac{|E|}{E_0}\right)=1.00, \qquad
+P_{95}\left(\frac{|E|}{E_0}\right)=1.12, \qquad
+P_{99}\left(\frac{|E|}{E_0}\right)=1.70.
 $$
 
 These percentiles are more robust than quoting the raw pointwise maximum at the mathematical tangent contact.
@@ -278,10 +288,10 @@ At **50 kHz/cm²** the calculated stationary field reductions are approximately:
 
 | Glass resistivity | Reduced field at 50 kHz/cm² |
 |---:|---:|
-| $2.1\times10^{10}\ \Omega\,\mathrm{cm}$ | -3.95% |
-| $1.0\times10^{11}\ \Omega\,\mathrm{cm}$ | -8.93% |
-| $5.0\times10^{11}\ \Omega\,\mathrm{cm}$ | -14.31% |
-| $1.3\times10^{12}\ \Omega\,\mathrm{cm}$ | -17.10% |
+| 2.1 × 10^10 Ω cm | -3.95% |
+| 1.0 × 10^11 Ω cm | -8.93% |
+| 5.0 × 10^11 Ω cm | -14.31% |
+| 1.3 × 10^12 Ω cm | -17.10% |
 
 This shows the continuous material trend directly: increasing glass resistivity produces progressively larger field degradation with rate.
 
@@ -298,7 +308,7 @@ The presentation establishes, in order:
 3. that the resistive-capacitive stack dynamically relaxes toward equilibrium;
 4. how irradiation enters as an internal interface-current source;
 5. how $q(E)$ is supplied by a microscopic charge closure;
-6. that the EQS model reproduces the planar Lippmann-Riegler quantitative validation limit;
+6. that the EQS model recovers the planar Riegler stationary DC limit, while the separate microscopic-closure reconstruction uncertainty is kept distinct;
 7. that the same production solver reproduces the characteristic Carboni high-rate saturation and linear $I$–$V_0$ mechanisms;
 8. that the same machinery resolves fishing-line contacts and microgaps;
 9. that glass resistivity controls the rate-capability degradation.
