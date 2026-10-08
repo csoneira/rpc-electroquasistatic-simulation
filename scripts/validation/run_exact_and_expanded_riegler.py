@@ -6,40 +6,55 @@ import pandas as pd
 from scipy.sparse import csc_matrix
 from scipy.sparse.linalg import splu
 
+from mrpc_sim.lippmann_riegler_lut import charge_pC
+
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "docs" / "publication" / "reference_data"
-Q_SOURCE = REF / "lippmann_riegler_2004_fig11a_digitized.csv"
 
 GLASS_T = 3.0e-3
 GAP_T = 0.3e-3
+GAP_MM = 0.3
 SIGMA_GLASS = 1.0e-10
-PRESSURE_MICRO_MBAR = 970.0
 PRESSURE_RATE_MBAR = 1013.0
+LUT_TURNOFF_WIDTH_KV_CM = 10.0
+LUT_DERIVATIVE_STEP_KV_CM = 1.0e-3
 
 RATES = [("0 Hz/cm2", 0.0), ("300 Hz/cm2", 300.0), ("50 kHz/cm2", 50_000.0), ("1 MHz/cm2", 1_000_000.0)]
 HVS_KV = np.arange(1.5, 3.301, 0.15)
 
 
-def load_q_curve():
-    raw = np.genfromtxt(Q_SOURCE, delimiter=",", names=True)
-    sel = np.isclose(raw["gap_mm"], 0.3)
-    field = raw["field_kV_per_mm"][sel] * (PRESSURE_RATE_MBAR / PRESSURE_MICRO_MBAR) * 10.0
-    q = raw["mean_total_signal_charge_pC"][sel]
-    return field, q
-
-
-FIELD_TABLE, Q_TABLE = load_q_curve()
-SLOPES = np.diff(Q_TABLE) / np.diff(FIELD_TABLE)
-
-
 def q_and_dq(E):
+    """Canonical production Lippmann-Riegler q(E,gap) LUT and derivative.
+
+    The previous version of this validation script independently pressure-mapped
+    the 0.3 mm Fig. 11a points and used piecewise-linear interpolation in q.
+    That silently differed from the project-wide production LUT. This helper now
+    uses the same log-q PCHIP source reconstruction as the production EQS model.
+    """
     E = np.asarray(E, dtype=float)
-    q = np.interp(E, FIELD_TABLE, Q_TABLE, left=Q_TABLE[0], right=Q_TABLE[-1])
-    dq = np.zeros_like(E)
-    q[E < FIELD_TABLE[0]] = 0.0
-    for k, slope in enumerate(SLOPES):
-        mask = (E >= FIELD_TABLE[k]) & (E < FIELD_TABLE[k + 1])
-        dq[mask] = slope
+    q = charge_pC(
+        E,
+        GAP_MM,
+        pressure_mbar=PRESSURE_RATE_MBAR,
+        low_field_turnoff_width_kV_cm=LUT_TURNOFF_WIDTH_KV_CM,
+    )
+
+    h = LUT_DERIVATIVE_STEP_KV_CM
+    E_minus = np.maximum(E - h, 0.0)
+    E_plus = E + h
+    q_minus = charge_pC(
+        E_minus,
+        GAP_MM,
+        pressure_mbar=PRESSURE_RATE_MBAR,
+        low_field_turnoff_width_kV_cm=LUT_TURNOFF_WIDTH_KV_CM,
+    )
+    q_plus = charge_pC(
+        E_plus,
+        GAP_MM,
+        pressure_mbar=PRESSURE_RATE_MBAR,
+        low_field_turnoff_width_kV_cm=LUT_TURNOFF_WIDTH_KV_CM,
+    )
+    dq = (q_plus - q_minus) / (E_plus - E_minus)
     return q, dq
 
 
@@ -95,20 +110,36 @@ class ExpandedRiegler:
             for i in range(self.nx):
                 p = self.idx(k, i)
                 if k == self.nz - 1 and self.coated[i]:
-                    rows.append(p); cols.append(p); vals.append(1.0)
+                    rows.append(p)
+                    cols.append(p)
+                    vals.append(1.0)
                     continue
                 diag = 0.0
                 if i > 0:
-                    rows.append(p); cols.append(self.idx(k, i - 1)); vals.append(-gx); diag += gx
+                    rows.append(p)
+                    cols.append(self.idx(k, i - 1))
+                    vals.append(-gx)
+                    diag += gx
                 if i < self.nx - 1:
-                    rows.append(p); cols.append(self.idx(k, i + 1)); vals.append(-gx); diag += gx
+                    rows.append(p)
+                    cols.append(self.idx(k, i + 1))
+                    vals.append(-gx)
+                    diag += gx
                 if k > 0:
-                    rows.append(p); cols.append(self.idx(k - 1, i)); vals.append(-gz); diag += gz
+                    rows.append(p)
+                    cols.append(self.idx(k - 1, i))
+                    vals.append(-gz)
+                    diag += gz
                 if k < self.nz - 1:
-                    rows.append(p); cols.append(self.idx(k + 1, i)); vals.append(-gz); diag += gz
+                    rows.append(p)
+                    cols.append(self.idx(k + 1, i))
+                    vals.append(-gz)
+                    diag += gz
                 if k == 0:
                     diag += self.gpass[i] * self.dx
-                rows.append(p); cols.append(p); vals.append(diag)
+                rows.append(p)
+                cols.append(p)
+                vals.append(diag)
         self.lu = splu(csc_matrix((vals, (rows, cols)), shape=(self.N, self.N)))
         B = np.zeros((self.N, self.nx))
         B[np.arange(self.nx), np.arange(self.nx)] = 1.0
@@ -174,10 +205,21 @@ def main():
             Ec = Egap[expanded.nx // 2]
             rows.append(["Expanded Riegler", label, flux, hv, E0, Ec, Ec / E0, np.mean(Egap[expanded.active])])
 
-    cols = ["case", "rate_label", "flux_Hz_cm2", "HV_kV", "E_nominal_kV_cm", "E_center_kV_cm", "E_center_over_E_nominal", "E_active_mean_kV_cm"]
+    cols = [
+        "case",
+        "rate_label",
+        "flux_Hz_cm2",
+        "HV_kV",
+        "E_nominal_kV_cm",
+        "E_center_kV_cm",
+        "E_center_over_E_nominal",
+        "E_active_mean_kV_cm",
+    ]
     df = pd.DataFrame(rows, columns=cols)
     df.to_csv(REF / "exact_and_expanded_center_field_vs_HV.csv", index=False)
-    df[np.isclose(df.HV_kV, 3.0)].to_csv(REF / "exact_and_expanded_3kV_summary.csv", index=False)
+    df[np.isclose(df.HV_kV, 3.0)].to_csv(
+        REF / "exact_and_expanded_3kV_summary.csv", index=False
+    )
 
     plt.rcParams["svg.fonttype"] = "none"
     fig, ax = plt.subplots(figsize=(8.4, 5.2))
@@ -185,7 +227,14 @@ def main():
         a = df[(df.case == "Exact Riegler") & np.isclose(df.flux_Hz_cm2, flux)]
         b = df[(df.case == "Expanded Riegler") & np.isclose(df.flux_Hz_cm2, flux)]
         ax.plot(a.HV_kV, a.E_center_over_E_nominal, lw=1.8, label=f"Exact — {label}")
-        ax.plot(b.HV_kV, b.E_center_over_E_nominal, "--o", ms=3.3, lw=1.0, label=f"Expanded center — {label}")
+        ax.plot(
+            b.HV_kV,
+            b.E_center_over_E_nominal,
+            "--o",
+            ms=3.3,
+            lw=1.0,
+            label=f"Expanded center — {label}",
+        )
     ax.set_xlabel("Applied HV [kV]")
     ax.set_ylabel("Center reduced field E_center / E_nominal")
     ax.set_title("Expanded center versus Exact-Riegler bulk solution")

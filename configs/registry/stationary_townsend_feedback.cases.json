@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "cases": {
+    "stationary_townsend_feedback_comparison": {
+      "display_name": "Stationary Townsend feedback: metal vs Pestov",
+      "description": "Stationary mechanism validation using the Lippmann-Riegler q(E) LUT and an effective secondary-feedback reproduction number R(E)=gamma_eff*(q(E)/e-1). The critical field is predicted from R(E)=1 rather than prescribed. Above threshold the ideal-metal chamber has no finite nonzero stationary avalanche branch, while the Pestov-like resistive chamber can establish a finite R=1 branch through resistive voltage drop.",
+      "detectors": [
+        "parallel_plate_chamber_metal",
+        "pestov_counter_resistive"
+      ],
+      "fixed": {
+        "HV_V": 1200.0,
+        "gamma_eff": 1e-5,
+        "pressure_mbar": 1013.0,
+        "diagnostic_gamma_eff_values": [3e-6, 5.5e-6, 1e-5, 3e-5, 1e-4]
+      },
+      "axes": {
+        "trigger": ["stationary_branch_analysis"]
+      },
+      "environment": {
+        "gas_mixture": {"status": "unspecified", "basis": null, "components": []},
+        "internal_pressure_mbar": 1013.0,
+        "external_pressure_mbar": null,
+        "temperature_K": null,
+        "sealed": null,
+        "relative_humidity_percent": null,
+        "gas_flow_rate_sccm": null,
+        "notes": "Mechanism-validation use of the pressure-mapped Lippmann-Riegler q(E) closure. gamma_eff is effective and is not claimed to be a microscopic measured second Townsend coefficient."
+      },
+      "source_model": {
+        "model": "lippmann_riegler_qEg_stationary_townsend_feedback",
+        "status": "mechanism_validation_effective_gamma_not_microscopic_calibration"
+      },
+      "solver": {
+        "mode": "stationary_branch_and_stability_analysis",
+        "avalanche_activity_ode_required": false
+      }
+    }
+  }
+}

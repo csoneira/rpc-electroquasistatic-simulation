@@ -1,44 +1,74 @@
-# Expanded-Riegler center on the Lippmann-Riegler validation plot
+# Expanded-Riegler center on the Lippmann-Riegler rate plot
 
-This figure adds the center of the finite 100 mm Expanded-Riegler chamber to the classical 3 kV field-reduction validation plot.
+## Purpose
 
-The hierarchy tested is:
+This figure tests **geometry transfer**, not the microscopic source reconstruction.
 
-`published planar Monte Carlo -> exact one-plate Riegler EQS -> finite closed RPC center`
+The finite 100 mm Expanded-Riegler chamber and the planar one-plate reference are solved with the **same canonical production `lippmann_riegler_qEg_lut` closure**. The question is therefore:
 
-The plotted observable is:
+> If the source closure is held fixed, does the center of the finite heterogeneous chamber recover the planar stationary solution?
+
+This is deliberately separate from the question of whether the repository reconstruction of the 2004 Fig. 11a charge curves is numerically identical to the unpublished effective `q_av(Phi)` prescription used for the field-dependent branch of the 2006 Fig. 3b calculation.
+
+The source-reconstruction discussion is documented in `lippmann_riegler_fig3b_validation.md`.
+
+## Source definition
+
+The field-dependent branch now uses the same project-wide source definition as the production EQS solver:
+
+`deposited_charge_model = "lippmann_riegler_qEg_lut"`.
+
+For the 0.3 mm native curve, the LUT uses the digitized Fig. 11a source points, the documented 970 -> 1013 mbar field-axis mapping, and monotone PCHIP interpolation in `log10(q)`. It exactly reproduces the native digitized source points. The configured low-field smooth turn-off width is 10 kV/cm.
+
+Earlier versions of this geometry-transfer figure used an independent piecewise-linear interpolation of the same pressure-mapped 0.3 mm points. That duplicate source path has been removed.
+
+## Observable
+
+The plotted quantity is
 
 `100 * (E/E0 - 1)`
 
-with `E0 = 100 kV/cm`.
+with `E0 = 100 kV/cm` at 3 kV across the 0.3 mm gap.
 
-## Continuous Riegler DC model
+For the field-dependent branch the planar reference solves
 
-The Riegler DC reference is now rendered as the actual continuous Eq. 6 model, rather than as straight segments joining the flux values used for the Monte Carlo/EQS markers.
+`delta_E[%] = -0.01 * Phi * q_LUT(E)`
 
-For constant mean charge `q_av = 3 pC`, Eq. 6 reduces exactly to
-
-`delta_E[%] = -0.03 * Phi[Hz/cm2]`.
-
-For the field-dependent branch,
-
-`delta_E[%] = -0.01 * Phi * q(E)`
-
-with
+self-consistently with
 
 `E[kV/cm] = 100 + delta_E[%]`.
 
-This nonlinear equation is solved self-consistently on a dense flux grid using the same pressure-mapped 0.3 mm Lippmann-Riegler `q(E)` input used in the validation and in the EQS source closure. The resulting orange broken curve is therefore a continuous DC-model curve. The literature Monte Carlo, present exact planar EQS and Expanded-Riegler center remain discrete markers.
+The planar solution and finite-detector center therefore share exactly the same microscopic source reconstruction.
 
-The expanded-center points are fresh finite-geometry solves at the historical flux values 100, 200, 300, 400, 500 and 600 Hz/cm2.
+The published Lippmann-Riegler Monte Carlo means are shown only as literature context. They do **not** define the orange canonical-LUT curve. The historical paper states that its own MC mean and its own DC calculation coincide, but the exact intermediate effective charge prescription used for that historical field-dependent branch is not numerically tabulated.
 
-The maximum difference between the Expanded-Riegler center and the exact one-plate planar EQS over the field-dependent branch is:
+## Geometry-transfer result
 
-`7.689e-05` percentage points.
+The expanded-center points are finite-geometry solves at 100, 200, 300, 400, 500 and 600 Hz/cm2.
 
-This demonstrates that the expanded finite chamber recovers the validated planar Riegler limit in its central bulk region while retaining finite borders and spacer perturbations away from the center.
+| Rate [Hz/cm²] | Planar canonical-LUT reduction [%] | Expanded center [%] | Expanded − planar [pp] |
+|---:|---:|---:|---:|
+| 100 | -2.449007 | -2.449084 | -0.00007704 |
+| 200 | -4.025428 | -4.025489 | -0.00006161 |
+| 300 | -5.159579 | -5.159635 | -0.00005553 |
+| 400 | -6.094606 | -6.094660 | -0.00005396 |
+| 500 | -6.925270 | -6.925323 | -0.00005263 |
+| 600 | -7.666794 | -7.666845 | -0.00005034 |
+
+The maximum absolute difference is therefore approximately
+
+`7.70e-05` percentage points.
+
+The result established by this figure is:
+
+`same canonical LUT -> planar stationary solution -> recovered at finite-detector center`
+
+This demonstrates that the generalized finite chamber contains the planar solution as its central bulk limit while retaining finite borders and spacer perturbations away from the center.
+
+It does **not** independently establish that the reconstructed microscopic source is exactly the one used by Lippmann, Riegler and Kalweit in 2006.
 
 Files:
 
 - `expanded_center_on_lippmann_riegler_validation.svg`
 - `expanded_center_on_lippmann_riegler_validation.csv`
+- `lippmann_riegler_fig3b_validation.md` for the source-vs-electrodynamics separation
