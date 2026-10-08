@@ -135,7 +135,27 @@ def test_gaussian_species_spread_is_nonlocal_and_exactly_charge_conserving():
     assert ion[:5, source].nnz > 1
     assert ion[5:, source].nnz == 0
     assert electron[:5, source].nnz == 0
-    assert electron[5:, source].nnz > ion[:5, source].nnz
+    assert electron[5:, source].nnz > 1
+
+    # Both kernels may touch the same finite set of bins after truncation, so
+    # compare the physically meaningful charge-weighted lateral variance.
+    x = geometry.x_m
+    ion_q = (
+        ion[:5, source].toarray().reshape(-1)
+        * result.kernel.receiver_area_m2[:5]
+    )
+    electron_q = -(
+        electron[5:, source].toarray().reshape(-1)
+        * result.kernel.receiver_area_m2[5:]
+    )
+    ion_p = ion_q / np.sum(ion_q)
+    electron_p = electron_q / np.sum(electron_q)
+    ion_mean = np.sum(ion_p * x)
+    electron_mean = np.sum(electron_p * x)
+    ion_var = np.sum(ion_p * (x - ion_mean) ** 2)
+    electron_var = np.sum(electron_p * (x - electron_mean) ** 2)
+    assert electron_var > ion_var
+
     assert np.isclose(
         result.kernel.component_column_charge_C("positive_ion")[source],
         2.0e-12,
