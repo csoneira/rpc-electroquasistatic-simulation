@@ -4,7 +4,7 @@ from __future__ import annotations
 """Extract Carboni et al. Figs. 5 and 6 from the open author preprint.
 
 The source is the open-access LHCb-Muon 2002-069 author manuscript hosted by the
-University of Padua repository.  We retain the published figure appearance and
+University of Padua repository. We retain the published figure appearance and
 crop only the two figure panels/captions needed for the Mariana presentation.
 """
 
@@ -12,6 +12,7 @@ from pathlib import Path
 import urllib.request
 
 import fitz  # PyMuPDF
+from PIL import Image, ImageChops
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "docs" / "publication" / "mariana_presentation_results"
@@ -35,10 +36,30 @@ def caption_block(page: fitz.Page, label: str) -> tuple[float, float, float, flo
     return float(b[0]), float(b[1]), float(b[2]), float(b[3])
 
 
-def render(page: fitz.Page, clip: fitz.Rect, target: Path, zoom: float = 3.0) -> None:
+def trim_white_margin(path: Path, margin_px: int = 24) -> None:
+    """Remove only empty white exterior margin from a rendered paper figure."""
+    with Image.open(path).convert("RGB") as image:
+        white = Image.new("RGB", image.size, "white")
+        diff = ImageChops.difference(image, white).convert("L")
+        # Ignore tiny anti-aliasing/compression deviations from pure white.
+        diff = diff.point(lambda p: 255 if p > 8 else 0)
+        box = diff.getbbox()
+        if box is None:
+            raise RuntimeError(f"rendered Carboni crop is blank: {path}")
+        left, top, right, bottom = box
+        left = max(0, left - margin_px)
+        top = max(0, top - margin_px)
+        right = min(image.width, right + margin_px)
+        bottom = min(image.height, bottom + margin_px)
+        image.crop((left, top, right, bottom)).save(path)
+
+
+def render(page: fitz.Page, clip: fitz.Rect, target: Path, zoom: float = 3.0, *, trim: bool = True) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
     pix.save(target)
+    if trim:
+        trim_white_margin(target)
 
 
 def main() -> None:
@@ -61,9 +82,8 @@ def main() -> None:
     page_rect = page.rect
     x_margin = 22.0
 
-    # Keep the original captions with the crops.  Fig. 5 begins at the top of
-    # the page and ends at the bottom of its caption block.  Fig. 6 begins just
-    # below that caption and ends at the bottom of its own caption block.
+    # Keep the original captions with the crops. The broad PDF clips are then
+    # trimmed only at their empty white exterior margins.
     fig5 = fitz.Rect(
         x_margin,
         max(page_rect.y0 + 8.0, 0.0),
@@ -84,7 +104,7 @@ def main() -> None:
     render(page, fig6, OUT / "06_carboni_original_fig6.png")
 
     DEBUG.mkdir(parents=True, exist_ok=True)
-    render(page, page_rect, DEBUG / "carboni_preprint_page11.png", zoom=2.0)
+    render(page, page_rect, DEBUG / "carboni_preprint_page11.png", zoom=2.0, trim=False)
 
     (DEBUG / "source.txt").write_text(
         "Carboni et al., A model for RPC detectors operating at high rate\n"
