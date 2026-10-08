@@ -125,7 +125,27 @@ At equilibrium,
 
 The familiar planar estimate `Delta V ~ j rho t` is one limiting case of this same electrodynamic response.
 
-## 6. Built-in deposited-charge models
+## 6. Rejected asymmetric ion-collection sensitivity test
+
+An exploratory development branch introduced an `ion_collection_factor` with
+
+\[
+Q_e=-q(E),\qquad Q_i=+f_{\rm ion}q(E).
+\]
+
+For `f_ion < 1`,
+
+\[
+Q_e+Q_i=-(1-f_{\rm ion})q(E)\neq0.
+\]
+
+The missing positive charge was not represented by any gas-space-charge state, outlet flux, or external boundary current. The detector-node source was therefore non-conservative. This model is **rejected for physical production use**, and its implementation, tests, configuration parameter, validation sweep and workflow were intentionally not merged into `main`.
+
+The experiment remains useful as provenance because it identifies the physical quantity that a future charge-conserving model would need to redirect: positive ion charge that would otherwise reach the local resistive cathode. A separate research idea asks whether sufficiently fast forced gas flow and a nearby outlet could provide such an explicit charge path. See `docs/ION_COLLECTION_FACTOR.md` and `docs/FAST_GAS_ION_CLEARING_IDEA.md`.
+
+Production `main` continues to use only the conservative equal-and-opposite interface source described above.
+
+## 7. Built-in deposited-charge models
 
 All production closures are implemented in `src/mrpc_sim/rate_loading.py` and selected through
 
@@ -193,7 +213,7 @@ Native source curves are interpolated in log charge, intermediate gaps are inter
 
 This closure underlies the current Lippmann-Riegler and qualitative Carboni high-rate studies. See `src/mrpc_sim/lippmann_riegler_lut.py` and the validation documents under `docs/publication/reference_data/`.
 
-## 7. Registering a custom charge model
+## 8. Registering a custom charge model
 
 The consolidated code preserves runtime extensibility from the earlier deposited-charge refactor:
 
@@ -217,7 +237,7 @@ Built-in names cannot be overwritten accidentally.
 
 Spatial density functions have a separate runtime registry in `mrpc_sim.irradiation`; registering an irradiation function does not modify the charge-closure registry.
 
-## 8. What remains outside the scalar closure
+## 9. What remains outside the scalar closure
 
 Calling `q_dep(E)` the strong detector-response phenomenology does not make the whole simulation assumption-free. The macroscopic model also assumes, as configured for a given study:
 
@@ -230,10 +250,12 @@ Calling `q_dep(E)` the strong detector-response phenomenology does not make the 
 - idealized spacer/contact geometry;
 - deterministic mean loading rather than event-level stochastic deposition.
 
+Microscopic electron/ion transport, gas-flow advection of charged species, signal formation, detailed surface conduction and mechanics remain outside the canonical scalar closure and must not be hidden inside the EQS core.
+
 The separate exploratory efficiency estimator is a post-processing phenomenology and is not part of the canonical rate-loading feedback loop.
 
-## 9. Recommended interpretation
+## 10. Recommended interpretation
 
 A publication-safe statement is:
 
-> Given an incident-flux distribution, detector geometry and material properties, and a specified mean deposited-charge closure `q_dep(E_eff)`, the distributed electroquasistatic solver predicts the resulting time-dependent potential, electric field, passive material currents and rate-induced field redistribution. The relation `j = Phi q_dep` is charge-flow bookkeeping; the spatial irradiation profile specifies where incident particles arrive, while detector-response phenomenology resides in the deposited-charge closure.
+> Given an incident-flux distribution, detector geometry and material properties, and a specified mean deposited-charge closure `q_dep(E_eff)`, the distributed electroquasistatic solver predicts the resulting time-dependent potential, electric field, passive material currents and rate-induced field redistribution. The relation `j = Phi q_dep` is charge-flow bookkeeping; the spatial irradiation profile specifies where incident particles arrive, while detector-response phenomenology resides in the deposited-charge closure. The production avalanche source is applied with equal and opposite signs to the two gas-facing interfaces, preserving charge transfer across each gap.
