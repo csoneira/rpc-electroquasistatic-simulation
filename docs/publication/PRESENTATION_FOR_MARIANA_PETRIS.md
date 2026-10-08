@@ -4,7 +4,7 @@
 
 **Presentation for discussion with Mariana Petris**
 
-Every quantitative map, profile, transient and validation curve below is generated from the repository model or its archived validation data. No numerical figure in the presentation is an illustrative placeholder.
+Every quantitative map, profile, transient and validation curve below is generated from the repository model or its archived validation data. No numerical model figure in the presentation is an illustrative placeholder.
 
 ---
 
@@ -115,7 +115,7 @@ $$
 
 The source is deposited with equal and opposite signs on the two gas-facing interfaces. Passive conduction through glass, gas and spacer remains separately encoded in $\mathbf G$.
 
-The previous two-dimensional source image was difficult to read because the physical source lives on interfaces, not throughout the bulk. The presentation therefore shows the directly relevant one-dimensional interface profile around a spacer:
+The physical source lives on interfaces, not throughout the bulk. The presentation therefore shows the directly relevant one-dimensional interface profile around a spacer:
 
 ![Equal-and-opposite interface current density around a spacer](mariana_presentation_results/04_interface_current_density_around_spacer.svg)
 
@@ -171,26 +171,47 @@ The figure compares the published planar Monte Carlo result, the dense DC refere
 
 ---
 
-# 7 — Independent qualitative check: Carboni high-rate trends
+# 7 — Carboni: current saturation at high irradiation
 
-Carboni et al. provide an independent check of the **mechanism**, but not an absolute-flux calibration for this model. Their irradiation coordinate is not directly the same as the absolute avalanche-trigger flux $\Phi$ used here, so no fit between the two rate axes is made.
+Carboni et al. provide an independent check of the **high-rate mechanism**. Their Fig. 5 shows the RPC current at fixed applied voltage while the irradiation is increased. The current progressively approaches a plateau.
 
-The dedicated production-EQS validation solves the plotted operating points with `RPC2DNodalTemporal` and reconstructs the external HV current from the Dirichlet reaction current.
+## Original Carboni et al. result
 
-| Current versus effective irradiation | High-rate I-V |
-|---|---|
-| ![Carboni-style current saturation](mariana_presentation_results/06_carboni_current_vs_flux_production_eqs.svg) | ![Carboni-style high-rate IV](mariana_presentation_results/06_carboni_iv_production_eqs.svg) |
+![Carboni et al. original Fig. 5](mariana_presentation_results/06_carboni_original_fig5.png)
 
-Two qualitative effects emerge from the same $q(E)$ feedback mechanism:
+*G. Carboni et al., “A model for RPC detectors operating at high rate,” NIM A 498 (2003) 135–142; open author preprint LHCb-Muon 2002-069, Fig. 5.*
 
-- at fixed HV, the current approaches a high-rate plateau as the gas field is driven toward avalanche turn-off;
-- at high irradiation, the current becomes approximately linear with applied voltage above the turn-on region.
+## Production-EQS calculation
 
-**Status:** qualitative external consistency check, not a quantitative Carboni fit. The quantitative validation remains the Lippmann-Riegler benchmark above.
+![Production EQS current saturation](mariana_presentation_results/06_carboni_current_vs_flux_production_eqs.svg)
+
+The production calculation uses the same Carboni-scale planar chamber and evaluates the imposed-HV reaction current from `RPC2DNodalTemporal`. It reproduces the same qualitative saturation mechanism through the field-dependent deposited-charge feedback.
+
+**Important:** Carboni's horizontal coordinate is the inverse nominal source absorption, whereas the simulation uses an absolute avalanche-trigger flux $\Phi$. No horizontal-axis calibration or fit is claimed here.
 
 ---
 
-# 8 — Once validated: one fishing-line spacer
+# 8 — Carboni: the high-rate $I$–$V_0$ curve becomes linear
+
+Carboni's second key observation is that, once the detector is strongly irradiated, the current becomes essentially linear in the applied voltage. Their Fig. 6 shows this directly for two RPCs and two source absorption settings.
+
+## Original Carboni et al. result
+
+![Carboni et al. original Fig. 6](mariana_presentation_results/06_carboni_original_fig6.png)
+
+*Carboni et al., LHCb-Muon 2002-069, Fig. 6.*
+
+## Production-EQS calculation
+
+![Production EQS high-rate I-V](mariana_presentation_results/06_carboni_iv_production_eqs.svg)
+
+The production-EQS calculation uses two high model fluxes differing by a factor of five, matching the factor-of-five irradiation contrast discussed by Carboni between the two source settings. The numerical current is again obtained from the HV-boundary reaction current, not from an imposed linear $I$–$V$ law.
+
+**Interpretation:** this is a strong qualitative cross-check of the same physical mechanism, but not a quantitative fit to the Carboni irradiation scale.
+
+---
+
+# 9 — Once validated: one fishing-line spacer
 
 For the local fishing-line study, use exactly the same idealized local problem as the microgap calculation but set the microgap to zero. This gives one circular line spanning one 250 µm gas gap at 3 kV.
 
@@ -219,7 +240,7 @@ Numerical summary: [`07_fishing_line_full_contact_summary.csv`](mariana_presenta
 
 ---
 
-# 9 — Microgaps: same local problem with a residual gas layer
+# 10 — Microgaps: same local problem with a residual gas layer
 
 The same local electrostatic machinery can resolve a residual gas layer between a fishing line and the opposing surface.
 
@@ -247,7 +268,7 @@ Numerical summary: [`microgap_summary.csv`](mariana_presentation_results/07_micr
 
 ---
 
-# 10 — Rate capability as a material-property problem
+# 11 — Rate capability as a material-property problem
 
 A planar production-EQS scan isolates the effect of glass resistivity while holding the geometry and deposited-charge closure fixed.
 
@@ -268,73 +289,16 @@ Numerical data: [`07_reduced_field_vs_rate_by_resistivity_eqs.csv`](mariana_pres
 
 ---
 
-# 11 — Final application: CBM/DFH spacer study
-
-This is the final and most important design case, but it is intentionally **not finalized in this revision**.
-
-The requested DFH comparison will use:
-
-- one five-gap half-stack of the symmetric 2×5 architecture;
-- 0.17 mm gas gaps;
-- 0.7 mm low-resistivity glass;
-- $\rho=1.5\times10^{10}\ \Omega\,\mathrm{cm}$;
-- 1.14 kV per gap, $E_0\approx67.1$ kV/cm;
-- 2 mm disk spacers;
-- cosmic reference rate 0.013 Hz/cm²;
-- high-rate point 50 kHz/cm²;
-- identical material and source assumptions for aligned and staggered layouts.
-
-The staggered geometry is defined **gap by gap** with the non-monotonic zig-zag offsets
-
-$$
-[0,\,-35,\,+17.5,\,-17.5,\,+35]\ \mathrm{mm}.
-$$
-
-The previous coarse-mesh DFH result is deliberately not used here. A moderately finer adaptive production-EQS calculation will be completed and checked separately before any aligned-versus-staggered design conclusion is restored to the presentation.
-
-This prevents a numerically demanding final case from contaminating the already validated earlier slides.
-
----
-
 # Current status of the argument
 
-The presentation now establishes, in order:
+The presentation establishes, in order:
 
 1. why staggered spacers are geometrically attractive;
 2. that the staggered detector has a regular passive electrostatic solution;
 3. that the resistive-capacitive stack dynamically relaxes toward equilibrium;
 4. how irradiation enters as an internal interface-current source;
 5. how $q(E)$ is supplied by a microscopic charge closure;
-6. that the EQS model reproduces the planar Lippmann-Riegler validation limit;
-7. that it reproduces the expected Carboni-type qualitative high-rate mechanisms;
+6. that the EQS model reproduces the planar Lippmann-Riegler quantitative validation limit;
+7. that the same production solver reproduces the characteristic Carboni high-rate saturation and linear $I$–$V_0$ mechanisms;
 8. that the same machinery resolves fishing-line contacts and microgaps;
 9. that glass resistivity controls the rate-capability degradation.
-
-The only intentionally deferred step is the refined **DFH aligned-versus-staggered design decision**.
-
----
-
-# Reproducibility
-
-Core presentation refinements:
-
-```bash
-python scripts/validation/plot_lippmann_riegler_fig3b.py
-python scripts/run_mariana_presentation_refinements_stable.py
-python scripts/run_microgap_local.py \
-  --out docs/publication/mariana_presentation_results/07_microgap
-python scripts/validation/run_carboni_production_eqs.py
-```
-
-The GitHub Actions core campaign runs these inexpensive/refined presentation outputs automatically when their source files change. The expensive DFH calculation is opt-in and is not run on every presentation edit.
-
-Focused regression tests:
-
-```bash
-pytest -q \
-  tests/test_temporal2d_nodal.py \
-  tests/test_lippmann_riegler_fig3b_validation.py \
-  tests/test_microgap_local.py
-```
-
-The canonical detector solver remains the nodal finite-volume/distributed-network implementation in `src/mrpc_sim/model2d_nodal.py`, driven by `src/mrpc_sim/runner2d_nodal_adaptive.py`. The legacy cell-centered prototype is not used to interpret these presentation results.
