@@ -3,15 +3,22 @@ from __future__ import annotations
 
 """Render the Mariana-presentation local-field map for the DFH staggered anchor case.
 
-This intentionally uses the same production nodal temporal 2D EQS solver and the
-same 0.46 pC/gap experimental sensitivity anchor as
-``run_mariana_dfh_charge_anchor.py``.  The output differs from the existing
-reduced-field map only in presentation quantity: it shows the actual local gas
-field magnitude |E(x,z)| in kV/cm and marks 0.95 E0 as a visual threshold.
+The case uses the production nodal 2D EQS model and the same 0.46 pC/gap
+experimental sensitivity anchor as the archived DFH anchor study.  Because this
+specific closure is constant charge, the stationary deposited-current source is
+constant provided the normal gap-field polarity is preserved.  The stationary
+state can therefore be solved exactly from
 
-The 0.95 E0 contour on the local |E| map is a visual guide.  The presentation's
-quoted 26.3% failing fraction is defined from the gap-effective-field usability
-metric, not from a pointwise local-field-area fraction.
+    Gff Vf = I_dep,free - Gfb Vfixed
+
+instead of time-integrating to equilibrium.  The solution is accepted only if
+all active gap columns preserve the reference field polarity and the stationary
+free-node residual is numerically negligible.
+
+The output shows the actual pointwise gas-field magnitude |E(x,z)| in kV/cm and
+marks 0.95 E0 as a visual threshold.  The presentation's quoted 26.3% failing
+fraction is defined from the gap-effective-field usability metric, not from a
+pointwise local-field-area fraction.
 """
 
 from copy import deepcopy
@@ -22,13 +29,14 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
 import numpy as np
 import pandas as pd
+from scipy.sparse.linalg import spsolve
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from mrpc_sim.config import load_config
-from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
+from mrpc_sim.runner2d_nodal_adaptive import build_operating_point_model
 from run_mariana_presentation_campaign import _draw_stack, _stack_height_mm
 
 CFG_PATH = REPO_ROOT / "configs" / "mariana_dfh_disk_study.json"
@@ -38,9 +46,55 @@ SUMMARY = OUT / "12_dfh_staggered_local_field_50000_summary.csv"
 
 RATE_HZ_CM2 = 50000.0
 Q_PER_GAP_PC = 0.46
-END_TIME_S = 100.0
-CHECKPOINTS_S = [0.0, 0.01, 0.1, 1.0, 10.0, 50.0, 100.0]
 USABLE_RATIO = 0.95
+
+
+def stationary_constant_charge_solution(cfg: dict):
+    """Return the exact stationary state for the constant-q anchor."""
+    rho = float(cfg["electrical"]["rho_low_ohm_cm"])
+    model = build_operating_point_model(
+        cfg,
+        rho,
+        RATE_HZ_CM2,
+        "staggered",
+        "disk",
+    )
+
+    # The capacitive state fixes the physical field orientation used to assign
+    # the equal/opposite interface-current signs.
+    Vref = model.initial_state()
+    I_dep, _ = model.source_vector(Vref)
+    rhs = I_dep[model.free_idx] - model.Gfb @ model.fixed_V
+    vf = np.asarray(spsolve(model.Gff, rhs), dtype=float)
+    if not np.all(np.isfinite(vf)):
+        raise RuntimeError("non-finite stationary DFH anchor solution")
+    V = model.full_from_free(vf)
+
+    # Constant-q makes the source magnitude independent of field.  Verify that
+    # no active column reversed polarity; otherwise the assumed signed source
+    # would need a nonlinear sign iteration.
+    Eeff = model.gap_effective_fields(V)
+    active = ~model.blocked_columns
+    reference_sign = np.sign(model.gap_effective_fields(Vref)[active])
+    solved_sign = np.sign(Eeff[active])
+    if np.any(reference_sign == 0.0) or np.any(solved_sign != reference_sign):
+        raise RuntimeError("stationary solution changed active-gap field polarity")
+
+    I_check, _ = model.source_vector(V)
+    residual = (
+        model.Gff @ V[model.free_idx]
+        + model.Gfb @ model.fixed_V
+        - I_check[model.free_idx]
+    )
+    residual_inf_A = float(np.max(np.abs(residual)))
+    source_scale_A = max(float(np.max(np.abs(I_check[model.free_idx]))), 1e-30)
+    relative_residual = residual_inf_A / source_scale_A
+    if relative_residual > 1e-8:
+        raise RuntimeError(
+            f"stationary residual too large: {relative_residual:.3e} relative"
+        )
+
+    return model, V, residual_inf_A, relative_residual
 
 
 def main() -> None:
@@ -53,21 +107,9 @@ def main() -> None:
         "value_pC": Q_PER_GAP_PC,
     }
 
-    rho = float(local["electrical"]["rho_low_ohm_cm"])
-    result = run_operating_point(
-        local,
-        point_id="mariana_dfh_local_field_0p46pC_50000_staggered",
-        label="DFH staggered local-field presentation map",
-        rho_ohm_cm=rho,
-        rate_hz_cm2=RATE_HZ_CM2,
-        layout="staggered",
-        shape="disk",
-        end_time_s=END_TIME_S,
-        checkpoints=CHECKPOINTS_S,
-    )
+    model, V, residual_inf_A, relative_residual = stationary_constant_charge_solution(local)
 
-    model = result.model
-    _, _, field_v_m = model.field_elements(result.V)
+    _, _, field_v_m = model.field_elements(V)
     gas = model.region_elem == 1
     field_kv_cm = field_v_m / 1e5
     gas_values = field_kv_cm[gas & np.isfinite(field_kv_cm)]
@@ -144,6 +186,9 @@ def main() -> None:
                 "rate_Hz_cm2": RATE_HZ_CM2,
                 "q_dep_per_gap_pC": Q_PER_GAP_PC,
                 "layout": "staggered",
+                "stationary_solver": "direct constant-source Gff solve",
+                "stationary_residual_inf_A": residual_inf_A,
+                "stationary_relative_residual": relative_residual,
                 "nominal_E0_kV_cm": e0_kv_cm,
                 "visual_threshold_ratio": USABLE_RATIO,
                 "visual_threshold_kV_cm": threshold_kv_cm,
@@ -151,12 +196,12 @@ def main() -> None:
                 "local_gas_p50_kV_cm": float(np.percentile(gas_values, 50.0)),
                 "local_gas_p95_kV_cm": float(np.percentile(gas_values, 95.0)),
                 "local_gas_fraction_below_0p95E0": float(np.mean(gas_values < threshold_kv_cm)),
-                "end_time_s": END_TIME_S,
                 "note": "Pointwise local-field statistic; distinct from the gap-effective-field usability fraction quoted in the presentation.",
             }
         ]
     ).to_csv(SUMMARY, index=False)
 
+    print(f"stationary relative residual = {relative_residual:.3e}")
     print(f"wrote {FIGURE}")
     print(f"wrote {SUMMARY}")
 
