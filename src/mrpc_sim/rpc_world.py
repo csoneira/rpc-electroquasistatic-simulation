@@ -91,8 +91,6 @@ def _world_bounds_and_origin(cfg: dict) -> tuple[WorldBounds2D, float, float, st
             -margin_bottom,
             detector_height_m + margin_top,
         )
-        # Margin-based expansion wraps the legacy detector coordinates. It does
-        # not translate the detector merely because the two margins differ.
         default_origin_x = 0.0
         default_origin_z = 0.0
 
@@ -234,23 +232,27 @@ def build_rpc_world_setup(
             center_x = origin_x + float(local_center)
             spacer_id = f"rpc_spacer_g{gap_index}_{spacer_index}"
             if spacer_shape == "disk":
+                if spacer_width_m <= 0.0:
+                    continue
                 half = 0.5 * spacer_width_m
-                spacer_bounds = WorldBounds2D(
-                    center_x - half,
-                    center_x + half,
-                    gap_lo,
-                    gap_hi,
-                )
+                x_lo = max(center_x - half, detector_bounds.x_min_m)
+                x_hi = min(center_x + half, detector_bounds.x_max_m)
+                if x_hi <= x_lo + 1e-15:
+                    continue
+                spacer_bounds = WorldBounds2D(x_lo, x_hi, gap_lo, gap_hi)
                 geometry = {"type": "box"}
             elif spacer_shape == "fishing_line":
+                if line_diameter_m <= 0.0:
+                    continue
                 radius = 0.5 * line_diameter_m
                 center_z = 0.5 * (gap_lo + gap_hi)
-                spacer_bounds = WorldBounds2D(
-                    center_x - radius,
-                    center_x + radius,
-                    center_z - radius,
-                    center_z + radius,
-                )
+                x_lo = max(center_x - radius, detector_bounds.x_min_m)
+                x_hi = min(center_x + radius, detector_bounds.x_max_m)
+                z_lo = max(center_z - radius, gap_lo)
+                z_hi = min(center_z + radius, gap_hi)
+                if x_hi <= x_lo + 1e-15 or z_hi <= z_lo + 1e-15:
+                    continue
+                spacer_bounds = WorldBounds2D(x_lo, x_hi, z_lo, z_hi)
                 geometry = {
                     "type": "circle",
                     "center_x_m": center_x,
@@ -260,10 +262,6 @@ def build_rpc_world_setup(
             else:
                 raise WorldDefinitionError(
                     "spacer_shape must be 'disk' or 'fishing_line'"
-                )
-            if not detector_bounds.contains(spacer_bounds):
-                raise WorldDefinitionError(
-                    f"spacer {spacer_id!r} lies outside the detector object"
                 )
             regions.append(
                 WorldRegion2D(
