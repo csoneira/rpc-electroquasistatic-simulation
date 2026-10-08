@@ -1,0 +1,54 @@
+name: Mondal 2022 GIF++ validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - validation-mondal-2022-gifpp
+    paths:
+      - 'scripts/validation/run_mondal_2022_gifpp.py'
+      - 'data/mondal_2022/**'
+      - 'src/mrpc_sim/**'
+      - 'configs/default.json'
+      - '.github/workflows/mondal-2022-validation.yml'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev]
+
+      - name: Syntax check
+        run: python -m py_compile scripts/validation/run_mondal_2022_gifpp.py
+
+      - name: Focused model tests
+        run: |
+          pytest -q tests/test_rate_loading.py tests/test_model2d_nodal.py
+
+      - name: Run Mondal 2022 electrical sensitivity scan
+        run: python scripts/validation/run_mondal_2022_gifpp.py
+
+      - name: Show numerical summary
+        run: |
+          cat results/validation/mondal_2022_gifpp/electrical_scan_summary.txt
+          if [ -f results/validation/mondal_2022_gifpp/DIGITIZATION_NEEDED.txt ]; then
+            cat results/validation/mondal_2022_gifpp/DIGITIZATION_NEEDED.txt
+          fi
+
+      - name: Upload validation outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mondal-2022-gifpp-validation
+          path: results/validation/mondal_2022_gifpp/
+          retention-days: 30
