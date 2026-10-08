@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """Registry-aware construction of concrete simulation models."""
 
+from copy import deepcopy
 from typing import Any
 
 from .midplane_hv import build_midplane_hv_model
@@ -18,6 +19,10 @@ def build_case_point_model(
     This function intentionally keeps *case* as the phase-space concept. The
     detector codename selects geometry/material/boundary-condition backend;
     rate and resistivity remain operating-point coordinates of the case.
+
+    The registry's validated/resolved environment is copied into the legacy
+    configuration bridge so WORLD construction can spatialize it. This keeps
+    environment as a physical case coordinate rather than a numerical option.
     """
 
     registry = registry or ProjectRegistry()
@@ -39,6 +44,7 @@ def build_case_point_model(
     shape = str(spacer.get("shape", params.get("spacer_shape", "disk")))
 
     cfg = registry.materialize_case_point_config(point)
+    cfg["environment"] = deepcopy(point.get("environment", {}))
     backend = str(detector.get("backend", ""))
 
     if backend == "legacy_mrpc":
