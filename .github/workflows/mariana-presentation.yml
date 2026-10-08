@@ -16,7 +16,6 @@ on:
       - "scripts/run_mariana_presentation_extras.py"
       - "scripts/run_mariana_presentation_refinements.py"
       - "scripts/run_mariana_presentation_refinements_stable.py"
-      - "scripts/render_mariana_equations.py"
       - "scripts/run_microgap_local.py"
       - "scripts/validation/plot_lippmann_riegler_fig3b.py"
       - "scripts/validation/run_carboni_production_eqs.py"
@@ -55,10 +54,6 @@ jobs:
             tests/test_temporal2d_nodal.py \
             tests/test_lippmann_riegler_fig3b_validation.py \
             tests/test_microgap_local.py
-
-      - name: Render presentation equations
-        run: |
-          python scripts/render_mariana_equations.py
 
       - name: Regenerate dense Lippmann-Riegler validation figure
         run: |
