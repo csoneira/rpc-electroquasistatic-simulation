@@ -6,6 +6,7 @@
   "q_dep_per_gap_pC": 0.45999999999999996,
   "target_geometry": "representative DFH 2x5 architecture modeled as one five-gap 170 um half-stack",
   "target_gas_mixture": "97.5% C2H2F4 + 2.5% SF6",
+  "stationary_method": "exact constant-source production-EQS solve Gff Vf = I_dep,free - Gfb Vfixed",
   "interpretation": "sensitivity anchor only; not a calibrated q(E) closure for the target chamber",
   "source_reference": "Mariana Petris, CBM-TOF MRPC design change review, 23 Nov 2021; DSRPC2015 avalanche charge 4.6 pC estimated from mCBM beam time"
 }
