@@ -65,12 +65,19 @@ def _world_bounds_and_origin(cfg: dict) -> tuple[WorldBounds2D, float, float, st
             "world explicit bounds require x_min_mm, x_max_mm, z_min_mm and z_max_mm"
         )
 
-    if all(explicit_present):
+    explicit_bounds = all(explicit_present)
+    if explicit_bounds:
         bounds = WorldBounds2D(
             float(block["x_min_mm"]) * 1e-3,
             float(block["x_max_mm"]) * 1e-3,
             float(block["z_min_mm"]) * 1e-3,
             float(block["z_max_mm"]) * 1e-3,
+        )
+        default_origin_x = 0.5 * (
+            bounds.x_min_m + bounds.x_max_m - detector_width_m
+        )
+        default_origin_z = 0.5 * (
+            bounds.z_min_m + bounds.z_max_m - detector_height_m
         )
     else:
         margin_x = float(block.get("margin_x_mm", 0.0)) * 1e-3
@@ -84,9 +91,11 @@ def _world_bounds_and_origin(cfg: dict) -> tuple[WorldBounds2D, float, float, st
             -margin_bottom,
             detector_height_m + margin_top,
         )
+        # Margin-based expansion wraps the legacy detector coordinates. It does
+        # not translate the detector merely because the two margins differ.
+        default_origin_x = 0.0
+        default_origin_z = 0.0
 
-    default_origin_x = 0.5 * (bounds.x_min_m + bounds.x_max_m - detector_width_m)
-    default_origin_z = 0.5 * (bounds.z_min_m + bounds.z_max_m - detector_height_m)
     origin_x = float(block.get("detector_origin_x_mm", default_origin_x * 1e3)) * 1e-3
     origin_z = float(block.get("detector_origin_z_mm", default_origin_z * 1e3)) * 1e-3
     detector_bounds = WorldBounds2D(
