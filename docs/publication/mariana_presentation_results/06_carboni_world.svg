@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="420" viewBox="0 0 1100 420">
+<style>
+text{font-family:Arial,Helvetica,sans-serif;fill:#202124}.title{font-size:25px;font-weight:700}.lab{font-size:18px}.small{font-size:15px;fill:#444}.dim{font-size:16px;font-weight:600}.arrow{stroke:#333;stroke-width:2;marker-end:url(#a)}
+</style>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
+<text x="550" y="36" text-anchor="middle" class="title">WORLD — Carboni production-EQS validation</text>
+<text x="550" y="62" text-anchor="middle" class="small">Planar single-gap RPC used for the Fig. 5-style rate scan and Fig. 6-style I–V scan</text>
+<rect x="170" y="105" width="680" height="72" fill="#d8c7b2" stroke="#222" stroke-width="2"/>
+<rect x="170" y="177" width="680" height="72" fill="#e8f3ff" stroke="#222" stroke-width="2"/>
+<rect x="170" y="249" width="680" height="72" fill="#d8c7b2" stroke="#222" stroke-width="2"/>
+<line x1="170" y1="95" x2="850" y2="95" stroke="#b3261e" stroke-width="5"/>
+<line x1="170" y1="331" x2="850" y2="331" stroke="#1a73e8" stroke-width="5"/>
+<text x="510" y="148" text-anchor="middle" class="lab">bakelite — 2 mm</text>
+<text x="510" y="220" text-anchor="middle" class="lab">gas — 2 mm</text>
+<text x="510" y="292" text-anchor="middle" class="lab">bakelite — 2 mm</text>
+<text x="875" y="101" class="lab">+V₀</text><text x="875" y="337" class="lab">0 V</text>
+<line x1="125" y1="105" x2="125" y2="321" class="arrow"/><text x="105" y="218" text-anchor="middle" transform="rotate(-90 105 218)" class="dim">z: 6 mm</text>
+<line x1="170" y1="360" x2="850" y2="360" class="arrow"/><text x="510" y="386" text-anchor="middle" class="dim">active area represented: 50 × 50 cm²</text>
+<text x="915" y="145" class="small">ρ = 6 × 10¹¹ Ω cm</text><text x="915" y="170" class="small">εr = 5</text>
+<text x="915" y="205" class="small">Fig. 5: V₀ = 10, 10.8 kV</text><text x="915" y="230" class="small">Fig. 6: V₀ = 8–11 kV</text>
+<text x="915" y="265" class="small">source: j = Φ q(E)</text><text x="915" y="290" class="small">q(E): Lippmann–Riegler LUT</text>
+<text x="550" y="412" text-anchor="middle" class="small">No spacers in the validation world; the solution is laterally uniform and the source is deposited on the two gas-facing interfaces.</text>
+</svg>
