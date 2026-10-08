@@ -16,12 +16,19 @@ filled with air around the detector.
 Material regions and physical surfaces are deliberately separate concepts.
 A zero-thickness electrode, for example, is represented by a WorldSurface2D and
 can live inside WORLD without pretending to be a finite-thickness material cell.
+
+Thermodynamic/environmental state is also separate from passive material
+constitutive properties. When supplied, ``World2D.environment`` provides a
+complete spatial environmental state for the WORLD fill and every region.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from .world_environment import WorldEnvironment2D
 
 
 class WorldDefinitionError(ValueError):
@@ -106,6 +113,25 @@ class WorldRegion2D:
         if not isinstance(self.priority, int):
             raise WorldDefinitionError("WORLD region priority must be an integer")
 
+    def contains_point(self, x_m: float, z_m: float, *, atol_m: float = 1e-15) -> bool:
+        if not self.bounds.contains_point(x_m, z_m, atol_m=atol_m):
+            return False
+        geometry_type = str(self.geometry.get("type", "box"))
+        if geometry_type in {"box", "rectangle"}:
+            return True
+        if geometry_type == "circle":
+            cx = float(self.geometry["center_x_m"])
+            cz = float(self.geometry["center_z_m"])
+            radius = float(self.geometry["radius_m"])
+            if not np.isfinite(radius) or radius <= 0.0:
+                raise WorldDefinitionError(
+                    f"circle region {self.region_id!r} requires positive radius_m"
+                )
+            return bool((x_m - cx) ** 2 + (z_m - cz) ** 2 <= radius**2 + atol_m**2)
+        raise WorldDefinitionError(
+            f"unsupported WORLD geometry type {geometry_type!r} for region {self.region_id!r}"
+        )
+
 
 @dataclass(frozen=True)
 class WorldSurface2D:
@@ -188,13 +214,7 @@ class WorldObject2D:
 
 @dataclass(frozen=True)
 class World2D:
-    """Complete physical/computational domain of one simulation.
-
-    The outer WORLD boundary is the boundary of the mathematical EQS domain.
-    Boundaries of detector objects inside WORLD are internal material interfaces
-    or explicit WorldSurface2D instances. They are not silently identified with
-    the outer WORLD boundary.
-    """
+    """Complete physical/computational domain of one simulation."""
 
     world_id: str
     bounds: WorldBounds2D
@@ -202,6 +222,7 @@ class World2D:
     regions: tuple[WorldRegion2D, ...] = ()
     surfaces: tuple[WorldSurface2D, ...] = ()
     objects: tuple[WorldObject2D, ...] = ()
+    environment: "WorldEnvironment2D | None" = None
     outer_boundary: Mapping[str, Any] = field(default_factory=dict)
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
@@ -274,11 +295,40 @@ class World2D:
                     f"{surface.object_id!r}"
                 )
 
+        if self.environment is not None:
+            self.environment.validate_for_world(self)
+
     def region(self, region_id: str) -> WorldRegion2D:
         for region in self.regions:
             if region.region_id == region_id:
                 return region
         raise KeyError(region_id)
+
+    def region_at_point(
+        self,
+        x_m: float,
+        z_m: float,
+        *,
+        atol_m: float = 1e-15,
+    ) -> WorldRegion2D | None:
+        """Return the effective material region at one WORLD point.
+
+        Region precedence exactly matches the rasterizer: larger priority wins;
+        for equal priority, a later region in ``world.regions`` wins.
+        ``None`` denotes the WORLD fill material.
+        """
+
+        if not self.bounds.contains_point(x_m, z_m, atol_m=atol_m):
+            raise WorldDefinitionError("environment/material query lies outside WORLD bounds")
+        winner: WorldRegion2D | None = None
+        winner_key: tuple[int, int] | None = None
+        for index, region in enumerate(self.regions):
+            if region.contains_point(x_m, z_m, atol_m=atol_m):
+                key = (region.priority, index)
+                if winner_key is None or key >= winner_key:
+                    winner = region
+                    winner_key = key
+        return winner
 
     def surface(self, surface_id: str) -> WorldSurface2D:
         for surface in self.surfaces:
@@ -299,7 +349,9 @@ class SlowWorldState:
 
     Mesh identity is retained as numerical state because V is discretized on a
     mesh, but the mesh is not itself a physical coordinate of the phase-space
-    point.
+    point. Environmental state lives on ``world`` and may therefore evolve with
+    future mechanics/thermodynamics by replacing the WORLD value in the next
+    state.
     """
 
     time_s: float
