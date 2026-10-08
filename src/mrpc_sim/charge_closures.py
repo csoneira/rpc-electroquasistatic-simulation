@@ -140,6 +140,8 @@ def configured_charge_closure_id(cfg: dict) -> str:
 
 
 def configured_charge_closure_spec(cfg: dict) -> ChargeClosureSpec:
+    """Return controlled metadata for a repository-registered closure."""
+
     return get_charge_closure_spec(configured_charge_closure_id(cfg))
 
 
@@ -147,11 +149,19 @@ def evaluate_charge_closure(
     E_over_E0,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Evaluate q_dep and dq_dep/d(E/E0) for the configured closure."""
+    """Evaluate q_dep and dq_dep/d(E/E0) for the configured closure.
 
-    spec = configured_charge_closure_spec(cfg)
+    Built-in repository closures are checked against the controlled provenance
+    registry. Runtime models registered through ``register_deposited_charge_model``
+    remain evaluable for backward compatibility; such a model is intentionally
+    *not* promoted to a controlled repository closure merely by existing at
+    runtime.
+    """
+
     implementation = configured_charge_closure_id(cfg)
-    if implementation != spec.implementation_model:
+    registry = load_charge_closure_registry()
+    spec = registry.get(implementation)
+    if spec is not None and implementation != spec.implementation_model:
         raise ChargeClosureRegistryError(
             f"closure {spec.closure_id!r} maps to implementation "
             f"{spec.implementation_model!r}, but configuration requests "
