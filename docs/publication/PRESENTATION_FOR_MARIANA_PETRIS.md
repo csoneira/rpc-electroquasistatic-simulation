@@ -201,7 +201,7 @@ The production calculation uses the same Carboni-scale planar chamber and evalua
 
 ---
 
-# 8 — Carboni: the high-rate $I$–$V_0$ curve becomes linear
+# 8 — Carboni: the high-rate $I$–$V_{0}$ curve becomes linear
 
 Carboni's second key observation is that, once the detector is strongly irradiated, the current becomes essentially linear in the applied voltage. Their Fig. 6 shows this directly for two RPCs and two source absorption settings.
 
