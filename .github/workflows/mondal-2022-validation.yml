@@ -34,7 +34,7 @@ jobs:
 
       - name: Focused model tests
         run: |
-          pytest -q tests/test_rate_loading.py tests/test_model2d_nodal.py
+          pytest -q tests/test_charge_closure_registry.py tests/test_hv_reaction_currents.py
 
       - name: Run Mondal 2022 electrical sensitivity scan
         run: python scripts/validation/run_mondal_2022_gifpp.py
