@@ -2,38 +2,49 @@
 
 ## Fundamental execution model
 
-The scientific execution unit is **one fully specified phase-space point**. A
-point fixes geometry/WORLD, materials, environment, irradiation, deposition
-configuration, operating case and numerical policy before the slow solver starts.
-The point is then advanced independently until an explicit stopping criterion is
-satisfied.
+The scientific execution unit is **one selected physical phase-space point plus a
+separate numerical policy**. The physical point fixes geometry/WORLD, materials,
+environment, irradiation, deposition physics and operating conditions. Mesh,
+time-integration and nonlinear-solver choices are numerical policy, not physical
+coordinates.
+
+The repository keeps this distinction explicitly through
+`mrpc_sim.phase_space.PhysicalPhaseSpacePoint` and `NumericalPolicy`. The current
+`WorldRPCSpec` / `DirectRPC2DSpec` / `LayeredGlassRPC2DSpec` classes are
+**execution/build specifications** used to feed the legacy production model API;
+their embedded `cfg` may still contain both physical and numerical blocks for
+compatibility. They must not be interpreted as redefining physical phase space.
 
 ```text
-PhaseSpaceRegion
-    |
-    +-- SimulationPoint P1
-    +-- SimulationPoint P2
-    +-- SimulationPoint P3
-    +-- ...
-            |
-            v
-      execute each point
-            |
-            v
-      repeated supersteps
-      Step 1 -> Step 2 -> Step 3
-            |
-            v
-        StopPolicy
-            |
-            v
-        PointResult
-            |
-            v
-        mrpc_analysis
-            |
-            v
- region comparisons / validation / plots / tables
+physical PhaseSpaceRegion       NumericalPolicy
+    |                                 |
+    +-- physical point P1             |
+    +-- physical point P2             |
+    +-- physical point P3             |
+    +-- ...                            |
+            \                         /
+             \                       /
+              ---- execution plan ----
+                       |
+                       v
+                 execute each point
+                       |
+                       v
+                 repeated supersteps
+                 Step 1 -> Step 2 -> Step 3
+                       |
+                       v
+                   StopPolicy
+                       |
+                       v
+                   PointResult
+                       |
+                       v
+                   mrpc_analysis
+                       |
+                       v
+          region comparisons / validation /
+                    plots / tables
 ```
 
 Step 3 is currently idle/diagnostic-only and never feeds back into WORLD or the
@@ -45,7 +56,7 @@ only consumes completed point results.
 ## Hard dependency boundary
 
 ```text
-case / geometry / environment / numerical policy
+physical point + numerical policy
                     |
                     v
              mrpc_sim.simulation
@@ -70,11 +81,20 @@ case / geometry / environment / numerical policy
 import analysis or plotting code. `runner2d_nodal_adaptive.py` is compatibility
 only and must not acquire independent simulation mechanics again.
 
-## Phase-space points and regions
+## Phase-space points, scan regions and execution specs
 
-`WorldRPCSpec`, `DirectRPC2DSpec` and `LayeredGlassRPC2DSpec` are concrete
-`SimulationPoint` types. A `PhaseSpaceRegion` is a finite collection of points
-with unique `point_id` values.
+The existing scan catalog in `configs/parameter_scans.json` is the preferred
+high-level region description. Its `fixed`, `axes` and `coupled_axes` blocks are
+expanded by `scan2d.py`; `scan_region.py` converts those coordinates into an
+executable `PhaseSpaceRegion` while separately exposing the `NumericalPolicy`.
+The catalog's `analysis` block is deliberately not interpreted by the simulation
+planner.
+
+For each catalog point, `physical_coordinates_by_point` records the selected
+physical/operating coordinates. Numerical settings such as mesh policy,
+adaptive timestep and Newton tolerances live separately in `NumericalPolicy`.
+The execution/build spec passed to the current solver is an implementation bridge
+only.
 
 A region is intentionally only an enumeration/planning object. Points do not
 share mutable physical state. This makes future parallel execution, caching and
@@ -169,7 +189,7 @@ alternative simulation path.
 
 A finished `PointResult` contains only primitive simulation information:
 
-- the exact fixed point specification and model used to interpret it;
+- the exact execution specification/model needed to interpret the point;
 - completion status and stop reason;
 - final physical time and number of accepted supersteps;
 - final potential;
@@ -178,11 +198,15 @@ A finished `PointResult` contains only primitive simulation information:
 - optional requested primitive histories;
 - explicit Step-3 status.
 
+The physical point coordinates and numerical policy used to build a catalog run
+remain available from the region plan/provenance rather than being collapsed
+into one ambiguous parameter vector.
+
 It deliberately does **not** store study choices such as mean field, RMS
 comparison, paper residuals, fitted efficiency, plot ranges or colour maps.
 
-A `RegionResult` is only the collection of completed point results for a
-`PhaseSpaceRegion`. Region-level scientific interpretation belongs to analysis.
+A `RegionResult` is only the collection of completed point results for an
+executed region. Region-level scientific interpretation belongs to analysis.
 
 ## Analysis layer
 
@@ -210,8 +234,8 @@ A validation that claims to test the simulated RPC response must use the same
 canonical mechanics as every ordinary study:
 
 ```text
-published geometry/configuration
-        -> SimulationPoint
+published physical point + numerical policy
+        -> canonical execution spec
         -> SlowRPCSimulation / execute_point
         -> PointResult
         -> paper-specific analysis/comparison
