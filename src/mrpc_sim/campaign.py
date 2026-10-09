@@ -54,6 +54,55 @@ def implementation_revision() -> str:
     return revision or "unknown"
 
 
+def _stop_policy_manifest(plan: ScanRegionPlan) -> dict[str, object]:
+    return {
+        "type": type(plan.stop_policy).__name__,
+        **_jsonable_mapping(asdict(plan.stop_policy)),
+    }
+
+
+def campaign_store_matches_plan(
+    output_directory: str | Path,
+    plan: ScanRegionPlan,
+    *,
+    revision: str | None = None,
+) -> bool:
+    """Return whether an existing campaign store matches execution-level policy.
+
+    This deliberately does not inspect individual point outputs; point-level
+    physical identity and recording requirements are validated separately before
+    any future resume/skip decision. Reuse is conservative: unknown revisions or
+    any change to numerical/stop policy invalidate the campaign store.
+    """
+
+    path = Path(output_directory) / "region_manifest.json"
+    if not path.exists():
+        return False
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+
+    current_revision = implementation_revision() if revision is None else str(revision)
+    if current_revision == "unknown":
+        return False
+    if manifest.get("schema_version") != 1:
+        return False
+    if manifest.get("scan_id") != plan.scan_id:
+        return False
+    if manifest.get("region_id") != plan.region.region_id:
+        return False
+    if manifest.get("implementation_revision") != current_revision:
+        return False
+    if manifest.get("numerical_policy") != _jsonable_mapping(asdict(plan.numerical_policy)):
+        return False
+    if manifest.get("stop_policy") != _stop_policy_manifest(plan):
+        return False
+    if manifest.get("point_order") != [point.point_id for point in plan.region.points]:
+        return False
+    return True
+
+
 def _write_region_manifest(root: Path, manifest: Mapping[str, object]) -> None:
     """Atomically replace the campaign-level manifest."""
 
@@ -96,10 +145,7 @@ def execute_scan_plan_to_store(
             for point_id, coords in plan.physical_coordinates_by_point.items()
         },
         "numerical_policy": _jsonable_mapping(asdict(plan.numerical_policy)),
-        "stop_policy": {
-            "type": type(plan.stop_policy).__name__,
-            **_jsonable_mapping(asdict(plan.stop_policy)),
-        },
+        "stop_policy": _stop_policy_manifest(plan),
         "point_order": [point.point_id for point in plan.region.points],
         "execution": {
             "status": "running",
