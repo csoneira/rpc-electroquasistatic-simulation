@@ -23,6 +23,32 @@ class StationaryEQSResult:
     residual_inf_A: float
 
 
+def stationary_residual_inf_A(model, potential_V) -> float:
+    """Return the free-node stationary EQS residual infinity norm in amperes.
+
+    This is a Step-2 numerical diagnostic for the physical stationary equation
+
+        G V = I_dep(V).
+
+    It is intentionally independent of any analysis choice and can therefore be
+    used by the point executor as an equilibrium stopping criterion.
+    """
+
+    V = np.asarray(potential_V, dtype=float)
+    if V.shape != (model.N,):
+        raise ValueError("potential_V has incompatible shape")
+    if np.any(~np.isfinite(V)):
+        raise ValueError("potential_V must be finite")
+
+    deposition = model.deposition_result(V)
+    F = (
+        model.Gff @ V[model.free_idx]
+        + model.Gfb @ model.fixed_V
+        - deposition.current_A[model.free_idx]
+    )
+    return float(np.max(np.abs(F))) if F.size else 0.0
+
+
 def solve_stationary_eqs(
     model,
     initial_potential_V=None,
