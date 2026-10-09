@@ -80,7 +80,13 @@ def _spec_manifest(spec) -> dict[str, Any]:
 
 
 def save_point_result(result: PointResult, directory: str | Path) -> Path:
-    """Persist one completed/incomplete point without introducing analysis choices."""
+    """Persist one completed/incomplete point without introducing analysis choices.
+
+    Numerical payloads are written before ``manifest.json``. The manifest is the
+    point-store commit marker: downstream reuse/analysis never treats a partially
+    written new payload as a completed point merely because a new manifest was
+    published too early.
+    """
 
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -117,10 +123,6 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
             "recording_policy": _jsonable(asdict(result.recording_policy)),
         },
     }
-    (directory / "manifest.json").write_text(
-        json.dumps(manifest, indent=2, sort_keys=True),
-        encoding="utf-8",
-    )
 
     np.savez_compressed(
         directory / "final_state.npz",
@@ -184,6 +186,11 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
             potential_V=snapshot_V,
         )
 
+    # Publish the manifest last: it is the commit marker for this point store.
+    (directory / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
     return directory
 
 
