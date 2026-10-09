@@ -44,24 +44,23 @@ jobs:
       - name: Run focused canonical 2D validation
         run: make PYTHON=python validate2d
 
-      - name: Force fresh 300 s PHYSICAL FAST simulation
+      - name: Force fresh 300 s PHYSICAL FAST canonical campaign
         run: |
-          python scripts/run_parameter_scan_2d.py \
-            test_physics_fast \
-            --force \
-            --out-root "$RUNNER_TEMP/mrpc-physical-fast"
+          python scripts/run_phase_space_region.py \
+            --scan test_physics_fast \
+            --output "$RUNNER_TEMP/mrpc-physical-fast"
 
-      - name: Validate PHYSICAL FAST numerical and physics invariants
+      - name: Validate PHYSICAL FAST canonical-campaign invariants
         run: |
-          python scripts/check_physics_fast_ci.py \
-            "$RUNNER_TEMP/mrpc-physical-fast/test_physics_fast"
+          python scripts/check_physics_fast_campaign.py \
+            "$RUNNER_TEMP/mrpc-physical-fast"
 
-      - name: Upload PHYSICAL FAST data and figures
+      - name: Upload PHYSICAL FAST raw campaign
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: physical-fast-${{ github.run_id }}
-          path: ${{ runner.temp }}/mrpc-physical-fast/test_physics_fast
+          path: ${{ runner.temp }}/mrpc-physical-fast
           if-no-files-found: warn
           retention-days: 14
 
