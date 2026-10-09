@@ -41,6 +41,25 @@ def _plan() -> ScanRegionPlan:
     )
 
 
+def _compatible_manifest(plan: ScanRegionPlan, revision: str) -> dict:
+    return {
+        "schema_version": 1,
+        "scan_id": plan.scan_id,
+        "region_id": plan.region.region_id,
+        "created_utc": "2026-01-01T00:00:00+00:00",
+        "implementation_revision": revision,
+        "numerical_policy": {
+            "mesh": {},
+            "time_integration": {},
+            "coupling": {"mode": "implicit_newton"},
+            "solver": {},
+        },
+        "stop_policy": {"type": "FixedTimeStop", "end_time_s": 1.0},
+        "point_order": ["p1", "p2"],
+        "execution": {"status": "running"},
+    }
+
+
 def test_campaign_persists_each_point_before_starting_next(monkeypatch, tmp_path):
     plan = _plan()
     events: list[str] = []
@@ -69,23 +88,8 @@ def test_campaign_persists_each_point_before_starting_next(monkeypatch, tmp_path
 
 def test_campaign_store_reuse_requires_same_revision_numerics_and_stop_policy(tmp_path):
     plan = _plan()
-    manifest = {
-        "schema_version": 1,
-        "scan_id": plan.scan_id,
-        "region_id": plan.region.region_id,
-        "implementation_revision": "abc123",
-        "numerical_policy": {
-            "mesh": {},
-            "time_integration": {},
-            "coupling": {"mode": "implicit_newton"},
-            "solver": {},
-        },
-        "stop_policy": {"type": "FixedTimeStop", "end_time_s": 1.0},
-        "point_order": ["p1", "p2"],
-        "execution": {"status": "running"},
-    }
     (tmp_path / "region_manifest.json").write_text(
-        json.dumps(manifest),
+        json.dumps(_compatible_manifest(plan, "abc123")),
         encoding="utf-8",
     )
 
@@ -113,3 +117,52 @@ def test_campaign_store_reuse_requires_same_revision_numerics_and_stop_policy(tm
     assert not campaign_module.campaign_store_matches_plan(
         tmp_path, changed_stop, revision="abc123"
     )
+
+
+def test_resume_skips_reusable_point_and_runs_only_missing_point(monkeypatch, tmp_path):
+    plan = _plan()
+    revision = "abc123"
+    (tmp_path / "region_manifest.json").write_text(
+        json.dumps(_compatible_manifest(plan, revision)),
+        encoding="utf-8",
+    )
+    p1_dir = tmp_path / "points" / "p1"
+    p1_dir.mkdir(parents=True)
+
+    events: list[str] = []
+
+    monkeypatch.setattr(campaign_module, "implementation_revision", lambda: revision)
+    monkeypatch.setattr(
+        campaign_module,
+        "stored_world_point_is_reusable",
+        lambda directory, point, policy: point.point_id == "p1",
+    )
+
+    def fake_execute_point(point, stop_policy, *, recording_policy, progress=None):
+        events.append(f"run:{point.point_id}")
+        return SimpleNamespace(
+            spec=point,
+            completed=True,
+            stop_reason="fixed_time_reached",
+        )
+
+    def fake_save_point_result(result, directory):
+        events.append(f"save:{result.spec.point_id}")
+        directory = Path(directory)
+        directory.mkdir(parents=True, exist_ok=True)
+        return directory
+
+    monkeypatch.setattr(campaign_module, "execute_point", fake_execute_point)
+    monkeypatch.setattr(campaign_module, "save_point_result", fake_save_point_result)
+
+    result = campaign_module.execute_scan_plan_to_store(plan, tmp_path, resume=True)
+
+    assert result.completed
+    assert events == ["run:p2", "save:p2"]
+    assert result.point_directories == (
+        tmp_path / "points" / "p1",
+        tmp_path / "points" / "p2",
+    )
+    manifest = json.loads((tmp_path / "region_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["execution"]["status"] == "completed"
+    assert manifest["execution"]["completed_point_ids"] == ["p1", "p2"]
