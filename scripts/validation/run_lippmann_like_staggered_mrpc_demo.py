@@ -6,17 +6,28 @@ This is intentionally a bridge between the validated planar Lippmann-Riegler
 closure and the heterogeneous multigap geometry that motivates this project.
 It is a demonstration configuration, not a calibrated prediction for a specific
 built chamber.
+
+All detector evolution uses the canonical phase-space executor. This file owns
+only the case definition and downstream analysis/plotting.
 """
 
+from copy import deepcopy
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from mrpc_analysis.metrics import temporal_history_dataframe
 from mrpc_sim.config import load_config
 from mrpc_sim.rate_loading import deposited_charge_per_event_C
-from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
+from mrpc_sim.simulation import (
+    FixedTimeStop,
+    PhaseSpaceRegion,
+    RecordingPolicy,
+    WorldRPCSpec,
+    execute_region,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +47,7 @@ RHO_OHM_CM = 1.0e12
 END_TIME_S = 120.0
 PRESSURE_MICRO_MBAR = 970.0
 PRESSURE_RATE_MBAR = 1013.0
+CHECKPOINTS = (0.0, 1.0, 3.0, 10.0, 30.0, 60.0, END_TIME_S)
 
 
 def configure_lippmann_q_of_e(cfg: dict) -> dict:
@@ -117,9 +129,7 @@ def plot_profiles(results: dict[float, object]) -> None:
         ax.set_title(f"Staggered MRPC equilibrium profiles — {flux:g} Hz/cm²")
         ax.legend(frameon=False, fontsize=8)
         fig.tight_layout()
-        fig.savefig(
-            OUT_FIG / f"mrpc_staggered_gap_profiles_{int(flux)}.svg"
-        )
+        fig.savefig(OUT_FIG / f"mrpc_staggered_gap_profiles_{int(flux)}.svg")
         plt.close(fig)
 
 
@@ -154,29 +164,41 @@ def main() -> None:
     OUT_FIG.mkdir(parents=True, exist_ok=True)
 
     cfg = configure_lippmann_q_of_e(load_config(CONFIG))
-    results = {}
-    rows = []
-
-    for flux in FLUXES_HZ_CM2:
-        result = run_operating_point(
-            cfg,
+    points = tuple(
+        WorldRPCSpec(
+            cfg=deepcopy(cfg),
             point_id=f"lippmann_like_{int(flux)}",
             label=f"Lippmann-like staggered MRPC, {flux:g} Hz/cm2",
             rho_ohm_cm=RHO_OHM_CM,
             rate_hz_cm2=flux,
             layout="staggered",
-            shape="disk",
-            end_time_s=END_TIME_S,
-            checkpoints=[0.0, 1.0, 3.0, 10.0, 30.0, 60.0, END_TIME_S],
+            spacer_shape="disk",
         )
+        for flux in FLUXES_HZ_CM2
+    )
+    region = PhaseSpaceRegion("lippmann_like_staggered_mrpc", points)
+    executed = execute_region(
+        region,
+        FixedTimeStop(END_TIME_S),
+        recording_policy=RecordingPolicy.temporal_analysis(
+            snapshot_times_s=CHECKPOINTS
+        ),
+    )
+    by_id = executed.by_id()
+
+    results = {}
+    rows = []
+    for flux in FLUXES_HZ_CM2:
+        result = by_id[f"lippmann_like_{int(flux)}"]
         results[flux] = result
         rows.extend(final_metrics(result, flux))
-        result.history.to_csv(
+        history = temporal_history_dataframe(result)
+        history.to_csv(
             OUT_DATA / f"lippmann_like_staggered_mrpc_history_{int(flux)}.csv",
             index=False,
         )
         final_change = float(
-            result.history.iloc[-1]["max_gap_field_change_fraction"]
+            result.max_gap_field_change_fraction[-1]
         )
         print(
             f"flux={flux:g} Hz/cm2: final max step field change "
