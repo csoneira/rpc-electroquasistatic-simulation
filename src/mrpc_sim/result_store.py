@@ -84,6 +84,15 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
 
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+    history_path = directory / "history.npz"
+    snapshots_path = directory / "snapshots.npz"
+
+    # A point directory must describe exactly this execution. Remove optional
+    # payloads from an older, richer run before writing the new result so a
+    # final-only rerun cannot expose stale temporal data downstream.
+    history_path.unlink(missing_ok=True)
+    snapshots_path.unlink(missing_ok=True)
+
     model = result.model
 
     # Final primitive observables are always persisted once, even when temporal
@@ -157,7 +166,7 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
         )
     if history:
         history["time_s"] = np.asarray(result.times_s, dtype=float)
-        np.savez_compressed(directory / "history.npz", **history)
+        np.savez_compressed(history_path, **history)
 
     if result.snapshots:
         snapshot_times = np.asarray(sorted(result.snapshots), dtype=float)
@@ -166,7 +175,7 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
             axis=0,
         )
         np.savez_compressed(
-            directory / "snapshots.npz",
+            snapshots_path,
             time_s=snapshot_times,
             potential_V=snapshot_V,
         )
@@ -224,7 +233,6 @@ def stored_world_point_is_reusable(
         return False
 
     history_keys: set[str] = set()
-    history_path = directory / "history.npz"
     if history_path.exists():
         try:
             with np.load(history_path, allow_pickle=False) as history:
@@ -256,7 +264,6 @@ def stored_world_point_is_reusable(
         return False
 
     if recording_policy.snapshot_times_s:
-        snapshots_path = directory / "snapshots.npz"
         if not snapshots_path.exists():
             return False
         try:
