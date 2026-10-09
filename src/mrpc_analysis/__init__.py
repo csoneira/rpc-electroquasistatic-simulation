@@ -18,17 +18,27 @@ from .requirements import (
     OutputRequirements,
     merge_requirements,
 )
+from .store import (
+    StoredPointResult,
+    StoredRegionResult,
+    load_stored_point,
+    load_stored_region,
+)
 from .validation import rmse, interpolate_prediction
 
 __all__ = [
     "FINAL_STATE_ONLY",
     "GapFieldComparison",
     "OutputRequirements",
+    "StoredPointResult",
+    "StoredRegionResult",
     "TEMPORAL_FIELD_HISTORY",
     "VOLTAGE_RELAXATION_HISTORY",
     "compare_gap_fields",
     "field_state_metrics",
     "interpolate_prediction",
+    "load_stored_point",
+    "load_stored_region",
     "merge_requirements",
     "passive_current_metrics",
     "rmse",
