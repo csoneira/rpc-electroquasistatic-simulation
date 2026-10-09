@@ -89,10 +89,17 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
     assert not (point_dir / "history.npz").exists()
     assert not (point_dir / "snapshots.npz").exists()
 
+    region_manifest = json.loads(
+        (tmp_path / "region_manifest.json").read_text(encoding="utf-8")
+    )
+    assert region_manifest["stop_policy"]["type"] == "FixedTimeStop"
+    assert region_manifest["stop_policy"]["end_time_s"] == 0.002
+
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["execution"]["completed"] is True
     assert manifest["execution"]["stop_reason"] == "fixed_time_reached"
     assert manifest["execution"]["step3_status"] == "idle"
+    assert manifest["execution"]["initial_state_source"] == "model_default"
 
     stored_region = load_stored_region(tmp_path)
     assert len(stored_region.points) == 1
