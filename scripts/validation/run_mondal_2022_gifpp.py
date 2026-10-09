@@ -21,10 +21,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
-from scipy.sparse.linalg import spsolve
 
 from mrpc_sim.config import load_config
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -89,40 +88,29 @@ def minimal_planar_mesh() -> tuple[np.ndarray, np.ndarray]:
     return x, z
 
 
-def steady_state(model: RPC2DNodalTemporal, tol_V: float = 1e-11) -> np.ndarray:
-    """Solve the production stationary source problem by fixed-point iteration.
-
-    For the constant-q scan used here the source magnitude is field-independent;
-    this iteration still calls model.source_vector() so source orientation and
-    interface bookkeeping remain exactly those of the production model.
-    """
-    vf = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
-    V = model.full_from_free(vf)
-
-    for _ in range(100):
-        I, _ = model.source_vector(V)
-        rhs = I[model.free_idx] - model.Gfb @ model.fixed_V
-        vf_new = spsolve(model.Gff, rhs)
-        Vnew = model.full_from_free(vf_new)
-        if np.max(np.abs(Vnew - V)) < tol_V:
-            return Vnew
-        V = Vnew
-    raise RuntimeError("Mondal stationary fixed point did not converge")
+def mondal_spec(cfg: dict, rate_Hz_cm2: float, *, point_id: str) -> DirectRPC2DSpec:
+    """Return the published planar geometry as a canonical simulation spec."""
+    x, z = minimal_planar_mesh()
+    return DirectRPC2DSpec(
+        cfg=cfg,
+        point_id=point_id,
+        label="Mondal 2022 GIF++ planar RPC",
+        x_nodes_m=x,
+        z_nodes_m=z,
+        rho_ohm_m=RHO_OHM_M,
+        rate_hz_cm2=float(rate_Hz_cm2),
+        layout="aligned",
+        spacer_shape="disk",
+    )
 
 
 def solve_rate_point(rate_Hz_cm2: float, q_pC: float) -> dict:
     cfg = mondal_cfg(APPLIED_HV_V, q_pC)
-    x, z = minimal_planar_mesh()
-    model = RPC2DNodalTemporal(
-        x,
-        z,
-        "aligned",
-        "disk",
-        RHO_OHM_M,
-        float(rate_Hz_cm2),
-        cfg,
-    )
-    V = steady_state(model)
+    solved = SlowRPCSimulation(
+        mondal_spec(cfg, rate_Hz_cm2, point_id="mondal_constant_q")
+    ).solve_stationary(tol_V=1e-11)
+    model = solved.model
+    V = solved.V
 
     E_gap_V_m = float(np.mean(np.abs(model.gap_effective_fields(V)[0])))
     V_gap_V = E_gap_V_m * GAP_MM * 1e-3
