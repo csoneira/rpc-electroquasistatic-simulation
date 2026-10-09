@@ -17,11 +17,19 @@ from mrpc_sim.runner2d_nodal_adaptive import run_case
 
 OUT = Path("artifacts/spacer_k_sensitivity")
 CHECKPOINTS = [0.0, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0]
+LAYOUT = "staggered"
 
 
 def load_cfg() -> dict:
     with open("configs/default.json", "r", encoding="utf-8") as handle:
-        return json.load(handle)
+        cfg = json.load(handle)
+    # Literal one-spacer isolation study: retain the full three-gap detector, but
+    # keep only a centered disk in gap 1. The nominal centers in gaps 2 and 3
+    # are moved far outside the detector domain, so they neither rasterize as
+    # spacer material nor block deposition. This uses the repository's preserved
+    # historical off-domain-spacer semantics.
+    cfg["geometry"]["stagger_offsets_mm"] = [0.0, 1000.0, 1000.0]
+    return cfg
 
 
 def finite_width_cfg(base: dict) -> dict:
@@ -46,10 +54,6 @@ def diagonal_cfg(base: dict) -> dict:
 
 def reduced_gap_percent(model, V) -> np.ndarray:
     return 100.0 * (np.abs(model.gap_effective_fields(V)) / model.E0 - 1.0)
-
-
-def active_gap_values(model, values: np.ndarray) -> np.ndarray:
-    return values[~model.blocked_columns]
 
 
 def spacer_component_currents(result, model) -> dict[str, float]:
@@ -92,10 +96,8 @@ def spacer_component_currents(result, model) -> dict[str, float]:
 def checkpoint_table(diagonal, finite) -> pd.DataFrame:
     rows = []
     for time_s in CHECKPOINTS:
-        vd = diagonal.snapshots[time_s]
-        vk = finite.snapshots[time_s]
-        rd = reduced_gap_percent(diagonal.model, vd)
-        rk = reduced_gap_percent(finite.model, vk)
+        rd = reduced_gap_percent(diagonal.model, diagonal.snapshots[time_s])
+        rk = reduced_gap_percent(finite.model, finite.snapshots[time_s])
         active = ~diagonal.model.blocked_columns
         diff = rk - rd
         rows.append(
@@ -126,13 +128,14 @@ def plot_profiles(diagonal, finite) -> None:
         mask = ~diagonal.model.blocked_columns[gap]
         ax.plot(x_mm[mask], rd[gap, mask], label="Diagonal K")
         ax.plot(x_mm[mask], rk[gap, mask], label="Finite-width K")
-        ax.axvspan(center_mm - 1.0, center_mm + 1.0, alpha=0.12)
+        if gap == 0:
+            ax.axvspan(center_mm - 1.0, center_mm + 1.0, alpha=0.12, label="disk footprint")
         ax.set_ylabel(f"Gap {gap + 1}\nΔE/E0 [%]")
         ax.grid(True, alpha=0.25)
     axes[0].legend()
     axes[-1].set_xlabel("x [mm]")
     axes[-1].set_xlim(center_mm - 6.0, center_mm + 6.0)
-    fig.suptitle("High-R, 10 kHz/cm², aligned disk: effective gap field")
+    fig.suptitle("High-R, 10 kHz/cm²: one centered disk spacer in gap 1")
     fig.tight_layout()
     fig.savefig(OUT / "final_effective_gap_profiles.png", dpi=180)
     plt.close(fig)
@@ -143,9 +146,7 @@ def plot_difference(diagonal, finite) -> None:
     center_mm = 0.5 * (
         diagonal.model.detector_x_min_m + diagonal.model.detector_x_max_m
     ) * 1e3
-    rd = reduced_gap_percent(diagonal.model, diagonal.V)
-    rk = reduced_gap_percent(finite.model, finite.V)
-    diff = rk - rd
+    diff = reduced_gap_percent(finite.model, finite.V) - reduced_gap_percent(diagonal.model, diagonal.V)
 
     fig, axes = plt.subplots(diagonal.model.n_gaps, 1, figsize=(9, 7), sharex=True)
     axes = np.atleast_1d(axes)
@@ -153,12 +154,13 @@ def plot_difference(diagonal, finite) -> None:
         mask = ~diagonal.model.blocked_columns[gap]
         ax.plot(x_mm[mask], diff[gap, mask])
         ax.axhline(0.0, linewidth=0.8)
-        ax.axvspan(center_mm - 1.0, center_mm + 1.0, alpha=0.12)
+        if gap == 0:
+            ax.axvspan(center_mm - 1.0, center_mm + 1.0, alpha=0.12)
         ax.set_ylabel(f"Gap {gap + 1}\nfinite − diag [pp]")
         ax.grid(True, alpha=0.25)
     axes[-1].set_xlabel("x [mm]")
     axes[-1].set_xlim(center_mm - 6.0, center_mm + 6.0)
-    fig.suptitle("Change caused only by finite-width K")
+    fig.suptitle("Correction caused only by finite-width K")
     fig.tight_layout()
     fig.savefig(OUT / "final_effective_gap_difference.png", dpi=180)
     plt.close(fig)
@@ -189,7 +191,7 @@ def plot_local_maps(diagonal, finite) -> None:
         ax.set_xlim(center_mm - 4.0, center_mm + 4.0)
     axes[0].set_ylabel("z [mm]")
     fig.colorbar(meshes[-1], ax=axes, label="100(|E|/E0 − 1) [%]")
-    fig.suptitle("Final gas-field map near the aligned disk spacer (common scale)")
+    fig.suptitle("Final gas-field map near the single disk spacer (common scale)")
     fig.subplots_adjust(left=0.08, right=0.88, bottom=0.14, top=0.84, wspace=0.08)
     fig.savefig(OUT / "final_local_reduced_field_maps.png", dpi=180)
     plt.close(fig)
@@ -197,8 +199,9 @@ def plot_local_maps(diagonal, finite) -> None:
 
 def plot_time(table: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(8.5, 4.8))
-    ax.semilogx(table["time_s"].replace(0.0, 0.1), table["max_abs_difference_pp"], marker="o", label="max |finite − diagonal|")
-    ax.semilogx(table["time_s"].replace(0.0, 0.1), table["rms_difference_pp"], marker="s", label="RMS difference")
+    t = table["time_s"].replace(0.0, 0.1)
+    ax.semilogx(t, table["max_abs_difference_pp"], marker="o", label="max |finite − diagonal|")
+    ax.semilogx(t, table["rms_difference_pp"], marker="s", label="RMS difference")
     ax.set_xlabel("time [s] (0 s shown at 0.1 for log axis)")
     ax.set_ylabel("effective-gap field difference [percentage points]")
     ax.grid(True, alpha=0.25)
@@ -216,7 +219,7 @@ def main() -> None:
     diagonal = run_case(
         diagonal_cfg(base),
         case="highR_hi",
-        layout="aligned",
+        layout=LAYOUT,
         shape="disk",
         end_time_s=300.0,
         checkpoints=CHECKPOINTS,
@@ -224,7 +227,7 @@ def main() -> None:
     finite = run_case(
         finite_width_cfg(base),
         case="highR_hi",
-        layout="aligned",
+        layout=LAYOUT,
         shape="disk",
         end_time_s=300.0,
         checkpoints=CHECKPOINTS,
@@ -245,10 +248,13 @@ def main() -> None:
 
     summary = {
         "case": "highR_hi",
-        "layout": "aligned",
+        "layout_backend": LAYOUT,
+        "geometry_description": "full 3-gap stack; one centered disk in gap 1; gaps 2-3 have off-domain spacer centers",
         "shape": "disk",
         "end_time_s": 300.0,
         "n_gaps": diagonal.model.n_gaps,
+        "physical_spacer_count": 1,
+        "spacer_gap_index": 0,
         "disk_width_mm": float(base["geometry"]["spacer_width_mm"]),
         "domain_mm": float(base["geometry"]["domain_mm"]),
         "flux_Hz_cm2": float(diagonal.model.flux_Hz_cm2),
