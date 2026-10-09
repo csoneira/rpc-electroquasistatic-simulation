@@ -8,11 +8,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from mrpc_analysis.metrics import temporal_history_dataframe
 from mrpc_sim.deposition import (
     GAUSSIAN_SPECIES_SPREAD_BACKEND,
     ZERO_SPREAD_BACKEND,
 )
-from mrpc_sim.runner2d_nodal_adaptive import run_case
+from mrpc_sim.simulation import run_case
 
 
 OUT = Path("artifacts/spacer_k_sensitivity")
@@ -225,7 +226,7 @@ def main() -> None:
         diagonal_cfg(base),
         case="highR_hi",
         layout=LAYOUT,
-        shape="disk",
+        spacer_shape="disk",
         end_time_s=300.0,
         checkpoints=CHECKPOINTS,
     )
@@ -233,15 +234,15 @@ def main() -> None:
         finite_width_cfg(base),
         case="highR_hi",
         layout=LAYOUT,
-        shape="disk",
+        spacer_shape="disk",
         end_time_s=300.0,
         checkpoints=CHECKPOINTS,
     )
 
     table = checkpoint_table(diagonal, finite)
     table.to_csv(OUT / "checkpoint_comparison.csv", index=False)
-    diagonal.history.to_csv(OUT / "history_diagonal.csv", index=False)
-    finite.history.to_csv(OUT / "history_finite_width.csv", index=False)
+    temporal_history_dataframe(diagonal).to_csv(OUT / "history_diagonal.csv", index=False)
+    temporal_history_dataframe(finite).to_csv(OUT / "history_finite_width.csv", index=False)
 
     rd = reduced_gap_percent(diagonal.model, diagonal.V)
     rk = reduced_gap_percent(finite.model, finite.V)
