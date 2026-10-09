@@ -54,6 +54,18 @@ def implementation_revision() -> str:
     return revision or "unknown"
 
 
+def _write_region_manifest(root: Path, manifest: Mapping[str, object]) -> None:
+    """Atomically replace the campaign-level manifest."""
+
+    target = root / "region_manifest.json"
+    temporary = root / ".region_manifest.json.tmp"
+    temporary.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    temporary.replace(target)
+
+
 def execute_scan_plan_to_store(
     plan: ScanRegionPlan,
     output_directory: str | Path,
@@ -89,13 +101,17 @@ def execute_scan_plan_to_store(
             **_jsonable_mapping(asdict(plan.stop_policy)),
         },
         "point_order": [point.point_id for point in plan.region.points],
+        "execution": {
+            "status": "running",
+            "completed_point_ids": [],
+            "completed_points": 0,
+            "total_points": len(plan.region.points),
+        },
     }
-    (root / "region_manifest.json").write_text(
-        json.dumps(region_manifest, indent=2, sort_keys=True),
-        encoding="utf-8",
-    )
+    _write_region_manifest(root, region_manifest)
 
     point_directories: list[Path] = []
+    completed_point_ids: list[str] = []
     all_completed = True
     total = len(plan.region.points)
 
@@ -117,19 +133,44 @@ def execute_scan_plan_to_store(
         )
         point_dir = save_point_result(result, root / "points" / point.point_id)
         point_directories.append(point_dir)
-        all_completed = all_completed and bool(result.completed)
+        point_completed = bool(result.completed)
+        all_completed = all_completed and point_completed
+        if point_completed:
+            completed_point_ids.append(point.point_id)
 
-        # Release the full model/result before the next point. Persisted raw
-        # outputs are now the handoff to region-level analysis.
-        completed = bool(result.completed)
+        completed = point_completed
         stop_reason = result.stop_reason
         del result
+
+        region_manifest["execution"] = {
+            "status": "running" if completed else "incomplete",
+            "completed_point_ids": list(completed_point_ids),
+            "completed_points": len(completed_point_ids),
+            "total_points": total,
+            **(
+                {}
+                if completed
+                else {
+                    "failed_point_id": point.point_id,
+                    "failed_point_stop_reason": stop_reason,
+                }
+            ),
+        }
+        _write_region_manifest(root, region_manifest)
 
         if not completed and fail_on_incomplete:
             raise RuntimeError(
                 f"phase-space point {point.point_id!r} did not complete: {stop_reason}; "
                 f"raw output was preserved in {point_dir}"
             )
+
+    region_manifest["execution"] = {
+        "status": "completed" if all_completed else "incomplete",
+        "completed_point_ids": list(completed_point_ids),
+        "completed_points": len(completed_point_ids),
+        "total_points": total,
+    }
+    _write_region_manifest(root, region_manifest)
 
     if progress is not None:
         progress(1.0, "complete")
