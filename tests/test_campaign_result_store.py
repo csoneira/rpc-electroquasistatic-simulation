@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+from copy import deepcopy
+import json
+from pathlib import Path
+
+import numpy as np
+
+from mrpc_sim.campaign import execute_scan_plan_to_store
+from mrpc_sim.config import load_config
+from mrpc_sim.phase_space import NumericalPolicy
+from mrpc_sim.scan_region import ScanRegionPlan
+from mrpc_sim.simulation import FixedTimeStop, PhaseSpaceRegion, WorldRPCSpec
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _tiny_plan() -> ScanRegionPlan:
+    cfg = deepcopy(load_config(ROOT / "configs" / "default.json"))
+    cfg["geometry"].update(
+        {
+            "n_gaps": 1,
+            "gap_mm": 0.25,
+            "glass_thickness_mm": 0.7,
+            "spacer_width_mm": 0.0,
+            "domain_mm": 1.0,
+            "aligned_offset_mm": 10.0,
+            "stagger_offsets_mm": [10.0],
+        }
+    )
+    cfg["rate_loading"]["deposited_charge_model"] = "constant"
+    cfg["rate_loading"]["reference_charge"] = {"source": "fixed_pC", "value_pC": 0.0}
+    cfg["temporal2d"].setdefault("adaptive_time", {}).update(
+        {
+            "dt_min_s": 0.001,
+            "dt_initial_s": 0.001,
+            "dt_max_s": 0.002,
+            "growth_factor": 2.0,
+            "shrink_factor": 0.5,
+            "max_gap_field_change_fraction": 0.05,
+            "grow_below_fraction": 0.001,
+        }
+    )
+    point = WorldRPCSpec(
+        cfg=cfg,
+        point_id="p0001",
+        label="tiny/p0001",
+        rho_ohm_cm=2.1e10,
+        rate_hz_cm2=1.0,
+        layout="aligned",
+        spacer_shape="disk",
+    )
+    return ScanRegionPlan(
+        scan_id="tiny",
+        region=PhaseSpaceRegion("tiny", (point,)),
+        physical_coordinates_by_point={
+            "p0001": {
+                "rate_Hz_cm2": 1.0,
+                "rho_ohm_cm": 2.1e10,
+                "layout": "aligned",
+                "spacer_shape": "disk",
+                "gap_mm": 0.25,
+                "glass_thickness_mm": 0.7,
+                "voltage_per_gap_V": 3000.0,
+            }
+        },
+        numerical_policy=NumericalPolicy(
+            mesh=cfg["temporal2d"]["mesh"],
+            time_integration=cfg["temporal2d"]["adaptive_time"],
+            coupling={"mode": "implicit_newton"},
+            solver=cfg["temporal2d"]["newton"],
+        ),
+        base_config_path=ROOT / "configs" / "default.json",
+        stop_policy=FixedTimeStop(0.002),
+    )
+
+
+def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
+    campaign = execute_scan_plan_to_store(_tiny_plan(), tmp_path)
+    assert campaign.completed
+    assert len(campaign.point_directories) == 1
+
+    point_dir = campaign.point_directories[0]
+    assert (tmp_path / "region_manifest.json").exists()
+    assert (point_dir / "manifest.json").exists()
+    assert (point_dir / "final_state.npz").exists()
+    assert (point_dir / "diagnostics.npz").exists()
+    assert not (point_dir / "history.npz").exists()
+    assert not (point_dir / "snapshots.npz").exists()
+
+    manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["execution"]["completed"] is True
+    assert manifest["execution"]["stop_reason"] == "fixed_time_reached"
+    assert manifest["execution"]["step3_status"] == "idle"
+
+    with np.load(point_dir / "final_state.npz") as state:
+        assert state["potential_V"].ndim == 1
+        assert state["gap_effective_fields_V_m"].shape[0] == 1
+        assert state["deposition_current_A"].shape == state["potential_V"].shape
