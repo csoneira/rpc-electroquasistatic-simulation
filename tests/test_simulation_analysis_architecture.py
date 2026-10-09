@@ -225,6 +225,22 @@ def test_study_scripts_cannot_bypass_canonical_simulation_facade():
         assert ".implicit_step(" not in text, path
 
 
+def test_validation_scripts_cannot_touch_production_solver_internals():
+    """Independent references are allowed; production internals are not."""
+    validations = ROOT / "scripts" / "validation"
+    forbidden_imports = {
+        "mrpc_sim.model2d_nodal",
+        "mrpc_sim.eqs_solver",
+        "scipy.sparse.linalg",
+    }
+    for path in validations.glob("*.py"):
+        imports = _imported_modules(path)
+        text = path.read_text(encoding="utf-8")
+        assert not (imports & forbidden_imports), path
+        assert "RPC2DNodalTemporal(" not in text, path
+        assert ".implicit_step(" not in text, path
+
+
 def test_canonical_scientific_drivers_share_simulation_mechanics():
     """Production-solver studies may vary cases/analysis, never solver mechanics."""
     for path in CANONICAL_SCIENTIFIC_DRIVERS:
