@@ -10,6 +10,15 @@ on:
       - 'scripts/validation/run_abbrescia_2024_fig12_digitized.py'
       - 'scripts/validation/run_abbrescia_2024_independent_rate_validation.py'
       - 'src/mrpc_sim/**'
+      - 'src/mrpc_analysis/**'
+      - '.github/workflows/abbrescia-2024-validation.yml'
+  pull_request:
+    paths:
+      - 'data/abbrescia_2024/**'
+      - 'scripts/validation/run_abbrescia_2024_fig12_digitized.py'
+      - 'scripts/validation/run_abbrescia_2024_independent_rate_validation.py'
+      - 'src/mrpc_sim/**'
+      - 'src/mrpc_analysis/**'
       - '.github/workflows/abbrescia-2024-validation.yml'
 
 jobs:
@@ -35,7 +44,7 @@ jobs:
           python -m py_compile scripts/validation/run_abbrescia_2024_independent_rate_validation.py
 
       - name: Focused model tests
-        run: pytest -q tests/test_charge_closure_registry.py tests/test_hv_reaction_currents.py
+        run: pytest -q tests/test_charge_closure_registry.py tests/test_hv_reaction_currents.py tests/test_simulation_analysis_architecture.py
 
       - name: Run Fig. 12 digitization audit
         run: python scripts/validation/run_abbrescia_2024_fig12_digitized.py
