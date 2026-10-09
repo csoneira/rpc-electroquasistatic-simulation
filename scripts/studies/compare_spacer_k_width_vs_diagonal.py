@@ -89,7 +89,7 @@ def spacer_component_currents(result, model) -> dict[str, float]:
 
     receiver_I_total = result.receiver_current_A
     out["spacer_net_A"] = float(np.sum(receiver_I_total[spacer_rows]))
-    out["spacer_abs_A"] = float(np.sum(np.abs(receiver_I_total[spacer_rows]))
+    out["spacer_abs_A"] = float(np.sum(np.abs(receiver_I_total[spacer_rows])))
     return out
 
 
@@ -128,8 +128,6 @@ def plot_profiles(diagonal, finite) -> None:
         blocked = diagonal.model.blocked_columns[gap]
         rd_plot = rd[gap].astype(float).copy()
         rk_plot = rk[gap].astype(float).copy()
-        # Never connect a line through a physical spacer or an inactive WORLD
-        # column. NaNs explicitly break the plotted curve across blocked support.
         rd_plot[blocked] = np.nan
         rk_plot[blocked] = np.nan
         ax.plot(x_mm, rd_plot, label="Diagonal K")
