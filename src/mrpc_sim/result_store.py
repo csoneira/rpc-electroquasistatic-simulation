@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 
+from .eqs_solver import final_electrical_diagnostics
 from .fingerprint import world_point_physical_fingerprint
 from .simulation import (
     DirectRPC2DSpec,
@@ -91,6 +92,7 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
     final_gap_E = np.asarray(model.gap_effective_fields(result.V), dtype=float)
     final_dep = model.deposition_result(result.V)
     final_j = np.asarray(final_dep.gap_current_density_A_cm2, dtype=float)
+    final_eqs = final_electrical_diagnostics(model, result.V)
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
@@ -130,6 +132,12 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
             result.max_gap_field_change_fraction, dtype=float
         ),
     }
+    diagnostics.update(
+        {
+            f"final_{name}": np.asarray(value, dtype=float)
+            for name, value in final_eqs.items()
+        }
+    )
     if result.stationary_residual_inf_A is not None:
         diagnostics["stationary_residual_inf_A"] = np.asarray(
             result.stationary_residual_inf_A, dtype=float
