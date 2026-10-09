@@ -22,7 +22,13 @@ from .scan2d import (
     load_scan_catalog,
     resolve_base_config,
 )
-from .simulation import FixedTimeStop, PhaseSpaceRegion, WorldRPCSpec
+from .simulation import (
+    EquilibriumStop,
+    FixedTimeStop,
+    PhaseSpaceRegion,
+    StopPolicy,
+    WorldRPCSpec,
+)
 
 
 @dataclass(frozen=True)
@@ -34,7 +40,7 @@ class ScanRegionPlan:
     physical_coordinates_by_point: Mapping[str, Mapping[str, object]]
     numerical_policy: NumericalPolicy
     base_config_path: Path
-    stop_policy: FixedTimeStop
+    stop_policy: StopPolicy
 
 
 def numerical_policy_from_config(cfg: dict) -> NumericalPolicy:
@@ -47,6 +53,46 @@ def numerical_policy_from_config(cfg: dict) -> NumericalPolicy:
         coupling={"mode": "implicit_newton"},
         solver=deepcopy(temporal.get("newton", {})),
     )
+
+
+def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
+    """Resolve one explicit campaign stopping rule.
+
+    Existing scan entries that only define ``end_time_s`` retain their historical
+    fixed-time behavior. New scans may instead provide a ``stop`` mapping with
+    ``mode='fixed_time'`` or ``mode='equilibrium'``. The returned dataclass is
+    persisted in the region manifest, so all resolved tolerances/horizons remain
+    explicit in the raw campaign output.
+    """
+
+    raw = definition.get("stop")
+    if raw is None:
+        if "end_time_s" not in definition:
+            raise ValueError("scan definition needs end_time_s or an explicit stop block")
+        return FixedTimeStop(float(definition["end_time_s"]))
+    if not isinstance(raw, Mapping):
+        raise TypeError("scan stop block must be a mapping")
+
+    mode = str(raw.get("mode", "")).strip().lower()
+    if mode == "fixed_time":
+        if "end_time_s" in raw:
+            end_time_s = raw["end_time_s"]
+        elif "end_time_s" in definition:
+            end_time_s = definition["end_time_s"]
+        else:
+            raise ValueError("fixed_time stop needs end_time_s")
+        return FixedTimeStop(float(end_time_s))
+
+    if mode == "equilibrium":
+        defaults = EquilibriumStop()
+        return EquilibriumStop(
+            residual_inf_A=float(raw.get("residual_inf_A", defaults.residual_inf_A)),
+            min_time_s=float(raw.get("min_time_s", defaults.min_time_s)),
+            max_time_s=float(raw.get("max_time_s", defaults.max_time_s)),
+            consecutive_steps=int(raw.get("consecutive_steps", defaults.consecutive_steps)),
+        )
+
+    raise ValueError("scan stop mode must be 'fixed_time' or 'equilibrium'")
 
 
 def build_scan_region_plan(
@@ -102,5 +148,5 @@ def build_scan_region_plan(
         physical_coordinates_by_point=MappingProxyType(coordinates),
         numerical_policy=numerical_policy,
         base_config_path=base_path,
-        stop_policy=FixedTimeStop(float(definition["end_time_s"])),
+        stop_policy=stop_policy_from_definition(definition),
     )
