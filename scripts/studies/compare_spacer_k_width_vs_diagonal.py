@@ -89,7 +89,7 @@ def spacer_component_currents(result, model) -> dict[str, float]:
 
     receiver_I_total = result.receiver_current_A
     out["spacer_net_A"] = float(np.sum(receiver_I_total[spacer_rows]))
-    out["spacer_abs_A"] = float(np.sum(np.abs(receiver_I_total[spacer_rows])))
+    out["spacer_abs_A"] = float(np.sum(np.abs(receiver_I_total[spacer_rows]))
     return out
 
 
@@ -125,9 +125,15 @@ def plot_profiles(diagonal, finite) -> None:
     fig, axes = plt.subplots(diagonal.model.n_gaps, 1, figsize=(9, 8), sharex=True)
     axes = np.atleast_1d(axes)
     for gap, ax in enumerate(axes):
-        mask = ~diagonal.model.blocked_columns[gap]
-        ax.plot(x_mm[mask], rd[gap, mask], label="Diagonal K")
-        ax.plot(x_mm[mask], rk[gap, mask], label="Finite-width K")
+        blocked = diagonal.model.blocked_columns[gap]
+        rd_plot = rd[gap].astype(float).copy()
+        rk_plot = rk[gap].astype(float).copy()
+        # Never connect a line through a physical spacer or an inactive WORLD
+        # column. NaNs explicitly break the plotted curve across blocked support.
+        rd_plot[blocked] = np.nan
+        rk_plot[blocked] = np.nan
+        ax.plot(x_mm, rd_plot, label="Diagonal K")
+        ax.plot(x_mm, rk_plot, label="Finite-width K")
         if gap == 0:
             ax.axvspan(center_mm - 1.0, center_mm + 1.0, alpha=0.12, label="disk footprint")
         ax.set_ylabel(f"Gap {gap + 1}\nΔE/E0 [%]")
@@ -151,8 +157,9 @@ def plot_difference(diagonal, finite) -> None:
     fig, axes = plt.subplots(diagonal.model.n_gaps, 1, figsize=(9, 7), sharex=True)
     axes = np.atleast_1d(axes)
     for gap, ax in enumerate(axes):
-        mask = ~diagonal.model.blocked_columns[gap]
-        ax.plot(x_mm[mask], diff[gap, mask])
+        diff_plot = diff[gap].astype(float).copy()
+        diff_plot[diagonal.model.blocked_columns[gap]] = np.nan
+        ax.plot(x_mm, diff_plot)
         ax.axhline(0.0, linewidth=0.8)
         if gap == 0:
             ax.axvspan(center_mm - 1.0, center_mm + 1.0, alpha=0.12)
