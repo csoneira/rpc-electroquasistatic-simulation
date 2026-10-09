@@ -2,8 +2,9 @@ PYTHON ?= python3
 SCAN ?= rate_test
 SCAN_DEFINITIONS ?= configs/parameter_scans.json
 SCAN_FLAGS ?=
+CAMPAIGN_DIR ?= results/phase_space/$(SCAN)
 
-.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final currents2d gifs2d refine-line-border validate2d scan2d scan2d-list electromechanics-test electromechanics-250um-scan flux-saturation-test local-ci all2d-very-fine all
+.PHONY: install test corners thinner validate mesh mesh-thinner plots plots-thinner electrostatics2d transient2d plots2d figures2d-final currents2d gifs2d refine-line-border validate2d scan2d scan2d-analyze scan2d-list electromechanics-test electromechanics-250um-scan flux-saturation-test local-ci all2d-very-fine all
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
@@ -55,7 +56,10 @@ scan2d-list:
 	$(PYTHON) scripts/run_parameter_scan_2d.py --definitions $(SCAN_DEFINITIONS) --list
 
 scan2d:
-	$(PYTHON) scripts/run_parameter_scan_2d.py $(SCAN) --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) scripts/run_phase_space_region.py --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) $(SCAN_FLAGS)
+
+scan2d-analyze:
+	$(PYTHON) scripts/analyze_phase_space_region.py $(CAMPAIGN_DIR)
 
 electromechanics-test:
 	$(PYTHON) scripts/run_parameter_scan_2d.py test_electromechanical_two_lines --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
@@ -78,7 +82,7 @@ all2d-very-fine: validate2d
 	$(PYTHON) scripts/make_plots_2d.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/figures
 	$(PYTHON) scripts/make_final_2d_figure_suite.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/final_figures
 	$(PYTHON) scripts/make_2d_spacer_gifs.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/gifs
-	$(PYTHON) scripts/refine_fishing_line_border.py --config configs/temporal2d_very_fine.json --settings configs/fishing_line_border_refinement.json --results results/temporal2d_very_fine --out results/fishing_line_border_refinement_very_fine
+	$(PYTHON) scripts/refine_fishing_line_border.py --config configs/temporal2d_very_fine.json --settings configs/fishing_line_border_refinement.json --results results/fishing_line_border_refinement_very_fine
 
 plots:
 	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures
