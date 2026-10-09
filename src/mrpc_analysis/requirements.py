@@ -8,6 +8,7 @@ launched and converted into one :class:`mrpc_sim.simulation.RecordingPolicy`.
 """
 
 from dataclasses import dataclass
+from math import isfinite
 
 from mrpc_sim.simulation import RecordingPolicy
 
@@ -24,10 +25,10 @@ class OutputRequirements:
 
     def __post_init__(self):
         times = tuple(float(t) for t in self.snapshot_times_s)
+        if any((not isfinite(t) or t < 0.0) for t in times):
+            raise ValueError("snapshot_times_s must be finite and non-negative")
         if times != tuple(sorted(set(times))):
             raise ValueError("snapshot_times_s must be unique and sorted")
-        if any(t < 0.0 for t in times):
-            raise ValueError("snapshot_times_s must be non-negative")
 
     def __or__(self, other: "OutputRequirements") -> "OutputRequirements":
         if not isinstance(other, OutputRequirements):
