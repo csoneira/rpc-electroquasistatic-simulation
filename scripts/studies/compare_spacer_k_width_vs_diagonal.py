@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -9,11 +10,14 @@ import numpy as np
 import pandas as pd
 
 from mrpc_analysis.metrics import temporal_history_dataframe
-from mrpc_sim.deposition import (
-    GAUSSIAN_SPECIES_SPREAD_BACKEND,
-    ZERO_SPREAD_BACKEND,
+from mrpc_analysis.requirements import OutputRequirements, TEMPORAL_FIELD_HISTORY, merge_requirements
+from mrpc_sim.deposition import GAUSSIAN_SPECIES_SPREAD_BACKEND, ZERO_SPREAD_BACKEND
+from mrpc_sim.simulation import (
+    FixedTimeStop,
+    PhaseSpaceRegion,
+    execute_region,
+    spec_from_case,
 )
-from mrpc_sim.simulation import run_case
 
 
 OUT = Path("artifacts/spacer_k_sensitivity")
@@ -24,11 +28,6 @@ LAYOUT = "staggered"
 def load_cfg() -> dict:
     with open("configs/default.json", "r", encoding="utf-8") as handle:
         cfg = json.load(handle)
-    # Literal one-spacer isolation study: retain the full three-gap detector, but
-    # keep only a centered disk in gap 1. The nominal centers in gaps 2 and 3
-    # are moved far outside the detector domain, so they neither rasterize as
-    # spacer material nor block deposition. This uses the repository's preserved
-    # historical off-domain-spacer semantics.
     cfg["geometry"]["stagger_offsets_mm"] = [0.0, 1000.0, 1000.0]
     return cfg
 
@@ -73,8 +72,7 @@ def spacer_component_currents(result, model) -> dict[str, float]:
         }
 
     flux_Hz_m2 = np.broadcast_to(
-        model.local_flux_Hz_cm2[None, :],
-        model.deposition_geometry.source_shape,
+        model.local_flux_Hz_cm2[None, :], model.deposition_geometry.source_shape
     ) * 1.0e4
     component_data = result.kernel.integrate_component_flux_Hz_m2(flux_Hz_m2)
     out = {}
@@ -222,22 +220,34 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     base = load_cfg()
 
-    diagonal = run_case(
-        diagonal_cfg(base),
-        case="highR_hi",
-        layout=LAYOUT,
-        spacer_shape="disk",
-        end_time_s=300.0,
-        checkpoints=CHECKPOINTS,
+    diagonal_point = replace(
+        spec_from_case(diagonal_cfg(base), "highR_hi", LAYOUT, "disk"),
+        point_id="diagonal_K",
+        label="diagonal K",
     )
-    finite = run_case(
-        finite_width_cfg(base),
-        case="highR_hi",
-        layout=LAYOUT,
-        spacer_shape="disk",
-        end_time_s=300.0,
-        checkpoints=CHECKPOINTS,
+    finite_point = replace(
+        spec_from_case(finite_width_cfg(base), "highR_hi", LAYOUT, "disk"),
+        point_id="finite_width_K",
+        label="finite-width K",
     )
+    region = PhaseSpaceRegion(
+        region_id="single_disk_K_sensitivity",
+        points=(diagonal_point, finite_point),
+        metadata={"comparison": "finite-width K versus diagonal K"},
+    )
+
+    requirements = merge_requirements(
+        TEMPORAL_FIELD_HISTORY,
+        OutputRequirements(snapshot_times_s=tuple(CHECKPOINTS)),
+    )
+    region_result = execute_region(
+        region,
+        FixedTimeStop(300.0),
+        recording_policy=requirements.recording_policy(),
+    )
+    results = region_result.by_id()
+    diagonal = results["diagonal_K"]
+    finite = results["finite_width_K"]
 
     table = checkpoint_table(diagonal, finite)
     table.to_csv(OUT / "checkpoint_comparison.csv", index=False)
