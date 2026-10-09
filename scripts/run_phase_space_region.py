@@ -8,13 +8,16 @@ Examples:
   python scripts/run_phase_space_region.py --scan rate_test
 
   python scripts/run_phase_space_region.py --scan timing_rpc_flux_saturation \
-      --recording final
+      --analysis final-state
 
   python scripts/run_phase_space_region.py --scan test_physics_fast \
-      --recording full --snapshots 0,1,10,300
+      --analysis temporal-fields --analysis voltage-relaxation \
+      --snapshots 0,1,10,300
 
 The command only plans points, advances each point to completion and persists raw
-primitive outputs. Region analysis is a separate downstream operation.
+primitive outputs. Planned analyses declare which primitive outputs must be
+recorded before launch, but region analysis itself is a separate downstream
+operation.
 """
 
 import argparse
@@ -24,6 +27,7 @@ import sys
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
+from mrpc_analysis.requirements import ANALYSIS_REQUIREMENTS, requirements_for_analyses
 from mrpc_sim.campaign import execute_scan_plan_to_store
 from mrpc_sim.scan_region import build_scan_region_plan
 from mrpc_sim.simulation import EquilibriumStop, FixedTimeStop, RecordingPolicy
@@ -75,10 +79,23 @@ def main() -> None:
         help="raw output directory; default: results/phase_space/<scan>",
     )
     parser.add_argument(
+        "--analysis",
+        action="append",
+        choices=tuple(sorted(ANALYSIS_REQUIREMENTS)),
+        default=None,
+        help=(
+            "planned downstream analysis; may be repeated. Its primitive output "
+            "requirements are merged before execution. Default: final-state"
+        ),
+    )
+    parser.add_argument(
         "--recording",
         choices=("final", "temporal", "full"),
-        default="final",
-        help="primitive histories to retain; final is fastest/smallest",
+        default=None,
+        help=(
+            "explicit low-level recording override; normally omit this and let "
+            "--analysis determine the required outputs"
+        ),
     )
     parser.add_argument(
         "--snapshots",
@@ -89,12 +106,26 @@ def main() -> None:
 
     plan = build_scan_region_plan(args.catalog, args.scan)
     output = args.output or (REPO / "results" / "phase_space" / args.scan)
-    policy = _recording_policy(args.recording, _snapshot_times(args.snapshots))
+    snapshots = _snapshot_times(args.snapshots)
+    planned_analyses = tuple(args.analysis or ("final-state",))
+
+    if args.recording is None:
+        requirements = requirements_for_analyses(
+            planned_analyses,
+            snapshot_times_s=snapshots,
+        )
+        policy = requirements.recording_policy()
+        recording_source = "analysis requirements"
+    else:
+        policy = _recording_policy(args.recording, snapshots)
+        recording_source = f"explicit override: {args.recording}"
 
     print(f"region: {plan.region.region_id}")
     print(f"points: {len(plan.region.points)}")
     print(f"stop: {_describe_stop_policy(plan.stop_policy)}")
-    print(f"recording: {args.recording}")
+    print(f"planned analyses: {', '.join(planned_analyses)}")
+    print(f"recording source: {recording_source}")
+    print(f"recording policy: {policy}")
     print(f"output: {output}")
     print("analysis: not run by this command")
 
