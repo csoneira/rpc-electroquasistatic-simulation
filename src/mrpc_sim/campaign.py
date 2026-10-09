@@ -84,7 +84,10 @@ def execute_scan_plan_to_store(
             for point_id, coords in plan.physical_coordinates_by_point.items()
         },
         "numerical_policy": _jsonable_mapping(asdict(plan.numerical_policy)),
-        "stop_policy": _jsonable_mapping(asdict(plan.stop_policy)),
+        "stop_policy": {
+            "type": type(plan.stop_policy).__name__,
+            **_jsonable_mapping(asdict(plan.stop_policy)),
+        },
         "point_order": [point.point_id for point in plan.region.points],
     }
     (root / "region_manifest.json").write_text(
