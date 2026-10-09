@@ -8,8 +8,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from mrpc_analysis.comparisons import compare_gap_fields
+from mrpc_analysis.metrics import field_state_metrics, passive_current_metrics
 from mrpc_sim.config import load_config
-from mrpc_sim.runner2d_nodal_adaptive import run_case
+from mrpc_sim.simulation import run_case
 
 
 DEFAULT_CHECKPOINTS_S = [
@@ -21,38 +23,6 @@ DEFAULT_CHECKPOINTS_S = [
     750_000.0,
     1_000_000.0,
 ]
-
-
-def state_metrics(model, V):
-    effective = np.abs(model.gap_effective_fields(V)) / 1e5
-    active = ~model.blocked_columns
-    _, jmap = model.source_vector(V)
-
-    Ex, Ez, _ = model.field_elements(V)
-    passive_j = model.sigma_elem * np.hypot(Ex, Ez)
-    gas_j = passive_j[model.gas_elem]
-    spacer_j = passive_j[model.spacer_elem]
-
-    return {
-        "effective_E_kVcm": effective,
-        "active": active,
-        "mean_E_kVcm": float(np.mean(effective[active])),
-        "median_E_kVcm": float(np.median(effective[active])),
-        "std_E_kVcm": float(np.std(effective[active])),
-        "min_E_kVcm": float(np.min(effective[active])),
-        "max_E_kVcm": float(np.max(effective[active])),
-        "mean_abs_loading_j_nAcm2": float(
-            np.mean(np.abs(jmap[active])) / 1e-9
-        ),
-        "mean_passive_gas_j_A_m2": float(np.mean(gas_j)) if gas_j.size else 0.0,
-        "max_passive_gas_j_A_m2": float(np.max(gas_j)) if gas_j.size else 0.0,
-        "mean_passive_spacer_j_A_m2": (
-            float(np.mean(spacer_j)) if spacer_j.size else 0.0
-        ),
-        "max_passive_spacer_j_A_m2": (
-            float(np.max(spacer_j)) if spacer_j.size else 0.0
-        ),
-    }
 
 
 def main():
@@ -73,9 +43,7 @@ def main():
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    checkpoints = [
-        t for t in DEFAULT_CHECKPOINTS_S if t <= args.end_time_s
-    ]
+    checkpoints = [t for t in DEFAULT_CHECKPOINTS_S if t <= args.end_time_s]
     if args.end_time_s not in checkpoints:
         checkpoints.append(float(args.end_time_s))
     checkpoints = sorted(set(checkpoints))
@@ -92,7 +60,7 @@ def main():
     kwargs = dict(
         case="highR_cos",
         layout="staggered",
-        shape="disk",
+        spacer_shape="disk",
         end_time_s=float(args.end_time_s),
         checkpoints=checkpoints,
     )
@@ -106,17 +74,15 @@ def main():
     for time_s in checkpoints:
         V0 = zero.snapshots[float(time_s)]
         V1 = finite.snapshots[float(time_s)]
-        m0 = state_metrics(zero.model, V0)
-        m1 = state_metrics(finite.model, V1)
+        m0 = field_state_metrics(zero.model, V0)
+        m1 = field_state_metrics(finite.model, V1)
+        passive = passive_current_metrics(finite.model, V1)
+        comparison = compare_gap_fields(zero.model, V0, finite.model, V1)
 
-        if not np.array_equal(m0["active"], m1["active"]):
-            raise RuntimeError("Active masks differ between matched runs")
-
-        active = m0["active"]
-        delta_map = m1["effective_E_kVcm"] - m0["effective_E_kVcm"]
-        delta = delta_map[active]
-        active_indices = np.argwhere(active)
-        max_flat = int(np.argmax(np.abs(delta)))
+        delta_map = comparison.delta_E_kVcm
+        active_indices = np.argwhere(comparison.active_mask)
+        active_delta = delta_map[comparison.active_mask]
+        max_flat = int(np.argmax(np.abs(active_delta)))
         gap_index, x_index = active_indices[max_flat]
 
         rows.append(
@@ -130,38 +96,15 @@ def main():
                 * (m1["mean_E_kVcm"] / m0["mean_E_kVcm"] - 1.0),
                 "zero_median_E_kVcm": m0["median_E_kVcm"],
                 "finite_median_E_kVcm": m1["median_E_kVcm"],
-                "delta_median_E_kVcm": (
-                    m1["median_E_kVcm"] - m0["median_E_kVcm"]
-                ),
-                "profile_rms_delta_E_kVcm": float(
-                    np.sqrt(np.mean(delta**2))
-                ),
-                "profile_max_abs_delta_E_kVcm": float(
-                    np.max(np.abs(delta))
-                ),
+                "delta_median_E_kVcm": m1["median_E_kVcm"] - m0["median_E_kVcm"],
+                "profile_rms_delta_E_kVcm": comparison.rms_delta_E_kVcm,
+                "profile_max_abs_delta_E_kVcm": comparison.max_abs_delta_E_kVcm,
                 "max_delta_gap_index": int(gap_index),
                 "max_delta_x_mm": float(finite.model.x[x_index] * 1e3),
-                "max_delta_signed_E_kVcm": float(
-                    delta_map[gap_index, x_index]
-                ),
-                "zero_mean_abs_loading_j_nAcm2": m0[
-                    "mean_abs_loading_j_nAcm2"
-                ],
-                "finite_mean_abs_loading_j_nAcm2": m1[
-                    "mean_abs_loading_j_nAcm2"
-                ],
-                "finite_mean_passive_gas_j_A_m2": m1[
-                    "mean_passive_gas_j_A_m2"
-                ],
-                "finite_max_passive_gas_j_A_m2": m1[
-                    "max_passive_gas_j_A_m2"
-                ],
-                "finite_mean_passive_spacer_j_A_m2": m1[
-                    "mean_passive_spacer_j_A_m2"
-                ],
-                "finite_max_passive_spacer_j_A_m2": m1[
-                    "max_passive_spacer_j_A_m2"
-                ],
+                "max_delta_signed_E_kVcm": float(delta_map[gap_index, x_index]),
+                "zero_mean_abs_loading_j_nAcm2": m0["mean_abs_loading_j_nAcm2"],
+                "finite_mean_abs_loading_j_nAcm2": m1["mean_abs_loading_j_nAcm2"],
+                **passive,
             }
         )
 
