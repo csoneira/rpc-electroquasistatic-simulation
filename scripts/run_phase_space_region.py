@@ -26,7 +26,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from mrpc_sim.campaign import execute_scan_plan_to_store
 from mrpc_sim.scan_region import build_scan_region_plan
-from mrpc_sim.simulation import RecordingPolicy
+from mrpc_sim.simulation import EquilibriumStop, FixedTimeStop, RecordingPolicy
 
 
 def _snapshot_times(text: str) -> tuple[float, ...]:
@@ -43,6 +43,19 @@ def _recording_policy(kind: str, snapshots: tuple[float, ...]) -> RecordingPolic
     if kind == "full":
         return RecordingPolicy.full_state_history(snapshot_times_s=snapshots)
     raise ValueError(f"unknown recording policy {kind!r}")
+
+
+def _describe_stop_policy(stop_policy) -> str:
+    if isinstance(stop_policy, FixedTimeStop):
+        return f"fixed time {stop_policy.end_time_s:g} s per point"
+    if isinstance(stop_policy, EquilibriumStop):
+        return (
+            "equilibrium "
+            f"(||G V - I_dep(V)||_inf <= {stop_policy.residual_inf_A:.3g} A, "
+            f"min {stop_policy.min_time_s:g} s, max {stop_policy.max_time_s:g} s, "
+            f"{stop_policy.consecutive_steps} consecutive accepted steps)"
+        )
+    raise TypeError(f"unsupported stop policy {type(stop_policy)!r}")
 
 
 def main() -> None:
@@ -80,7 +93,7 @@ def main() -> None:
 
     print(f"region: {plan.region.region_id}")
     print(f"points: {len(plan.region.points)}")
-    print(f"stop: fixed time {plan.stop_policy.end_time_s:g} s per point")
+    print(f"stop: {_describe_stop_policy(plan.stop_policy)}")
     print(f"recording: {args.recording}")
     print(f"output: {output}")
     print("analysis: not run by this command")
