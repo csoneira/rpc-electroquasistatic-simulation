@@ -4,6 +4,8 @@ from __future__ import annotations
 
 Everything here is analysis: means, extrema, derived current summaries and
 DataFrame formatting. None of these choices participates in the simulation.
+Analysis never reruns a point to recover missing outputs: required histories must
+be declared through the point's RecordingPolicy before execution.
 """
 
 import numpy as np
@@ -50,7 +52,18 @@ def passive_current_metrics(model, potential_V) -> dict[str, float]:
 
 
 def temporal_history_dataframe(result) -> pd.DataFrame:
-    """Reproduce the historical temporal summary from primitive core outputs."""
+    """Build the historical temporal summary from explicitly recorded histories."""
+
+    if result.gap_effective_fields_V_m is None:
+        raise ValueError(
+            "temporal field history was not recorded; launch the point with "
+            "RecordingPolicy.temporal_analysis() or full_state_history()"
+        )
+    if result.gap_current_density_A_cm2 is None:
+        raise ValueError(
+            "temporal current-density history was not recorded; launch the point "
+            "with RecordingPolicy.temporal_analysis() or full_state_history()"
+        )
 
     model = result.model
     active = ~model.blocked_columns
