@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from mrpc_analysis.store import load_stored_region
 import mrpc_sim.campaign as campaign_module
@@ -170,3 +171,22 @@ def test_campaign_executes_and_persists_each_point_before_starting_next(tmp_path
     assert "mrpc_analysis" not in (ROOT / "src" / "mrpc_sim" / "campaign.py").read_text(
         encoding="utf-8"
     )
+
+
+def test_region_analysis_requires_completed_campaign_by_default(tmp_path):
+    (tmp_path / "region_manifest.json").write_text(
+        json.dumps(
+            {
+                "execution": {"status": "running"},
+                "point_order": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="analysis requires a completed campaign"):
+        load_stored_region(tmp_path)
+
+    partial = load_stored_region(tmp_path, require_complete=False)
+    assert partial.points == ()
+    assert partial.manifest["execution"]["status"] == "running"
