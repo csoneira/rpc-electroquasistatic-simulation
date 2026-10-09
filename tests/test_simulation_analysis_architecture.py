@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 from copy import deepcopy
 from pathlib import Path
 
@@ -49,6 +50,17 @@ def _small_cfg() -> dict:
         }
     )
     return cfg
+
+
+def _imported_modules(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            modules.add(node.module)
+    return modules
 
 
 def test_canonical_transient_returns_primitive_result_and_analysis_is_external():
@@ -110,12 +122,21 @@ def test_simulation_core_has_no_analysis_or_plotting_dependency():
     sim_root = ROOT / "src" / "mrpc_sim"
     allowed_analysis_bridge = {"runner2d_nodal_adaptive.py"}
     for path in sim_root.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
+        imports = _imported_modules(path)
         if path.name not in allowed_analysis_bridge:
-            assert "mrpc_analysis" not in text, path
+            assert not any(
+                module == "mrpc_analysis" or module.startswith("mrpc_analysis.")
+                for module in imports
+            ), path
         if path.name in {"simulation.py", "eqs_solver.py", "model2d_nodal.py"}:
-            assert "matplotlib" not in text, path
-            assert "pandas" not in text, path
+            assert not any(
+                module == "matplotlib" or module.startswith("matplotlib.")
+                for module in imports
+            ), path
+            assert not any(
+                module == "pandas" or module.startswith("pandas.")
+                for module in imports
+            ), path
 
 
 def test_study_scripts_cannot_bypass_canonical_simulation_facade():
