@@ -98,6 +98,7 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
             "end_time_s": float(result.end_time_s),
             "supersteps": int(result.supersteps),
             "step3_status": result.step3_status,
+            "initial_state_source": result.initial_state_source,
             "recording_policy": _jsonable(asdict(result.recording_policy)),
         },
     }
