@@ -122,6 +122,17 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
             "initial_state_source": result.initial_state_source,
             "recording_policy": _jsonable(asdict(result.recording_policy)),
         },
+        "deposition": {
+            "closure_id": str(final_dep.closure_id),
+            "backend_id": str(final_dep.kernel.backend_id),
+            "component_ids": list(final_dep.kernel.component_ids),
+            "receiver_surface_ids": list(final_dep.kernel.receiver_surface_ids),
+            "receiver_kinds": list(final_dep.kernel.receiver_kinds),
+            "receiver_metadata": [
+                _jsonable(dict(metadata))
+                for metadata in final_dep.kernel.receiver_metadata
+            ],
+        },
     }
 
     np.savez_compressed(
@@ -138,6 +149,9 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
         gap_effective_fields_V_m=final_gap_E,
         gap_current_density_A_cm2=final_j,
         deposition_current_A=np.asarray(final_dep.current_A, dtype=float),
+        receiver_current_A=np.asarray(final_dep.receiver_current_A, dtype=float),
+        receiver_area_m2=np.asarray(final_dep.kernel.receiver_area_m2, dtype=float),
+        receiver_nodes=np.asarray(final_dep.kernel.receiver_nodes, dtype=int),
     )
 
     diagnostics = {
