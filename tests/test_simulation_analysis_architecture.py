@@ -18,6 +18,17 @@ from mrpc_sim.simulation import (
 
 ROOT = Path(__file__).resolve().parents[1]
 
+CANONICAL_SCIENTIFIC_DRIVERS = (
+    ROOT / "scripts" / "studies" / "compare_spacer_k_width_vs_diagonal.py",
+    ROOT / "scripts" / "compare_bulk_leakage.py",
+    ROOT / "scripts" / "compare_bulk_leakage_long_time.py",
+    ROOT / "scripts" / "validation" / "run_mondal_2022_gifpp.py",
+    ROOT / "scripts" / "validation" / "run_mondal_2022_qe_closures.py",
+    ROOT / "scripts" / "validation" / "run_mondal_2022_current_anchored_gamma.py",
+    ROOT / "scripts" / "validation" / "run_carboni_production_eqs.py",
+    ROOT / "scripts" / "validation" / "run_abbrescia_2024_independent_rate_validation.py",
+)
+
 
 def _small_cfg() -> dict:
     cfg = deepcopy(load_config(ROOT / "configs" / "default.json"))
@@ -144,5 +155,17 @@ def test_study_scripts_cannot_bypass_canonical_simulation_facade():
     for path in studies.glob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "mrpc_sim.model2d_nodal" not in text, path
+        assert "RPC2DNodalTemporal(" not in text, path
+        assert ".implicit_step(" not in text, path
+
+
+def test_canonical_scientific_drivers_share_simulation_mechanics():
+    """Production-solver studies may vary cases/analysis, never solver mechanics."""
+    for path in CANONICAL_SCIENTIFIC_DRIVERS:
+        imports = _imported_modules(path)
+        text = path.read_text(encoding="utf-8")
+        assert "mrpc_sim.simulation" in imports, path
+        assert "mrpc_sim.model2d_nodal" not in imports, path
+        assert "scipy.sparse.linalg" not in imports, path
         assert "RPC2DNodalTemporal(" not in text, path
         assert ".implicit_step(" not in text, path
