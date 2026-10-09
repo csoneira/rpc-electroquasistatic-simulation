@@ -16,6 +16,7 @@ import pandas as pd
 from .model2d_nodal import RPC2DNodalTemporal
 from .runner import case_definitions, case_end_time
 from .simulation import (
+    RecordingPolicy,
     SlowRPCSimulation,
     WorldRPCSpec,
     build_model as build_simulation_model,
@@ -39,7 +40,6 @@ class RunResult2DNodal:
 
 
 def _legacy_result(core_result) -> RunResult2DNodal:
-    # Compatibility only: analysis is deliberately outside the simulation core.
     from mrpc_analysis.metrics import temporal_history_dataframe
 
     return RunResult2DNodal(
@@ -55,14 +55,7 @@ def _legacy_result(core_result) -> RunResult2DNodal:
     )
 
 
-def build_model(
-    cfg: dict,
-    case: str,
-    layout: str,
-    shape: str,
-):
-    """Historical builder delegated to the canonical simulation specification."""
-
+def build_model(cfg: dict, case: str, layout: str, shape: str):
     spec = spec_from_case(cfg, case, layout, shape)
     return spec.label, build_simulation_model(spec)
 
@@ -74,8 +67,6 @@ def build_operating_point_model(
     layout: str,
     shape: str,
 ):
-    """Build one canonical full-WORLD model for an arbitrary operating point."""
-
     spec = WorldRPCSpec(
         cfg=cfg,
         point_id="operating_point",
@@ -86,6 +77,12 @@ def build_operating_point_model(
         spacer_shape=str(shape),
     )
     return build_simulation_model(spec)
+
+
+def _legacy_checkpoints(end_time_s: float, checkpoints):
+    if checkpoints is None:
+        return None
+    return sorted(set([0.0, float(end_time_s)] + [float(t) for t in checkpoints]))
 
 
 def run_case(
@@ -104,7 +101,8 @@ def run_case(
         end_time_s = case_end_time(cfg, case)
     core = SlowRPCSimulation(spec).run_transient(
         end_time_s=float(end_time_s),
-        checkpoints=checkpoints,
+        recording_policy=RecordingPolicy.temporal_analysis(),
+        checkpoints=_legacy_checkpoints(float(end_time_s), checkpoints),
         progress=progress,
     )
     return _legacy_result(core)
@@ -135,7 +133,8 @@ def run_operating_point(
     )
     core = SlowRPCSimulation(spec).run_transient(
         end_time_s=float(end_time_s),
-        checkpoints=checkpoints,
+        recording_policy=RecordingPolicy.temporal_analysis(),
+        checkpoints=_legacy_checkpoints(float(end_time_s), checkpoints),
         progress=progress,
     )
     return _legacy_result(core)
