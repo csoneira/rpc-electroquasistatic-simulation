@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-"""Canonical Step-2 numerical solvers.
+"""Canonical Step-2 numerical solvers and electrical diagnostics.
 
 This module owns nonlinear/numerical EQS coupling. Step 1 supplies only physical
 ``I_dep(V)`` through the model's deposition interface. Any derivative used by
@@ -47,6 +47,55 @@ def stationary_residual_inf_A(model, potential_V) -> float:
         - deposition.current_A[model.free_idx]
     )
     return float(np.max(np.abs(F))) if F.size else 0.0
+
+
+def final_electrical_diagnostics(model, potential_V) -> dict[str, float]:
+    """Return compact final-state diagnostics owned by the Step-2 solution.
+
+    These are primitive numerical/charge-conservation diagnostics, not study
+    metrics. They are suitable for persistence with every completed point so
+    downstream validation never needs to rebuild or rerun the simulator merely
+    to audit the final electrical state.
+    """
+
+    V = np.asarray(potential_V, dtype=float)
+    if V.shape != (model.N,):
+        raise ValueError("potential_V has incompatible shape")
+    if np.any(~np.isfinite(V)):
+        raise ValueError("potential_V must be finite")
+
+    deposition = model.deposition_result(V)
+    residual_inf_A = stationary_residual_inf_A(model, V)
+
+    gap_j_A_cm2 = np.asarray(deposition.gap_current_density_A_cm2, dtype=float)
+    gap_currents_A = np.sum(
+        gap_j_A_cm2 * 1.0e4 * model.wx[None, :] * model.depth,
+        axis=1,
+    )
+
+    gv = np.asarray(model.G @ V, dtype=float)
+    bottom_nodes = np.asarray([model.node(0, i) for i in range(model.nx)], dtype=int)
+    top_nodes = np.asarray(
+        [model.node(model.nz - 1, i) for i in range(model.nx)], dtype=int
+    )
+    bottom_A = float(np.sum(gv[bottom_nodes]))
+    top_A = float(np.sum(gv[top_nodes]))
+
+    gap_scale = max(float(np.max(np.abs(gap_currents_A))), 1e-30)
+    electrode_scale = max(abs(bottom_A), abs(top_A), 1e-30)
+    mean_gap_abs_A = max(float(np.mean(np.abs(gap_currents_A))), 1e-30)
+
+    return {
+        "stationary_residual_inf_A": residual_inf_A,
+        "stationary_residual_rel_gap_current": residual_inf_A / gap_scale,
+        "net_deposition_current_A": float(np.sum(deposition.current_A)),
+        "bottom_electrode_current_A_per_m_depth": abs(bottom_A),
+        "top_electrode_current_A_per_m_depth": abs(top_A),
+        "electrode_balance_rel": abs(bottom_A + top_A) / electrode_scale,
+        "gap_current_spread_rel": float(
+            (np.max(gap_currents_A) - np.min(gap_currents_A)) / mean_gap_abs_A
+        ),
+    }
 
 
 def solve_stationary_eqs(
