@@ -14,6 +14,8 @@ Examples:
       --analysis temporal-fields --analysis voltage-relaxation \
       --snapshots 0,1,10,300
 
+  python scripts/run_phase_space_region.py --scan rate_test --resume
+
 The command only plans points, advances each point to completion and persists raw
 primitive outputs. Planned analyses declare which primitive outputs must be
 recorded before launch, but region analysis itself is a separate downstream
@@ -102,6 +104,14 @@ def main() -> None:
         default="",
         help="comma-separated physical times at which to retain full V snapshots",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help=(
+            "reuse completed compatible point stores. The existing campaign must "
+            "match the current revision, numerical policy, stop policy and point plan"
+        ),
+    )
     args = parser.parse_args()
 
     plan = build_scan_region_plan(args.catalog, args.scan)
@@ -126,6 +136,7 @@ def main() -> None:
     print(f"planned analyses: {', '.join(planned_analyses)}")
     print(f"recording source: {recording_source}")
     print(f"recording policy: {policy}")
+    print(f"resume: {args.resume}")
     print(f"output: {output}")
     print("analysis: not run by this command")
 
@@ -143,6 +154,7 @@ def main() -> None:
         output,
         recording_policy=policy,
         progress=report,
+        resume=args.resume,
     )
     print(
         f"completed={campaign.completed}; "
