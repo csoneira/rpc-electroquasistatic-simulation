@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
 from mrpc_analysis.store import load_stored_region
+import mrpc_sim.campaign as campaign_module
 from mrpc_sim.campaign import execute_scan_plan_to_store
 from mrpc_sim.config import load_config
 from mrpc_sim.phase_space import NumericalPolicy
@@ -117,4 +120,53 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
     assert (
         stored.final_state["deposition_current_A"].shape
         == stored.final_state["potential_V"].shape
+    )
+
+
+def test_campaign_executes_and_persists_each_point_before_starting_next(tmp_path, monkeypatch):
+    plan = _tiny_plan()
+    p1 = plan.region.points[0]
+    p2 = replace(p1, point_id="p0002", label="tiny/p0002", rate_hz_cm2=2.0)
+    two_point_plan = replace(
+        plan,
+        region=PhaseSpaceRegion("tiny-two", (p1, p2)),
+        physical_coordinates_by_point={
+            **plan.physical_coordinates_by_point,
+            "p0002": {
+                **plan.physical_coordinates_by_point["p0001"],
+                "rate_Hz_cm2": 2.0,
+            },
+        },
+    )
+
+    events: list[tuple[str, str]] = []
+
+    def fake_execute_point(point, stop_policy, *, recording_policy, progress=None):
+        events.append(("execute", point.point_id))
+        return SimpleNamespace(
+            point_id=point.point_id,
+            completed=True,
+            stop_reason="fixed_time_reached",
+        )
+
+    def fake_save_point_result(result, directory):
+        events.append(("persist", result.point_id))
+        directory = Path(directory)
+        directory.mkdir(parents=True, exist_ok=True)
+        return directory
+
+    monkeypatch.setattr(campaign_module, "execute_point", fake_execute_point)
+    monkeypatch.setattr(campaign_module, "save_point_result", fake_save_point_result)
+
+    campaign = campaign_module.execute_scan_plan_to_store(two_point_plan, tmp_path)
+
+    assert campaign.completed
+    assert events == [
+        ("execute", "p0001"),
+        ("persist", "p0001"),
+        ("execute", "p0002"),
+        ("persist", "p0002"),
+    ]
+    assert "mrpc_analysis" not in (ROOT / "src" / "mrpc_sim" / "campaign.py").read_text(
+        encoding="utf-8"
     )
