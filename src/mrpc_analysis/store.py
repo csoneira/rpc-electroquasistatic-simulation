@@ -69,14 +69,34 @@ def load_stored_point(directory: str | Path) -> StoredPointResult:
     )
 
 
-def load_stored_region(directory: str | Path) -> StoredRegionResult:
+def load_stored_region(
+    directory: str | Path,
+    *,
+    require_complete: bool = True,
+) -> StoredRegionResult:
+    """Load one persisted phase-space region for downstream analysis.
+
+    By default the handoff is strict: scientific analysis starts only after the
+    campaign manifest reports ``status == "completed"``. Set
+    ``require_complete=False`` only for explicit debugging/inspection of a
+    partially executed campaign; this does not run or resume any simulation.
+    """
+
     directory = Path(directory)
     manifest = json.loads(
         (directory / "region_manifest.json").read_text(encoding="utf-8")
     )
+    status = str(manifest.get("execution", {}).get("status", "unknown"))
+    if require_complete and status != "completed":
+        raise RuntimeError(
+            f"phase-space region is not complete (status={status!r}); "
+            "analysis requires a completed campaign"
+        )
+
     points = tuple(
         load_stored_point(directory / "points" / str(point_id))
         for point_id in manifest["point_order"]
+        if (directory / "points" / str(point_id) / "manifest.json").exists()
     )
     return StoredRegionResult(
         directory=directory,
