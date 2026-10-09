@@ -8,8 +8,10 @@ released before the next point starts.
 """
 
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 import json
 from pathlib import Path
+import subprocess
 from typing import Mapping
 
 from .result_store import save_point_result
@@ -31,6 +33,25 @@ def _jsonable_mapping(value):
     if isinstance(value, (list, tuple)):
         return [_jsonable_mapping(v) for v in value]
     return value
+
+
+def implementation_revision() -> str:
+    """Return the current Git revision when running from a repository checkout."""
+
+    repo_root = Path(__file__).resolve().parents[2]
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    revision = completed.stdout.strip()
+    return revision or "unknown"
 
 
 def execute_scan_plan_to_store(
@@ -55,6 +76,8 @@ def execute_scan_plan_to_store(
         "schema_version": 1,
         "scan_id": plan.scan_id,
         "region_id": plan.region.region_id,
+        "created_utc": datetime.now(timezone.utc).isoformat(),
+        "implementation_revision": implementation_revision(),
         "base_config_path": str(plan.base_config_path),
         "physical_coordinates_by_point": {
             point_id: _jsonable_mapping(coords)
