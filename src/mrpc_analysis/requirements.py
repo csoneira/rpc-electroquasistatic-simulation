@@ -70,6 +70,16 @@ VOLTAGE_RELAXATION_HISTORY = OutputRequirements(
     stationary_residual_history=True,
 )
 
+# Named downstream-analysis requirements used by the campaign launcher. These are
+# declarations only: selecting one does not execute any analysis during the
+# simulation. New analysis modules can register a new requirement here without
+# changing the simulation core.
+ANALYSIS_REQUIREMENTS = {
+    "final-state": FINAL_STATE_ONLY,
+    "temporal-fields": TEMPORAL_FIELD_HISTORY,
+    "voltage-relaxation": VOLTAGE_RELAXATION_HISTORY,
+}
+
 
 def merge_requirements(*requirements: OutputRequirements) -> OutputRequirements:
     """Return the union of all primitive outputs needed by selected analyses."""
@@ -78,3 +88,24 @@ def merge_requirements(*requirements: OutputRequirements) -> OutputRequirements:
     for requirement in requirements:
         merged = merged | requirement
     return merged
+
+
+def requirements_for_analyses(
+    analysis_names: tuple[str, ...] | list[str],
+    *,
+    snapshot_times_s: tuple[float, ...] = (),
+) -> OutputRequirements:
+    """Resolve named planned analyses into one pre-launch output requirement."""
+
+    requested: list[OutputRequirements] = []
+    for name in analysis_names:
+        try:
+            requested.append(ANALYSIS_REQUIREMENTS[str(name)])
+        except KeyError as exc:
+            choices = ", ".join(sorted(ANALYSIS_REQUIREMENTS))
+            raise ValueError(
+                f"unknown analysis requirement {name!r}; available: {choices}"
+            ) from exc
+    if snapshot_times_s:
+        requested.append(OutputRequirements(snapshot_times_s=snapshot_times_s))
+    return merge_requirements(*requested)
