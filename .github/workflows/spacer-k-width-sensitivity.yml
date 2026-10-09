@@ -36,7 +36,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e '.[dev]'
 
-      - name: Use matched accelerated time stepping for A/B study
+      - name: Use matched coarse implicit stepping for sensitivity probe
         run: |
           python - <<'PY'
           import json
@@ -45,12 +45,13 @@ jobs:
               cfg = json.load(f)
           ctl = cfg['temporal2d']['adaptive_time']
           ctl.update({
-              'dt_initial_s': 0.05,
-              'dt_max_s': 500.0,
-              'growth_factor': 2.0,
+              'dt_min_s': 0.01,
+              'dt_initial_s': 0.5,
+              'dt_max_s': 300.0,
+              'growth_factor': 5.0,
               'shrink_factor': 0.5,
-              'max_gap_field_change_fraction': 0.03,
-              'grow_below_fraction': 0.005,
+              'max_gap_field_change_fraction': 0.20,
+              'grow_below_fraction': 0.20,
           })
           with open(path, 'w', encoding='utf-8') as f:
               json.dump(cfg, f, indent=2)
