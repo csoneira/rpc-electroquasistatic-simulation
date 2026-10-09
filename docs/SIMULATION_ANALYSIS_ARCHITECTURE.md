@@ -88,6 +88,40 @@ A practical rule is:
 Canonical primitive reconstruction such as `E = -grad(V)` or the model-defined
 effective gap field belongs to the simulation/model layer.
 
+## Production validations versus independent references
+
+There are two deliberately different validation classes.
+
+### Production-solver scientific validation
+
+A validation that claims to test the simulated RPC response must use the same
+canonical mechanics as every ordinary study:
+
+```text
+published geometry/configuration
+        -> SlowRPCSimulation
+        -> SimulationResult
+        -> paper-specific analysis/comparison
+```
+
+It must not instantiate `RPC2DNodalTemporal` directly, call `implicit_step`,
+import `spsolve`, or carry a private Newton/fixed-point loop. Mondal, the
+workflow-driving Carboni production validation, Abbrescia independent-rate
+validation, K-width sensitivity and leakage regression are guarded this way by
+CI.
+
+### Independent reference checks
+
+An analytical formula, hand-derived limiting solution, digitized-paper check,
+or deliberately independent numerical reference may use different mechanics.
+Its purpose is precisely to avoid sharing the implementation under test. Such a
+calculation must be labelled as an independent/reference validation and must
+never be used as an alternative production simulation path.
+
+This distinction prevents the phrase "all tests use the same mechanics" from
+accidentally destroying independent verification. All tests of the *production
+simulation* use the same mechanics; independent references remain independent.
+
 ## Tests
 
 Tests are separated by intent:
@@ -95,8 +129,12 @@ Tests are separated by intent:
 1. **unit tests** may directly instantiate or exercise low-level physics and
    numerical objects;
 2. **integration tests** should run through `SlowRPCSimulation`;
-3. **scientific validation/regression tests** should run the canonical simulator
-   and apply assertions through `mrpc_analysis` or paper-specific analysis code.
+3. **scientific production-validation/regression tests** should run the canonical
+   simulator and apply assertions through `mrpc_analysis` or paper-specific
+   analysis code;
+4. **independent reference tests** may use a separate derivation/solver when
+   independence is the point of the test, and must be clearly classified as
+   such.
 
 Unit tests are intentionally exempt from the facade rule because their purpose
 is to isolate individual contracts.
@@ -109,6 +147,7 @@ only converts the primitive result into the historical pandas history shape.
 It must not acquire independent solver mechanics again.
 
 The intended migration direction is to replace legacy runner usage in studies
-and validation scripts with the canonical facade. Architecture tests prevent new
-study scripts from directly constructing `RPC2DNodalTemporal` or calling
+and validation scripts with the canonical facade. Architecture tests prevent
+new study scripts and registered production-validation drivers from directly
+constructing `RPC2DNodalTemporal`, importing sparse solvers, or calling
 `implicit_step`.
