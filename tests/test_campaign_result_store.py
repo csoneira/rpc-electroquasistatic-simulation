@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from mrpc_analysis.store import load_stored_region
 from mrpc_sim.campaign import execute_scan_plan_to_store
 from mrpc_sim.config import load_config
 from mrpc_sim.phase_space import NumericalPolicy
@@ -93,7 +94,16 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
     assert manifest["execution"]["stop_reason"] == "fixed_time_reached"
     assert manifest["execution"]["step3_status"] == "idle"
 
-    with np.load(point_dir / "final_state.npz") as state:
-        assert state["potential_V"].ndim == 1
-        assert state["gap_effective_fields_V_m"].shape[0] == 1
-        assert state["deposition_current_A"].shape == state["potential_V"].shape
+    stored_region = load_stored_region(tmp_path)
+    assert len(stored_region.points) == 1
+    stored = stored_region.points[0]
+    assert stored.point_id == "p0001"
+    assert stored.completed
+    assert stored.history is None
+    assert stored.snapshots is None
+    assert stored.final_state["potential_V"].ndim == 1
+    assert stored.final_state["gap_effective_fields_V_m"].shape[0] == 1
+    assert (
+        stored.final_state["deposition_current_A"].shape
+        == stored.final_state["potential_V"].shape
+    )
