@@ -17,14 +17,14 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.sparse.linalg import spsolve
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_analysis.validation import interpolate_prediction, rmse
 from mrpc_sim.rate_loading import deposited_charge_per_event_C
+from mrpc_sim.simulation import SlowRPCSimulation
 from scripts.validation.run_mondal_2022_gifpp import (
     APPLIED_HV_V,
     DATA,
@@ -34,8 +34,8 @@ from scripts.validation.run_mondal_2022_gifpp import (
     fit_low_rate_efficiency,
     load_digitized,
     logistic_efficiency,
-    minimal_planar_mesh,
     mondal_cfg,
+    mondal_spec,
 )
 
 OUT = ROOT / "results" / "validation" / "mondal_2022_gifpp"
@@ -60,78 +60,20 @@ def cfg_for_closure(name: str) -> dict:
     return cfg
 
 
-def stationary_newton(
-    model: RPC2DNodalTemporal,
-    V_seed: np.ndarray | None = None,
-    *,
-    tol_V: float = 1e-8,
-    max_iter: int = 60,
-) -> np.ndarray:
-    """Solve G V = I_dep(V) with the production analytic source Jacobian.
-
-    This is the dt->infinity counterpart of RPC2DNodalTemporal.implicit_step().
-    The same residual sign convention, analytic deposition Jacobian and
-    backtracking logic are used. A previous-rate solution can be supplied as a
-    continuation seed.
-    """
-    if V_seed is None:
-        vf0 = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
-        V = model.full_from_free(vf0)
-    else:
-        V = np.asarray(V_seed, dtype=float).copy()
-        V[model.fixed_idx] = model.fixed_V
-
-    for _ in range(max_iter):
-        vf = V[model.free_idx]
-        deposition = model.deposition_result(V)
-        I = deposition.current_A
-        F = model.Gff @ vf + model.Gfb @ model.fixed_V - I[model.free_idx]
-        J = model.Gff + model._source_jac(V, deposition)
-        delta = spsolve(J, -F)
-
-        if np.max(np.abs(delta)) < tol_V:
-            return V
-
-        old = float(np.max(np.abs(F)))
-        lam = 1.0
-        accepted = False
-        for _ in range(14):
-            trial = V.copy()
-            trial[model.free_idx] = vf + lam * delta
-            trial[model.fixed_idx] = model.fixed_V
-            It, _ = model.source_vector(trial)
-            Ft = (
-                model.Gff @ trial[model.free_idx]
-                + model.Gfb @ model.fixed_V
-                - It[model.free_idx]
-            )
-            if np.max(np.abs(Ft)) <= old or lam <= 1.0 / 8192.0:
-                V = trial
-                accepted = True
-                break
-            lam *= 0.5
-
-        if not accepted:
-            raise RuntimeError("stationary Newton line search failed")
-        if np.max(np.abs(lam * delta)) < tol_V:
-            return V
-
-    raise RuntimeError("Mondal stationary Newton did not converge")
-
-
 def solve_closure_curve(closure: str) -> list[dict]:
-    """Rate continuation for one nonlinear q(E) closure."""
+    """Rate continuation for one nonlinear q(E) closure using canonical Step 2."""
     cfg = cfg_for_closure(closure)
-    x, z = minimal_planar_mesh()
-    model = RPC2DNodalTemporal(x, z, "aligned", "disk", RHO_OHM_M, 0.0, cfg)
-    V = stationary_newton(model)
     rows: list[dict] = []
     E0_V_m = APPLIED_HV_V / (GAP_MM * 1e-3)
+    V_seed: np.ndarray | None = None
 
     for rate in HIT_RATES_HZ_CM2:
-        model.flux_Hz_cm2 = float(rate)
-        V = stationary_newton(model, V_seed=V)
-        E_gap_V_m = float(np.mean(np.abs(model.gap_effective_fields(V)[0])))
+        simulation = SlowRPCSimulation(
+            mondal_spec(cfg, float(rate), point_id=f"mondal_{closure}")
+        )
+        solved = simulation.solve_stationary(initial_potential_V=V_seed)
+        V_seed = solved.V.copy()
+        E_gap_V_m = float(np.mean(np.abs(solved.gap_effective_fields_V_m[0])))
         ratio = E_gap_V_m / E0_V_m
         q_C = float(deposited_charge_per_event_C(np.asarray([ratio]), cfg)[0])
         Vgap = E_gap_V_m * GAP_MM * 1e-3
@@ -182,13 +124,18 @@ def main() -> None:
         sub = df[df["closure"] == closure].sort_values("rate_Hz_cm2")
         if sub.empty or sub["rate_Hz_cm2"].max() < measured_rate.max():
             continue
-        pred_eff = np.interp(
+        pred_eff = interpolate_prediction(
             measured_rate,
             sub["rate_Hz_cm2"].to_numpy(dtype=float),
             sub["predicted_efficiency_percent"].to_numpy(dtype=float),
         )
-        rmse = float(np.sqrt(np.mean((pred_eff - measured_eff) ** 2)))
-        metrics.append({"closure": closure, "label": label, "efficiency_RMSE_percent_points": rmse})
+        metrics.append(
+            {
+                "closure": closure,
+                "label": label,
+                "efficiency_RMSE_percent_points": rmse(pred_eff, measured_eff),
+            }
+        )
     pd.DataFrame(metrics).to_csv(OUT / "field_dependent_qE_metrics.csv", index=False)
 
     eff = measured_eff
