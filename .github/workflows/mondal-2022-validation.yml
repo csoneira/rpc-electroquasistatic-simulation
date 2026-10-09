@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - validation-mondal-2022-gifpp
+      - main
     paths:
       - 'scripts/validation/run_mondal_2022_gifpp.py'
       - 'scripts/validation/run_mondal_2022_qe_closures.py'
@@ -19,7 +19,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
+      - name: Checkout revision
         uses: actions/checkout@v4
 
       - name: Set up Python

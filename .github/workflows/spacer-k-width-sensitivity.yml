@@ -3,7 +3,10 @@ name: Spacer K width sensitivity
 on:
   push:
     branches:
-      - study/spacer-k-width-sensitivity
+      - main
+    paths:
+      - "scripts/studies/compare_spacer_k_width_vs_diagonal.py"
+      - ".github/workflows/spacer-k-width-sensitivity.yml"
   pull_request:
     branches:
       - main
@@ -20,7 +23,7 @@ jobs:
       MPLBACKEND: Agg
       PYTHONUNBUFFERED: "1"
     steps:
-      - name: Check out study revision
+      - name: Check out revision
         uses: actions/checkout@v7
         with:
           persist-credentials: false

@@ -1,0 +1,77 @@
+name: Mariana presentation core campaign
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_dfh:
+        description: "Also run the expensive DFH aligned/staggered sensitivity"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev]
+          python -m pip install pymupdf
+
+      - name: Focused physics tests
+        run: |
+          pytest -q \
+            tests/test_temporal2d_nodal.py \
+            tests/test_lippmann_riegler_fig3b_validation.py \
+            tests/test_microgap_local.py
+
+      - name: Regenerate Lippmann-Riegler presentation validation
+        run: |
+          python scripts/validation/plot_lippmann_riegler_fig3b.py
+          python scripts/validation/extract_lippmann_riegler_original_figures.py
+
+      - name: Regenerate requested presentation refinements
+        run: |
+          python scripts/run_mariana_presentation_refinements_stable.py
+          python scripts/run_microgap_local.py \
+            --out docs/publication/mariana_presentation_results/07_microgap
+
+      - name: Regenerate Carboni production-EQS comparison
+        run: |
+          python scripts/validation/run_carboni_production_eqs.py
+          python scripts/validation/render_carboni_presentation.py
+          python scripts/validation/extract_carboni_original_figures.py
+
+      - name: Regenerate refined DFH aligned-staggered sensitivity
+        if: ${{ inputs.run_dfh == true }}
+        run: python scripts/run_mariana_dfh_charge_anchor.py
+
+      - name: Upload regenerated presentation package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mariana-presentation-results
+          path: |
+            docs/publication/mariana_presentation_results
+            docs/publication/reference_data/lippmann_riegler_planar_eqs_validation.svg
+            docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
+            docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
+            results/validation/lippmann_riegler_reference
+            results/validation/carboni_eqs
+            results/validation/carboni_reference
+          if-no-files-found: error
+          retention-days: 30

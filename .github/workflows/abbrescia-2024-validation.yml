@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - validation-abbrescia-2024-ecogas-alice
+      - main
     paths:
       - 'data/abbrescia_2024/**'
       - 'scripts/validation/run_abbrescia_2024_fig12_digitized.py'
@@ -16,7 +16,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
+      - name: Checkout revision
         uses: actions/checkout@v4
 
       - name: Set up Python
