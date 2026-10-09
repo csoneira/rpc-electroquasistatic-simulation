@@ -82,7 +82,7 @@ all2d-very-fine: validate2d
 	$(PYTHON) scripts/make_plots_2d.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/figures
 	$(PYTHON) scripts/make_final_2d_figure_suite.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/final_figures
 	$(PYTHON) scripts/make_2d_spacer_gifs.py --config configs/temporal2d_very_fine.json --results results/temporal2d_very_fine --out results/temporal2d_very_fine/gifs
-	$(PYTHON) scripts/refine_fishing_line_border.py --config configs/temporal2d_very_fine.json --settings configs/fishing_line_border_refinement.json --results results/fishing_line_border_refinement_very_fine
+	$(PYTHON) scripts/refine_fishing_line_border.py --config configs/temporal2d_very_fine.json --settings configs/fishing_line_border_refinement.json --results results/temporal2d_very_fine --out results/fishing_line_border_refinement_very_fine
 
 plots:
 	$(PYTHON) scripts/make_plots.py --config configs/fine_nonuniform.json --selection configs/figure_selection_fine_nonuniform.json --results results/fine_nonuniform --mesh-results results/generated --out results/selected_figures
