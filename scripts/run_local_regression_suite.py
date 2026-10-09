@@ -46,15 +46,22 @@ def physical_fast(env: dict[str, str], scratch: Path) -> None:
         [PYTHON, "-m", "pytest", "-q", "tests/test_electrostatics2d.py", "tests/test_temporal2d_nodal.py"],
         env=env,
     )
-    out_root = scratch / "physical-fast"
+    campaign_root = scratch / "physical-fast"
     run(
-        "fresh 300 s PHYSICAL FAST simulation",
-        [PYTHON, "scripts/run_parameter_scan_2d.py", "test_physics_fast", "--force", "--out-root", str(out_root)],
+        "fresh 300 s PHYSICAL FAST canonical campaign",
+        [
+            PYTHON,
+            "scripts/run_phase_space_region.py",
+            "--scan",
+            "test_physics_fast",
+            "--output",
+            str(campaign_root),
+        ],
         env=env,
     )
     run(
-        "PHYSICAL FAST invariants",
-        [PYTHON, "scripts/check_physics_fast_ci.py", str(out_root / "test_physics_fast")],
+        "PHYSICAL FAST canonical-campaign invariants",
+        [PYTHON, "scripts/check_physics_fast_campaign.py", str(campaign_root)],
         env=env,
     )
 
