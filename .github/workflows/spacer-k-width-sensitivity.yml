@@ -9,6 +9,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: spacer-k-width-sensitivity
+  cancel-in-progress: true
+
 jobs:
   compare:
     runs-on: ubuntu-24.04
