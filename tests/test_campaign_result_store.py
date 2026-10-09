@@ -125,6 +125,15 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
         == stored.final_state["potential_V"].shape
     )
 
+    element_shape = stored.final_state["region_elem"].shape
+    for name in (
+        "element_Ex_V_m",
+        "element_Ez_V_m",
+        "element_E_magnitude_V_m",
+    ):
+        assert stored.final_state[name].shape == element_shape
+        assert np.isfinite(stored.final_state[name]).all()
+
     expected_final_diagnostics = {
         "final_stationary_residual_inf_A",
         "final_stationary_residual_rel_gap_current",
