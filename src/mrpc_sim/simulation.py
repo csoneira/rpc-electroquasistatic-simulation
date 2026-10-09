@@ -235,6 +235,7 @@ class SimulationResult:
     completed: bool
     supersteps: int
     recording_policy: RecordingPolicy
+    initial_state_source: str = "model_default"
     step3_status: str = "idle"
 
     @property
@@ -368,6 +369,7 @@ class SlowRPCSimulation:
         end_time_s: float | None = None,
         stop_policy: StopPolicy | None = None,
         recording_policy: RecordingPolicy | None = None,
+        initial_potential_V=None,
         checkpoints=None,
         progress=None,
     ) -> SimulationResult:
@@ -376,6 +378,9 @@ class SlowRPCSimulation:
         One accepted superstep is Step 1 deposition -> Step 2 EQS -> optional
         Step 3. Step 3 is currently idle/diagnostic-only and never feeds back.
         ``end_time_s`` remains as a compatibility shorthand for FixedTimeStop.
+
+        ``initial_potential_V`` is an explicit preparation/initial-condition hook.
+        When omitted, the production model's ordinary initial state is used.
         """
 
         if stop_policy is None:
@@ -404,7 +409,18 @@ class SlowRPCSimulation:
 
         ctl = AdaptiveTimeControl.from_cfg(self.spec.cfg)
         dt = ctl.dt_initial_s
-        V = self.model.initial_state()
+        if initial_potential_V is None:
+            V = self.model.initial_state()
+            initial_state_source = "model_default"
+        else:
+            V = np.asarray(initial_potential_V, dtype=float).copy()
+            if V.shape != (self.model.N,):
+                raise ValueError("initial_potential_V has incompatible shape")
+            if np.any(~np.isfinite(V)):
+                raise ValueError("initial_potential_V must be finite")
+            V[self.model.fixed_idx] = self.model.fixed_V
+            initial_state_source = "provided"
+
         previous_E = np.abs(self.model.gap_effective_fields(V))
         snapshots: dict[float, np.ndarray] = {}
         times: list[float] = []
@@ -508,6 +524,7 @@ class SlowRPCSimulation:
             completed=bool(completed),
             supersteps=max(0, len(times) - 1),
             recording_policy=recording_policy,
+            initial_state_source=initial_state_source,
             step3_status="idle",
         )
 
@@ -534,6 +551,7 @@ def execute_point(
     stop_policy: StopPolicy,
     *,
     recording_policy: RecordingPolicy | None = None,
+    initial_potential_V=None,
     progress=None,
 ) -> PointResult:
     """Execute one fixed phase-space point to completion."""
@@ -541,6 +559,7 @@ def execute_point(
     return SlowRPCSimulation(point).run_transient(
         stop_policy=stop_policy,
         recording_policy=recording_policy or RecordingPolicy.final_only(),
+        initial_potential_V=initial_potential_V,
         progress=progress,
     )
 
@@ -550,6 +569,7 @@ def execute_region(
     stop_policy: StopPolicy | Mapping[str, StopPolicy],
     *,
     recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None = None,
+    initial_potential_V: Mapping[str, np.ndarray] | None = None,
     progress=None,
 ) -> RegionResult:
     """Execute every independent point in a finite phase-space region."""
@@ -562,12 +582,25 @@ def execute_region(
             point_recording = recording_policy.get(point.point_id, RecordingPolicy.final_only())
         else:
             point_recording = recording_policy or RecordingPolicy.final_only()
+        point_initial = (
+            initial_potential_V.get(point.point_id)
+            if initial_potential_V is not None
+            else None
+        )
 
         def point_progress(fraction, *, base=index, pid=point.point_id):
             if progress is not None:
                 progress((base + fraction) / total, pid)
 
-        results.append(execute_point(point, point_stop, recording_policy=point_recording, progress=point_progress))
+        results.append(
+            execute_point(
+                point,
+                point_stop,
+                recording_policy=point_recording,
+                initial_potential_V=point_initial,
+                progress=point_progress,
+            )
+        )
     return RegionResult(region=region, point_results=tuple(results))
 
 
