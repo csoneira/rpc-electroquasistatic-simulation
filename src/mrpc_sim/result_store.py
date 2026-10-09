@@ -19,6 +19,7 @@ from .simulation import (
     DirectRPC2DSpec,
     LayeredGlassRPC2DSpec,
     PointResult,
+    RecordingPolicy,
     WorldRPCSpec,
 )
 
@@ -170,3 +171,93 @@ def load_manifest(directory: str | Path) -> dict[str, Any]:
 
     directory = Path(directory)
     return json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+
+
+def stored_world_point_is_reusable(
+    directory: str | Path,
+    point: WorldRPCSpec,
+    recording_policy: RecordingPolicy,
+) -> bool:
+    """Return whether a stored WorldRPC point safely satisfies a new request.
+
+    This is intentionally only the point-level part of resume validation. The
+    campaign layer must separately require matching implementation revision,
+    numerical policy and stop policy before reusing any point.
+    """
+
+    if not isinstance(point, WorldRPCSpec):
+        return False
+
+    directory = Path(directory)
+    manifest_path = directory / "manifest.json"
+    final_path = directory / "final_state.npz"
+    diagnostics_path = directory / "diagnostics.npz"
+    if not manifest_path.exists() or not final_path.exists() or not diagnostics_path.exists():
+        return False
+
+    try:
+        manifest = load_manifest(directory)
+        point_manifest = manifest["point"]
+        execution = manifest["execution"]
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return False
+
+    if manifest.get("schema_version") != SCHEMA_VERSION:
+        return False
+    if point_manifest.get("type") != "WorldRPCSpec":
+        return False
+    if not bool(execution.get("completed")):
+        return False
+    if execution.get("initial_state_source") != "model_default":
+        return False
+    if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
+        return False
+    if execution.get("recording_policy") != _jsonable(asdict(recording_policy)):
+        return False
+
+    history_keys: set[str] = set()
+    history_path = directory / "history.npz"
+    if history_path.exists():
+        try:
+            with np.load(history_path, allow_pickle=False) as history:
+                history_keys = set(history.files)
+        except (OSError, ValueError):
+            return False
+
+    required_history = {
+        name
+        for enabled, name in (
+            (recording_policy.record_potential_history, "potential_V"),
+            (recording_policy.record_gap_field_history, "gap_effective_fields_V_m"),
+            (recording_policy.record_current_density_history, "gap_current_density_A_cm2"),
+        )
+        if enabled
+    }
+    if not required_history <= history_keys:
+        return False
+
+    try:
+        with np.load(diagnostics_path, allow_pickle=False) as diagnostics:
+            diagnostic_keys = set(diagnostics.files)
+    except (OSError, ValueError):
+        return False
+    if (
+        recording_policy.record_stationary_residual_history
+        and "stationary_residual_inf_A" not in diagnostic_keys
+    ):
+        return False
+
+    if recording_policy.snapshot_times_s:
+        snapshots_path = directory / "snapshots.npz"
+        if not snapshots_path.exists():
+            return False
+        try:
+            with np.load(snapshots_path, allow_pickle=False) as snapshots:
+                stored_times = np.asarray(snapshots["time_s"], dtype=float)
+        except (OSError, ValueError, KeyError):
+            return False
+        for requested in recording_policy.snapshot_times_s:
+            if not np.any(np.isclose(stored_times, requested, rtol=0.0, atol=1e-12)):
+                return False
+
+    return True
