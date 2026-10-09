@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 
+from .fingerprint import world_point_physical_fingerprint
 from .simulation import (
     DirectRPC2DSpec,
     LayeredGlassRPC2DSpec,
@@ -50,6 +51,7 @@ def _spec_manifest(spec) -> dict[str, Any]:
         return {
             "type": "WorldRPCSpec",
             **common,
+            "physical_fingerprint": world_point_physical_fingerprint(spec),
             "rho_ohm_cm": float(spec.rho_ohm_cm),
             "rate_hz_cm2": float(spec.rate_hz_cm2),
         }
