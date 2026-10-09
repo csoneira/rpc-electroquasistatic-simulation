@@ -11,10 +11,11 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import shutil
 import subprocess
 from typing import Mapping
 
-from .result_store import save_point_result
+from .result_store import save_point_result, stored_world_point_is_reusable
 from .scan_region import ScanRegionPlan
 from .simulation import RecordingPolicy, execute_point
 
@@ -71,8 +72,8 @@ def campaign_store_matches_plan(
 
     This deliberately does not inspect individual point outputs; point-level
     physical identity and recording requirements are validated separately before
-    any future resume/skip decision. Reuse is conservative: unknown revisions or
-    any change to numerical/stop policy invalidate the campaign store.
+    any resume/skip decision. Reuse is conservative: unknown revisions or any
+    change to numerical/stop policy invalidate the campaign store.
     """
 
     path = Path(output_directory) / "region_manifest.json"
@@ -115,30 +116,20 @@ def _write_region_manifest(root: Path, manifest: Mapping[str, object]) -> None:
     temporary.replace(target)
 
 
-def execute_scan_plan_to_store(
+def _region_manifest(
     plan: ScanRegionPlan,
-    output_directory: str | Path,
     *,
-    recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None = None,
-    progress=None,
-    fail_on_incomplete: bool = True,
-) -> CampaignResult:
-    """Run all planned points sequentially and persist each immediately.
-
-    ``progress`` receives ``(completed_fraction, point_id)``. No analysis is run
-    here. If a point reaches a safety horizon without satisfying its stop policy,
-    its raw result is still written before an optional failure is raised.
-    """
-
-    root = Path(output_directory)
-    root.mkdir(parents=True, exist_ok=True)
-
-    region_manifest = {
+    revision: str,
+    created_utc: str | None = None,
+    resumed: bool = False,
+) -> dict[str, object]:
+    now = datetime.now(timezone.utc).isoformat()
+    manifest: dict[str, object] = {
         "schema_version": 1,
         "scan_id": plan.scan_id,
         "region_id": plan.region.region_id,
-        "created_utc": datetime.now(timezone.utc).isoformat(),
-        "implementation_revision": implementation_revision(),
+        "created_utc": created_utc or now,
+        "implementation_revision": revision,
         "base_config_path": str(plan.base_config_path),
         "physical_coordinates_by_point": {
             point_id: _jsonable_mapping(coords)
@@ -154,6 +145,56 @@ def execute_scan_plan_to_store(
             "total_points": len(plan.region.points),
         },
     }
+    if resumed:
+        manifest["resumed_utc"] = now
+    return manifest
+
+
+def execute_scan_plan_to_store(
+    plan: ScanRegionPlan,
+    output_directory: str | Path,
+    *,
+    recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None = None,
+    progress=None,
+    fail_on_incomplete: bool = True,
+    resume: bool = False,
+) -> CampaignResult:
+    """Run all planned points sequentially and persist each immediately.
+
+    ``progress`` receives ``(completed_fraction, point_id)``. No analysis is run
+    here. If a point reaches a safety horizon without satisfying its stop policy,
+    its raw result is still written before an optional failure is raised.
+
+    ``resume=True`` is conservative and opt-in. Existing point outputs are reused
+    only when the campaign revision/numerical/stop policy is compatible and the
+    point store itself is complete, physically identical and contains exactly the
+    requested recording payload. Otherwise that point is recomputed.
+    """
+
+    root = Path(output_directory)
+    root.mkdir(parents=True, exist_ok=True)
+    existing_manifest_path = root / "region_manifest.json"
+    revision = implementation_revision()
+
+    existing_manifest = None
+    if resume and existing_manifest_path.exists():
+        if not campaign_store_matches_plan(root, plan, revision=revision):
+            raise RuntimeError(
+                "cannot resume campaign: existing store does not match current "
+                "revision, numerical policy, stop policy, or point plan"
+            )
+        existing_manifest = json.loads(existing_manifest_path.read_text(encoding="utf-8"))
+
+    region_manifest = _region_manifest(
+        plan,
+        revision=revision,
+        created_utc=(
+            str(existing_manifest.get("created_utc"))
+            if existing_manifest is not None and existing_manifest.get("created_utc")
+            else None
+        ),
+        resumed=existing_manifest is not None,
+    )
     _write_region_manifest(root, region_manifest)
 
     point_directories: list[Path] = []
@@ -167,9 +208,31 @@ def execute_scan_plan_to_store(
         else:
             policy = recording_policy or RecordingPolicy.final_only()
 
+        point_dir = root / "points" / point.point_id
+        if (
+            resume
+            and existing_manifest is not None
+            and stored_world_point_is_reusable(point_dir, point, policy)
+        ):
+            point_directories.append(point_dir)
+            completed_point_ids.append(point.point_id)
+            region_manifest["execution"] = {
+                "status": "running",
+                "completed_point_ids": list(completed_point_ids),
+                "completed_points": len(completed_point_ids),
+                "total_points": total,
+            }
+            _write_region_manifest(root, region_manifest)
+            if progress is not None:
+                progress((index + 1) / total, point.point_id)
+            continue
+
         def point_progress(fraction, *, base=index, pid=point.point_id):
             if progress is not None:
                 progress((base + fraction) / total, pid)
+
+        if resume and point_dir.exists():
+            shutil.rmtree(point_dir)
 
         result = execute_point(
             point,
@@ -177,7 +240,7 @@ def execute_scan_plan_to_store(
             recording_policy=policy,
             progress=point_progress,
         )
-        point_dir = save_point_result(result, root / "points" / point.point_id)
+        point_dir = save_point_result(result, point_dir)
         point_directories.append(point_dir)
         point_completed = bool(result.completed)
         all_completed = all_completed and point_completed
