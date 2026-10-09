@@ -1,0 +1,106 @@
+{
+  "geometry": {
+    "n_gaps": 5,
+    "gap_mm": 0.17,
+    "glass_thickness_mm": 0.7,
+    "spacer_width_mm": 2.0,
+    "domain_mm": 100.0,
+    "stagger_offsets_mm": [0.0, -35.0, 17.5, -17.5, 35.0],
+    "aligned_offset_mm": 0.0
+  },
+  "electrical": {
+    "voltage_per_gap_V": 1140.0,
+    "epsilon_r_glass": 7.0,
+    "epsilon_r_spacer": 3.2,
+    "epsilon_r_gas": 1.0,
+    "sigma_gas_S_m": 1e-17,
+    "sigma_spacer_S_m": 1e-16,
+    "rho_low_ohm_cm": 1.5e10,
+    "rho_high_ohm_cm": 1.3e12
+  },
+  "mesh": {
+    "fine_dx_mm": 0.06,
+    "medium_dx_mm": 0.18,
+    "coarse_dx_mm": 0.6,
+    "fine_halfwidth_mm": 2.0,
+    "medium_halfwidth_mm": 5.0
+  },
+  "avalanche": {
+    "rate_high_Hz_cm2": 50000.0,
+    "rate_cosmic_Hz_cm2": 0.013,
+    "alpha_eff_cm_inv_at_nominal": 1400.0,
+    "primary_cluster_density_mm_inv": 10.0,
+    "mean_primary_electrons_per_cluster": 2.3,
+    "space_charge_saturation_electrons": 16000000,
+    "current_response_E50_over_E0": 0.85,
+    "current_response_width_over_E0": 0.045,
+    "efficiency_threshold_electrons": 1000000
+  },
+  "simulation": {
+    "high_rate_end_s": 100.0,
+    "cosmic_end_s": 100.0,
+    "case_end_times_s": {},
+    "equilibrium_max_snapshot_change_kVcm": 0.001,
+    "equilibrium_checkpoints_s": [0.01, 0.1, 1.0, 10.0, 50.0, 100.0]
+  },
+  "electrostatics2d": {
+    "dx_mm": 0.005,
+    "dz_mm": 0.0025,
+    "disk_edge_halfwidth_mm": 0.75,
+    "fishing_line_halfwidth_mm": 0.475,
+    "fishing_line_diameter_mm": 0.17
+  },
+  "temporal2d": {
+    "spacer_shapes": ["disk"],
+    "fishing_line_diameter_mm": 0.17,
+    "mesh": {
+      "x_fine_dx_mm": 0.035,
+      "x_medium_dx_mm": 0.15,
+      "x_coarse_dx_mm": 0.75,
+      "x_fine_halfwidth_mm": 0.75,
+      "x_medium_halfwidth_mm": 2.5,
+      "z_gap_dz_mm": 0.012,
+      "z_glass_dz_mm": 0.045
+    },
+    "newton": {
+      "tol_V": 1e-7,
+      "max_iter": 80
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.0005,
+      "dt_initial_s": 0.0005,
+      "dt_max_s": 100.0,
+      "growth_factor": 1.7,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.008,
+      "grow_below_fraction": 0.0008
+    }
+  },
+  "rate_loading": {
+    "deposited_charge_model": "lippmann_riegler_qEg_lut",
+    "reference_charge": {
+      "source": "fixed_pC",
+      "value_pC": 1.0
+    },
+    "lippmann_riegler_qEg_lut": {
+      "pressure_mbar": 1013.0,
+      "low_field_turnoff_width_kV_cm": 2.0,
+      "derivative_step_kV_cm": 0.001
+    }
+  },
+  "plotting": {
+    "equal_aspect": false,
+    "colormap": "seismic",
+    "symmetric_about_nominal": true,
+    "mark_actual_minmax": true,
+    "gas_only_field_curves": true
+  },
+  "provenance": {
+    "purpose": "Mariana presentation: representative published-geometry IFIN/CBM direct-flow disk-spacer half-stack design study",
+    "geometry_basis": "symmetric 2x5 architecture represented as one five-gap electrical half-stack; 0.7 mm low-R glass; 170 um commercial polyimide disk thickness; 2 mm disk diameter; 5.7 kV per half-stack",
+    "gas_mixture_reported": "97.5% C2H2F4 + 2.5% SF6",
+    "source_model_warning": "The Lippmann-Riegler q(E,gap) LUT is not calibrated to the reported DFH gas mixture. Treat quantitative high-rate results as a source-model transfer/design study.",
+    "stagger_pattern_warning": "The five offsets are ordered by gas gap as [0, -35, +17.5, -17.5, +35] mm, giving a deliberately non-monotonic zig-zag x pattern for the controlled 2D aligned-versus-staggered study; they are not asserted to reproduce the actual 2D spacer placement of a built DFH chamber.",
+    "mesh_note": "Presentation refinement: temporal2d x fine/medium/coarse = 0.035/0.15/0.75 mm and z gap/glass = 0.012/0.045 mm. This is materially finer than the original 0.045/0.22/1.5 mm and 0.015/0.060 mm discretization while remaining practical for the adaptive physical relaxation."
+  }
+}

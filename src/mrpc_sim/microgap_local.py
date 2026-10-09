@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-"""Local electrostatic solver for spacer microgap defects.
+"""Local electrostatic solver for circular fishing-line spacers and microgaps.
 
-This module intentionally isolates the geometric dielectric-field enhancement
-created when a fishing-line spacer does not fully bridge the gas gap.  The two
-gas-facing electrode/glass surfaces are held at prescribed potentials; bulk
-resistive rate loading is therefore outside this local model.
+This module isolates the geometric dielectric-field perturbation created by a
+circular fishing-line spacer inside a gas gap.  ``microgap_m > 0`` represents a
+line tangent to the lower surface with a residual gas clearance to the upper
+surface.  ``microgap_m == 0`` represents the corresponding full-contact line,
+with diameter equal to the gas-gap thickness.  The two gas-facing surfaces are
+held at prescribed potentials; bulk resistive rate loading is outside this
+local model.
 
 The solved quantity is the nodal potential V(x,z), from
 
@@ -42,8 +45,8 @@ class MicrogapSpec:
     def validate(self) -> None:
         if self.domain_width_m <= 0 or self.gap_m <= 0 or self.mesh_step_m <= 0:
             raise ValueError("domain, gap and mesh step must be positive")
-        if not 0 < self.microgap_m < self.gap_m:
-            raise ValueError("microgap must lie strictly between zero and the gas gap")
+        if not 0 <= self.microgap_m < self.gap_m:
+            raise ValueError("microgap must lie between zero (inclusive) and the gas gap")
         if self.epsilon_r_gas <= 0 or self.epsilon_r_spacer <= 0:
             raise ValueError("relative permittivities must be positive")
 
@@ -53,10 +56,12 @@ def _harmonic(a: float, b: float) -> float:
 
 
 def solve_fishing_line_microgap(spec: MicrogapSpec) -> dict[str, np.ndarray | float]:
-    """Solve one circular fishing-line defect tangent to the lower surface.
+    """Solve one circular fishing line in the local gas-gap domain.
 
     The spacer diameter is ``gap - microgap``.  Its circular cross-section is
-    tangent to z=0, leaving the requested gas clearance to z=gap.
+    tangent to z=0.  For ``microgap > 0`` this leaves the requested gas
+    clearance to z=gap; for ``microgap == 0`` the line bridges the gap and is
+    tangent to both surfaces.
     """
     spec.validate()
 
@@ -132,7 +137,9 @@ def solve_fishing_line_microgap(spec: MicrogapSpec) -> dict[str, np.ndarray | fl
 
 
 def centerline_microgap_statistics(solution: dict, spec: MicrogapSpec) -> dict[str, float]:
-    """Return robust statistics inside the gas clearance above the line center."""
+    """Return robust statistics inside the residual gas clearance above the line."""
+    if spec.microgap_m <= 0:
+        raise ValueError("centerline microgap statistics require microgap_m > 0")
     x = np.asarray(solution["x_m"])
     z = np.asarray(solution["z_m"])
     E = np.asarray(solution["E_V_m"])

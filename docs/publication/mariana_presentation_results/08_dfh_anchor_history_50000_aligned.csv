@@ -1,0 +1,2 @@
+time_s,solver,free_residual_max_A,free_residual_relative,max_gap_field_change_fraction
+inf,direct stationary constant-q production EQS,1.1384122811097797e-18,9.899237227041554e-12,0.0
