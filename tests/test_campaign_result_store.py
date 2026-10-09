@@ -12,7 +12,12 @@ from mrpc_sim.campaign import execute_scan_plan_to_store
 from mrpc_sim.config import load_config
 from mrpc_sim.phase_space import NumericalPolicy
 from mrpc_sim.scan_region import ScanRegionPlan
-from mrpc_sim.simulation import FixedTimeStop, PhaseSpaceRegion, WorldRPCSpec
+from mrpc_sim.simulation import (
+    FixedTimeStop,
+    PhaseSpaceRegion,
+    RecordingPolicy,
+    WorldRPCSpec,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -133,6 +138,24 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
     for name in expected_final_diagnostics:
         assert np.isfinite(stored.diagnostics[name]).all()
     assert abs(float(stored.diagnostics["final_net_deposition_current_A"])) < 1e-18
+
+
+def test_rerun_with_lighter_recording_removes_stale_optional_outputs(tmp_path):
+    plan = _tiny_plan()
+    rich = RecordingPolicy.temporal_analysis(snapshot_times_s=(0.001, 0.002))
+    first = execute_scan_plan_to_store(plan, tmp_path, recording_policy=rich)
+    point_dir = first.point_directories[0]
+    assert (point_dir / "history.npz").exists()
+    assert (point_dir / "snapshots.npz").exists()
+
+    second = execute_scan_plan_to_store(
+        plan,
+        tmp_path,
+        recording_policy=RecordingPolicy.final_only(),
+    )
+    assert second.completed
+    assert not (point_dir / "history.npz").exists()
+    assert not (point_dir / "snapshots.npz").exists()
 
 
 def test_region_analysis_requires_completed_campaign_by_default(tmp_path):
