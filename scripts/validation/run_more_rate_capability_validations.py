@@ -36,18 +36,14 @@ sys.path.insert(0, str(REPO / "src"))
 from mrpc_sim.hv_reaction import backward_euler_reaction, direct_boundary_flux_reaction
 from mrpc_sim.lippmann_riegler_lut import DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM
 from mrpc_sim.rate_loading import deposited_charge_per_event_C
+from mrpc_sim.simulation import LayeredGlassRPC2DSpec, SlowRPCSimulation
 from mrpc_sim.validation_layered_stack import (
-    LayeredGlassRPC2DNodalTemporal,
     layered_stack_z_nodes_m,
     stack_resistance_area_ohm_cm2,
 )
 
 OUT = REPO / "results" / "validation" / "more_rate_capability"
 LUT_PRESSURE_MBAR = 1013.0
-
-# These tests isolate event-driven rate loading. Passive gas leakage is
-# deliberately disabled; it is a separate constitutive effect and would obscure
-# the resistance-area scaling being tested here.
 SIGMA_GAS_S_M = 0.0
 
 
@@ -59,8 +55,6 @@ def base_config(
     area_cm2: float,
     representative_glass_mm: float,
 ) -> dict:
-    # The production 2D extrusion has unit out-of-plane depth. Choosing x length
-    # equal to the physical area in m^2 makes terminal currents area-equivalent.
     area_m2 = float(area_cm2) * 1e-4
     domain_mm = area_m2 * 1e3
     return {
@@ -94,7 +88,7 @@ def base_config(
     }
 
 
-def build_model(spec: dict, flux_Hz_cm2: float) -> LayeredGlassRPC2DNodalTemporal:
+def simulation_spec(spec: dict, flux_Hz_cm2: float) -> LayeredGlassRPC2DSpec:
     cfg = base_config(
         n_gaps=spec["n_gaps"],
         gap_mm=spec["gap_mm"],
@@ -104,38 +98,21 @@ def build_model(spec: dict, flux_Hz_cm2: float) -> LayeredGlassRPC2DNodalTempora
     )
     x = np.array([0.0, cfg["geometry"]["domain_mm"] * 1e-3], dtype=float)
     z = layered_stack_z_nodes_m(spec["plate_thicknesses_mm"], spec["gap_mm"])
-    return LayeredGlassRPC2DNodalTemporal(
-        x,
-        z,
+    return LayeredGlassRPC2DSpec(
+        cfg=cfg,
+        point_id=str(spec["name"]),
+        label=str(spec["name"]),
+        x_nodes_m=x,
+        z_nodes_m=z,
+        plate_thicknesses_mm=tuple(float(v) for v in spec["plate_thicknesses_mm"]),
+        plate_rho_ohm_cm=tuple(float(v) for v in spec["plate_rho_ohm_cm"]),
+        rate_hz_cm2=float(flux_Hz_cm2),
         layout="aligned",
         spacer_shape="disk",
-        plate_thicknesses_mm=spec["plate_thicknesses_mm"],
-        plate_rho_ohm_cm=spec["plate_rho_ohm_cm"],
-        flux_Hz_cm2=float(flux_Hz_cm2),
-        cfg=cfg,
     )
 
 
-def exact_zero_rate_state(model: LayeredGlassRPC2DNodalTemporal) -> np.ndarray:
-    """Planar zero-rate equilibrium for insulating gas and conducting glass.
-
-    With no impressed event current, every glass plate is equipotential and the
-    full applied voltage is shared equally by the gas gaps. The validation mesh
-    has one element per homogeneous z layer, so each plate potential appears on
-    its two bounding z nodes.
-    """
-
-    voltage_per_gap = model.V_HV / model.n_gaps
-    z_values = np.repeat(
-        np.arange(model.n_gaps + 1, dtype=float) * voltage_per_gap,
-        2,
-    )
-    if len(z_values) != model.nz:
-        raise RuntimeError("layered validation mesh does not match planar zero-rate state")
-    return np.repeat(z_values[:, None], model.nx, axis=1).ravel()
-
-
-def observables(model: LayeredGlassRPC2DNodalTemporal, V: np.ndarray) -> dict:
+def observables(model, V: np.ndarray) -> dict:
     reaction = backward_euler_reaction(model, V, V, 1.0)
     direct = direct_boundary_flux_reaction(model, V, V, 1.0)
     E_abs = np.abs(model.gap_effective_fields(V))
@@ -176,30 +153,19 @@ def observables(model: LayeredGlassRPC2DNodalTemporal, V: np.ndarray) -> dict:
     return row
 
 
-def stationary(
-    model: LayeredGlassRPC2DNodalTemporal,
-    start: np.ndarray | None = None,
-) -> tuple[np.ndarray, dict]:
-    """Stationary fixed point through the production implicit Newton path."""
-
-    if start is None:
-        start = exact_zero_rate_state(model)
-
-    if model.flux_Hz_cm2 == 0.0:
-        V = np.asarray(start, dtype=float).copy()
-    else:
-        V = model.implicit_step(start, 1e30, tol=1e-9, max_iter=240)
-    return V, observables(model, V)
-
-
 def scan_spec(spec: dict, rates) -> pd.DataFrame:
     rates = np.asarray(sorted(set(float(r) for r in rates)), dtype=float)
-    model = build_model(spec, rates[0])
-    V = exact_zero_rate_state(model)
+    V_seed: np.ndarray | None = None
     rows = []
     for flux in rates:
-        model.flux_Hz_cm2 = float(flux)
-        V, row = stationary(model, V)
+        solved = SlowRPCSimulation(simulation_spec(spec, float(flux))).solve_stationary(
+            initial_potential_V=V_seed,
+            tol_V=1e-9,
+            max_iter=240,
+        )
+        V_seed = solved.V.copy()
+        model = solved.model
+        row = observables(model, solved.V)
         rows.append(
             {
                 "variant": spec["name"],
@@ -410,9 +376,6 @@ def run_liu() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def run_zhu() -> tuple[pd.DataFrame, pd.DataFrame]:
-    # One electrically representative five-gap stack is solved. The common
-    # 100 kV/cm operating point is a controlled comparison convention, not a
-    # claim about the source beam-test HV.
     specs = [
         {
             "name": "float_0p70mm",
