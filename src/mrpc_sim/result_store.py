@@ -99,6 +99,7 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
     # histories were not requested. This is the stable handoff to downstream
     # analysis and costs only one final-state evaluation per point.
     final_gap_E = np.asarray(model.gap_effective_fields(result.V), dtype=float)
+    final_Ex, final_Ez, final_Emag = model.field_elements(result.V)
     final_dep = model.deposition_result(result.V)
     final_j = np.asarray(final_dep.gap_current_density_A_cm2, dtype=float)
     final_eqs = final_electrical_diagnostics(model, result.V)
@@ -129,6 +130,9 @@ def save_point_result(result: PointResult, directory: str | Path) -> Path:
         region_elem=np.asarray(model.region_elem),
         gap_index_elem=np.asarray(model.gap_index_elem),
         blocked_columns=np.asarray(model.blocked_columns),
+        element_Ex_V_m=np.asarray(final_Ex, dtype=float),
+        element_Ez_V_m=np.asarray(final_Ez, dtype=float),
+        element_E_magnitude_V_m=np.asarray(final_Emag, dtype=float),
         gap_effective_fields_V_m=final_gap_E,
         gap_current_density_A_cm2=final_j,
         deposition_current_A=np.asarray(final_dep.current_A, dtype=float),
