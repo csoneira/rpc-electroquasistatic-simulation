@@ -120,6 +120,20 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
         == stored.final_state["potential_V"].shape
     )
 
+    expected_final_diagnostics = {
+        "final_stationary_residual_inf_A",
+        "final_stationary_residual_rel_gap_current",
+        "final_net_deposition_current_A",
+        "final_bottom_electrode_current_A_per_m_depth",
+        "final_top_electrode_current_A_per_m_depth",
+        "final_electrode_balance_rel",
+        "final_gap_current_spread_rel",
+    }
+    assert expected_final_diagnostics <= set(stored.diagnostics)
+    for name in expected_final_diagnostics:
+        assert np.isfinite(stored.diagnostics[name]).all()
+    assert abs(float(stored.diagnostics["final_net_deposition_current_A"])) < 1e-18
+
 
 def test_region_analysis_requires_completed_campaign_by_default(tmp_path):
     (tmp_path / "region_manifest.json").write_text(
