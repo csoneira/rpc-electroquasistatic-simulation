@@ -2,9 +2,11 @@ from __future__ import annotations
 
 """Canonical full-stack simulation facade.
 
-Scientific studies, validation jobs and scans should enter the production
-physics through this module rather than constructing ``RPC2DNodalTemporal`` or
-implementing their own time/Newton loops.
+The fundamental execution unit is one fully specified phase-space point. A point
+owns its fixed WORLD/geometry/material/environment/irradiation/numerical setup
+and is advanced by repeated slow-solver supersteps until an explicit stop policy
+is satisfied. Analysis never advances the simulation; it only consumes finished
+point results.
 
 The core returns primitive simulation state/observables and solver diagnostics.
 Study-level reductions, comparisons, validation metrics and plotting belong in
@@ -17,7 +19,11 @@ from typing import Mapping
 
 import numpy as np
 
-from .eqs_solver import StationaryEQSResult, solve_stationary_eqs
+from .eqs_solver import (
+    StationaryEQSResult,
+    solve_stationary_eqs,
+    stationary_residual_inf_A,
+)
 from .model2d_nodal import RPC2DNodalTemporal
 from .rpc_environment import build_rpc_world_environment
 from .rpc_world import build_rpc_world_mesh, build_rpc_world_setup
@@ -26,7 +32,7 @@ from .runner import case_definitions, case_end_time, default_snapshot_times
 
 @dataclass(frozen=True)
 class WorldRPCSpec:
-    """Canonical physical/numerical specification for the ordinary RPC WORLD."""
+    """One ordinary RPC phase-space point using the canonical WORLD builder."""
 
     cfg: dict
     point_id: str
@@ -39,13 +45,7 @@ class WorldRPCSpec:
 
 @dataclass(frozen=True)
 class DirectRPC2DSpec:
-    """Explicit-grid RPC specification for controlled planar validations.
-
-    This is intentionally still routed through the same production model and
-    Step-2 solvers. It exists for validation cases whose published geometry is
-    represented by a tiny exact-interface mesh rather than the standard WORLD
-    mesh policy.
-    """
+    """Explicit-grid phase-space point for controlled planar validations."""
 
     cfg: dict
     point_id: str
@@ -60,14 +60,7 @@ class DirectRPC2DSpec:
 
 @dataclass(frozen=True)
 class LayeredGlassRPC2DSpec:
-    """Explicit-grid RPC with plate-specific thicknesses/resistivities.
-
-    Some published rate-capability comparisons vary individual plate thickness
-    or bulk resistivity within one stack. This spec keeps that geometry/material
-    variation inside the canonical simulation facade while reusing the same
-    deposition physics and Step-2 numerical solvers as all other production
-    simulations.
-    """
+    """Explicit-grid point with plate-specific thicknesses/resistivities."""
 
     cfg: dict
     point_id: str
@@ -81,7 +74,106 @@ class LayeredGlassRPC2DSpec:
     spacer_shape: str = "disk"
 
 
-SimulationSpec = WorldRPCSpec | DirectRPC2DSpec | LayeredGlassRPC2DSpec
+SimulationPoint = WorldRPCSpec | DirectRPC2DSpec | LayeredGlassRPC2DSpec
+SimulationSpec = SimulationPoint
+
+
+@dataclass(frozen=True)
+class PhaseSpaceRegion:
+    """Finite set of independent simulation points to be executed and analysed."""
+
+    region_id: str
+    points: tuple[SimulationPoint, ...]
+    metadata: Mapping[str, object] | None = None
+
+    def __post_init__(self):
+        if not self.region_id:
+            raise ValueError("region_id must be non-empty")
+        if not self.points:
+            raise ValueError("phase-space region must contain at least one point")
+        ids = [point.point_id for point in self.points]
+        if len(set(ids)) != len(ids):
+            raise ValueError("point_id values must be unique inside a phase-space region")
+
+
+@dataclass(frozen=True)
+class FixedTimeStop:
+    """Advance physical supersteps until a requested physical time is reached."""
+
+    end_time_s: float
+
+    def __post_init__(self):
+        if not np.isfinite(self.end_time_s) or self.end_time_s < 0.0:
+            raise ValueError("end_time_s must be finite and non-negative")
+
+
+@dataclass(frozen=True)
+class EquilibriumStop:
+    """Advance physical supersteps until stationary EQS residual convergence."""
+
+    residual_inf_A: float = 1e-10
+    min_time_s: float = 0.0
+    max_time_s: float = 1e6
+    consecutive_steps: int = 2
+
+    def __post_init__(self):
+        if not np.isfinite(self.residual_inf_A) or self.residual_inf_A <= 0.0:
+            raise ValueError("residual_inf_A must be finite and positive")
+        if not np.isfinite(self.min_time_s) or self.min_time_s < 0.0:
+            raise ValueError("min_time_s must be finite and non-negative")
+        if not np.isfinite(self.max_time_s) or self.max_time_s <= 0.0:
+            raise ValueError("max_time_s must be finite and positive")
+        if self.min_time_s > self.max_time_s:
+            raise ValueError("min_time_s must not exceed max_time_s")
+        if self.consecutive_steps <= 0:
+            raise ValueError("consecutive_steps must be positive")
+
+
+StopPolicy = FixedTimeStop | EquilibriumStop
+
+
+@dataclass(frozen=True)
+class RecordingPolicy:
+    """Primitive outputs retained while one point is advanced.
+
+    Final potential and cheap timestep/convergence diagnostics are always kept.
+    Large histories are opt-in so broad phase-space scans do not pay the memory
+    cost of outputs their analysis will never use.
+    """
+
+    record_potential_history: bool = False
+    record_gap_field_history: bool = False
+    record_current_density_history: bool = False
+    record_stationary_residual_history: bool = False
+    snapshot_times_s: tuple[float, ...] = ()
+
+    def __post_init__(self):
+        if any((not np.isfinite(t) or t < 0.0) for t in self.snapshot_times_s):
+            raise ValueError("snapshot_times_s must be finite and non-negative")
+        if tuple(sorted(set(self.snapshot_times_s))) != self.snapshot_times_s:
+            raise ValueError("snapshot_times_s must be unique and sorted")
+
+    @classmethod
+    def final_only(cls, *, snapshot_times_s=()) -> "RecordingPolicy":
+        return cls(snapshot_times_s=tuple(float(t) for t in snapshot_times_s))
+
+    @classmethod
+    def temporal_analysis(cls, *, snapshot_times_s=()) -> "RecordingPolicy":
+        return cls(
+            record_gap_field_history=True,
+            record_current_density_history=True,
+            snapshot_times_s=tuple(float(t) for t in snapshot_times_s),
+        )
+
+    @classmethod
+    def full_state_history(cls, *, snapshot_times_s=()) -> "RecordingPolicy":
+        return cls(
+            record_potential_history=True,
+            record_gap_field_history=True,
+            record_current_density_history=True,
+            record_stationary_residual_history=True,
+            snapshot_times_s=tuple(float(t) for t in snapshot_times_s),
+        )
 
 
 @dataclass(frozen=True)
@@ -125,28 +217,28 @@ class AdaptiveTimeControl:
 
 @dataclass(frozen=True)
 class SimulationResult:
-    """Primitive transient output of the canonical simulator.
+    """Finished primitive result for one phase-space point."""
 
-    No study-specific averages, comparisons, fit metrics or plots are stored
-    here. ``gap_effective_fields_V_m`` and ``gap_current_density_A_cm2`` are
-    primitive per-step observables retained so analysis can reproduce historical
-    summaries without rerunning the solver.
-    """
-
-    spec: SimulationSpec
+    spec: SimulationPoint
     model: RPC2DNodalTemporal
     final_potential_V: np.ndarray
     snapshots: Mapping[float, np.ndarray]
     times_s: np.ndarray
     accepted_dt_s: np.ndarray
     max_gap_field_change_fraction: np.ndarray
-    gap_effective_fields_V_m: np.ndarray
-    gap_current_density_A_cm2: np.ndarray
+    gap_effective_fields_V_m: np.ndarray | None
+    gap_current_density_A_cm2: np.ndarray | None
+    potential_history_V: np.ndarray | None
+    stationary_residual_inf_A: np.ndarray | None
     end_time_s: float
+    stop_reason: str
+    completed: bool
+    supersteps: int
+    recording_policy: RecordingPolicy
+    step3_status: str = "idle"
 
     @property
     def V(self) -> np.ndarray:
-        """Compatibility alias for the final potential vector."""
         return self.final_potential_V
 
     @property
@@ -166,11 +258,23 @@ class SimulationResult:
         return self.spec.spacer_shape
 
 
+PointResult = SimulationResult
+
+
+@dataclass(frozen=True)
+class RegionResult:
+    region: PhaseSpaceRegion
+    point_results: tuple[PointResult, ...]
+
+    def by_id(self) -> Mapping[str, PointResult]:
+        return MappingProxyType({result.spec.point_id: result for result in self.point_results})
+
+
 @dataclass(frozen=True)
 class StationarySimulationResult:
-    """Primitive output of a canonical stationary Step-2 solve."""
+    """Primitive output of a direct canonical stationary Step-2 solve."""
 
-    spec: SimulationSpec
+    spec: SimulationPoint
     model: RPC2DNodalTemporal
     potential_V: np.ndarray
     gap_effective_fields_V_m: np.ndarray
@@ -183,13 +287,7 @@ class StationarySimulationResult:
         return self.potential_V
 
 
-
-def spec_from_case(
-    cfg: dict,
-    case: str,
-    layout: str,
-    spacer_shape: str,
-) -> WorldRPCSpec:
+def spec_from_case(cfg: dict, case: str, layout: str, spacer_shape: str) -> WorldRPCSpec:
     label, rho_ohm_cm, rate_hz_cm2 = case_definitions(cfg)[case]
     return WorldRPCSpec(
         cfg=cfg,
@@ -202,13 +300,10 @@ def spec_from_case(
     )
 
 
-
-def build_model(spec: SimulationSpec) -> RPC2DNodalTemporal:
-    """Construct the production model for one simulation specification."""
+def build_model(spec: SimulationPoint) -> RPC2DNodalTemporal:
+    """Construct the production model for one fixed simulation point."""
 
     if isinstance(spec, LayeredGlassRPC2DSpec):
-        # Imported lazily so the ordinary production path does not depend on the
-        # validation geometry adapter unless that explicit spec is requested.
         from .validation_layered_stack import LayeredGlassRPC2DNodalTemporal
 
         return LayeredGlassRPC2DNodalTemporal(
@@ -234,27 +329,13 @@ def build_model(spec: SimulationSpec) -> RPC2DNodalTemporal:
         )
 
     if not isinstance(spec, WorldRPCSpec):
-        raise TypeError(f"unsupported simulation spec {type(spec)!r}")
+        raise TypeError(f"unsupported simulation point {type(spec)!r}")
 
     rho_ohm_m = float(spec.rho_ohm_cm) / 100.0
-    setup = build_rpc_world_setup(
-        spec.cfg,
-        spec.layout,
-        spec.spacer_shape,
-        rho_ohm_m,
-    )
-    environment = build_rpc_world_environment(
-        setup.world,
-        setup.materials,
-        spec.cfg,
-    )
+    setup = build_rpc_world_setup(spec.cfg, spec.layout, spec.spacer_shape, rho_ohm_m)
+    environment = build_rpc_world_environment(setup.world, setup.materials, spec.cfg)
     world = replace(setup.world, environment=environment)
-    x_nodes, z_nodes = build_rpc_world_mesh(
-        spec.cfg,
-        setup,
-        spec.layout,
-        spec.spacer_shape,
-    )
+    x_nodes, z_nodes = build_rpc_world_mesh(spec.cfg, setup, spec.layout, spec.spacer_shape)
     return RPC2DNodalTemporal(
         x_nodes,
         z_nodes,
@@ -269,83 +350,107 @@ def build_model(spec: SimulationSpec) -> RPC2DNodalTemporal:
 
 
 class SlowRPCSimulation:
-    """Canonical orchestration facade for the slow RPC electrical model."""
+    """Canonical orchestration facade for one fixed slow-RPC phase-space point."""
 
-    def __init__(self, spec: SimulationSpec):
+    def __init__(self, spec: SimulationPoint):
         self.spec = spec
         self.model = build_model(spec)
 
     def _primitive_observables(self, V: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         effective = np.asarray(self.model.gap_effective_fields(V), dtype=float)
         deposition = self.model.deposition_result(V)
-        current_density = np.asarray(
-            deposition.gap_current_density_A_cm2,
-            dtype=float,
-        )
+        current_density = np.asarray(deposition.gap_current_density_A_cm2, dtype=float)
         return effective, current_density
 
     def run_transient(
         self,
         *,
-        end_time_s: float,
+        end_time_s: float | None = None,
+        stop_policy: StopPolicy | None = None,
+        recording_policy: RecordingPolicy | None = None,
         checkpoints=None,
         progress=None,
     ) -> SimulationResult:
-        """Run the canonical adaptive implicit transient simulation."""
+        """Advance repeated physical supersteps until the stop policy completes.
 
-        end_time_s = float(end_time_s)
-        if not np.isfinite(end_time_s) or end_time_s < 0.0:
-            raise ValueError("end_time_s must be finite and non-negative")
+        One accepted superstep is Step 1 deposition -> Step 2 EQS -> optional
+        Step 3. Step 3 is currently idle/diagnostic-only and never feeds back.
+        ``end_time_s`` remains as a compatibility shorthand for FixedTimeStop.
+        """
 
-        checkpoints = sorted(
-            set(
-                [0.0, end_time_s]
-                + list(
-                    default_snapshot_times(end_time_s)
-                    if checkpoints is None
-                    else checkpoints
-                )
-            )
-        )
-        if checkpoints[0] < 0.0 or checkpoints[-1] > end_time_s + 1e-12:
-            raise ValueError("checkpoints must lie inside the simulated interval")
+        if stop_policy is None:
+            if end_time_s is None:
+                raise ValueError("either end_time_s or stop_policy is required")
+            stop_policy = FixedTimeStop(float(end_time_s))
+        elif end_time_s is not None:
+            raise ValueError("pass either end_time_s or stop_policy, not both")
+
+        if recording_policy is None:
+            recording_policy = RecordingPolicy.temporal_analysis()
+
+        horizon_s = stop_policy.end_time_s if isinstance(stop_policy, FixedTimeStop) else stop_policy.max_time_s
+
+        if checkpoints is None and recording_policy == RecordingPolicy.temporal_analysis():
+            requested_snapshots = list(default_snapshot_times(horizon_s))
+        else:
+            requested_snapshots = list(recording_policy.snapshot_times_s)
+            if checkpoints is not None:
+                requested_snapshots.extend(float(t) for t in checkpoints)
+        requested_snapshots = sorted(set(requested_snapshots))
+        if requested_snapshots and (
+            requested_snapshots[0] < 0.0 or requested_snapshots[-1] > horizon_s + 1e-12
+        ):
+            raise ValueError("snapshot/checkpoint times must lie inside the simulated interval")
 
         ctl = AdaptiveTimeControl.from_cfg(self.spec.cfg)
         dt = ctl.dt_initial_s
         V = self.model.initial_state()
         previous_E = np.abs(self.model.gap_effective_fields(V))
-        snapshots: dict[float, np.ndarray] = {0.0: V.copy()}
+        snapshots: dict[float, np.ndarray] = {}
         times: list[float] = []
         dts: list[float] = []
         changes: list[float] = []
         fields: list[np.ndarray] = []
-        current_density: list[np.ndarray] = []
+        currents: list[np.ndarray] = []
+        potentials: list[np.ndarray] = []
+        residuals: list[float] = []
         t = 0.0
-        next_checkpoint = 1
+        next_snapshot = 0
+        equilibrium_hits = 0
+        stop_reason = "fixed_time_reached" if isinstance(stop_policy, FixedTimeStop) else "max_time_reached"
+        completed = isinstance(stop_policy, FixedTimeStop)
 
         def record(time_s: float, accepted_dt_s: float, change: float) -> None:
-            E, j = self._primitive_observables(V)
             times.append(float(time_s))
             dts.append(float(accepted_dt_s))
             changes.append(float(change))
-            fields.append(E.copy())
-            current_density.append(j.copy())
+            if recording_policy.record_potential_history:
+                potentials.append(V.copy())
+            if recording_policy.record_gap_field_history or recording_policy.record_current_density_history:
+                E, j = self._primitive_observables(V)
+                if recording_policy.record_gap_field_history:
+                    fields.append(E.copy())
+                if recording_policy.record_current_density_history:
+                    currents.append(j.copy())
+            if recording_policy.record_stationary_residual_history:
+                residuals.append(stationary_residual_inf_A(self.model, V))
+
+        def save_due_snapshots() -> None:
+            nonlocal next_snapshot
+            while next_snapshot < len(requested_snapshots) and t >= requested_snapshots[next_snapshot] - 1e-12:
+                snapshots[float(requested_snapshots[next_snapshot])] = V.copy()
+                next_snapshot += 1
 
         record(0.0, 0.0, 0.0)
+        save_due_snapshots()
         if progress is not None:
             progress(0.0)
 
-        while t < end_time_s - 1e-12:
-            target = (
-                checkpoints[next_checkpoint]
-                if next_checkpoint < len(checkpoints)
-                else end_time_s
-            )
-            dt_try = min(dt, target - t, end_time_s - t)
-
+        while t < horizon_s - 1e-12:
+            target = requested_snapshots[next_snapshot] if next_snapshot < len(requested_snapshots) else horizon_s
+            dt_try = min(dt, target - t, horizon_s - t)
             if dt_try <= 0.0:
-                snapshots[float(target)] = V.copy()
-                next_checkpoint += 1
+                save_due_snapshots()
                 continue
 
             while True:
@@ -359,10 +464,7 @@ class SlowRPCSimulation:
 
                 new_E = np.abs(self.model.gap_effective_fields(candidate))
                 change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
-                if (
-                    change <= ctl.max_gap_field_change_fraction
-                    or dt_try <= ctl.dt_min_s * (1.0 + 1e-12)
-                ):
+                if change <= ctl.max_gap_field_change_fraction or dt_try <= ctl.dt_min_s * (1.0 + 1e-12):
                     break
                 dt_try = max(ctl.dt_min_s, dt_try * ctl.shrink_factor)
 
@@ -370,51 +472,50 @@ class SlowRPCSimulation:
             previous_E = new_E
             t += dt_try
             record(t, dt_try, change)
+            save_due_snapshots()
 
-            if change < ctl.grow_below_fraction:
-                dt = min(ctl.dt_max_s, dt_try * ctl.growth_factor)
-            else:
-                dt = dt_try
-
+            dt = min(ctl.dt_max_s, dt_try * ctl.growth_factor) if change < ctl.grow_below_fraction else dt_try
             if progress is not None:
-                progress(t / end_time_s if end_time_s else 1.0)
+                progress(t / horizon_s if horizon_s else 1.0)
 
-            if (
-                next_checkpoint < len(checkpoints)
-                and t >= checkpoints[next_checkpoint] - 1e-12
-            ):
-                snapshots[float(checkpoints[next_checkpoint])] = V.copy()
-                next_checkpoint += 1
+            if isinstance(stop_policy, EquilibriumStop) and t >= stop_policy.min_time_s:
+                residual = stationary_residual_inf_A(self.model, V)
+                equilibrium_hits = equilibrium_hits + 1 if residual <= stop_policy.residual_inf_A else 0
+                if equilibrium_hits >= stop_policy.consecutive_steps:
+                    stop_reason = "equilibrium_reached"
+                    completed = True
+                    break
+
+        final_time_s = float(t)
+        if isinstance(stop_policy, FixedTimeStop):
+            completed = abs(final_time_s - stop_policy.end_time_s) <= 1e-9 * max(1.0, stop_policy.end_time_s)
+            stop_reason = "fixed_time_reached" if completed else "fixed_time_not_reached"
 
         return SimulationResult(
             spec=self.spec,
             model=self.model,
             final_potential_V=V.copy(),
-            snapshots=MappingProxyType(
-                {float(k): np.asarray(v, dtype=float).copy() for k, v in snapshots.items()}
-            ),
+            snapshots=MappingProxyType({float(k): np.asarray(v, dtype=float).copy() for k, v in snapshots.items()}),
             times_s=np.asarray(times, dtype=float),
             accepted_dt_s=np.asarray(dts, dtype=float),
             max_gap_field_change_fraction=np.asarray(changes, dtype=float),
-            gap_effective_fields_V_m=np.stack(fields, axis=0),
-            gap_current_density_A_cm2=np.stack(current_density, axis=0),
-            end_time_s=end_time_s,
+            gap_effective_fields_V_m=np.stack(fields, axis=0) if fields else None,
+            gap_current_density_A_cm2=np.stack(currents, axis=0) if currents else None,
+            potential_history_V=np.stack(potentials, axis=0) if potentials else None,
+            stationary_residual_inf_A=np.asarray(residuals, dtype=float) if residuals else None,
+            end_time_s=final_time_s,
+            stop_reason=stop_reason,
+            completed=bool(completed),
+            supersteps=max(0, len(times) - 1),
+            recording_policy=recording_policy,
+            step3_status="idle",
         )
 
-    def solve_stationary(
-        self,
-        initial_potential_V=None,
-        *,
-        tol_V: float = 1e-8,
-        max_iter: int = 60,
-    ) -> StationarySimulationResult:
-        """Solve the canonical stationary nonlinear EQS problem."""
+    def solve_stationary(self, initial_potential_V=None, *, tol_V: float = 1e-8, max_iter: int = 60) -> StationarySimulationResult:
+        """Solve the canonical stationary nonlinear EQS problem directly."""
 
         solved: StationaryEQSResult = solve_stationary_eqs(
-            self.model,
-            initial_potential_V,
-            tol_V=tol_V,
-            max_iter=max_iter,
+            self.model, initial_potential_V, tol_V=tol_V, max_iter=max_iter
         )
         E, j = self._primitive_observables(solved.potential_V)
         return StationarySimulationResult(
@@ -428,6 +529,47 @@ class SlowRPCSimulation:
         )
 
 
+def execute_point(
+    point: SimulationPoint,
+    stop_policy: StopPolicy,
+    *,
+    recording_policy: RecordingPolicy | None = None,
+    progress=None,
+) -> PointResult:
+    """Execute one fixed phase-space point to completion."""
+
+    return SlowRPCSimulation(point).run_transient(
+        stop_policy=stop_policy,
+        recording_policy=recording_policy or RecordingPolicy.final_only(),
+        progress=progress,
+    )
+
+
+def execute_region(
+    region: PhaseSpaceRegion,
+    stop_policy: StopPolicy | Mapping[str, StopPolicy],
+    *,
+    recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None = None,
+    progress=None,
+) -> RegionResult:
+    """Execute every independent point in a finite phase-space region."""
+
+    results: list[PointResult] = []
+    total = len(region.points)
+    for index, point in enumerate(region.points):
+        point_stop = stop_policy[point.point_id] if isinstance(stop_policy, Mapping) else stop_policy
+        if isinstance(recording_policy, Mapping):
+            point_recording = recording_policy.get(point.point_id, RecordingPolicy.final_only())
+        else:
+            point_recording = recording_policy or RecordingPolicy.final_only()
+
+        def point_progress(fraction, *, base=index, pid=point.point_id):
+            if progress is not None:
+                progress((base + fraction) / total, pid)
+
+        results.append(execute_point(point, point_stop, recording_policy=point_recording, progress=point_progress))
+    return RegionResult(region=region, point_results=tuple(results))
+
 
 def run_case(
     cfg: dict,
@@ -439,13 +581,11 @@ def run_case(
     checkpoints=None,
     progress=None,
 ) -> SimulationResult:
-    """Convenience entry point for one named canonical operating point."""
+    """Backward-compatible convenience entry point for one named point."""
 
     spec = spec_from_case(cfg, case, layout, spacer_shape)
     if end_time_s is None:
         end_time_s = case_end_time(cfg, case)
     return SlowRPCSimulation(spec).run_transient(
-        end_time_s=float(end_time_s),
-        checkpoints=checkpoints,
-        progress=progress,
+        end_time_s=float(end_time_s), checkpoints=checkpoints, progress=progress
     )
