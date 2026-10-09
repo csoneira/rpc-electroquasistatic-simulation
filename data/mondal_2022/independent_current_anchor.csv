@@ -1,0 +1,2 @@
+hv_V,photon_flux_kHz_cm2,current_density_nA_cm2,interpretation
+9900,403,16.7,"Maximum reported chamber current density under ~403 kHz/cm2 photon irradiation; total measured current, used as a conservative source-current anchor"
