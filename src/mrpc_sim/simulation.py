@@ -58,7 +58,30 @@ class DirectRPC2DSpec:
     spacer_shape: str = "disk"
 
 
-SimulationSpec = WorldRPCSpec | DirectRPC2DSpec
+@dataclass(frozen=True)
+class LayeredGlassRPC2DSpec:
+    """Explicit-grid RPC with plate-specific thicknesses/resistivities.
+
+    Some published rate-capability comparisons vary individual plate thickness
+    or bulk resistivity within one stack. This spec keeps that geometry/material
+    variation inside the canonical simulation facade while reusing the same
+    deposition physics and Step-2 numerical solvers as all other production
+    simulations.
+    """
+
+    cfg: dict
+    point_id: str
+    label: str
+    x_nodes_m: np.ndarray
+    z_nodes_m: np.ndarray
+    plate_thicknesses_mm: tuple[float, ...]
+    plate_rho_ohm_cm: tuple[float, ...]
+    rate_hz_cm2: float
+    layout: str = "aligned"
+    spacer_shape: str = "disk"
+
+
+SimulationSpec = WorldRPCSpec | DirectRPC2DSpec | LayeredGlassRPC2DSpec
 
 
 @dataclass(frozen=True)
@@ -182,6 +205,22 @@ def spec_from_case(
 
 def build_model(spec: SimulationSpec) -> RPC2DNodalTemporal:
     """Construct the production model for one simulation specification."""
+
+    if isinstance(spec, LayeredGlassRPC2DSpec):
+        # Imported lazily so the ordinary production path does not depend on the
+        # validation geometry adapter unless that explicit spec is requested.
+        from .validation_layered_stack import LayeredGlassRPC2DNodalTemporal
+
+        return LayeredGlassRPC2DNodalTemporal(
+            np.asarray(spec.x_nodes_m, dtype=float),
+            np.asarray(spec.z_nodes_m, dtype=float),
+            layout=spec.layout,
+            spacer_shape=spec.spacer_shape,
+            plate_thicknesses_mm=np.asarray(spec.plate_thicknesses_mm, dtype=float),
+            plate_rho_ohm_cm=np.asarray(spec.plate_rho_ohm_cm, dtype=float),
+            flux_Hz_cm2=float(spec.rate_hz_cm2),
+            cfg=spec.cfg,
+        )
 
     if isinstance(spec, DirectRPC2DSpec):
         return RPC2DNodalTemporal(
