@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+
+from mrpc_analysis.comparisons import compare_gap_fields
+from mrpc_analysis.metrics import temporal_history_dataframe
+from mrpc_sim.config import load_config
+from mrpc_sim.simulation import (
+    DirectRPC2DSpec,
+    SlowRPCSimulation,
+    spec_from_case,
+)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _small_cfg() -> dict:
+    cfg = deepcopy(load_config(ROOT / "configs" / "default.json"))
+    cfg["geometry"].update(
+        {
+            "n_gaps": 1,
+            "gap_mm": 0.25,
+            "glass_thickness_mm": 0.7,
+            "spacer_width_mm": 0.0,
+            "domain_mm": 2.0,
+            "aligned_offset_mm": 10.0,
+            "stagger_offsets_mm": [10.0],
+        }
+    )
+    cfg["electrical"]["voltage_per_gap_V"] = 2500.0
+    cfg["rate_loading"]["deposited_charge_model"] = "constant"
+    cfg["rate_loading"]["reference_charge"] = {
+        "source": "fixed_pC",
+        "value_pC": 1.0,
+    }
+    cfg["temporal2d"].setdefault("adaptive_time", {}).update(
+        {
+            "dt_min_s": 0.001,
+            "dt_initial_s": 0.001,
+            "dt_max_s": 0.002,
+            "growth_factor": 2.0,
+            "shrink_factor": 0.5,
+            "max_gap_field_change_fraction": 0.05,
+            "grow_below_fraction": 0.001,
+        }
+    )
+    return cfg
+
+
+def test_canonical_transient_returns_primitive_result_and_analysis_is_external():
+    cfg = _small_cfg()
+    spec = spec_from_case(cfg, "lowR_cos", "aligned", "disk")
+    result = SlowRPCSimulation(spec).run_transient(
+        end_time_s=0.003,
+        checkpoints=[0.001, 0.003],
+    )
+
+    assert result.V.shape == (result.model.N,)
+    assert result.times_s[0] == 0.0
+    assert result.times_s[-1] == 0.003
+    assert sorted(result.snapshots) == [0.0, 0.001, 0.003]
+    assert result.gap_effective_fields_V_m.shape[0] == len(result.times_s)
+    assert result.gap_current_density_A_cm2.shape == result.gap_effective_fields_V_m.shape
+
+    history = temporal_history_dataframe(result)
+    assert len(history) == len(result.times_s)
+    assert {
+        "mean_effective_gap_E_kVcm",
+        "median_effective_gap_E_kVcm",
+        "mean_q_dep_pC",
+        "mean_abs_j_nAcm2",
+    } <= set(history.columns)
+
+
+def test_direct_validation_spec_uses_same_stationary_step2_solver():
+    cfg = _small_cfg()
+    t = cfg["geometry"]["glass_thickness_mm"] * 1e-3
+    g = cfg["geometry"]["gap_mm"] * 1e-3
+    spec = DirectRPC2DSpec(
+        cfg=cfg,
+        point_id="direct_validation",
+        label="direct validation",
+        x_nodes_m=np.array([0.0, 0.001, 0.002]),
+        z_nodes_m=np.array([0.0, t, t + g, 2.0 * t + g]),
+        rho_ohm_m=1.0e8,
+        rate_hz_cm2=10.0,
+    )
+    result = SlowRPCSimulation(spec).solve_stationary()
+    assert result.V.shape == (result.model.N,)
+    assert np.all(np.isfinite(result.V))
+    assert result.iterations >= 1
+    assert np.isfinite(result.residual_inf_A)
+
+
+def test_analysis_comparison_does_not_modify_simulation_state():
+    cfg = _small_cfg()
+    spec = spec_from_case(cfg, "lowR_cos", "aligned", "disk")
+    result = SlowRPCSimulation(spec).run_transient(end_time_s=0.001, checkpoints=[0.001])
+    before = result.V.copy()
+    comparison = compare_gap_fields(result.model, result.snapshots[0.0], result.model, result.V)
+    assert comparison.delta_E_kVcm.shape == result.model.blocked_columns.shape
+    assert np.array_equal(result.V, before)
+
+
+def test_simulation_core_has_no_analysis_or_plotting_dependency():
+    sim_root = ROOT / "src" / "mrpc_sim"
+    allowed_analysis_bridge = {"runner2d_nodal_adaptive.py"}
+    for path in sim_root.glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if path.name not in allowed_analysis_bridge:
+            assert "mrpc_analysis" not in text, path
+        if path.name in {"simulation.py", "eqs_solver.py", "model2d_nodal.py"}:
+            assert "matplotlib" not in text, path
+            assert "pandas" not in text, path
+
+
+def test_study_scripts_cannot_bypass_canonical_simulation_facade():
+    studies = ROOT / "scripts" / "studies"
+    for path in studies.glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert "mrpc_sim.model2d_nodal" not in text, path
+        assert "RPC2DNodalTemporal(" not in text, path
+        assert ".implicit_step(" not in text, path
