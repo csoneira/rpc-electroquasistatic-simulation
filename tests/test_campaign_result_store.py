@@ -94,6 +94,10 @@ def test_campaign_persists_final_point_then_hands_off_to_analysis(tmp_path):
     )
     assert region_manifest["stop_policy"]["type"] == "FixedTimeStop"
     assert region_manifest["stop_policy"]["end_time_s"] == 0.002
+    assert region_manifest["execution"]["status"] == "completed"
+    assert region_manifest["execution"]["completed_point_ids"] == ["p0001"]
+    assert region_manifest["execution"]["completed_points"] == 1
+    assert region_manifest["execution"]["total_points"] == 1
 
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["execution"]["completed"] is True
