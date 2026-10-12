@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from mrpc_analysis.external_data import (
+    DatasetFormatError,
+    load_experimental_dataset,
+    load_reference_dataset,
+)
+
+
+def _write_source(tmp_path, classification: str, *, malformed: bool = False):
+    source = tmp_path / classification / "paper_2024"
+    source.mkdir(parents=True)
+    (source / "curve.csv").write_text(
+        "condition,field_kV_cm,value\nA,90.0,1.25\nB,100.0,2.5\n",
+        encoding="utf-8",
+    )
+    columns = {
+        "condition": {"quantity": "operating condition", "unit": "1"},
+        "field_kV_cm": {"quantity": "field", "unit": "kV/cm"},
+        "value": {"quantity": "observable", "unit": "pC"},
+    }
+    if malformed:
+        columns["missing"] = {"quantity": "missing", "unit": "1"}
+    (source / "metadata.json").write_text(
+        json.dumps(
+            {
+                "classification": classification,
+                "citation": "Example publication",
+                "datasets": {
+                    "curve": {
+                        "file": "curve.csv",
+                        "figure": "Fig. 1",
+                        "string_columns": ["condition"],
+                        "columns": columns,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_load_experimental_dataset_preserves_values_units_and_provenance(tmp_path):
+    _write_source(tmp_path, "experimental")
+    dataset = load_experimental_dataset("paper_2024", "curve", data_root=tmp_path)
+
+    assert dataset.classification == "experimental"
+    assert dataset.data["condition"].tolist() == ["A", "B"]
+    assert dataset.data["field_kV_cm"].tolist() == [90.0, 100.0]
+    assert dataset.metadata["citation"] == "Example publication"
+    assert dataset.metadata["columns"]["value"]["unit"] == "pC"
+
+
+def test_load_reference_dataset_uses_separate_namespace(tmp_path):
+    _write_source(tmp_path, "reference")
+    dataset = load_reference_dataset("paper_2024", "curve", data_root=tmp_path)
+    assert dataset.classification == "reference"
+
+    with pytest.raises(FileNotFoundError):
+        load_experimental_dataset("paper_2024", "curve", data_root=tmp_path)
+
+
+def test_external_dataset_loader_rejects_missing_declared_column(tmp_path):
+    _write_source(tmp_path, "experimental", malformed=True)
+    with pytest.raises(DatasetFormatError, match="missing columns"):
+        load_experimental_dataset("paper_2024", "curve", data_root=tmp_path)
+
+
+@pytest.mark.parametrize("component", ["../paper", "paper/curve", "", "."])
+def test_external_dataset_loader_rejects_path_traversal(tmp_path, component):
+    with pytest.raises(ValueError):
+        load_experimental_dataset(component, "curve", data_root=tmp_path)
