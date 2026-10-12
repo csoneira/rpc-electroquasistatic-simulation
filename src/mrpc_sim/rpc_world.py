@@ -116,6 +116,40 @@ def _world_bounds_and_origin(cfg: dict) -> tuple[WorldBounds2D, float, float, st
     return bounds, origin_x, origin_z, fill_material_id
 
 
+def _disk_profile_parameters_m(cfg: dict) -> tuple[str, float, float, float]:
+    """Return profile id, envelope width, bottom width and top width in metres."""
+
+    g = cfg["geometry"]
+    envelope_m = float(g["spacer_width_mm"]) * 1e-3
+    profile = str(g.get("disk_profile", "flat")).strip().lower()
+    if profile not in {"flat", "trapezoid"}:
+        raise WorldDefinitionError("disk_profile must be 'flat' or 'trapezoid'")
+    if envelope_m <= 0.0 or not np.isfinite(envelope_m):
+        raise WorldDefinitionError("disk spacer width must be finite and positive")
+    if profile == "flat":
+        return profile, envelope_m, envelope_m, envelope_m
+
+    bottom_m = float(g.get("disk_bottom_width_mm", g["spacer_width_mm"])) * 1e-3
+    top_m = float(g.get("disk_top_width_mm", g["spacer_width_mm"])) * 1e-3
+    if (
+        not np.isfinite(bottom_m)
+        or not np.isfinite(top_m)
+        or bottom_m <= 0.0
+        or top_m <= 0.0
+    ):
+        raise WorldDefinitionError(
+            "trapezoidal disk bottom/top widths must be finite and positive"
+        )
+    projected_m = max(bottom_m, top_m)
+    if not np.isclose(projected_m, envelope_m, rtol=0.0, atol=1e-15):
+        raise WorldDefinitionError(
+            "for disk_profile='trapezoid', spacer_width_mm must equal the larger "
+            "of disk_bottom_width_mm and disk_top_width_mm so the deposition "
+            "footprint matches the physical projected width"
+        )
+    return profile, envelope_m, bottom_m, top_m
+
+
 def build_rpc_world_setup(
     cfg: dict,
     layout: str,
@@ -222,7 +256,9 @@ def build_rpc_world_setup(
         np.asarray(values, dtype=float) * 1e-3
         for values in spacer_centers_by_gap_mm(cfg, layout)
     ]
-    spacer_width_m = float(g["spacer_width_mm"]) * 1e-3
+    disk_profile, spacer_width_m, disk_bottom_width_m, disk_top_width_m = (
+        _disk_profile_parameters_m(cfg)
+    )
     line_diameter_m = float(
         cfg["temporal2d"].get("fishing_line_diameter_mm", g["gap_mm"])
     ) * 1e-3
@@ -240,7 +276,20 @@ def build_rpc_world_setup(
                 if x_hi <= x_lo + 1e-15:
                     continue
                 spacer_bounds = WorldBounds2D(x_lo, x_hi, gap_lo, gap_hi)
-                geometry = {"type": "box"}
+                if disk_profile == "flat":
+                    geometry = {"type": "box"}
+                else:
+                    bottom_half = 0.5 * disk_bottom_width_m
+                    top_half = 0.5 * disk_top_width_m
+                    geometry = {
+                        "type": "convex_polygon",
+                        "vertices_m": (
+                            (center_x - bottom_half, gap_lo),
+                            (center_x + bottom_half, gap_lo),
+                            (center_x + top_half, gap_hi),
+                            (center_x - top_half, gap_hi),
+                        ),
+                    }
             elif spacer_shape == "fishing_line":
                 if line_diameter_m <= 0.0:
                     continue
@@ -275,6 +324,7 @@ def build_rpc_world_setup(
                         "gap_index": gap_index,
                         "spacer_index": spacer_index,
                         "spacer_shape": spacer_shape,
+                        "disk_profile": disk_profile if spacer_shape == "disk" else None,
                     },
                     priority=100,
                 )
@@ -321,6 +371,7 @@ def build_rpc_world_setup(
             "gap_bounds_z_m": tuple(gap_bounds),
             "layout": layout,
             "spacer_shape": spacer_shape,
+            "disk_profile": disk_profile if spacer_shape == "disk" else None,
         },
     )
     world = World2D(
