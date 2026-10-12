@@ -53,7 +53,7 @@ validate2d:
 	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_electrostatics2d.py tests/test_temporal2d_nodal.py
 
 scan2d-list:
-	$(PYTHON) scripts/run_parameter_scan_2d.py --definitions $(SCAN_DEFINITIONS) --list
+	$(PYTHON) scripts/run_phase_space_region.py --catalog $(SCAN_DEFINITIONS) --list
 
 scan2d:
 	$(PYTHON) scripts/run_phase_space_region.py --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) $(SCAN_FLAGS)
