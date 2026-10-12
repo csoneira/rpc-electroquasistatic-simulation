@@ -1,7 +1,6 @@
 name: Carboni production EQS validation
 
 on:
-  push:
   workflow_dispatch:
 
 permissions:
