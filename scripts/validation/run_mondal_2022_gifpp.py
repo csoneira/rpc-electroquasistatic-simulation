@@ -22,13 +22,13 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
 
+from mrpc_analysis.external_data import load_experimental_dataset
 from mrpc_sim.config import load_config
 from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "results" / "validation" / "mondal_2022_gifpp"
-DATA = ROOT / "data" / "mondal_2022"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # Directly reported experimental geometry/material values.
@@ -204,15 +204,19 @@ def logistic_efficiency(V: np.ndarray, plateau: float, V50: float, width: float)
     return plateau / (1.0 + np.exp(-z))
 
 
-def load_digitized(path: Path, required: tuple[str, ...]) -> pd.DataFrame | None:
-    if not path.exists():
-        return None
-    df = pd.read_csv(path)
+def load_mondal_dataset(
+    name: str,
+    required: tuple[str, ...],
+    *,
+    min_points: int = 1,
+) -> pd.DataFrame:
+    dataset = load_experimental_dataset("mondal_2022", name)
+    df = dataset.data.copy()
     missing = [c for c in required if c not in df.columns]
     if missing:
-        raise ValueError(f"{path} missing columns {missing}")
-    if len(df) < 4:
-        raise ValueError(f"{path} needs at least four digitized points")
+        raise ValueError(f"{dataset.path} missing columns {missing}")
+    if len(df) < min_points:
+        raise ValueError(f"{dataset.path} needs at least {min_points} points")
     return df.sort_values(required[0]).reset_index(drop=True)
 
 
@@ -242,24 +246,16 @@ def fit_low_rate_efficiency(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
 
 
 def experimental_response_analysis(scan: pd.DataFrame) -> bool:
-    hv_data = load_digitized(
-        DATA / "efficiency_vs_hv.csv",
+    hv_data = load_mondal_dataset(
+        "efficiency_vs_hv",
         ("hv_V", "efficiency_percent"),
+        min_points=4,
     )
-    rate_data = load_digitized(
-        DATA / "efficiency_vs_hit_rate.csv",
+    rate_data = load_mondal_dataset(
+        "efficiency_vs_hit_rate",
         ("hit_rate_Hz_cm2", "efficiency_percent"),
+        min_points=4,
     )
-    if hv_data is None or rate_data is None:
-        (OUT / "DIGITIZATION_NEEDED.txt").write_text(
-            "Quantitative experimental comparison not run.\n"
-            "Please provide:\n"
-            "  data/mondal_2022/efficiency_vs_hv.csv   (Mondal Fig. 8)\n"
-            "  data/mondal_2022/efficiency_vs_hit_rate.csv   (Mondal Fig. 11)\n"
-            "See data/mondal_2022/README.md for columns and units.\n",
-            encoding="utf-8",
-        )
-        return False
 
     popt, pcov = fit_low_rate_efficiency(hv_data)
     plateau, V50, width = map(float, popt)

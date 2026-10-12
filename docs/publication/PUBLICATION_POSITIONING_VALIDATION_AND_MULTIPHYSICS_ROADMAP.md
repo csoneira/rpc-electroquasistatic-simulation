@@ -691,9 +691,9 @@ For both constant \(q\) and the pressure-mapped \(q(E)\) closure, the present ho
 
 The relevant files are:
 
-- `reference_data/lippmann_riegler_2004_fig11a_digitized.csv`;
+- `data/physics_inputs/lippmann_riegler_qE/source_curves.csv`;
 - `reference_data/lippmann_riegler_fig11a_reference.md`;
-- `reference_data/lippmann_riegler_fig3b_reference_points.csv`;
+- `data/reference/riegler/fig3b_reference_points.csv`;
 - `reference_data/lippmann_riegler_fig3b_validation.csv`;
 - `reference_data/lippmann_riegler_fig3b_validation.svg`;
 - `reference_data/lippmann_riegler_fig3b_validation.md`;

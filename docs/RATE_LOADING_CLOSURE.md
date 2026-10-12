@@ -191,6 +191,10 @@ A user-provided table in `E/E0` and charge can be supplied directly. Interpolati
 
 This is a measurement-anchored absolute-field closure imported during the 2026-10-06 branch consolidation. It is based on digitized total-charge measurements from A.N. Akindinov et al., *Nucl. Instrum. Meth. A* **532** (2004) 562–565, DOI `10.1016/j.nima.2004.04.249`, for a ten-gap 250 µm MRPC.
 
+The production table and provenance are stored under
+`data/physics_inputs/alice_250um_empirical/`; the validation/scan configuration
+does not contain a duplicate copy of the published values.
+
 The closure is tabulated in absolute effective field at
 
 \[
@@ -212,6 +216,10 @@ This closure uses the reconstructed Lippmann-Riegler microscopic charge family f
 Native source curves are interpolated in log charge, intermediate gaps are interpolated between the source families, and out-of-range gap extrapolation is explicitly provisional. A smooth finite-width low-field turn-off prevents an indefinitely positive avalanche tail.
 
 This closure underlies the current Lippmann-Riegler and qualitative Carboni high-rate studies. See `src/mrpc_sim/lippmann_riegler_lut.py` and the validation documents under `docs/publication/reference_data/`.
+
+Its native Fig. 11a source curves live under
+`data/physics_inputs/lippmann_riegler_qE/`. Published Fig. 3b benchmark points
+remain separate analysis-only evidence under `data/reference/riegler/`.
 
 ## 8. Registering a custom charge model
 

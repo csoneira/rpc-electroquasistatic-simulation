@@ -24,6 +24,7 @@ from mrpc_sim.hv_reaction import (
     backward_euler_reaction,
     direct_boundary_flux_reaction,
 )
+from mrpc_sim.lippmann_riegler_lut import SOURCE_CSV
 from mrpc_sim.simulation import (
     DirectRPC2DSpec,
     FixedTimeStop,
@@ -35,7 +36,7 @@ from mrpc_sim.simulation import (
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "docs" / "publication" / "reference_data"
-SOURCE = REF / "lippmann_riegler_2004_fig11a_digitized.csv"
+SOURCE = SOURCE_CSV
 
 OUT_SCAN = REF / "lippmann_riegler_hv_current_rate_scan.csv"
 OUT_HISTORY = REF / "lippmann_riegler_hv_current_time_history.csv"

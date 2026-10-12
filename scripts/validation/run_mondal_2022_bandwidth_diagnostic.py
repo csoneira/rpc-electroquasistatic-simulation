@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.validation.run_mondal_2022_gifpp import DATA, load_digitized
+from scripts.validation.run_mondal_2022_gifpp import load_mondal_dataset
 
 OUT = ROOT / "results" / "validation" / "mondal_2022_gifpp"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -44,12 +44,11 @@ QUOTED_ELINK_LIMIT_SAMPLES_S = 10.0e6
 
 
 def main() -> None:
-    rate_data = load_digitized(
-        DATA / "efficiency_vs_hit_rate.csv",
+    rate_data = load_mondal_dataset(
+        "efficiency_vs_hit_rate",
         ("hit_rate_Hz_cm2", "efficiency_percent"),
+        min_points=4,
     )
-    if rate_data is None:
-        raise RuntimeError("Digitized Mondal Fig. 11 data are required")
 
     df = rate_data.copy()
     df["total_strip_hits_s_using_copper_area"] = (

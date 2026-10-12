@@ -73,7 +73,7 @@ The numerical values should be digitized from the published curves rather than g
 
 Digitize every red data point from **Fig. 8** into:
 
-`data/mondal_2022/efficiency_vs_hv.csv`
+`data/experimental/mondal_2022/efficiency_vs_hv.csv`
 
 Columns:
 
@@ -89,7 +89,7 @@ At the low-rate condition the resistive voltage drop is negligible on the scale 
 
 Digitize every red data point from **Fig. 11** into:
 
-`data/mondal_2022/efficiency_vs_hit_rate.csv`
+`data/experimental/mondal_2022/efficiency_vs_hit_rate.csv`
 
 Columns:
 

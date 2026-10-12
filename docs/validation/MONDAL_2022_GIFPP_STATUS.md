@@ -81,7 +81,7 @@ Low-rate muon efficiency versus applied HV.
 
 Target file:
 
-`data/mondal_2022/efficiency_vs_hv.csv`
+`data/experimental/mondal_2022/efficiency_vs_hv.csv`
 
 Columns:
 
@@ -95,7 +95,7 @@ Muon efficiency versus strip-hit rate at 9.5 kV.
 
 Target file:
 
-`data/mondal_2022/efficiency_vs_hit_rate.csv`
+`data/experimental/mondal_2022/efficiency_vs_hit_rate.csv`
 
 Columns:
 

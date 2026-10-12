@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.progress import ProgressBar
+from mrpc_sim.physics_inputs import load_numeric_physics_input
 from mrpc_sim.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
 from mrpc_sim.geometry2d import (
@@ -47,6 +48,14 @@ def _portable_path(path: Path) -> str:
         return str(resolved.relative_to(REPO_ROOT))
     except ValueError:
         return str(resolved)
+
+
+def _analysis_charge_reference(definition: dict) -> tuple[np.ndarray, np.ndarray]:
+    dataset = definition.get("analysis", {}).get("physics_input_dataset")
+    if dataset is None:
+        return np.asarray([], dtype=float), np.asarray([], dtype=float)
+    table = load_numeric_physics_input(dataset, ("E_kVcm", "q_pC_per_gap"))
+    return table["E_kVcm"], table["q_pC_per_gap"]
 
 
 def _conservation(model, voltage) -> dict[str, float]:
@@ -915,14 +924,7 @@ def _plot_deposited_charge_models(
             label=str(model_name).replace("_", " "),
         )
 
-    experimental_E = np.asarray(
-        analysis.get("experimental_E_kVcm", []),
-        dtype=float,
-    )
-    experimental_q = np.asarray(
-        analysis.get("experimental_q_pC_per_gap", []),
-        dtype=float,
-    )
+    experimental_E, experimental_q = _analysis_charge_reference(definition)
     if (
         experimental_E.ndim == 1
         and experimental_q.ndim == 1
@@ -1013,15 +1015,7 @@ def _plot_nominal_charge_vs_hv(
             label=str(model_name).replace("_", " "),
         )
 
-    analysis = definition.get("analysis", {})
-    experimental_E = np.asarray(
-        analysis.get("experimental_E_kVcm", []),
-        dtype=float,
-    )
-    experimental_q = np.asarray(
-        analysis.get("experimental_q_pC_per_gap", []),
-        dtype=float,
-    )
+    experimental_E, experimental_q = _analysis_charge_reference(definition)
     if (
         experimental_E.ndim == 1
         and experimental_q.ndim == 1

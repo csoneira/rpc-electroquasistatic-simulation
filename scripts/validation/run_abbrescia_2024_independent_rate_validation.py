@@ -32,10 +32,10 @@ from scipy.optimize import curve_fit
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from mrpc_analysis.external_data import load_experimental_dataset
 from mrpc_sim.hv_reaction import backward_euler_reaction
 from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
-DATA = ROOT / "data" / "abbrescia_2024"
 OUT = ROOT / "results" / "validation" / "abbrescia_2024_ecogas_alice"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -56,6 +56,10 @@ DOMAIN_M = AREA_M2  # production model depth = 1 m, so width=area
 DOSE_FOR_ABS = {"10": 510.2040816326532, "2.2": 2069.515306122449}
 
 
+def experimental_data(name: str) -> pd.DataFrame:
+    return load_experimental_dataset("abbrescia_2024", name).data.copy()
+
+
 def logistic(V: np.ndarray, plateau: float, V50: float, width: float) -> np.ndarray:
     z = np.clip((np.asarray(V, float) - V50) / width, -80.0, 80.0)
     return plateau / (1.0 + np.exp(-z))
@@ -73,8 +77,8 @@ def fit_knee(df: pd.DataFrame) -> dict:
 
 
 def calibrated_current() -> pd.DataFrame:
-    raw = pd.read_csv(DATA / "fig12_alice_std_current_raw.csv", dtype={"abs_setting": str})
-    cal = pd.read_csv(DATA / "fig12_current_axis_calibration.csv")
+    raw = experimental_data("fig12_current_raw")
+    cal = experimental_data("fig12_current_axis_calibration")
     slope, intercept = np.polyfit(cal.current_axis_raw, cal.current_density_uA_cm2, 1)
     out = raw.copy()
     out["current_density_uA_cm2"] = slope * out.current_axis_raw + intercept
@@ -91,7 +95,7 @@ def interp_current(cur: pd.DataFrame, setting: str, Vgas: float) -> float:
 
 
 def gamma_rate_for_abs(setting: str) -> float:
-    df = pd.read_csv(DATA / "fig14_alice_std_gamma_rate_vs_dose.csv")
+    df = experimental_data("fig14_gamma_rate_vs_dose")
     dose = DOSE_FOR_ABS[setting]
     idx = int(np.argmin(np.abs(df.dose_uGy_h.to_numpy(float) - dose)))
     if abs(float(df.iloc[idx].dose_uGy_h) - dose) > 5.0:
@@ -174,7 +178,7 @@ def eqs_stationary(V0_V: float, flux_Hz_cm2: float, q_pC: float) -> dict:
 
 
 def main() -> None:
-    eff = pd.read_csv(DATA / "fig12_alice_std_efficiency.csv", dtype={"abs_setting": str})
+    eff = experimental_data("fig12_efficiency")
     cur = calibrated_current()
 
     rows = []

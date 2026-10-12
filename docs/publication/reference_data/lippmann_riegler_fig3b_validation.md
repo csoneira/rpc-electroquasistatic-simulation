@@ -49,7 +49,7 @@ The second is reproducible from the archived published figures. It is not guaran
 
 ## 2. Archived Fig. 3b digitization
 
-`lippmann_riegler_fig3b_reference_points.csv` preserves both the nominal rate and the raw x coordinate obtained during digitization.
+`data/reference/riegler/fig3b_reference_points.csv` preserves both the nominal rate and the raw x coordinate obtained during digitization.
 
 ### Constant-charge branch
 

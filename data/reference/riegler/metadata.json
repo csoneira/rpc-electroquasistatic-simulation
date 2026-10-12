@@ -1,0 +1,32 @@
+{
+  "classification": "reference",
+  "citation": "C. Lippmann, W. Riegler and A. Kalweit, Rate effects in resistive plate chambers, Nuclear Physics B Proceedings Supplements 158 (2006) 127-130",
+  "doi": "10.1016/j.nuclphysbps.2006.07.037",
+  "digitization_method": "Not documented in the repository",
+  "datasets": {
+    "fig3b_reference_points": {
+      "file": "fig3b_reference_points.csv",
+      "figure": "Fig. 3b",
+      "description": "Canonical digitized published-model benchmark coordinates used by the current validation",
+      "string_columns": ["series"],
+      "columns": {
+        "series": {"quantity": "published calculation branch", "unit": "1"},
+        "flux_Hz_cm2": {"quantity": "nominal particle flux", "unit": "Hz/cm^2"},
+        "digitized_flux_Hz_cm2": {"quantity": "raw digitized particle-flux coordinate", "unit": "Hz/cm^2"},
+        "average_field_reduction_percent": {"quantity": "average field reduction", "unit": "%"}
+      }
+    },
+    "fig3b_legacy_digitization": {
+      "file": "fig3b_legacy_digitization.csv",
+      "figure": "Fig. 3b",
+      "description": "Earlier digitization retained for provenance; values differ slightly from the canonical current validation dataset",
+      "caveat": "This legacy table omits the 20 Hz/cm^2 field-dependent point and is not consumed by the canonical validation",
+      "string_columns": ["series"],
+      "columns": {
+        "flux_Hz_cm2": {"quantity": "nominal particle flux", "unit": "Hz/cm^2"},
+        "field_reduction_percent": {"quantity": "average field reduction", "unit": "%"},
+        "series": {"quantity": "published calculation branch", "unit": "1"}
+      }
+    }
+  }
+}

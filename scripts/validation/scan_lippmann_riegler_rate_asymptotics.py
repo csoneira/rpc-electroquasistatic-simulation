@@ -26,10 +26,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from mrpc_sim.lippmann_riegler_lut import SOURCE_CSV
+
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "docs" / "publication" / "reference_data"
-SOURCE = REF / "lippmann_riegler_2004_fig11a_digitized.csv"
+SOURCE = SOURCE_CSV
 OUT_CSV = REF / "lippmann_riegler_rate_asymptotics_scan.csv"
 OUT_FIELD = REF / "lippmann_riegler_rate_asymptotics_field.svg"
 OUT_CHARGE = REF / "lippmann_riegler_rate_asymptotics_charge.svg"

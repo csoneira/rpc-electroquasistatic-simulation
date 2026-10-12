@@ -41,12 +41,11 @@ from mrpc_sim.rate_loading import (
 from mrpc_sim.simulation import SlowRPCSimulation
 from scripts.validation.run_mondal_2022_gifpp import (
     APPLIED_HV_V,
-    DATA,
     ELECTRODE_THICKNESS_MM,
     GAP_MM,
     RHO_OHM_CM,
     fit_low_rate_efficiency,
-    load_digitized,
+    load_mondal_dataset,
     logistic_efficiency,
     mondal_cfg,
     mondal_spec,
@@ -55,12 +54,19 @@ from scripts.validation.run_mondal_2022_gifpp import (
 OUT = ROOT / "results" / "validation" / "mondal_2022_gifpp"
 OUT.mkdir(parents=True, exist_ok=True)
 
-GAMMA_FLUX_KHZ_CM2 = np.asarray([18.0, 40.0, 59.0, 87.0, 128.0, 187.0, 275.0, 403.0])
+_PHOTON_SETTINGS = load_mondal_dataset(
+    "photon_flux_settings", ("attenuation_order", "photon_flux_kHz_cm2")
+)
+GAMMA_FLUX_KHZ_CM2 = _PHOTON_SETTINGS["photon_flux_kHz_cm2"].to_numpy(dtype=float)
 GAMMA_FLUX_HZ_CM2 = GAMMA_FLUX_KHZ_CM2 * 1000.0
 
-ANCHOR_HV_V = 9900.0
-ANCHOR_GAMMA_FLUX_HZ_CM2 = 403_000.0
-ANCHOR_CURRENT_DENSITY_A_CM2 = 16.7e-9
+_CURRENT_ANCHOR = load_mondal_dataset(
+    "independent_current_anchor",
+    ("hv_V", "photon_flux_kHz_cm2", "current_density_nA_cm2"),
+).iloc[0]
+ANCHOR_HV_V = float(_CURRENT_ANCHOR["hv_V"])
+ANCHOR_GAMMA_FLUX_HZ_CM2 = float(_CURRENT_ANCHOR["photon_flux_kHz_cm2"]) * 1000.0
+ANCHOR_CURRENT_DENSITY_A_CM2 = float(_CURRENT_ANCHOR["current_density_nA_cm2"]) * 1e-9
 TOTAL_ELECTRODE_THICKNESS_CM = 2.0 * ELECTRODE_THICKNESS_MM * 0.1
 GAP_CM = GAP_MM * 0.1
 
@@ -136,13 +142,12 @@ def run_gamma_curve() -> pd.DataFrame:
 
 
 def main() -> None:
-    hv = load_digitized(DATA / "efficiency_vs_hv.csv", ("hv_V", "efficiency_percent"))
-    rate_data = load_digitized(
-        DATA / "efficiency_vs_hit_rate.csv",
+    hv = load_mondal_dataset("efficiency_vs_hv", ("hv_V", "efficiency_percent"), min_points=4)
+    rate_data = load_mondal_dataset(
+        "efficiency_vs_hit_rate",
         ("hit_rate_Hz_cm2", "efficiency_percent"),
+        min_points=4,
     )
-    if hv is None or rate_data is None:
-        raise RuntimeError("Digitized Mondal Fig. 8 and Fig. 11 data are required")
     if len(rate_data) != len(GAMMA_FLUX_HZ_CM2):
         raise RuntimeError("Expected eight Fig. 11 points for eight published photon-flux settings")
 

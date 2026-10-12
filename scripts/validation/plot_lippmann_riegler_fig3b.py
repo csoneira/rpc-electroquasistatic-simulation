@@ -5,11 +5,13 @@ from matplotlib.lines import Line2D
 import numpy as np
 from scipy.optimize import brentq
 
+from mrpc_sim.lippmann_riegler_lut import SOURCE_CSV
+
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "docs" / "publication" / "reference_data"
 DATA = REF / "lippmann_riegler_fig3b_validation.csv"
-RAW_QE = REF / "lippmann_riegler_2004_fig11a_digitized.csv"
+RAW_QE = SOURCE_CSV
 OUT = REF / "lippmann_riegler_planar_eqs_validation.svg"
 DENSE_OUT = REF / "lippmann_riegler_fig3b_dc_dense.csv"
 

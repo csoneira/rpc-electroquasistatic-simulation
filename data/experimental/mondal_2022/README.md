@@ -1,6 +1,12 @@
 # Mondal 2022 GIF++ digitized data
 
-This directory is reserved for numerical data digitized from M. Mondal et al., NIM A 1025 (2022) 166042, arXiv:2201.00661.
+This directory contains experimental evidence from M. Mondal et al., NIM A
+1025 (2022) 166042, arXiv:2201.00661. It is analysis/validation input and is
+never consumed by `mrpc_sim`.
+
+`metadata.json` records the citation, quantities, units, and known caveats.
+The repository does not document the digitization method used for the two
+figure-derived efficiency curves, so the metadata leaves it unknown.
 
 Do not enter visually guessed points into the production CSV files. Keep the original digitization export if available and record the digitization tool/version in the commit message or a short note.
 
@@ -40,6 +46,17 @@ photon_flux_Hz_cm2,hv_V,efficiency_percent,efficiency_uncertainty_percent
 ```
 
 This curve is secondary because the paper explicitly warns that incident photon flux is not equal to charged-particle rate in the gas.
+
+## Current anchor and photon-flux settings
+
+`independent_current_anchor.csv` records the reported 9.9 kV, 403 kHz/cm2,
+16.7 nA/cm2 operating point used by the independent-current-anchored study.
+
+`photon_flux_settings.csv` records the eight published photon-flux settings.
+Pairing those settings row by row with the eight Fig. 11 strip-hit-rate points
+is an inferred ordered-attenuator association, not a directly published
+point-to-point mapping. That assumption remains explicit in the metadata and
+validation output.
 
 ## Analysis policy
 

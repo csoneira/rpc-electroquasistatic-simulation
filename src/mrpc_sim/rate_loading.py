@@ -30,6 +30,7 @@ from .lippmann_riegler_lut import (
     DEFAULT_PRESSURE_MBAR,
     charge_pC,
 )
+from .physics_inputs import load_numeric_physics_input
 from .physics import toy_avalanche_reference_charge_C
 
 
@@ -179,8 +180,21 @@ def _absolute_field_table_charge(
     """
 
     table = cfg.get("rate_loading", {}).get(block_name, {})
-    field_table = np.asarray(table.get("E_kVcm", []), dtype=float)
-    q = np.asarray(table.get("q_pC_per_gap", []), dtype=float) * 1e-12
+    dataset = table.get("dataset")
+    if dataset is not None:
+        if "E_kVcm" in table or "q_pC_per_gap" in table:
+            raise ValueError(
+                f"rate_loading.{block_name} cannot combine dataset with inline arrays"
+            )
+        loaded = load_numeric_physics_input(
+            dataset,
+            ("E_kVcm", "q_pC_per_gap"),
+        )
+        field_table = loaded["E_kVcm"]
+        q = loaded["q_pC_per_gap"] * 1e-12
+    else:
+        field_table = np.asarray(table.get("E_kVcm", []), dtype=float)
+        q = np.asarray(table.get("q_pC_per_gap", []), dtype=float) * 1e-12
 
     if (
         field_table.ndim != 1
@@ -189,8 +203,8 @@ def _absolute_field_table_charge(
         or len(field_table) < 2
     ):
         raise ValueError(
-            f"rate_loading.{block_name} requires equally sized E_kVcm and "
-            "q_pC_per_gap arrays with at least two points"
+            f"rate_loading.{block_name} requires a numeric physics-input dataset "
+            "or equally sized E_kVcm and q_pC_per_gap arrays with at least two points"
         )
     if np.any(np.diff(field_table) <= 0.0):
         raise ValueError(
