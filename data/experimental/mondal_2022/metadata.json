@@ -1,0 +1,47 @@
+{
+  "classification": "experimental",
+  "citation": "M. Mondal et al., Nuclear Instruments and Methods in Physics Research A 1025 (2022) 166042",
+  "doi": "10.1016/j.nima.2021.166042",
+  "arxiv": "2201.00661",
+  "digitization_method": "Not documented in the repository",
+  "datasets": {
+    "efficiency_vs_hv": {
+      "file": "efficiency_vs_hv.csv",
+      "figure": "Fig. 8",
+      "description": "Low-rate muon efficiency versus applied chamber voltage, digitized from the red points",
+      "columns": {
+        "hv_V": {"quantity": "applied chamber voltage", "unit": "V"},
+        "efficiency_percent": {"quantity": "muon efficiency", "unit": "%"}
+      }
+    },
+    "efficiency_vs_hit_rate": {
+      "file": "efficiency_vs_hit_rate.csv",
+      "figure": "Fig. 11",
+      "description": "Muon efficiency versus strip-hit rate at 9.5 kV, digitized from the red points",
+      "columns": {
+        "hit_rate_Hz_cm2": {"quantity": "strip-hit rate", "unit": "Hz/cm^2"},
+        "efficiency_percent": {"quantity": "muon efficiency", "unit": "%"}
+      }
+    },
+    "independent_current_anchor": {
+      "file": "independent_current_anchor.csv",
+      "description": "Maximum reported chamber current density under the highest photon-flux setting",
+      "string_columns": ["interpretation"],
+      "columns": {
+        "hv_V": {"quantity": "applied chamber voltage", "unit": "V"},
+        "photon_flux_kHz_cm2": {"quantity": "incident photon flux", "unit": "kHz/cm^2"},
+        "current_density_nA_cm2": {"quantity": "measured chamber current density", "unit": "nA/cm^2"},
+        "interpretation": {"quantity": "repository interpretation", "unit": "1"}
+      }
+    },
+    "photon_flux_settings": {
+      "file": "photon_flux_settings.csv",
+      "description": "Eight published incident photon-flux settings in ascending attenuation order",
+      "caveat": "Their row-wise association with the eight Fig. 11 strip-hit-rate points is an inferred ordered pairing, not a directly tabulated mapping",
+      "columns": {
+        "attenuation_order": {"quantity": "ascending photon-flux setting order", "unit": "1"},
+        "photon_flux_kHz_cm2": {"quantity": "incident photon flux", "unit": "kHz/cm^2"}
+      }
+    }
+  }
+}

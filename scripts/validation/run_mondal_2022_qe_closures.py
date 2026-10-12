@@ -27,12 +27,11 @@ from mrpc_sim.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.simulation import SlowRPCSimulation
 from scripts.validation.run_mondal_2022_gifpp import (
     APPLIED_HV_V,
-    DATA,
     GAP_MM,
     HIT_RATES_HZ_CM2,
     RHO_OHM_M,
     fit_low_rate_efficiency,
-    load_digitized,
+    load_mondal_dataset,
     logistic_efficiency,
     mondal_cfg,
     mondal_spec,
@@ -92,10 +91,10 @@ def solve_closure_curve(closure: str) -> list[dict]:
 
 
 def main() -> None:
-    hv = load_digitized(DATA / "efficiency_vs_hv.csv", ("hv_V", "efficiency_percent"))
-    rate_data = load_digitized(DATA / "efficiency_vs_hit_rate.csv", ("hit_rate_Hz_cm2", "efficiency_percent"))
-    if hv is None or rate_data is None:
-        raise RuntimeError("Digitized Mondal Fig. 8 and Fig. 11 data are required")
+    hv = load_mondal_dataset("efficiency_vs_hv", ("hv_V", "efficiency_percent"), min_points=4)
+    rate_data = load_mondal_dataset(
+        "efficiency_vs_hit_rate", ("hit_rate_Hz_cm2", "efficiency_percent"), min_points=4
+    )
 
     popt, _ = fit_low_rate_efficiency(hv)
     plateau, V50, width = map(float, popt)

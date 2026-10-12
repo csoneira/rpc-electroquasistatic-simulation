@@ -92,3 +92,19 @@ def test_repository_abbrescia_dataset_preserves_raw_digitized_values():
         rtol=0.0,
         atol=5e-14,
     )
+
+
+def test_repository_mondal_datasets_preserve_external_values_and_caveat():
+    settings = load_experimental_dataset("mondal_2022", "photon_flux_settings")
+    assert settings.metadata["doi"] == "10.1016/j.nima.2021.166042"
+    assert "inferred ordered pairing" in settings.metadata["caveat"]
+    np.testing.assert_array_equal(
+        settings.data["photon_flux_kHz_cm2"].to_numpy(dtype=float),
+        [18.0, 40.0, 59.0, 87.0, 128.0, 187.0, 275.0, 403.0],
+    )
+
+    anchor = load_experimental_dataset("mondal_2022", "independent_current_anchor")
+    np.testing.assert_array_equal(
+        anchor.data[["hv_V", "photon_flux_kHz_cm2", "current_density_nA_cm2"]].to_numpy(dtype=float),
+        [[9900.0, 403.0, 16.7]],
+    )
