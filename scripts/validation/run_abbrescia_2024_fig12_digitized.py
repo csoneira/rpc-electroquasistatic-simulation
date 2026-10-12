@@ -23,8 +23,9 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
 
+from mrpc_analysis.external_data import load_experimental_dataset
+
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data" / "abbrescia_2024"
 OUT = ROOT / "results" / "validation" / "abbrescia_2024_ecogas_alice"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -43,6 +44,10 @@ LABELS = {
 }
 
 
+def experimental_data(name: str) -> pd.DataFrame:
+    return load_experimental_dataset("abbrescia_2024", name).data.copy()
+
+
 def logistic(V: np.ndarray, plateau: float, V50: float, width: float) -> np.ndarray:
     z = np.clip((np.asarray(V, dtype=float) - V50) / width, -80.0, 80.0)
     return plateau / (1.0 + np.exp(-z))
@@ -57,8 +62,8 @@ def fit_logistic(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
 
 
 def load_and_calibrate_current() -> tuple[pd.DataFrame, float, float, float]:
-    raw = pd.read_csv(DATA / "fig12_alice_std_current_raw.csv", dtype={"abs_setting": str})
-    cal = pd.read_csv(DATA / "fig12_current_axis_calibration.csv")
+    raw = experimental_data("fig12_current_raw")
+    cal = experimental_data("fig12_current_axis_calibration")
     slope, intercept = np.polyfit(
         cal["current_axis_raw"].to_numpy(dtype=float),
         cal["current_density_uA_cm2"].to_numpy(dtype=float),
@@ -83,7 +88,7 @@ def current_at_hvgas(current: pd.DataFrame, abs_setting: str, V: np.ndarray) -> 
 
 
 def main() -> None:
-    eff = pd.read_csv(DATA / "fig12_alice_std_efficiency.csv", dtype={"abs_setting": str})
+    eff = experimental_data("fig12_efficiency")
     current, slope, intercept, cal_resid = load_and_calibrate_current()
 
     rows = []

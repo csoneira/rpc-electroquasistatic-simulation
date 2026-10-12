@@ -1,0 +1,49 @@
+{
+  "classification": "experimental",
+  "citation": "M. Abbrescia et al., High-rate tests on resistive plate chambers operated with eco-friendly gas mixtures, Eur. Phys. J. C 84, 300 (2024)",
+  "doi": "10.1140/epjc/s10052-024-12545-8",
+  "digitization_method": "User-supplied digitized coordinates; digitization tool and version are not recorded in the repository.",
+  "experimental_conditions": "ALICE single-gap RPC, standard gas mixture; Fig. 12 ABS settings 0, 10 and 2.2.",
+  "datasets": {
+    "fig12_efficiency": {
+      "file": "fig12_alice_std_efficiency.csv",
+      "figure": "Fig. 12, left panel",
+      "description": "Muon efficiency versus the published corrected HV_gas coordinate.",
+      "string_columns": ["abs_setting"],
+      "columns": {
+        "abs_setting": {"quantity": "attenuation setting", "unit": "1"},
+        "HV_gas_V": {"quantity": "published corrected gas voltage", "unit": "V"},
+        "efficiency_percent": {"quantity": "muon efficiency", "unit": "%"}
+      }
+    },
+    "fig12_current_raw": {
+      "file": "fig12_alice_std_current_raw.csv",
+      "figure": "Fig. 12, left panel",
+      "description": "Current-curve coordinates with the ordinate retained in raw display-axis units.",
+      "string_columns": ["abs_setting"],
+      "columns": {
+        "abs_setting": {"quantity": "attenuation setting", "unit": "1"},
+        "HV_gas_V": {"quantity": "published corrected gas voltage", "unit": "V"},
+        "current_axis_raw": {"quantity": "raw digitized current ordinate", "unit": "display-axis coordinate"}
+      }
+    },
+    "fig12_current_axis_calibration": {
+      "file": "fig12_current_axis_calibration.csv",
+      "figure": "Fig. 12 current-axis calibration marks",
+      "description": "User-supplied pairs converting raw current-axis coordinates to current density.",
+      "columns": {
+        "current_axis_raw": {"quantity": "raw digitized current ordinate", "unit": "display-axis coordinate"},
+        "current_density_uA_cm2": {"quantity": "current density", "unit": "uA/cm^2"}
+      }
+    },
+    "fig14_gamma_rate_vs_dose": {
+      "file": "fig14_alice_std_gamma_rate_vs_dose.csv",
+      "figure": "Fig. 14",
+      "description": "Measured gamma-cluster rate versus dose/attenuation coordinate.",
+      "columns": {
+        "dose_uGy_h": {"quantity": "dose rate", "unit": "uGy/h"},
+        "gamma_cluster_rate_Hz_cm2": {"quantity": "gamma cluster rate", "unit": "Hz/cm^2"}
+      }
+    }
+  }
+}

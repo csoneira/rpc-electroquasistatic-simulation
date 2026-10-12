@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+import numpy as np
 import pytest
 
 from mrpc_analysis.external_data import (
@@ -74,3 +75,20 @@ def test_external_dataset_loader_rejects_missing_declared_column(tmp_path):
 def test_external_dataset_loader_rejects_path_traversal(tmp_path, component):
     with pytest.raises(ValueError):
         load_experimental_dataset(component, "curve", data_root=tmp_path)
+
+
+def test_repository_abbrescia_dataset_preserves_raw_digitized_values():
+    dataset = load_experimental_dataset("abbrescia_2024", "fig14_gamma_rate_vs_dose")
+    assert dataset.metadata["doi"] == "10.1140/epjc/s10052-024-12545-8"
+    np.testing.assert_allclose(
+        dataset.data["dose_uGy_h"],
+        [510.2040816326532, 1033.1632653061226, 1632.6530612244899, 2069.515306122449],
+        rtol=0.0,
+        atol=5e-13,
+    )
+    np.testing.assert_allclose(
+        dataset.data["gamma_cluster_rate_Hz_cm2"],
+        [71.80591805289168, 133.6003584792926, 207.74503946416826, 267.97211565673985],
+        rtol=0.0,
+        atol=5e-14,
+    )

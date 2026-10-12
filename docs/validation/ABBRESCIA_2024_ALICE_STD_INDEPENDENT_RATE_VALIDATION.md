@@ -15,7 +15,9 @@ The target is deliberately narrower than a full efficiency model: test whether t
 
 ## Experimental inputs
 
-Digitized data are stored under `data/abbrescia_2024/`.
+Digitized experimental data are stored under
+`data/experimental/abbrescia_2024/` and loaded through the analysis-side
+external-data API.
 
 - Fig. 12, ALICE + STD: efficiency versus the authors' corrected `HV_gas` for ABS=0, 10 and 2.2.
 - Fig. 12, same panel: current density versus `HV_gas`; the digitized raw secondary-axis coordinate is retained and converted with an independently digitized three-point axis calibration.

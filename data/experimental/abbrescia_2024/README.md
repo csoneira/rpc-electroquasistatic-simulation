@@ -1,5 +1,10 @@
 # Abbrescia et al. 2024 ECOGas@GIF++ validation data
 
+Classification: **external experimental data**. These files are consumed only
+by analysis/validation code through `mrpc_analysis.external_data`; they are not
+production simulation inputs. Machine-readable provenance, quantities and
+units are declared in `metadata.json`.
+
 Target publication: M. Abbrescia et al., *High-rate tests on resistive plate chambers operated with eco-friendly gas mixtures*, Eur. Phys. J. C 84, 300 (2024), DOI 10.1140/epjc/s10052-024-12545-8.
 
 Current target: Fig. 12, left panel, ALICE single-gap RPC, standard gas mixture, ABS = 0, 10 and 2.2.
