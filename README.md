@@ -43,6 +43,20 @@ The present implementation includes:
 - cosmic-rate equilibrium validation;
 - uniform-versus-nonuniform mesh benchmarking.
 
+## Scientific data boundary
+
+External measurements and published benchmark curves are analysis inputs, not
+hidden solver dependencies. Production simulation code may consume only tables
+explicitly adopted under `data/physics_inputs`; experimental and reference
+evidence live under `data/experimental` and `data/reference` and are loaded by
+`mrpc_analysis`.
+
+This distinction is role-based. The production Lippmann–Riegler Fig. 11a
+`q(E,gap)` table is a physics input, while the published Fig. 3b points used to
+test it are reference evidence. See `data/README.md` and
+`docs/SCIENTIFIC_DATA_BOUNDARIES.md` for the inventory, loader APIs,
+provenance requirements, and automated dependency guards.
+
 ## Current reference geometry
 
 | Parameter | Value |
