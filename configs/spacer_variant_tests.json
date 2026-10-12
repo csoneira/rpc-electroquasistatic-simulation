@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "scans": {
+    "test_disk_trapezoid_profile": {
+      "display_name": "TEST DISK TRAPEZOID PROFILE",
+      "description": "Fast one-gap comparison of the historical flat disk cross-section against a tapered trapezoidal disk profile, with identical projected width and dielectric material.",
+      "base_config": "test_disk_spacer_variants.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "layout": "aligned",
+        "spacer_shape": "disk",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000,
+        "disk_spacer_diameter_mm": 2.0,
+        "disk_bottom_width_mm": 2.0,
+        "disk_top_width_mm": 1.0,
+        "disk_core_enabled": false
+      },
+      "axes": {
+        "disk_profile": ["flat", "trapezoid"]
+      }
+    },
+    "test_disk_conductive_core": {
+      "display_name": "TEST DISK CONDUCTIVE CORE",
+      "description": "Fast one-gap comparison of a homogeneous dielectric disk against the same flat disk containing a small centered finite-conductivity circular inclusion.",
+      "base_config": "test_disk_spacer_variants.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "layout": "aligned",
+        "spacer_shape": "disk",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000,
+        "disk_spacer_diameter_mm": 2.0,
+        "disk_profile": "flat",
+        "disk_core_radius_mm": 0.25,
+        "disk_core_epsilon_r": 3.2,
+        "disk_core_sigma_S_m": 0.0001
+      },
+      "axes": {
+        "disk_core_enabled": [false, true]
+      }
+    }
+  }
+}
