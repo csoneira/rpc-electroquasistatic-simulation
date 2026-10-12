@@ -23,7 +23,7 @@ The 0.3 mm Timing-RPC curve is the one relevant to the rate-effect validation di
 
 The canonical source table is:
 
-`lippmann_riegler_2004_fig11a_digitized.csv`
+`data/physics_inputs/lippmann_riegler_qE/source_curves.csv`
 
 Columns:
 

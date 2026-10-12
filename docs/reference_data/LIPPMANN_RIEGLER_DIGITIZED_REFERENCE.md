@@ -19,7 +19,7 @@ The CSV values are digitized coordinates supplied for this project. They are not
 
 ![Reconstructed digitized Fig. 11a](lippmann_riegler_2004_fig11a_total_signal_charge.svg)
 
-Source data: [`lippmann_riegler_2004_fig11a_total_signal_charge.csv`](lippmann_riegler_2004_fig11a_total_signal_charge.csv)
+Production source data: [`data/physics_inputs/lippmann_riegler_qE/source_curves.csv`](../../data/physics_inputs/lippmann_riegler_qE/source_curves.csv)
 
 Axes:
 
@@ -33,7 +33,11 @@ The timing-RPC avalanche simulations use the `C2F4H2 / i-C4H10 / SF6 = 85 / 5 / 
 
 ## Fig. 3b: digitized rate-effect data
 
-Source data: [`lippmann_riegler_2006_fig3b_rate_effects.csv`](lippmann_riegler_2006_fig3b_rate_effects.csv)
+Canonical reference data: [`data/reference/riegler/fig3b_reference_points.csv`](../../data/reference/riegler/fig3b_reference_points.csv)
+
+An earlier, slightly different digitization is retained as
+[`data/reference/riegler/fig3b_legacy_digitization.csv`](../../data/reference/riegler/fig3b_legacy_digitization.csv)
+for provenance and is not consumed by the canonical validation.
 
 Benchmark geometry:
 
@@ -114,8 +118,9 @@ Full comparison: [`lippmann_riegler_field_dependent_validation.csv`](lippmann_ri
 
 ## Files
 
-- `lippmann_riegler_2004_fig11a_total_signal_charge.csv`
+- `../../data/physics_inputs/lippmann_riegler_qE/source_curves.csv`
 - `lippmann_riegler_2004_fig11a_total_signal_charge.svg`
-- `lippmann_riegler_2006_fig3b_rate_effects.csv`
+- `../../data/reference/riegler/fig3b_reference_points.csv`
+- `../../data/reference/riegler/fig3b_legacy_digitization.csv`
 - `lippmann_riegler_field_dependent_validation.csv`
 - `lippmann_riegler_field_dependent_validation.svg`

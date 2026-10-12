@@ -22,7 +22,7 @@ The coefficient is the same one recovered by the constant-3-pC Fig. 3b validatio
 
 The 0.3 mm average-charge curve is taken from the archived digitization in:
 
-`lippmann_riegler_2004_fig11a_digitized.csv`
+`data/physics_inputs/lippmann_riegler_qE/source_curves.csv`
 
 and mapped from the 970 mbar microscopic simulation condition to the 1013 mbar rate-study condition by equal reduced field `E/p`, exactly as in the existing validation.
 

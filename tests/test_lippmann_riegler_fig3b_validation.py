@@ -5,8 +5,9 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.sparse.linalg import spsolve
 
+from mrpc_analysis.external_data import load_reference_dataset
 from mrpc_sim.config import load_config
-from mrpc_sim.lippmann_riegler_lut import charge_pC
+from mrpc_sim.lippmann_riegler_lut import SOURCE_CSV, charge_pC
 from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
 from mrpc_sim.rate_loading import deposited_charge_per_event_C
 
@@ -71,7 +72,7 @@ def _linear_tabulated_cfg():
     """
     cfg = _benchmark_cfg("tabulated")
     raw = np.genfromtxt(
-        REF / "lippmann_riegler_2004_fig11a_digitized.csv",
+        SOURCE_CSV,
         delimiter=",",
         names=True,
     )
@@ -162,13 +163,9 @@ def _validation_table():
 
 
 def _reference_points():
-    return np.genfromtxt(
-        REF / "lippmann_riegler_fig3b_reference_points.csv",
-        delimiter=",",
-        names=True,
-        dtype=None,
-        encoding="utf-8",
-    )
+    return load_reference_dataset(
+        "riegler", "fig3b_reference_points"
+    ).data.to_records(index=False)
 
 
 def test_lippmann_riegler_constant_3pC_dc_limit():
@@ -187,7 +184,7 @@ def test_lippmann_riegler_constant_3pC_dc_limit():
 
 def test_canonical_lut_recovers_native_03mm_fig11a_points():
     raw = np.genfromtxt(
-        REF / "lippmann_riegler_2004_fig11a_digitized.csv",
+        SOURCE_CSV,
         delimiter=",",
         names=True,
     )

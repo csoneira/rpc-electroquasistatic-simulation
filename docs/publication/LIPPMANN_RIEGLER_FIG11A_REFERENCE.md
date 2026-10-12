@@ -18,7 +18,7 @@ The data below were manually digitized from the published figure and should be r
 
 The machine-readable data are stored in:
 
-`reference_data/lippmann_riegler_2004_fig11a_digitized.csv`
+`../../data/physics_inputs/lippmann_riegler_qE/source_curves.csv`
 
 Columns:
 - `gap_mm`
@@ -103,4 +103,4 @@ Machine-readable results are stored in:
 2. The nonlinear high-rate case is correctly formulated as a self-consistent \(q(E)\) problem, not a direct \(q(\Phi)\) parametrization.
 3. Literal interpolation of Fig. 11a gives too much field reduction.
 4. A pressure-scaled interpretation nearly reconciles the 2004 microscopic charge curve with the 2006 high-rate Fig. 3b.
-5. The raw digitized curves are preserved separately from all inferred transformations and must remain the canonical source data.
+5. The raw digitized curves are preserved separately from all inferred transformations under `data/physics_inputs/lippmann_riegler_qE/` because they are evaluated by the production closure.

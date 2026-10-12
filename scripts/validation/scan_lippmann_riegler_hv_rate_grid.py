@@ -31,12 +31,13 @@ import pandas as pd
 
 from mrpc_sim.config import load_config
 from mrpc_sim.hv_reaction import backward_euler_reaction
+from mrpc_sim.lippmann_riegler_lut import SOURCE_CSV
 from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "docs" / "publication" / "reference_data"
-SOURCE = REF / "lippmann_riegler_2004_fig11a_digitized.csv"
+SOURCE = SOURCE_CSV
 OUT_CSV = REF / "lippmann_riegler_HV_rate_scan.csv"
 OUT_COMBINED = REF / "lippmann_riegler_Imean_vs_HV_by_rate.svg"
 OUT_CASES = REF / "lippmann_riegler_Imean_vs_HV_case_by_case.svg"

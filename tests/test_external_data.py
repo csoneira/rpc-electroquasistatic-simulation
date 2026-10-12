@@ -108,3 +108,28 @@ def test_repository_mondal_datasets_preserve_external_values_and_caveat():
         anchor.data[["hv_V", "photon_flux_kHz_cm2", "current_density_nA_cm2"]].to_numpy(dtype=float),
         [[9900.0, 403.0, 16.7]],
     )
+
+
+def test_repository_riegler_reference_points_are_analysis_evidence():
+    dataset = load_reference_dataset("riegler", "fig3b_reference_points")
+    assert dataset.metadata["doi"] == "10.1016/j.nuclphysbps.2006.07.037"
+    assert dataset.data["series"].tolist() == [
+        "constant_q",
+        "constant_q",
+        "constant_q",
+        "constant_q",
+        "field_dependent_q",
+        "field_dependent_q",
+        "field_dependent_q",
+        "field_dependent_q",
+        "field_dependent_q",
+        "field_dependent_q",
+        "field_dependent_q",
+    ]
+    np.testing.assert_array_equal(
+        dataset.data["flux_Hz_cm2"].to_numpy(dtype=float),
+        [20.0, 100.0, 200.0, 300.0, 20.0, 100.0, 200.0, 300.0, 400.0, 500.0, 600.0],
+    )
+
+    legacy = load_reference_dataset("riegler", "fig3b_legacy_digitization")
+    assert "not consumed" in legacy.metadata["caveat"]

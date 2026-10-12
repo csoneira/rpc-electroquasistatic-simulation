@@ -4,7 +4,7 @@
 
 This study generalizes the digitized Lippmann-Riegler Fig. 11a charge curves into a provisional two-dimensional lookup surface `q(E, gap)` and uses that surface in stationary high-rate current calculations.
 
-The original microscopic source data remain the archived 0.1, 0.2 and 0.3 mm curves in `lippmann_riegler_2004_fig11a_digitized.csv`. The historical Fig. 3b validation is not overwritten: it continues to use the historical 0.3 mm source information so the quantitative literature benchmark remains reproducible.
+The original microscopic source data remain the archived 0.1, 0.2 and 0.3 mm curves in `data/physics_inputs/lippmann_riegler_qE/source_curves.csv`. The historical Fig. 3b validation is not overwritten: it continues to use the historical 0.3 mm source information so the quantitative literature benchmark remains reproducible.
 
 Carboni et al. are used here only as a **qualitative mechanism cross-check**. No conversion of their GIF `1/Abs` variable into absolute particle flux is fitted or assumed.
 

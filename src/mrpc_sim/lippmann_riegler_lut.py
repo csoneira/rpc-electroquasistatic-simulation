@@ -35,7 +35,7 @@ DEFAULT_PRESSURE_MBAR = 1013.0
 DEFAULT_LOW_FIELD_TURNOFF_WIDTH_KV_CM = 10.0
 SOURCE_CSV = (
     Path(__file__).resolve().parents[2]
-    / "docs/publication/reference_data/lippmann_riegler_2004_fig11a_digitized.csv"
+    / "data/physics_inputs/lippmann_riegler_qE/source_curves.csv"
 )
 
 

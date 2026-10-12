@@ -120,7 +120,7 @@ The validation is documented and regression-tested through:
 
 - `lippmann_riegler_fig3b_validation.md` — complete audit and interpretation;
 - `lippmann_riegler_fig3b_validation.csv` — numerical comparison table;
-- `lippmann_riegler_fig3b_reference_points.csv` — archived digitized literature coordinates;
+- `data/reference/riegler/fig3b_reference_points.csv` — archived digitized literature coordinates;
 - `lippmann_riegler_fig3b_validation.svg` — two-panel field/charge comparison;
 - `../../../tests/test_lippmann_riegler_fig3b_validation.py` — constant-charge, LUT-integrity, DC/EQS-equivalence and compatibility regression tests;
 - `../../../scripts/validation/plot_lippmann_riegler_fig3b.py` — validation figure generator;
