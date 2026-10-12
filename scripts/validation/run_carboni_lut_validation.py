@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-"""Qualitative Carboni validation using the production distributed EQS solver.
+"""Qualitative Carboni validation using the canonical distributed EQS solver.
 
 Every plotted marker in the Carboni current-vs-flux and I-V figures is obtained
-from ``RPC2DNodalTemporal`` and the external HV current is reconstructed from
-the Dirichlet reaction current.  The lumped relation Vgap=V0-RI is NOT used to
-generate solver points.
+through the public simulation facade, and the external HV current is
+reconstructed from the Dirichlet reaction current.  The lumped relation
+Vgap=V0-RI is NOT used to generate solver points.
 
 The Carboni chamber is planar and uniform.  The production 2D solver currently
 uses a one-metre out-of-plane depth, so a 250 mm-wide x domain represents the
@@ -35,7 +35,7 @@ from mrpc_sim.lippmann_riegler_lut import (
     low_field_support_edge_kV_cm,
     source_curves,
 )
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
 
 RHO_OHM_M = 6.0e9  # 6e11 ohm cm, Carboni high-rate bakelite scale
@@ -86,30 +86,40 @@ def carboni_cfg(V0_V: float) -> dict:
     }
 
 
-def make_model(V0_V: float, flux_Hz_cm2: float) -> RPC2DNodalTemporal:
+def carboni_spec(V0_V: float, flux_Hz_cm2: float) -> DirectRPC2DSpec:
     cfg = carboni_cfg(V0_V)
     # One FV element across x is sufficient because this validation is exactly
     # planar.  The z nodes put both glass/gas interfaces on explicit nodes.
     x = np.array([0.0, DOMAIN_M])
     z = np.array([0.0, 2e-3, 4e-3, 6e-3])
-    return RPC2DNodalTemporal(
-        x,
-        z,
+    return DirectRPC2DSpec(
+        cfg=cfg,
+        point_id="carboni_lut",
+        label="Carboni LUT planar RPC",
+        x_nodes_m=x,
+        z_nodes_m=z,
+        rho_ohm_m=RHO_OHM_M,
+        rate_hz_cm2=float(flux_Hz_cm2),
         layout="aligned",
         spacer_shape="disk",
-        rho_ohm_m=RHO_OHM_M,
-        flux_Hz_cm2=float(flux_Hz_cm2),
-        cfg=cfg,
     )
 
 
-def solve_stationary(model: RPC2DNodalTemporal, Vstart: np.ndarray | None = None):
-    """Use the production implicit Newton step in the dt -> infinity limit."""
-    if Vstart is None:
-        Vstart = model.initial_state()
-    # At dt=1e30 s the C/dt term is numerically negligible; the exact production
-    # residual becomes G V - I_dep(V)=0 on free nodes.
-    V = model.implicit_step(Vstart, 1e30, tol=1e-9, max_iter=80)
+def solve_stationary(
+    V0_V: float,
+    flux_Hz_cm2: float,
+    Vstart: np.ndarray | None = None,
+):
+    """Solve one point through the canonical stationary Step-2 facade."""
+    solved = SlowRPCSimulation(
+        carboni_spec(V0_V, flux_Hz_cm2)
+    ).solve_stationary(
+        initial_potential_V=Vstart,
+        tol_V=1e-9,
+        max_iter=80,
+    )
+    model = solved.model
+    V = solved.V
     reaction = backward_euler_reaction(model, V, V, 1.0)
     direct = direct_boundary_flux_reaction(model, V, V, 1.0)
     E = model.gap_effective_fields(V)[0]
@@ -127,29 +137,25 @@ def solve_stationary(model: RPC2DNodalTemporal, Vstart: np.ndarray | None = None
 
 def solve_rate_scan(V0_V: float, rates) -> pd.DataFrame:
     rates = np.array(sorted(set(float(v) for v in rates)), dtype=float)
-    model = make_model(V0_V, rates[0])
     V = None
     rows = []
     for rate in rates:
-        model.flux_Hz_cm2 = float(rate)
-        result = solve_stationary(model, V)
+        result = solve_stationary(V0_V, float(rate), V)
         V = result.pop("V")
         rows.append({"V0_V": V0_V, "flux_Hz_cm2": rate, **result})
     return pd.DataFrame(rows)
 
 
 def solve_one_with_flux_continuation(V0_V: float, target_rate: float):
-    model = make_model(V0_V, 0.0)
-    V = solve_stationary(model)["V"]
+    V = solve_stationary(V0_V, 0.0)["V"]
     if target_rate <= 0.0:
-        result = solve_stationary(model, V)
+        result = solve_stationary(V0_V, 0.0, V)
         return result
     # Continuation avoids asking Newton to jump directly into the steep turn-off.
     start = max(1.0, target_rate * 1e-6)
     ladder = np.geomspace(start, target_rate, 10)
     for rate in ladder:
-        model.flux_Hz_cm2 = float(rate)
-        result = solve_stationary(model, V)
+        result = solve_stationary(V0_V, float(rate), V)
         V = result["V"]
     return result
 
@@ -335,7 +341,7 @@ def main():
     summary.to_csv(out / "carboni_eqs_validation_summary.csv", index=False)
 
     print(summary.to_string(index=False))
-    print("All Carboni current markers above come from RPC2DNodalTemporal + HV reactions.")
+    print("All Carboni current markers above come from the canonical simulation facade + HV reactions.")
     print(out)
 
 

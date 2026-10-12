@@ -3,8 +3,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.sparse import csc_matrix
-from scipy.sparse.linalg import splu
+from scipy import sparse
 
 from mrpc_sim.lippmann_riegler_lut import charge_pC
 
@@ -140,7 +139,8 @@ class ExpandedRiegler:
                 rows.append(p)
                 cols.append(p)
                 vals.append(diag)
-        self.lu = splu(csc_matrix((vals, (rows, cols)), shape=(self.N, self.N)))
+        matrix = sparse.csc_matrix((vals, (rows, cols)), shape=(self.N, self.N))
+        self.lu = sparse.linalg.splu(matrix)
         B = np.zeros((self.N, self.nx))
         B[np.arange(self.nx), np.arange(self.nx)] = 1.0
         self.H = self.lu.solve(B)[: self.nx, :]

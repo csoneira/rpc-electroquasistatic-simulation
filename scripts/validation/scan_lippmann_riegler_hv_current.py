@@ -18,14 +18,19 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.sparse.linalg import spsolve
 
 from mrpc_sim.config import load_config
 from mrpc_sim.hv_reaction import (
     backward_euler_reaction,
     direct_boundary_flux_reaction,
 )
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.simulation import (
+    DirectRPC2DSpec,
+    FixedTimeStop,
+    RecordingPolicy,
+    SlowRPCSimulation,
+    execute_point,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,7 +97,7 @@ def benchmark_cfg() -> dict:
     return cfg
 
 
-def minimal_planar_mesh():
+def minimal_planar_mesh() -> tuple[np.ndarray, np.ndarray]:
     # This is the same production-assembly mesh used by the permanent Fig. 3b
     # validation regression.  The solution is laterally uniform.
     x = np.array([0.0, 0.015, 0.030])
@@ -100,36 +105,26 @@ def minimal_planar_mesh():
     return x, z
 
 
-def build_model(cfg: dict, rate_hz_cm2: float):
+def planar_spec(cfg: dict, rate_hz_cm2: float, *, point_id: str) -> DirectRPC2DSpec:
     x, z = minimal_planar_mesh()
-    return RPC2DNodalTemporal(
-        x,
-        z,
-        "aligned",
-        "disk",
-        RHO_OHM_M,
-        float(rate_hz_cm2),
-        cfg,
+    return DirectRPC2DSpec(
+        cfg=cfg,
+        point_id=point_id,
+        label="Lippmann-Riegler planar RPC",
+        x_nodes_m=x,
+        z_nodes_m=z,
+        rho_ohm_m=RHO_OHM_M,
+        rate_hz_cm2=float(rate_hz_cm2),
+        layout="aligned",
+        spacer_shape="disk",
     )
 
 
-def relaxed_no_irradiation_state(model):
-    """DC state before irradiation is switched on."""
-    vf = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
-    return model.full_from_free(vf)
-
-
-def control(cfg: dict):
-    t = cfg["temporal2d"].get("adaptive_time", {})
-    return {
-        "dt_min": float(t.get("dt_min_s", 0.002)),
-        "dt_initial": float(t.get("dt_initial_s", 0.002)),
-        "dt_max": float(t.get("dt_max_s", 500.0)),
-        "grow": float(t.get("growth_factor", 2.0)),
-        "shrink": float(t.get("shrink_factor", 0.5)),
-        "accept": float(t.get("max_gap_field_change_fraction", 0.01)),
-        "grow_below": float(t.get("grow_below_fraction", 0.001)),
-    }
+def relaxed_no_irradiation_state(cfg: dict):
+    """DC state before irradiation is switched on, via the canonical facade."""
+    return SlowRPCSimulation(
+        planar_spec(cfg, 0.0, point_id="lippmann_riegler_zero_rate")
+    ).solve_stationary(tol_V=1e-11)
 
 
 def scale_to_historical_area(model, current_A: float) -> float:
@@ -140,17 +135,28 @@ def scale_to_historical_area(model, current_A: float) -> float:
 
 
 def run_transient(cfg: dict, rate_hz_cm2: float, end_time_s=END_TIME_S):
-    model = build_model(cfg, rate_hz_cm2)
-    V = relaxed_no_irradiation_state(model)
-    previous_E = np.abs(model.gap_effective_fields(V))
-    ctl = control(cfg)
-    dt = ctl["dt_initial"]
-    t = 0.0
+    relaxed = relaxed_no_irradiation_state(cfg)
+    result = execute_point(
+        planar_spec(
+            cfg,
+            rate_hz_cm2,
+            point_id=f"lippmann_riegler_{rate_hz_cm2:g}",
+        ),
+        FixedTimeStop(float(end_time_s)),
+        recording_policy=RecordingPolicy.full_state_history(),
+        initial_potential_V=relaxed.V,
+    )
+    model = result.model
+    potentials = result.potential_history_V
+    fields = result.gap_effective_fields_V_m
+    if potentials is None or fields is None:
+        raise RuntimeError("canonical transient did not retain requested histories")
+
     rows = [
         {
             "time_s": 0.0,
             "accepted_dt_s": 0.0,
-            "equilibrium_E_kV_cm": float(np.mean(previous_E) / 1e5),
+            "equilibrium_E_kV_cm": float(np.mean(np.abs(fields[0])) / 1e5),
             "I_plus_A": 0.0,
             "I_minus_A": 0.0,
             "I_plus_nA": 0.0,
@@ -165,31 +171,12 @@ def run_transient(cfg: dict, rate_hz_cm2: float, end_time_s=END_TIME_S):
         }
     ]
 
-    status = "converged"
-    failure = ""
-
-    while t < end_time_s - 1e-12:
-        dt_try = min(dt, end_time_s - t)
-
-        while True:
-            try:
-                candidate = model.implicit_step(V, dt_try)
-            except RuntimeError as exc:
-                if dt_try <= ctl["dt_min"] * (1.0 + 1e-12):
-                    status = "no_convergence"
-                    failure = str(exc)
-                    return model, V, pd.DataFrame(rows), status, failure
-                dt_try = max(ctl["dt_min"], dt_try * ctl["shrink"])
-                continue
-
-            new_E = np.abs(model.gap_effective_fields(candidate))
-            change = float(np.max(np.abs(new_E - previous_E)) / model.E0)
-            if change <= ctl["accept"] or dt_try <= ctl["dt_min"] * (1.0 + 1e-12):
-                break
-            dt_try = max(ctl["dt_min"], dt_try * ctl["shrink"])
-
-        reaction = backward_euler_reaction(model, V, candidate, dt_try)
-        flux_check = direct_boundary_flux_reaction(model, V, candidate, dt_try)
+    for index in range(1, len(result.times_s)):
+        dt_s = float(result.accepted_dt_s[index])
+        old = potentials[index - 1]
+        new = potentials[index]
+        reaction = backward_euler_reaction(model, old, new, dt_s)
+        flux_check = direct_boundary_flux_reaction(model, old, new, dt_s)
 
         I_plus = scale_to_historical_area(model, reaction["I_plus_A"])
         I_minus = scale_to_historical_area(model, reaction["I_minus_A"])
@@ -198,12 +185,13 @@ def run_transient(cfg: dict, rate_hz_cm2: float, end_time_s=END_TIME_S):
         flux_plus = scale_to_historical_area(model, flux_check["I_plus_A"])
         flux_minus = scale_to_historical_area(model, flux_check["I_minus_A"])
 
-        t += dt_try
         rows.append(
             {
-                "time_s": float(t),
-                "accepted_dt_s": float(dt_try),
-                "equilibrium_E_kV_cm": float(np.mean(new_E) / 1e5),
+                "time_s": float(result.times_s[index]),
+                "accepted_dt_s": dt_s,
+                "equilibrium_E_kV_cm": float(
+                    np.mean(np.abs(fields[index])) / 1e5
+                ),
                 "I_plus_A": I_plus,
                 "I_minus_A": I_minus,
                 "I_plus_nA": I_plus * 1e9,
@@ -216,18 +204,15 @@ def run_transient(cfg: dict, rate_hz_cm2: float, end_time_s=END_TIME_S):
                 "boundary_flux_mismatch_A": max(
                     abs(I_plus - flux_plus), abs(I_minus - flux_minus)
                 ),
-                "max_gap_field_change_fraction": change,
+                "max_gap_field_change_fraction": float(
+                    result.max_gap_field_change_fraction[index]
+                ),
             }
         )
 
-        V = candidate
-        previous_E = new_E
-        if change < ctl["grow_below"]:
-            dt = min(ctl["dt_max"], dt_try * ctl["grow"])
-        else:
-            dt = dt_try
-
-    return model, V, pd.DataFrame(rows), status, failure
+    status = "converged" if result.completed else result.stop_reason
+    failure = "" if result.completed else result.stop_reason
+    return model, result.V, pd.DataFrame(rows), status, failure
 
 
 def q_table_edge_rate(cfg: dict):
@@ -291,8 +276,9 @@ def main():
 
     # Zero-rate baseline: in this validation configuration sigma_gas = 0, so a
     # relaxed no-source state carries no DC current despite finite glass sigma.
-    baseline_model = build_model(cfg, 0.0)
-    baseline_V = relaxed_no_irradiation_state(baseline_model)
+    baseline_result = relaxed_no_irradiation_state(cfg)
+    baseline_model = baseline_result.model
+    baseline_V = baseline_result.V
     baseline = backward_euler_reaction(baseline_model, baseline_V, baseline_V, 1.0)
     baseline_plus = scale_to_historical_area(baseline_model, baseline["I_plus_A"])
     baseline_minus = scale_to_historical_area(baseline_model, baseline["I_minus_A"])

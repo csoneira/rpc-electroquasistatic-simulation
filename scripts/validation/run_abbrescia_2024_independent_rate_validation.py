@@ -17,7 +17,7 @@ same HV_gas, subtract the source-off current, and infer
     q_gamma,knee = (J_irr - J_dark) / Phi_gamma.
 
 The key test is leave-one-condition-out: q derived at ABS=10 is used, with no
-retuning, to predict the ABS=2.2 current/voltage drop in the production EQS
+retuning, to predict the ABS=2.2 current/voltage drop in the canonical EQS
 solver; then the direction is reversed.
 """
 
@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from mrpc_sim.hv_reaction import backward_euler_reaction
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
 DATA = ROOT / "data" / "abbrescia_2024"
 OUT = ROOT / "results" / "validation" / "abbrescia_2024_ecogas_alice"
@@ -45,7 +45,7 @@ AREA_CM2 = 50.0 * 50.0
 AREA_M2 = AREA_CM2 * 1e-4
 R_TOTAL_OHM = 1.0e7
 TOTAL_RESISTIVE_THICKNESS_M = 2.0 * PLATE_MM * 1e-3
-# rho = R A / d.  This is the effective resistivity corresponding exactly to
+# rho = R A / d. This is the effective resistivity corresponding exactly to
 # the R used by the authors for their Fig. 12 correction.
 RHO_OHM_M = R_TOTAL_OHM * AREA_M2 / TOTAL_RESISTIVE_THICKNESS_M
 DOMAIN_M = AREA_M2  # production model depth = 1 m, so width=area
@@ -127,23 +127,41 @@ def cfg(V0_V: float, q_pC: float) -> dict:
     }
 
 
-def eqs_stationary(V0_V: float, flux_Hz_cm2: float, q_pC: float) -> dict:
-    m = RPC2DNodalTemporal(
-        np.array([0.0, DOMAIN_M]),
-        np.array([0.0, 0.002, 0.004, 0.006]),
+def abbrescia_spec(V0_V: float, flux_Hz_cm2: float, q_pC: float) -> DirectRPC2DSpec:
+    return DirectRPC2DSpec(
+        cfg=cfg(V0_V, q_pC),
+        point_id="abbrescia_2024_alice_std",
+        label="Abbrescia 2024 ALICE STD planar RPC",
+        x_nodes_m=np.array([0.0, DOMAIN_M]),
+        z_nodes_m=np.array([0.0, 0.002, 0.004, 0.006]),
+        rho_ohm_m=RHO_OHM_M,
+        rate_hz_cm2=float(flux_Hz_cm2),
         layout="aligned",
         spacer_shape="disk",
-        rho_ohm_m=RHO_OHM_M,
-        flux_Hz_cm2=float(flux_Hz_cm2),
-        cfg=cfg(V0_V, q_pC),
     )
-    V = m.initial_state()
-    # Continuation makes the test robust even if future closure details change.
-    for f in np.linspace(0.0, float(flux_Hz_cm2), 9)[1:]:
-        m.flux_Hz_cm2 = float(f)
-        V = m.implicit_step(V, 1e30, tol=1e-11, max_iter=120)
+
+
+def eqs_stationary(V0_V: float, flux_Hz_cm2: float, q_pC: float) -> dict:
+    V_seed: np.ndarray | None = None
+    solved = None
+    # Continuation remains a case-level numerical request, but every point is
+    # solved by the same canonical stationary Step-2 implementation.
+    ladder = np.linspace(0.0, float(flux_Hz_cm2), 9)[1:]
+    if ladder.size == 0:
+        ladder = np.asarray([0.0])
+    for f in ladder:
+        simulation = SlowRPCSimulation(abbrescia_spec(V0_V, float(f), q_pC))
+        solved = simulation.solve_stationary(
+            initial_potential_V=V_seed,
+            tol_V=1e-11,
+            max_iter=120,
+        )
+        V_seed = solved.V.copy()
+    assert solved is not None
+    m = solved.model
+    V = solved.V
     rx = backward_euler_reaction(m, V, V, 1.0)
-    E_kV_cm = float(np.mean(m.gap_effective_fields(V)[0]) / 1e5)
+    E_kV_cm = float(np.mean(solved.gap_effective_fields_V_m[0]) / 1e5)
     Vgap = E_kV_cm * GAP_MM * 100.0
     J_A_cm2 = abs(float(rx["I_plus_A"])) / AREA_CM2
     return {

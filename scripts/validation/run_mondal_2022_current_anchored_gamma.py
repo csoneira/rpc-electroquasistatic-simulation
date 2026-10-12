@@ -27,30 +27,29 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.sparse.linalg import spsolve
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from mrpc_analysis.validation import rmse
 from mrpc_sim.lippmann_riegler_lut import charge_pC
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
 from mrpc_sim.rate_loading import (
     deposited_charge_per_event_C,
     register_deposited_charge_model,
 )
+from mrpc_sim.simulation import SlowRPCSimulation
 from scripts.validation.run_mondal_2022_gifpp import (
     APPLIED_HV_V,
     DATA,
     ELECTRODE_THICKNESS_MM,
     GAP_MM,
     RHO_OHM_CM,
-    RHO_OHM_M,
     fit_low_rate_efficiency,
     load_digitized,
     logistic_efficiency,
-    minimal_planar_mesh,
     mondal_cfg,
+    mondal_spec,
 )
 
 OUT = ROOT / "results" / "validation" / "mondal_2022_gifpp"
@@ -101,69 +100,21 @@ def cfg_current_anchored(hv_V: float) -> dict:
     return cfg
 
 
-def stationary_newton(
-    model: RPC2DNodalTemporal,
-    V_seed: np.ndarray | None = None,
-    *,
-    tol_V: float = 1e-8,
-    max_iter: int = 60,
-) -> np.ndarray:
-    """Stationary production EQS solve with analytic source Jacobian/backtracking."""
-    if V_seed is None:
-        vf0 = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
-        V = model.full_from_free(vf0)
-    else:
-        V = np.asarray(V_seed, dtype=float).copy()
-        V[model.fixed_idx] = model.fixed_V
-
-    for _ in range(max_iter):
-        vf = V[model.free_idx]
-        deposition = model.deposition_result(V)
-        I = deposition.current_A
-        F = model.Gff @ vf + model.Gfb @ model.fixed_V - I[model.free_idx]
-        J = model.Gff + model._source_jac(V, deposition)
-        delta = spsolve(J, -F)
-        if np.max(np.abs(delta)) < tol_V:
-            return V
-
-        old = float(np.max(np.abs(F)))
-        lam = 1.0
-        for _ in range(14):
-            trial = V.copy()
-            trial[model.free_idx] = vf + lam * delta
-            trial[model.fixed_idx] = model.fixed_V
-            It, _ = model.source_vector(trial)
-            Ft = (
-                model.Gff @ trial[model.free_idx]
-                + model.Gfb @ model.fixed_V
-                - It[model.free_idx]
-            )
-            if np.max(np.abs(Ft)) <= old or lam <= 1.0 / 8192.0:
-                V = trial
-                break
-            lam *= 0.5
-        else:
-            raise RuntimeError("stationary Newton line search failed")
-
-        if np.max(np.abs(lam * delta)) < tol_V:
-            return V
-
-    raise RuntimeError("Mondal current-anchored stationary Newton did not converge")
-
-
 def run_gamma_curve() -> pd.DataFrame:
     cfg = cfg_current_anchored(APPLIED_HV_V)
-    x, z = minimal_planar_mesh()
-    model = RPC2DNodalTemporal(x, z, "aligned", "disk", RHO_OHM_M, 0.0, cfg)
-    V = stationary_newton(model)
     E0_V_m = APPLIED_HV_V / (GAP_MM * 1e-3)
     rows: list[dict] = []
+    V_seed: np.ndarray | None = None
 
     rates = np.concatenate(([0.0], GAMMA_FLUX_HZ_CM2))
     for rate in rates:
-        model.flux_Hz_cm2 = float(rate)
-        V = stationary_newton(model, V_seed=V)
-        E_gap_V_m = float(np.mean(np.abs(model.gap_effective_fields(V)[0])))
+        simulation = SlowRPCSimulation(
+            mondal_spec(cfg, float(rate), point_id="mondal_current_anchored_gamma")
+        )
+        solved = simulation.solve_stationary(initial_potential_V=V_seed)
+        model = solved.model
+        V_seed = solved.V.copy()
+        E_gap_V_m = float(np.mean(np.abs(solved.gap_effective_fields_V_m[0])))
         ratio = E_gap_V_m / E0_V_m
         q_C = float(deposited_charge_per_event_C(np.asarray([ratio]), cfg)[0])
         Vgap = E_gap_V_m * GAP_MM * 1e-3
@@ -226,16 +177,9 @@ def main() -> None:
     ].to_numpy(dtype=float)
     measured.to_csv(OUT / "current_anchored_gamma_comparison.csv", index=False)
 
-    rmse = float(
-        np.sqrt(
-            np.mean(
-                (
-                    simulated["predicted_efficiency_percent"].to_numpy(dtype=float)
-                    - measured["efficiency_percent"].to_numpy(dtype=float)
-                )
-                ** 2
-            )
-        )
+    efficiency_rmse = rmse(
+        simulated["predicted_efficiency_percent"].to_numpy(dtype=float),
+        measured["efficiency_percent"].to_numpy(dtype=float),
     )
 
     high_i = len(measured) - 1
@@ -359,7 +303,7 @@ def main() -> None:
         f"  LR-shape normalization factor = {LR_CURRENT_NORMALIZATION:.6g}",
         "",
         "9.5 kV forward comparison:",
-        f"  efficiency RMSE = {rmse:.6g} percentage points",
+        f"  efficiency RMSE = {efficiency_rmse:.6g} percentage points",
         f"  highest-flux predicted Vgap = {float(simulated.iloc[-1]['Vgap_EQS_V']):.6g} V",
         f"  highest-flux predicted efficiency = {float(simulated.iloc[-1]['predicted_efficiency_percent']):.6g} %",
         f"  highest-flux measured efficiency = {float(measured.iloc[-1]['efficiency_percent']):.6g} %",
