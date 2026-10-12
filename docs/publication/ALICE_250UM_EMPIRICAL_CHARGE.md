@@ -59,6 +59,10 @@ alice_250um_empirical
 
 and it is implemented in `src/mrpc_sim/rate_loading.py` through a generic absolute-field table evaluator.
 
+The unchanged numerical table and its provenance metadata live at
+`data/physics_inputs/alice_250um_empirical/`. The scan configuration refers to
+that dataset by path instead of duplicating published values in JSON.
+
 Unlike the normalized logistic and ordinary `tabulated` closures, the independent coordinate is absolute effective field in kV/cm rather than `E/E0`. The production solver still supplies `E/E0`; the closure reconstructs the absolute field from the configured gap width and voltage per gap.
 
 Interpolation is piecewise linear. Outside the measured 92–112 kV/cm interval, the nearest endpoint value is held fixed, so the extrapolated derivative is zero. No unconstrained high-field or low-field extrapolation is implied.

@@ -29,41 +29,7 @@
   },
   "rate_loading": {
     "alice_250um_empirical": {
-      "E_kVcm": [92.0, 96.0, 100.0, 104.0, 108.0, 112.0],
-      "q_pC_per_gap": [
-        0.1731894317847888,
-        0.19819410680415672,
-        0.21475703256484904,
-        0.2855421686746987,
-        0.382830657441295,
-        0.5030107124729517
-      ],
-      "provenance": {
-        "paper": "A.N. Akindinov et al., Operation of the Multigap Resistive Plate Chamber using a gas mixture free of flammable components, Nucl. Instrum. Meth. A 532 (2004) 562-565",
-        "doi": "10.1016/j.nima.2004.04.249",
-        "dataset": "standard ALICE mixture, red/triangle total-charge curve",
-        "gas_mixture": "90% C2F4H2 + 5% SF6 + 5% iso-C4H10",
-        "gap_width_um": 250,
-        "n_gaps": 10,
-        "digitized_V_5gaps_kV": [
-          11.498891352549888,
-          11.991130820399112,
-          12.496674057649667,
-          12.993348115299336,
-          13.494456762749445,
-          13.995565410199557
-        ],
-        "digitized_Q_total_10gaps_pC": [
-          1.731894317847888,
-          1.9819410680415672,
-          2.1475703256484904,
-          2.855421686746987,
-          3.82830657441295,
-          5.030107124729517
-        ],
-        "field_mapping": "Use intended 5-gap HV setpoints 11.5, 12.0, 12.5, 13.0, 13.5, 14.0 kV; E_gap = 8 * V_5gaps [kV/cm].",
-        "per_gap_mapping": "Repository modeling assumption: q_dep_per_gap = digitized total 10-gap charge / 10."
-      }
+      "dataset": "alice_250um_empirical/charge_curve.csv"
     }
   }
 }

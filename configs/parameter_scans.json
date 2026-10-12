@@ -53,22 +53,7 @@
         "charge_curve_E_kVcm_min": 88,
         "charge_curve_E_kVcm_max": 116,
         "charge_curve_samples": 561,
-        "experimental_E_kVcm": [
-          92,
-          96,
-          100,
-          104,
-          108,
-          112
-        ],
-        "experimental_q_pC_per_gap": [
-          0.1731894317847888,
-          0.19819410680415672,
-          0.21475703256484904,
-          0.2855421686746987,
-          0.382830657441295,
-          0.5030107124729517
-        ],
+        "physics_input_dataset": "alice_250um_empirical/charge_curve.csv",
         "charge_curve_reference_voltage_per_gap_V": 2400
       }
     },
