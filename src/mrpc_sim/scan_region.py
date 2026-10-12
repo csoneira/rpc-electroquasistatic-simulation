@@ -43,6 +43,36 @@ class ScanRegionPlan:
     stop_policy: StopPolicy
 
 
+@dataclass(frozen=True)
+class ScanRegionSummary:
+    """Cheap catalog metadata for planning/listing without executing physics."""
+
+    scan_id: str
+    display_name: str
+    description: str
+    point_count: int
+
+
+def list_scan_region_summaries(
+    catalog_path: str | Path,
+) -> tuple[ScanRegionSummary, ...]:
+    """List catalog regions and expanded point counts without building solvers."""
+
+    catalog = load_scan_catalog(Path(catalog_path))
+    summaries = []
+    for scan_id, definition in catalog["scans"].items():
+        _, expanded = expand_scan(catalog, scan_id)
+        summaries.append(
+            ScanRegionSummary(
+                scan_id=str(scan_id),
+                display_name=str(definition.get("display_name", scan_id)),
+                description=str(definition.get("description", "")),
+                point_count=len(expanded),
+            )
+        )
+    return tuple(summaries)
+
+
 def numerical_policy_from_config(cfg: dict) -> NumericalPolicy:
     """Extract numerical choices without promoting them to physical coordinates."""
 
