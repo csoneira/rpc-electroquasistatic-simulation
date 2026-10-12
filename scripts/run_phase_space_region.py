@@ -5,7 +5,11 @@ from __future__ import annotations
 
 Examples:
 
-  python scripts/run_phase_space_region.py --scan rate_test
+  python scripts/run_phase_space_region.py --list
+
+  python scripts/run_phase_space_region.py --scan rate_test --dry-run
+
+  python scripts/run_phase_space_region.py --scan minitrasgo_rpc --ask-for-confirm
 
   python scripts/run_phase_space_region.py --scan timing_rpc_flux_saturation \
       --analysis final-state
@@ -19,10 +23,11 @@ Examples:
 The command only plans points, advances each point to completion and persists raw
 primitive outputs. Planned analyses declare which primitive outputs must be
 recorded before launch, but region analysis itself is a separate downstream
-operation.
+operation. Listing, dry-run and confirmation modes do not advance physics.
 """
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -31,7 +36,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from mrpc_analysis.requirements import ANALYSIS_REQUIREMENTS, requirements_for_analyses
 from mrpc_sim.campaign import execute_scan_plan_to_store
-from mrpc_sim.scan_region import build_scan_region_plan
+from mrpc_sim.scan_region import build_scan_region_plan, list_scan_region_summaries
 from mrpc_sim.simulation import EquilibriumStop, FixedTimeStop, RecordingPolicy
 
 
@@ -64,15 +69,49 @@ def _describe_stop_policy(stop_policy) -> str:
     raise TypeError(f"unsupported stop policy {type(stop_policy)!r}")
 
 
+def _print_point_plan(plan) -> None:
+    print("physical points:")
+    for point in plan.region.points:
+        coordinates = dict(plan.physical_coordinates_by_point[point.point_id])
+        print(
+            f"  {point.point_id}: "
+            + json.dumps(coordinates, sort_keys=True, separators=(",", ":"))
+        )
+
+
+def _confirm_execution() -> bool:
+    try:
+        answer = input("\nProceed? [Y/n] ").strip().lower()
+    except EOFError:
+        print("\nNo interactive input available; aborting before execution.")
+        return False
+    return answer in {"", "y", "yes"}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Execute one phase-space region; analysis is deliberately separate."
     )
-    parser.add_argument("--scan", required=True, help="scan id from parameter_scans.json")
+    parser.add_argument("--scan", help="scan id from parameter_scans.json")
     parser.add_argument(
         "--catalog",
         type=Path,
         default=REPO / "configs" / "parameter_scans.json",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="list catalog regions and expanded point counts without executing physics",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the resolved physical/numerical plan without writing output",
+    )
+    parser.add_argument(
+        "--ask-for-confirm",
+        action="store_true",
+        help="print the resolved plan and require Y/n before executing any point",
     )
     parser.add_argument(
         "--output",
@@ -114,6 +153,16 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.list:
+        for summary in list_scan_region_summaries(args.catalog):
+            print(
+                f"{summary.scan_id}: {summary.point_count} points — "
+                f"{summary.description}"
+            )
+        return
+    if not args.scan:
+        parser.error("provide --scan or use --list")
+
     plan = build_scan_region_plan(args.catalog, args.scan)
     output = args.output or (REPO / "results" / "phase_space" / args.scan)
     snapshots = _snapshot_times(args.snapshots)
@@ -132,13 +181,24 @@ def main() -> None:
 
     print(f"region: {plan.region.region_id}")
     print(f"points: {len(plan.region.points)}")
+    print(f"base config: {plan.base_config_path}")
     print(f"stop: {_describe_stop_policy(plan.stop_policy)}")
+    print(f"numerical policy: {plan.numerical_policy}")
     print(f"planned analyses: {', '.join(planned_analyses)}")
     print(f"recording source: {recording_source}")
     print(f"recording policy: {policy}")
     print(f"resume: {args.resume}")
     print(f"output: {output}")
     print("analysis: not run by this command")
+
+    if args.dry_run or args.ask_for_confirm:
+        _print_point_plan(plan)
+    if args.dry_run:
+        print("dry-run: no simulation executed; no output written")
+        return
+    if args.ask_for_confirm and not _confirm_execution():
+        print("Simulation aborted; no phase-space points were executed.")
+        return
 
     last_pct = -1
 
