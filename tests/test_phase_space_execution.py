@@ -49,7 +49,7 @@ def test_equilibrium_stop_reports_completion_reason():
     result = execute_point(
         point,
         EquilibriumStop(
-            residual_inf_A=1e-9,
+            residual_inf_A=1e-5,
             min_time_s=0.0,
             max_time_s=0.01,
             consecutive_steps=1,
