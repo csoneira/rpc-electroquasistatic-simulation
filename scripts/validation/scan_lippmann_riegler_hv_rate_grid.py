@@ -28,11 +28,10 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.sparse.linalg import spsolve
 
 from mrpc_sim.config import load_config
 from mrpc_sim.hv_reaction import backward_euler_reaction
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.simulation import DirectRPC2DSpec, SlowRPCSimulation
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -111,45 +110,38 @@ def benchmark_cfg(hv_kV: float, field_kV_cm, q_pC):
     return cfg
 
 
-def minimal_planar_mesh():
+def minimal_planar_mesh() -> tuple[np.ndarray, np.ndarray]:
     return (
         np.array([0.0, 0.015, 0.030]),
         np.array([0.0, 0.0015, 0.0018, 0.0033]),
     )
 
 
-def steady_state(model, tol_V=1e-11, max_iter=2000):
-    vf = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
-    V = model.full_from_free(vf)
-
-    relaxation = 0.5
-    for _ in range(max_iter):
-        I, _ = model.source_vector(V)
-        rhs = I[model.free_idx] - model.Gfb @ model.fixed_V
-        vf_target = spsolve(model.Gff, rhs)
-        target = model.full_from_free(vf_target)
-        delta = target - V
-        Vnew = V + relaxation * delta
-        Vnew[model.fixed_idx] = model.fixed_V
-        V = Vnew
-        if np.max(np.abs(relaxation * delta)) < tol_V:
-            return V
-    raise RuntimeError("HV-rate stationary fixed point did not converge")
+def planar_spec(cfg: dict, hv_kV: float, flux: float) -> DirectRPC2DSpec:
+    x, z = minimal_planar_mesh()
+    return DirectRPC2DSpec(
+        cfg=cfg,
+        point_id=f"lippmann_riegler_hv_{hv_kV:g}_rate_{flux:g}",
+        label="Lippmann-Riegler planar HV-rate point",
+        x_nodes_m=x,
+        z_nodes_m=z,
+        rho_ohm_m=RHO_GLASS_OHM_M,
+        rate_hz_cm2=float(flux),
+        layout="aligned",
+        spacer_shape="disk",
+    )
 
 
 def solve_point(hv_kV: float, flux: float, field_table, q_table):
     cfg = benchmark_cfg(hv_kV, field_table, q_table)
-    x, z = minimal_planar_mesh()
-    model = RPC2DNodalTemporal(
-        x,
-        z,
-        "aligned",
-        "disk",
-        RHO_GLASS_OHM_M,
-        flux,
-        cfg,
+    solved = SlowRPCSimulation(
+        planar_spec(cfg, hv_kV, flux)
+    ).solve_stationary(
+        tol_V=1e-11,
+        max_iter=2000,
     )
-    V = steady_state(model)
+    model = solved.model
+    V = solved.V
 
     # At stationary state V_old == V_new.  Calling the same full-matrix
     # backward-Euler reaction helper keeps the current definition identical to
@@ -160,10 +152,11 @@ def solve_point(hv_kV: float, flux: float, field_table, q_table):
     I_minus_nA = reaction["I_minus_A"] * scale * 1e9
     I_mean_nA = 0.5 * (abs(I_plus_nA) + abs(I_minus_nA))
 
-    E_kV_cm = float(np.mean(model.gap_effective_fields(V)[0]) / 1e5)
-    _, jmap = model.source_vector(V)
+    E_kV_cm = float(np.mean(solved.gap_effective_fields_V_m[0]) / 1e5)
     mean_q_pC = 0.0
-    mean_j_dep_A_cm2 = float(np.mean(np.abs(jmap[0])))
+    mean_j_dep_A_cm2 = float(
+        np.mean(np.abs(solved.gap_current_density_A_cm2[0]))
+    )
     if flux > 0.0:
         mean_q_pC = mean_j_dep_A_cm2 / flux * 1e12
 
