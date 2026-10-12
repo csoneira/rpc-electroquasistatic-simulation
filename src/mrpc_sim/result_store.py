@@ -234,6 +234,8 @@ def stored_world_point_is_reusable(
     manifest_path = directory / "manifest.json"
     final_path = directory / "final_state.npz"
     diagnostics_path = directory / "diagnostics.npz"
+    history_path = directory / "history.npz"
+    snapshots_path = directory / "snapshots.npz"
     if not manifest_path.exists() or not final_path.exists() or not diagnostics_path.exists():
         return False
 
