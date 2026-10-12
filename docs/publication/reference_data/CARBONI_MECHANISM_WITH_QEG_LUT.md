@@ -8,6 +8,29 @@ The original microscopic source data remain the archived 0.1, 0.2 and 0.3 mm cur
 
 Carboni et al. are used here only as a **qualitative mechanism cross-check**. No conversion of their GIF `1/Abs` variable into absolute particle flux is fitted or assumed.
 
+## Scientific-data boundary
+
+This study currently has no machine-readable Carboni experimental dataset.
+The rate and voltage arrays in the registry and validation scripts are chosen
+simulation scan coordinates; the CSV files written under
+`results/validation/carboni_eqs/` are generated model results. Neither kind is
+external validation evidence, so neither belongs under `data/experimental` or
+`data/reference`.
+
+The archived Fig. 5 and Fig. 6 PNG crops under
+`docs/publication/mariana_presentation_results/` reproduce composite published
+figures containing both experimental points and the authors' model curves.
+They remain presentation/reference assets rather than being classified as a
+numerical experimental or theoretical dataset. The extraction script records
+their open-author-preprint source. A future numerical digitization should
+separate measured and model series and store them under the corresponding
+`data/experimental/carboni_2003/` and `data/reference/carboni_2003/`
+namespaces, with provenance metadata.
+
+The Carboni detector/material registry entries are explicit simulation
+configuration values. They are not loaded as validation evidence, and the
+Carboni validation remains qualitative as described below.
+
 ## LUT construction
 
 Each native 0.1, 0.2 and 0.3 mm curve is interpolated with a monotone PCHIP in `log10(q)` versus electric field. Every digitized source point is therefore recovered exactly.
