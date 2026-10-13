@@ -15,6 +15,9 @@ from typing import Mapping
 import numpy as np
 
 
+STORE_SCHEMA_VERSION = 1
+
+
 @dataclass(frozen=True)
 class StoredPointResult:
     directory: Path
@@ -55,6 +58,12 @@ def _load_npz(path: Path) -> dict[str, np.ndarray]:
 def load_stored_point(directory: str | Path) -> StoredPointResult:
     directory = Path(directory)
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    schema_version = manifest.get("schema_version")
+    if schema_version != STORE_SCHEMA_VERSION:
+        raise RuntimeError(
+            f"unsupported point-store schema {schema_version!r}; "
+            f"expected {STORE_SCHEMA_VERSION}"
+        )
     final_state = _load_npz(directory / "final_state.npz")
     diagnostics = _load_npz(directory / "diagnostics.npz")
     history_path = directory / "history.npz"
@@ -77,29 +86,81 @@ def load_stored_region(
     """Load one persisted phase-space region for downstream analysis.
 
     By default the handoff is strict: scientific analysis starts only after the
-    campaign manifest reports ``status == "completed"``. Set
-    ``require_complete=False`` only for explicit debugging/inspection of a
-    partially executed campaign; this does not run or resume any simulation.
+    campaign manifest reports ``status == "completed"`` *and* every declared
+    point store exists and reports completion. Set ``require_complete=False``
+    only for explicit debugging/inspection of a partially executed campaign;
+    this does not run or resume any simulation.
     """
 
     directory = Path(directory)
     manifest = json.loads(
         (directory / "region_manifest.json").read_text(encoding="utf-8")
     )
-    status = str(manifest.get("execution", {}).get("status", "unknown"))
+    schema_version = manifest.get("schema_version")
+    if schema_version != STORE_SCHEMA_VERSION:
+        raise RuntimeError(
+            f"unsupported region-store schema {schema_version!r}; "
+            f"expected {STORE_SCHEMA_VERSION}"
+        )
+
+    raw_order = manifest.get("point_order")
+    if not isinstance(raw_order, list) or not raw_order:
+        raise RuntimeError("region manifest has no non-empty point_order")
+    point_order = tuple(str(point_id) for point_id in raw_order)
+    if len(set(point_order)) != len(point_order):
+        raise RuntimeError("region manifest point_order contains duplicate point IDs")
+
+    execution = manifest.get("execution", {})
+    status = str(execution.get("status", "unknown"))
     if require_complete and status != "completed":
         raise RuntimeError(
             f"phase-space region is not complete (status={status!r}); "
             "analysis requires a completed campaign"
         )
 
-    points = tuple(
-        load_stored_point(directory / "points" / str(point_id))
-        for point_id in manifest["point_order"]
-        if (directory / "points" / str(point_id) / "manifest.json").exists()
-    )
+    points: list[StoredPointResult] = []
+    missing: list[str] = []
+    incomplete: list[str] = []
+    for point_id in point_order:
+        point_dir = directory / "points" / point_id
+        if not (point_dir / "manifest.json").exists():
+            missing.append(point_id)
+            continue
+        point = load_stored_point(point_dir)
+        if point.point_id != point_id:
+            raise RuntimeError(
+                f"point-store ID mismatch for {point_id!r}: manifest reports "
+                f"{point.point_id!r}"
+            )
+        if not point.completed:
+            incomplete.append(point_id)
+        points.append(point)
+
+    if require_complete:
+        if missing:
+            raise RuntimeError(
+                "completed region store is missing declared point(s): "
+                + ", ".join(missing)
+            )
+        if incomplete:
+            raise RuntimeError(
+                "completed region store contains incomplete point(s): "
+                + ", ".join(incomplete)
+            )
+        completed_count = execution.get("completed_points")
+        if completed_count is not None and int(completed_count) != len(point_order):
+            raise RuntimeError(
+                "completed region manifest has inconsistent completed_points: "
+                f"{completed_count!r} for {len(point_order)} declared points"
+            )
+        completed_ids = execution.get("completed_point_ids")
+        if completed_ids is not None and [str(x) for x in completed_ids] != list(point_order):
+            raise RuntimeError(
+                "completed region manifest completed_point_ids does not match point_order"
+            )
+
     return StoredRegionResult(
         directory=directory,
         manifest=manifest,
-        points=points,
+        points=tuple(points),
     )

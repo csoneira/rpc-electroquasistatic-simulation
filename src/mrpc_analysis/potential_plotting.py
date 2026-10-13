@@ -1,13 +1,6 @@
 from __future__ import annotations
 
-"""Primary-solution plotting for the nodal electroquasistatic solver.
-
-The fundamental solved unknown is the nodal electrostatic potential V(x, z).
-Electric fields, currents, surface charge, and rate-capability observables are
-all derived from this solution.  This module therefore deliberately plots the
-potential itself without masking materials or differentiating/interpolating it
-into another observable.
-"""
+"""Visualization of the primary nodal electrostatic potential solution."""
 
 from pathlib import Path
 
@@ -25,29 +18,7 @@ def plot_nodal_potential_map(
     contour_levels: int = 13,
     dpi: int = 240,
 ):
-    """Plot the complete nodal potential solution V(x,z).
-
-    Parameters
-    ----------
-    x_nodes_m, z_nodes_m
-        Solver node coordinates in metres.
-    potential_V
-        Nodal potential array with shape ``(len(z_nodes_m), len(x_nodes_m))``.
-    path
-        Output image path.
-    title
-        Optional plot title.
-    contour_levels
-        Number of thin equipotential contours drawn over the colour map.
-        Set to zero to disable contours.
-
-    Notes
-    -----
-    No material region is masked.  The plotted scalar is the actual primary
-    nodal unknown of the EQS solve, converted only from volts to kilovolts for
-    display.  ``shading='gouraud'`` makes the nodal nature explicit while
-    providing a continuous visual interpolation between solved nodes.
-    """
+    """Plot the complete solved nodal potential V(x,z)."""
 
     x = np.asarray(x_nodes_m, dtype=float)
     z = np.asarray(z_nodes_m, dtype=float)
@@ -74,12 +45,7 @@ def plot_nodal_potential_map(
     V_kV = V * 1e-3
 
     figure, axis = plt.subplots(figsize=(11.5, 4.8))
-    pcm = axis.pcolormesh(
-        x_mm,
-        z_mm,
-        V_kV,
-        shading="gouraud",
-    )
+    pcm = axis.pcolormesh(x_mm, z_mm, V_kV, shading="gouraud")
 
     if contour_levels and contour_levels > 1:
         vmin = float(np.min(V_kV))
@@ -111,7 +77,7 @@ def plot_nodal_potential_map(
     return output
 
 
-def plot_equilibrium_potential_npz(
+def plot_saved_potential_npz(
     npz_path: str | Path,
     output_path: str | Path,
     *,
@@ -119,26 +85,44 @@ def plot_equilibrium_potential_npz(
     contour_levels: int = 13,
     dpi: int = 240,
 ):
-    """Plot ``V`` directly from a saved ``equilibrium_2d.npz`` result."""
+    """Plot potential from either canonical or archived 2D NPZ output.
+
+    Canonical ``result_store`` points use ``final_state.npz`` with
+    ``potential_V``. Archived pandas-oriented outputs use ``equilibrium_2d.npz``
+    with ``V``. The plotting layer accepts both without changing persistence
+    conventions.
+    """
 
     with np.load(npz_path, allow_pickle=False) as source:
-        required = {"x_nodes_m", "z_nodes_m", "V"}
-        missing = required.difference(source.files)
+        missing = {"x_nodes_m", "z_nodes_m"}.difference(source.files)
         if missing:
             raise ValueError(
-                f"{npz_path} is missing required potential arrays: "
+                f"{npz_path} is missing required coordinate arrays: "
                 + ", ".join(sorted(missing))
+            )
+        if "potential_V" in source.files:
+            potential = source["potential_V"]
+        elif "V" in source.files:
+            potential = source["V"]
+        else:
+            raise ValueError(
+                f"{npz_path} is missing a potential array ('potential_V' or 'V')"
             )
         x = source["x_nodes_m"]
         z = source["z_nodes_m"]
-        V = source["V"]
 
     return plot_nodal_potential_map(
         x,
         z,
-        V,
+        potential,
         output_path,
         title=title,
         contour_levels=contour_levels,
         dpi=dpi,
     )
+
+
+def plot_equilibrium_potential_npz(*args, **kwargs):
+    """Backward-compatible name for archived ``equilibrium_2d.npz`` callers."""
+
+    return plot_saved_potential_npz(*args, **kwargs)

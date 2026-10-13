@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+"""Plotting helpers for the retained reduced-order 1D reference workflow.
+
+This module intentionally lives in :mod:`mrpc_analysis`: it consumes persisted
+reference-model outputs and creates figures, but it does not advance simulation
+physics.
+"""
+
 from pathlib import Path
 import warnings
 

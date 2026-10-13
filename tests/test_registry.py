@@ -130,7 +130,6 @@ def test_fishing_line_detector_bridge_overrides_only_spacer_shape():
     line = reg.materialize_detector_config("reference_mrpc_3gap_staggered_fishing_line")
     assert disk["geometry"] == line["geometry"]
     assert line["temporal2d"]["spacer_shapes"] == ["fishing_line"]
-    assert line["transient2d"]["spacer_shapes"] == ["fishing_line"]
 
 
 def test_incomplete_detector_is_visible_but_not_runnable():

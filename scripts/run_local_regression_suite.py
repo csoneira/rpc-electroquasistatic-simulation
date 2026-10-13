@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-"""Run the repository's PR regression gates without GitHub-hosted Actions.
+"""Run the repository's scientific regression gates locally.
 
-The commands intentionally mirror the scientific checks in the Actions
-workflows. This script does not install dependencies; run it from an environment
-where the project and dev dependencies are already installed.
+The commands mirror the checks retained in the manual GitHub Actions workflows.
+Generated outputs and temporary configuration overrides live in an isolated
+scratch directory so a validation run never mutates tracked repository files.
+This script does not install dependencies; run it from an environment where the
+project and dev dependencies are already installed.
 """
 
 import argparse
@@ -26,7 +28,7 @@ PYTHON = sys.executable
 
 def run(label: str, args: list[str], *, env: dict[str, str], cwd: Path = ROOT) -> float:
     print(f"\n=== {label} ===", flush=True)
-    print("+ " + " ".join(args), flush=True)
+    print("+ " + " ".join(str(value) for value in args), flush=True)
     started = time.monotonic()
     subprocess.run(args, cwd=cwd, env=env, check=True)
     elapsed = time.monotonic() - started
@@ -40,12 +42,9 @@ def syntax_check(paths: list[str]) -> None:
 
 
 def physical_fast(env: dict[str, str], scratch: Path) -> None:
+    # Full pytest already includes the focused electrostatics/temporal tests; do
+    # not rerun them before launching the small physical campaign.
     run("unit and integration tests", [PYTHON, "-m", "pytest", "-q"], env=env)
-    run(
-        "focused canonical 2D validation",
-        [PYTHON, "-m", "pytest", "-q", "tests/test_electrostatics2d.py", "tests/test_temporal2d_nodal.py"],
-        env=env,
-    )
     campaign_root = scratch / "physical-fast"
     run(
         "fresh 300 s PHYSICAL FAST canonical campaign",
@@ -66,31 +65,43 @@ def physical_fast(env: dict[str, str], scratch: Path) -> None:
     )
 
 
-def spacer_k(env: dict[str, str]) -> None:
-    path = ROOT / "configs/default.json"
-    original = path.read_bytes()
-    try:
-        cfg = json.loads(original.decode("utf-8"))
-        ctl = cfg["temporal2d"]["adaptive_time"]
-        ctl.update(
-            {
-                "dt_min_s": 0.01,
-                "dt_initial_s": 0.5,
-                "dt_max_s": 300.0,
-                "growth_factor": 5.0,
-                "shrink_factor": 0.5,
-                "max_gap_field_change_fraction": 0.20,
-                "grow_below_fraction": 0.20,
-            }
-        )
-        path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-        run(
-            "finite-width versus diagonal K sensitivity",
-            [PYTHON, "scripts/studies/compare_spacer_k_width_vs_diagonal.py"],
-            env=env,
-        )
-    finally:
-        path.write_bytes(original)
+def spacer_k(env: dict[str, str], scratch: Path) -> None:
+    """Run the historical K-width probe without modifying the checkout.
+
+    The study intentionally keeps its original relative paths. Running it from
+    a temporary working directory lets this gate provide a temporary
+    ``configs/default.json`` while its relative ``artifacts/`` output also lands
+    in scratch.
+    """
+
+    cfg = json.loads((ROOT / "configs/default.json").read_text(encoding="utf-8"))
+    ctl = cfg["temporal2d"]["adaptive_time"]
+    ctl.update(
+        {
+            "dt_min_s": 0.01,
+            "dt_initial_s": 0.5,
+            "dt_max_s": 300.0,
+            "growth_factor": 5.0,
+            "shrink_factor": 0.5,
+            "max_gap_field_change_fraction": 0.20,
+            "grow_below_fraction": 0.20,
+        }
+    )
+
+    workspace = scratch / "spacer-k"
+    config_dir = workspace / "configs"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "default.json").write_text(
+        json.dumps(cfg, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    run(
+        "finite-width versus diagonal K sensitivity",
+        [PYTHON, str(ROOT / "scripts/studies/compare_spacer_k_width_vs_diagonal.py")],
+        env=env,
+        cwd=workspace,
+    )
 
 
 def long_time(env: dict[str, str], scratch: Path) -> None:
@@ -197,7 +208,7 @@ def main() -> int:
     try:
         dispatch = {
             "physical-fast": lambda: physical_fast(env, scratch),
-            "spacer-k": lambda: spacer_k(env),
+            "spacer-k": lambda: spacer_k(env, scratch),
             "long-time": lambda: long_time(env, scratch),
             "mondal": lambda: mondal(env),
             "abbrescia": lambda: abbrescia(env),

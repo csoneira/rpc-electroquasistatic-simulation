@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-"""Legacy compatibility wrapper around :mod:`mrpc_sim.simulation`.
+"""Compatibility facade for historical 2D scripts.
 
-The canonical mechanics now live in ``SlowRPCSimulation``. This module retains
-historical entry points used by older scripts, but it does not own a timestep or
-nonlinear-solver implementation anymore. New study/validation code should use
-``mrpc_sim.simulation`` directly and perform reductions through ``mrpc_analysis``.
+Canonical simulation mechanics live in :mod:`mrpc_sim.simulation`. This module
+preserves the old result shape used by presentation/legacy scripts, but owns no
+physics, timestep controller, Newton implementation, or model construction.
+New code must use :mod:`mrpc_sim.simulation` directly.
 """
 
 from dataclasses import dataclass
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .model2d_nodal import RPC2DNodalTemporal
-from .runner import case_definitions, case_end_time
+from .operating_points import case_definitions, case_end_time
 from .simulation import (
     RecordingPolicy,
     SlowRPCSimulation,
@@ -26,7 +26,7 @@ from .simulation import (
 
 @dataclass
 class RunResult2DNodal:
-    """Historical result shape retained for existing scripts."""
+    """Historical pandas-oriented result shape retained for old scripts."""
 
     case: str
     label: str
@@ -50,12 +50,17 @@ def _legacy_result(core_result) -> RunResult2DNodal:
         model=core_result.model,
         V=core_result.V,
         history=temporal_history_dataframe(core_result),
-        snapshots={float(k): np.asarray(v).copy() for k, v in core_result.snapshots.items()},
+        snapshots={
+            float(k): np.asarray(v).copy()
+            for k, v in core_result.snapshots.items()
+        },
         end_time_s=float(core_result.end_time_s),
     )
 
 
 def build_model(cfg: dict, case: str, layout: str, shape: str):
+    """Compatibility wrapper around canonical model construction."""
+
     spec = spec_from_case(cfg, case, layout, shape)
     return spec.label, build_simulation_model(spec)
 
@@ -67,6 +72,8 @@ def build_operating_point_model(
     layout: str,
     shape: str,
 ):
+    """Compatibility wrapper around canonical model construction."""
+
     spec = WorldRPCSpec(
         cfg=cfg,
         point_id="operating_point",
@@ -82,7 +89,9 @@ def build_operating_point_model(
 def _legacy_checkpoints(end_time_s: float, checkpoints):
     if checkpoints is None:
         return None
-    return sorted(set([0.0, float(end_time_s)] + [float(t) for t in checkpoints]))
+    return sorted(
+        set([0.0, float(end_time_s)] + [float(t) for t in checkpoints])
+    )
 
 
 def run_case(
@@ -94,7 +103,7 @@ def run_case(
     checkpoints=None,
     progress=None,
 ):
-    """Run one named case through the canonical simulator, returning legacy ABI."""
+    """Run one named point canonically and adapt it to the historical ABI."""
 
     spec = spec_from_case(cfg, case, layout, shape)
     if end_time_s is None:
@@ -120,7 +129,7 @@ def run_operating_point(
     checkpoints=None,
     progress=None,
 ):
-    """Run one arbitrary operating point through the canonical simulator."""
+    """Run one arbitrary point canonically and adapt the historical result."""
 
     spec = WorldRPCSpec(
         cfg=cfg,

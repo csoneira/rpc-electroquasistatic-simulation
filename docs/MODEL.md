@@ -138,13 +138,22 @@ See `docs/ION_COLLECTION_FACTOR.md` for the discarded-model analysis and
 
 The passive RC network uses backward Euler. The field-dependent avalanche source is solved implicitly with Newton iterations and backtracking. This was adopted after exploratory explicit/Picard schemes produced numerical oscillations in the most nonlinear high-rate case.
 
-## Efficiency model
+## Legacy reference efficiency observable
 
-The current efficiency estimator is phenomenological. For each gap it computes an effective Townsend coefficient by scaling the nominal alpha with the same field-response curve used by the current model. It estimates the distance needed for a primary cluster to reach a configurable electron threshold, converts the remaining active length into a Poisson mean number of detectable clusters, and combines all gaps:
+The retained reduced-order 1D workflow can derive a phenomenological efficiency
+observable during analysis. For each gap it scales a nominal effective Townsend
+coefficient with the historical normalized response curve, estimates the active
+length available for a primary cluster to reach a configurable threshold, turns
+that length into a Poisson mean number of detectable clusters, and combines the
+gaps as
 
 `eff = 1 - exp(-sum(mu_gap))`.
 
-This is useful for qualitative comparisons but should not be treated as a detector-performance prediction until calibrated against data or microscopic transport simulations.
+This reduction lives in `mrpc_analysis.legacy_efficiency`; it is **not part of
+the canonical EQS state evolution, Step-1 deposition model, or validated
+high-rate field solver**. It is retained for reproduction of historical
+reference figures and should not be treated as a detector-performance prediction
+without calibration against data or microscopic transport/electronics models.
 
 ## Parameter scans
 

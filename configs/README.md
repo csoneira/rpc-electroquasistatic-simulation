@@ -1,16 +1,40 @@
 # Configuration bookkeeping
 
-There are now two configuration layers.
+The repository has two complementary configuration surfaces with different
+roles.
 
-1. The existing standalone JSON files in this directory remain supported for backward compatibility and for current solver scripts.
-2. `configs/registry/` is the canonical bookkeeping layer for new work:
-   - `materials.json`: reusable material codenames;
-   - `detectors.json`: geometry + electrodes + material references;
-   - `cases.json`: phase-space studies referencing detector codenames.
+## Canonical campaign execution
 
-See `docs/configuration/CASE_DETECTOR_MATERIAL_REGISTRIES.md`.
+New phase-space campaigns use:
 
-Quick inspection:
+- `default.json` (or another explicit base configuration) for resolved detector,
+  material, source, and numerical defaults;
+- `parameter_scans.json` for named physical scan coordinates and stopping policy;
+- `mrpc_sim.scan_region` to resolve those definitions into canonical
+  `WorldRPCSpec` points plus a separate numerical policy.
+
+Use `make scan-list` and `make scan-plan SCAN=<id>` to inspect this path without
+running physics.
+
+## Registry / reusable metadata
+
+`configs/registry/` provides reusable detector/material/environment bookkeeping:
+
+- `materials.json`: reusable material codenames;
+- `detectors.json`: geometry, electrodes, and material references;
+- `cases.json`: named cases referencing detector codenames.
+
+The registry is useful for structured metadata and registry-driven construction,
+but it is not a second campaign execution engine and should not be described as
+replacing the canonical phase-space launcher.
+
+Standalone study/validation JSON files in this directory remain supported when a
+focused script has a deliberately specialized configuration.
+
+See `docs/configuration/CASE_DETECTOR_MATERIAL_REGISTRIES.md` for the registry
+schema.
+
+Quick registry inspection:
 
 ```bash
 python scripts/registry.py list detectors

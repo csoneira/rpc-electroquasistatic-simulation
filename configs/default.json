@@ -71,33 +71,6 @@
     "fishing_line_halfwidth_mm": 0.475,
     "fishing_line_diameter_mm": 0.25
   },
-  "transient2d": {
-    "spacer_shapes": [
-      "disk",
-      "fishing_line"
-    ],
-    "fishing_line_diameter_mm": 0.25,
-    "mesh": {
-      "fine_dx_mm": 0.025,
-      "medium_dx_mm": 0.1,
-      "coarse_dx_mm": 1,
-      "fine_halfwidth_mm": 0.5,
-      "medium_halfwidth_mm": 2,
-      "gap_dz_mm": 0.025,
-      "glass_dz_mm": 0.07
-    },
-    "nonlinear_tolerance_V": 0.01,
-    "nonlinear_max_iter": 12,
-    "nonlinear_relaxation": 1,
-    "avalanche_field_floor_over_E0": 0.05,
-    "dt_min_s": 0.002,
-    "dt_initial_s": 0.005,
-    "dt_max_s": 250,
-    "dt_growth_factor": 1.5,
-    "dt_shrink_factor": 0.5,
-    "max_field_change_fraction_per_step": 0.01,
-    "grow_below_field_change_fraction": 0.002
-  },
   "plotting": {
     "cases": [
       "lowR_cos",

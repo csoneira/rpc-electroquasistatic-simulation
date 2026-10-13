@@ -1,120 +1,161 @@
 # Codex / AI-agent working notes
 
-Read `README.md`, `docs/MODEL.md`, `docs/RATE_LOADING_CLOSURE.md`,
-`docs/TRANSIENT_2D.md`, and `docs/DEVELOPMENT_NOTES.md` before modifying the
-physical model.
+Read `README.md`, `docs/SIMULATION_ANALYSIS_ARCHITECTURE.md`, `docs/MODEL.md`,
+`docs/RATE_LOADING_CLOSURE.md`, and `docs/TRANSIENT_2D.md` before modifying
+physics or execution architecture.
 
-## Branch lifecycle and development discipline
+## Branch discipline
 
-`main` is the canonical integrated branch.
+Do not develop directly on `main` unless explicitly requested. Start substantial
+work on a dedicated branch from the branch/ref that contains the user's current
+work. Do not assume `main` is the correct base when an active study branch has
+newer geometry, artifacts, or solver changes.
 
-The following historical branches are **closed** because their work is already
-contained in `main`:
+Before editing, record the current branch/head and keep unrelated generated
+outputs out of commits. Never force-push over work you did not create.
 
-- `feature/alice-250um-charge-model`
-- `feature/case-environment-metadata`
-- `feature/finite-gas-spacer-conductivity`
-- `integration/alice-on-main`
-- `refactor/deposited-charge-closure`
-- `validation/riegler-3pc-anchor`
+## Canonical architecture
 
-Do not make new commits on any closed branch. Do not reopen one of these branch
-names for follow-up work. If the current checkout is one of them, stop before
-editing, update from the current remote `main`, and create a fresh branch from
-that `main` head.
+The authoritative execution path is:
 
-Every new piece of development, validation, refactoring, documentation work, or
-scientific study must therefore begin on a **new branch created from the latest
-`main`**, unless the user explicitly instructs otherwise. After that branch is
-integrated into `main`, treat it as closed and start subsequent work on another
-new branch.
+```text
+PhaseSpaceRegion
+    -> SimulationPoint / WorldRPCSpec
+    -> SlowRPCSimulation
+       Step 1: deposition / I_dep
+       Step 2: EQS solve
+       Step 3: optional one-way diagnostics
+    -> explicit StopPolicy
+    -> PointResult
+    -> result_store persistence
+    -> mrpc_analysis
+```
 
-## Non-negotiable conventions
+Key modules:
 
-1. The canonical comparative solver is the **full-stack nodal temporal 2D x-z
-   electroquasistatic model** in `model2d_nodal.py`, driven by
-   `runner2d_nodal_adaptive.py`. The original 1D distributed-RC solver is a
-   fast regression/reference model, not the primary detector model.
-2. Do not describe the canonical solver as FEM. It is a nodal
-   finite-volume/distributed-network discretization on a nonuniform Cartesian
-   mesh.
-3. Preserve both aligned and staggered spacer configurations in comparisons.
-4. Default geometry: 3 gaps, 0.25 mm gas gap, 0.35 mm glass, one spacer group in
-   an 80 mm lateral domain. Default staggered offsets relative to the group
-   center are `[0, -17.5, +17.5]` mm; aligned spacers are all centered.
-5. The temporal 2D mesh must retain explicit glass/gas interface node rows.
-   Spatial resolution may change, but the physical model must not switch between
-   local/global or 1D/2D regions during a canonical run.
-6. High-rate cases are routinely integrated to 300 s. Cosmic cases use the
-   validated long-time checks (10,000 s Low-R; 50,000 s float glass unless a
-   later validated policy supersedes them).
-7. Scientific plots should have gridlines. Preserve the established field-map
-   conventions unless a figure has a specific reason to differ.
-8. Raw pointwise field maxima at the ideal tangent fishing-line/glass contact
-   are mesh/contact-model sensitive and must not be presented as physical peak
-   observables without contact regularization.
-9. The canonical 2D passive material model includes configurable gas and spacer
-   bulk conductivities in the same EQS conductance matrix as glass conduction.
-   Keep this passive leakage distinct from the event-rate interface source
-   `j = flux*q_dep(E_eff)`; do not fold one into the other.
+- `src/mrpc_sim/simulation.py` — canonical simulation facade and point execution;
+- `src/mrpc_sim/model2d_nodal.py` — nodal full-stack x-z EQS model;
+- `src/mrpc_sim/eqs_solver.py` — nonlinear Step-2 solve;
+- `src/mrpc_sim/campaign.py` / `scan_region.py` — independent point campaigns;
+- `src/mrpc_sim/result_store.py` — raw primitive persistence;
+- `src/mrpc_analysis/` — downstream metrics, comparisons, plotting, and analysis.
+
+`runner2d_nodal_adaptive.py` is a **compatibility adapter only** for historical
+scripts that expect the old pandas-oriented result ABI. It must not acquire new
+physics, timestepping, Newton logic, geometry construction, or analysis policy.
+New studies and validations must use `mrpc_sim.simulation` directly.
+
+The reduced-order 1D reference implementation is explicitly namespaced as
+`mesh1d.py -> model1d.py -> runner1d.py`. The generic `mesh.py`, `model.py`, and
+`runner.py` modules are thin compatibility facades for old imports only. Neither
+the explicit 1D path nor those facades are the production detector model. Shared
+named operating-point metadata belongs in `mrpc_sim.operating_points`; new
+production or study code must not import `mrpc_sim.runner` merely to obtain case
+definitions, end times, or default snapshots.
+
+Prepared-WORLD studies must construct the simulator through
+`SlowRPCSimulation.from_world_setup(...)`. Do not add study-specific simulation
+subclasses, constructor aliases, copied Newton loops, or copied timestep logic.
+
+Do not describe the canonical solver as FEM. It is a nodal
+finite-volume/distributed-network discretization on a nonuniform Cartesian
+mesh.
+
+## Simulation / analysis boundary
+
+Production simulation code must not import plotting or analysis packages.
+`mrpc_analysis` may consume simulation results; `mrpc_sim` must not depend on
+`mrpc_analysis`, except for the explicitly isolated historical compatibility
+adapter mentioned above.
+
+Plotting code belongs in `mrpc_analysis` or scripts that consume stored results,
+not in `mrpc_sim`.
+
+Analysis never advances or reruns physics. Required outputs must be declared
+before execution through the recording policy. If an analysis needs unavailable
+history/snapshots, fail clearly rather than silently rerunning a point.
+
+Validation scripts may derive independent analytic/reference calculations, but
+must not rebuild unofficial copies of the production Newton/EQS loop. Production
+solver comparisons go through the canonical simulation facade.
+
+## Non-negotiable physical conventions
+
+1. Preserve both aligned and staggered spacer configurations when that
+   comparison is part of the scientific question.
+2. Default reference geometry: 3 gas gaps, 0.25 mm gap, 0.35 mm glass, 80 mm
+   lateral domain; staggered offsets `[0, -17.5, +17.5]` mm and centered aligned
+   spacers.
+3. The 2D mesh retains explicit material/interface node rows. A canonical run
+   does not switch between local/global or 1D/2D physical models in time.
+4. High-rate reference cases normally use 300 s. Cosmic references use the
+   validated long-time endpoints (10,000 s Low-R; 50,000 s high-R) unless a
+   separately validated stopping policy supersedes them.
+5. Gas, spacer, and glass passive conductivities belong in the EQS conductance
+   matrix. Keep passive leakage distinct from irradiation deposition.
+6. The WORLD is fixed in the current electrical model. Mechanics is one-way
+   diagnostic/post-processing unless an explicitly coupled model is introduced.
+7. Raw pointwise field maxima at ideal tangent contacts are mesh/contact-model
+   sensitive; prefer profiles, percentiles, and finite-contact observables.
 
 ## Rate-loading convention
 
-The rate-loading chain must remain explicit:
+The source chain remains explicit:
 
 ```text
 incident flux Phi
     -> deposited charge per event q_dep(E_eff)
     -> j = Phi * q_dep
-    -> equal/opposite interface current loading
-    -> 2D EQS/RC field redistribution
+    -> physical receiver / interface deposition
+    -> 2D EQS redistribution
     -> E_eff feedback into q_dep
 ```
 
-The present operating-point flux is uniform and constant in time.
+`q_dep(E_eff)` is the detector-response closure. `j = Phi*q_dep` is bookkeeping,
+not an independent empirical current law. Step 1 supplies deposition/current;
+Step 2 owns the implicit field derivative/Newton coupling.
 
-Within this chain, **`q_dep(E_eff)` is the strong detector-response
-phenomenology/closure**. Do not introduce or document an independent empirical
-`j(E)` law. The identity
+The canonical production closure is `lippmann_riegler_qEg_lut` where applicable.
+Other registered closures are explicit alternatives or validation/toy models.
+Do not silently change the selected closure, its normalization, rate, material
+properties, spacer blocking/interception semantics, or environment metadata.
 
-```text
-j = flux * q_dep
+## Command-line workflow
+
+Prefer the canonical launcher:
+
+```bash
+make scan-list
+make scan-plan SCAN=<id>
+make scan SCAN=<id>
+make analyze SCAN=<id>
 ```
 
-is rate/charge bookkeeping.
+For accepted validation anchors:
 
-All alternative detector-response models belong in
-`src/mrpc_sim/rate_loading.py`. The built-in closure choices include constant
-charge, the historical normalized logistic interpreted as `q_dep(E)/q_ref`,
-and tabulated empirical `q_dep(E/E0)` data.
+```bash
+make validate-riegler
+make validate-carboni
+make validate-abbrescia
+```
 
-A new empirical, analytic, Garfield++/Magboltz-informed, or measured charge
-model should be added as another `q_dep(E)` closure without changing the
-electroquasistatic solver.
+Use `make reference-1d-corners` or `make compatibility-2d-corners` only when a
+historical/reference output path is specifically required.
 
-Never silently change:
+## Development discipline
 
-- the selected deposited-charge closure;
-- its parameters or reference charge;
-- the incident flux;
-- glass resistivity/permittivity or other material assumptions;
-- spacer source-blocking semantics;
-- the exploratory efficiency model.
+- One physical/numerical issue -> one explicit change -> one focused test.
+- Do not weaken tolerances or tune physics merely to recover a historical result.
+- Prefer deleting dead alternate implementations over keeping multiple solver
+  paths "for provenance"; Git history is the provenance archive.
+- Prefer small reusable construction helpers over study-specific simulation
+  subclasses or copied Newton/timestep loops.
+- New physics should extend Step 1, WORLD/material definitions, Step 3, or an
+  explicit coupling contract rather than rewriting campaign infrastructure.
+- Preserve raw results/provenance separately from analysis products.
+- Expensive scientific GitHub Actions workflows are manual-only; run local
+  validation first and dispatch remote workflows deliberately when needed.
 
-Document physical-model changes in the README and the relevant model documents.
-
-## Priority improvements
-
-- Replace or calibrate the present `q_dep(E_eff)` closure using measured charge
-  data or a defensible microscopic/transport calculation.
-- Use a constant-`q` baseline to separate pure electrical rate capability from
-  avalanche-charge feedback.
-- Implement a direct stationary nonlinear solve where useful, while retaining
-  the validated temporal solver for transient studies.
-- Continue formal mesh and time-step convergence checks.
-- Introduce an experimentally justified finite fishing-line contact
-  patch/rounding/deformation model before making quantitative contact-peak
-  claims.
-- Add microscopic transport, signal formation, surface conduction, or mechanics
-  only as explicitly separate model layers rather than hiding them in the
-  electroquasistatic core.
+When a refactor touches production execution, rerun the architecture boundary and
+the Riegler, Carboni, and Abbrescia validation anchors before declaring the
+refactor physics-preserving.

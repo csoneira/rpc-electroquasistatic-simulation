@@ -5,6 +5,9 @@ venv/
 .env
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 .DS_Store
 build/
 dist/
@@ -22,4 +25,6 @@ results/temporal2d_very_fine/
 results/temporal2d_mixed_resolution/
 results/fishing_line_border_refinement_very_fine/
 results/scans/
+results/phase_space/
+results/validation/
 chat_summary.md

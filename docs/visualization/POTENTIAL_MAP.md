@@ -1,40 +1,63 @@
 # Full-stack nodal potential map
 
-The electroquasistatic solver advances the nodal potential `V(x,z)` as its primary unknown. The electric field, current density, surface charge, reaction currents, and rate-capability observables are derived from this potential.
+The EQS solver advances the nodal potential `V(x,z)` as its primary electrical
+unknown. Electric field, current density, reaction currents, and rate-capability
+observables are derived from that solution.
 
-For that reason, every 2D result should be inspectable first through a full-stack map of `V(x,z)`.
+Potential visualization therefore belongs to the **analysis layer**, not to
+`mrpc_sim`.
 
-The potential map deliberately:
+## Canonical persisted result
 
-- uses the saved nodal `V` array directly;
-- covers the entire stack, including glass, gas and spacer regions;
-- does not mask materials;
-- does not differentiate or average the solution;
-- converts volts to kilovolts only for display;
-- optionally overlays thin equipotential contours.
-
-Saved scan points already contain the required arrays in `equilibrium_2d.npz`:
+Each canonical point store contains:
 
 ```text
-x_nodes_m
-z_nodes_m
-V
+final_state.npz
+  x_nodes_m
+  z_nodes_m
+  potential_V
 ```
 
-Generate maps for every point in a saved scan with:
+For a complete phase-space campaign, generate one potential map per point with:
 
 ```bash
-python scripts/make_potential_maps.py results/scans/<scan-label>
+python scripts/make_potential_maps.py results/phase_space/<scan-id>
 ```
 
-For the canonical scan directory layout this creates:
+The default output is:
 
 ```text
-results/scans/<scan-label>/figures/points/p0001_potential_map.png
-results/scans/<scan-label>/figures/points/p0002_potential_map.png
-...
+results/phase_space/<scan-id>/analysis/potential-maps/
 ```
 
-The plotting implementation lives in `src/mrpc_sim/potential_plotting.py` and can also be called directly from other validation or publication scripts.
+The implementation lives in:
 
-This plot should be interpreted as the most direct visualization of the numerical solution. Field maps are then obtained from `E = -grad(V)`, while current and charge maps require the additional constitutive and source terms of the EQS model.
+```text
+src/mrpc_analysis/potential_plotting.py
+```
+
+The plotting utility uses the saved nodal potential directly. It does not mask
+materials, rerun the detector, differentiate the solution, or reconstruct a
+second field model.
+
+## Archived output compatibility
+
+Historical pandas-oriented 2D outputs stored the same primary solution in:
+
+```text
+equilibrium_2d.npz
+  x_nodes_m
+  z_nodes_m
+  V
+```
+
+`make_potential_maps.py` and `mrpc_analysis.potential_plotting` still accept this
+format for reproduction of archived publication results, but new simulation
+persistence uses the canonical `result_store` layout above.
+
+## Interpretation
+
+The potential map is the most direct visualization of the solved electrical
+state. Field maps then follow from the model-defined spatial gradient, while
+current and deposited-charge observables require the corresponding constitutive
+and source terms.

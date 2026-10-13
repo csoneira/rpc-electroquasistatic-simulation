@@ -7,7 +7,11 @@ from typing import Any
 
 from .midplane_hv import build_midplane_hv_model
 from .registry import ProjectRegistry, RegistryError
-from .runner2d_nodal_adaptive import build_operating_point_model
+from .simulation import WorldRPCSpec, build_model
+
+
+WORLD_MRPC_BACKENDS = {"world_mrpc", "legacy_mrpc"}
+MIDPLANE_HV_BACKENDS = {"world_mrpc_midplane_hv", "legacy_mrpc_midplane_hv"}
 
 
 def build_case_point_model(
@@ -16,13 +20,13 @@ def build_case_point_model(
 ):
     """Build one registry-expanded 2D run point.
 
-    This function intentionally keeps *case* as the phase-space concept. The
-    detector codename selects geometry/material/boundary-condition backend;
-    rate and resistivity remain operating-point coordinates of the case.
+    The registry remains responsible for resolving detector/material/environment
+    metadata. Ordinary MRPC points are handed directly to the canonical
+    simulation model builder; compatibility runners are intentionally bypassed.
 
-    The registry's validated/resolved environment is copied into the legacy
-    configuration bridge so WORLD construction can spatialize it. This keeps
-    environment as a physical case coordinate rather than a numerical option.
+    The ``legacy_mrpc*`` backend strings remain accepted only as registry-file
+    compatibility aliases. New detector definitions should use ``world_mrpc``
+    or ``world_mrpc_midplane_hv``.
     """
 
     registry = registry or ProjectRegistry()
@@ -47,16 +51,19 @@ def build_case_point_model(
     cfg["environment"] = deepcopy(point.get("environment", {}))
     backend = str(detector.get("backend", ""))
 
-    if backend == "legacy_mrpc":
-        return build_operating_point_model(
-            cfg,
-            rho_ohm_cm,
-            rate_hz_cm2,
-            layout,
-            shape,
+    if backend in WORLD_MRPC_BACKENDS:
+        spec = WorldRPCSpec(
+            cfg=cfg,
+            point_id=str(point.get("point_id", detector_id)),
+            label=str(point.get("label", detector.get("display_name", detector_id))),
+            rho_ohm_cm=rho_ohm_cm,
+            rate_hz_cm2=rate_hz_cm2,
+            layout=layout,
+            spacer_shape=shape,
         )
+        return build_model(spec)
 
-    if backend == "legacy_mrpc_midplane_hv":
+    if backend in MIDPLANE_HV_BACKENDS:
         return build_midplane_hv_model(
             cfg,
             rho_ohm_cm,

@@ -1,25 +1,19 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-"""Execute a catalog-defined phase-space region without doing scientific analysis.
+"""Plan or execute a catalog-defined phase-space region.
+
+This is the canonical campaign launcher. It expands physical points, resolves
+recording requirements, advances each point through ``mrpc_sim.simulation``, and
+persists raw primitive outputs. Scientific analysis remains a separate downstream
+step.
 
 Examples:
 
+  python scripts/run_phase_space_region.py --list
+  python scripts/run_phase_space_region.py --scan rate_test --plan-only
   python scripts/run_phase_space_region.py --scan rate_test
-
-  python scripts/run_phase_space_region.py --scan timing_rpc_flux_saturation \
-      --analysis final-state
-
-  python scripts/run_phase_space_region.py --scan test_physics_fast \
-      --analysis temporal-fields --analysis voltage-relaxation \
-      --snapshots 0,1,10,300
-
   python scripts/run_phase_space_region.py --scan rate_test --resume
-
-The command only plans points, advances each point to completion and persists raw
-primitive outputs. Planned analyses declare which primitive outputs must be
-recorded before launch, but region analysis itself is a separate downstream
-operation.
 """
 
 import argparse
@@ -31,6 +25,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from mrpc_analysis.requirements import ANALYSIS_REQUIREMENTS, requirements_for_analyses
 from mrpc_sim.campaign import execute_scan_plan_to_store
+from mrpc_sim.scan2d import load_scan_catalog
 from mrpc_sim.scan_region import build_scan_region_plan
 from mrpc_sim.simulation import EquilibriumStop, FixedTimeStop, RecordingPolicy
 
@@ -64,15 +59,34 @@ def _describe_stop_policy(stop_policy) -> str:
     raise TypeError(f"unsupported stop policy {type(stop_policy)!r}")
 
 
+def _list_scans(catalog_path: Path) -> None:
+    catalog = load_scan_catalog(catalog_path)
+    for scan_id, definition in catalog["scans"].items():
+        name = definition.get("display_name", scan_id)
+        description = str(definition.get("description", "")).strip()
+        suffix = f" — {description}" if description else ""
+        print(f"{scan_id}: {name}{suffix}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Execute one phase-space region; analysis is deliberately separate."
+        description="Plan or execute one phase-space region; analysis is separate."
     )
-    parser.add_argument("--scan", required=True, help="scan id from parameter_scans.json")
+    parser.add_argument("--scan", help="scan id from parameter_scans.json")
     parser.add_argument(
         "--catalog",
         type=Path,
         default=REPO / "configs" / "parameter_scans.json",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="list catalog scans and exit without constructing or solving points",
+    )
+    parser.add_argument(
+        "--plan-only",
+        action="store_true",
+        help="resolve and print the campaign plan, then exit before any solve or write",
     )
     parser.add_argument(
         "--output",
@@ -114,6 +128,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.list:
+        _list_scans(args.catalog)
+        return
+    if not args.scan:
+        parser.error("--scan is required unless --list is used")
+
     plan = build_scan_region_plan(args.catalog, args.scan)
     output = args.output or (REPO / "results" / "phase_space" / args.scan)
     snapshots = _snapshot_times(args.snapshots)
@@ -139,6 +159,10 @@ def main() -> None:
     print(f"resume: {args.resume}")
     print(f"output: {output}")
     print("analysis: not run by this command")
+
+    if args.plan_only:
+        print("plan-only: no simulation executed and no output written")
+        return
 
     last_pct = -1
 

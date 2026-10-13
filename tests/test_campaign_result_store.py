@@ -171,8 +171,14 @@ def test_region_analysis_requires_completed_campaign_by_default(tmp_path):
     (tmp_path / "region_manifest.json").write_text(
         json.dumps(
             {
-                "execution": {"status": "running"},
-                "point_order": [],
+                "schema_version": 1,
+                "execution": {
+                    "status": "running",
+                    "completed_point_ids": [],
+                    "completed_points": 0,
+                    "total_points": 1,
+                },
+                "point_order": ["p0001"],
             }
         ),
         encoding="utf-8",

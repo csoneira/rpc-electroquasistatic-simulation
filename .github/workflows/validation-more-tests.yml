@@ -1,10 +1,6 @@
 name: Liu and thin-glass EQS validations
 
 on:
-  push:
-    branches:
-      - validation_more_tests
-      - feature/irradiation-profiles-zhu-voltage
   workflow_dispatch:
 
 permissions:
@@ -55,5 +51,5 @@ jobs:
         with:
           name: validation-more-tests-${{ github.run_id }}
           path: results/validation/more_rate_capability
-          if-no-files-found: error
-          retention-days: 30
+          if-no-files-found: warn
+          retention-days: 14

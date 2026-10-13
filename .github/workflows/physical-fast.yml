@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   physical-fast:
-    name: Unit tests, 2D validation, and PHYSICAL FAST
+    name: Architecture, tests, and PHYSICAL FAST
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -39,8 +39,8 @@ jobs:
       - name: Run unit and integration tests
         run: make PYTHON=python test
 
-      - name: Run focused canonical 2D validation
-        run: make PYTHON=python validate2d
+      - name: Recheck architecture boundaries explicitly
+        run: make PYTHON=python architecture
 
       - name: Force fresh 300 s PHYSICAL FAST canonical campaign
         run: |

@@ -4,7 +4,7 @@
     "reference_mrpc_3gap_staggered_disk": {
       "display_name": "Reference 3-gap MRPC — staggered disk spacers",
       "status": "ready",
-      "backend": "legacy_mrpc",
+      "backend": "world_mrpc",
       "description": "Current reference three-gap MRPC used by the default project configuration, with staggered rectangular-profile disk spacers.",
       "geometry": {
         "n_gaps": 3,
@@ -32,7 +32,7 @@
     "reference_mrpc_3gap_staggered_fishing_line": {
       "display_name": "Reference 3-gap MRPC — staggered fishing-line spacers",
       "status": "ready",
-      "backend": "legacy_mrpc",
+      "backend": "world_mrpc",
       "description": "Fishing-line counterpart of the current three-gap reference MRPC.",
       "geometry": {
         "n_gaps": 3,
@@ -60,17 +60,13 @@
         "temporal2d": {
           "spacer_shapes": ["fishing_line"],
           "fishing_line_diameter_mm": 0.25
-        },
-        "transient2d": {
-          "spacer_shapes": ["fishing_line"],
-          "fishing_line_diameter_mm": 0.25
         }
       }
     },
     "minitrasgo_rpc": {
       "display_name": "miniTRASGO RPC",
       "status": "ready",
-      "backend": "legacy_mrpc",
+      "backend": "world_mrpc",
       "description": "miniTRASGO configuration already archived in configs/minitrasgo_rpc.json.",
       "geometry": {
         "n_gaps": 2,
@@ -98,7 +94,7 @@
     "lippmann_like_3gap_staggered_disk": {
       "display_name": "Lippmann-like 3-gap staggered MRPC demo",
       "status": "ready",
-      "backend": "legacy_mrpc",
+      "backend": "world_mrpc",
       "description": "Illustrative 3-gap heterogeneous MRPC using the Lippmann-Riegler 0.3 mm q(E) closure.",
       "geometry": {
         "n_gaps": 3,
@@ -200,7 +196,7 @@
     "mrpc_5gap_staggered_disk": {
       "display_name": "5-gap MRPC — staggered disk spacers",
       "status": "incomplete",
-      "backend": "legacy_mrpc",
+      "backend": "world_mrpc",
       "description": "Reserved codename for the requested five-gap staggered-disk detector. It is intentionally not populated from the existing three-gap examples.",
       "geometry": {
         "n_gaps": 5,

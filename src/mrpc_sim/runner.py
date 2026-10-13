@@ -1,197 +1,29 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-import numpy as np
-import pandas as pd
+"""Backwards-compatible facade for the historical 1D runner.
 
-from .mesh import build_nonuniform_mesh, build_uniform_mesh
-from .model import RPC1DVariableMesh
-from .physics import EPS0
+Shared operating-point metadata is defined in :mod:`mrpc_sim.operating_points`.
+The reduced-order solver itself lives in :mod:`mrpc_sim.runner1d`. New code
+should import the explicit module it needs instead of treating ``runner`` as a
+canonical execution entry point.
+"""
 
-
-@dataclass
-class RunResult:
-    case: str
-    label: str
-    layout: str
-    model: RPC1DVariableMesh
-    V: np.ndarray
-    history: pd.DataFrame
-    snapshots: dict[float, np.ndarray]
-    end_time_s: float
+from .operating_points import case_definitions, case_end_time, default_snapshot_times
 
 
-def case_definitions(cfg: dict):
-    """Return (label, glass resistivity, incident flux) operating points.
+def choose_dt(*args, **kwargs):
+    from .runner1d import choose_dt as implementation
 
-    Current density is intentionally *not* precomputed here.  Every model
-    obtains it from j = flux * q_dep(E), keeping q_dep(E) as the explicit
-    detector-response closure.
-    """
-    e = cfg["electrical"]
-    a = cfg["avalanche"]
-    return {
-        "lowR_cos": ("Low-R + cosmic", float(e["rho_low_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"])),
-        "lowR_hi": ("Low-R + 10 kHz/cm²", float(e["rho_low_ohm_cm"]), float(a["rate_high_Hz_cm2"])),
-        "highR_cos": ("Float glass + cosmic", float(e["rho_high_ohm_cm"]), float(a["rate_cosmic_Hz_cm2"])),
-        "highR_hi": ("Float glass + 10 kHz/cm²", float(e["rho_high_ohm_cm"]), float(a["rate_high_Hz_cm2"])),
-    }
+    return implementation(*args, **kwargs)
 
 
-def choose_dt(t, rho_ohm_m, epsr_glass):
-    tau = rho_ohm_m * EPS0 * epsr_glass
-    if tau < 0.05:
-        if t < 0.05: return 0.002
-        if t < 0.2: return 0.005
-        if t < 1.0: return 0.02
-        if t < 5.0: return 0.05
-        if t < 20.0: return 0.2
-        if t < 100.0: return 1.0
-        return 5.0
-    else:
-        if t < 0.1: return 0.005
-        if t < 1.0: return 0.02
-        if t < 5.0: return 0.05
-        if t < 20.0: return 0.2
-        if t < 100.0: return 0.5
-        if t < 300.0: return 2.0
-        if t < 1000.0: return 25.0
-        if t < 3000.0: return 100.0
-        return 250.0
+def run_case(*args, **kwargs):
+    from .runner1d import run_case as implementation
+
+    return implementation(*args, **kwargs)
 
 
-def default_snapshot_times(end_time_s: float) -> list[float]:
-    """Solved spatial checkpoints used by explicit time-evolution figures."""
-    candidates = [
-        0.0,
-        0.01,
-        0.1,
-        1.0,
-        10.0,
-        100.0,
-        300.0,
-        1000.0,
-        3000.0,
-        10000.0,
-        20000.0,
-        30000.0,
-        50000.0,
-    ]
-    return sorted({t for t in candidates if t <= end_time_s} | {float(end_time_s)})
+def run_four_corners(*args, **kwargs):
+    from .runner1d import run_four_corners as implementation
 
-
-def case_end_time(cfg: dict, case: str) -> float:
-    simulation = cfg["simulation"]
-    overrides = simulation.get("case_end_times_s", {})
-    if case in overrides:
-        return float(overrides[case])
-    key = "cosmic_end_s" if case.endswith("cos") else "high_rate_end_s"
-    return float(simulation[key])
-
-
-def _build_model(cfg, case, layout, mesh_kind="nonuniform"):
-    label, rho_ohm_cm, flux_hz_cm2 = case_definitions(cfg)[case]
-    rho_ohm_m = rho_ohm_cm / 100.0
-    g = cfg["geometry"]
-    domain_mm = float(g["domain_mm"])
-    center_mm = domain_mm / 2.0
-    if layout == "aligned":
-        spacer_centers = [center_mm + float(g["aligned_offset_mm"])]
-    else:
-        spacer_centers = [center_mm + float(v) for v in g["stagger_offsets_mm"]]
-
-    if mesh_kind == "uniform":
-        x_edges, _, _ = build_uniform_mesh(domain_mm, float(cfg["mesh"]["fine_dx_mm"]))
-    else:
-        x_edges, _, _ = build_nonuniform_mesh(domain_mm, np.unique(spacer_centers), cfg["mesh"], float(g["spacer_width_mm"]))
-
-    return label, RPC1DVariableMesh(x_edges, layout, rho_ohm_m, flux_hz_cm2, cfg)
-
-
-def run_case(
-    cfg: dict,
-    case: str,
-    layout: str,
-    end_time_s: float | None = None,
-    mesh_kind="nonuniform",
-    checkpoints=None,
-    progress=None,
-):
-    if progress is not None:
-        progress(0.0)
-    label, model = _build_model(cfg, case, layout, mesh_kind)
-    if end_time_s is None:
-        end_time_s = case_end_time(cfg, case)
-    checkpoints = sorted(
-        set(
-            [0.0, end_time_s]
-            + list(
-                default_snapshot_times(end_time_s)
-                if checkpoints is None
-                else checkpoints
-            )
-        )
-    )
-    V = model.initial_state()
-    rows = []
-    snapshots = {0.0: V.copy()}
-    t = 0.0
-    next_cp = 0
-
-    def record(time_s):
-        E = np.abs(model.all_gap_fields(V)) / 1e5
-        active = ~model.spacer_mask
-        _, J = model.source_vector(V)
-        rows.append({
-            "time_s": time_s,
-            "mean_active_E_kVcm": float(np.mean(E[active])),
-            "median_active_E_kVcm": float(np.median(E[active])),
-            "std_active_E_kVcm": float(np.std(E[active])),
-            "min_active_E_kVcm": float(np.min(E[active])),
-            "max_active_E_kVcm": float(np.max(E[active])),
-            "mean_abs_j_nAcm2": float(np.mean(np.abs(J[active])) / 1e-9),
-        })
-
-    record(0.0)
-    next_cp = 1
-    while t < end_time_s - 1e-12:
-        target = checkpoints[next_cp] if next_cp < len(checkpoints) else end_time_s
-        dt = min(choose_dt(t, model.rho, model.epsr_glass), target - t)
-        V = model.implicit_step(V, dt)
-        t += dt
-        record(t)
-        if progress is not None:
-            progress(t / end_time_s if end_time_s else 1.0)
-        if next_cp < len(checkpoints) and t >= checkpoints[next_cp] - 1e-12:
-            snapshots[checkpoints[next_cp]] = V.copy()
-            next_cp += 1
-    return RunResult(
-        case,
-        label,
-        layout,
-        model,
-        V,
-        pd.DataFrame(rows),
-        snapshots,
-        end_time_s,
-    )
-
-
-def run_four_corners(cfg: dict, mesh_kind="nonuniform", progress=None):
-    out = {}
-    total_runs = len(case_definitions(cfg)) * 2
-    completed = 0
-    for case in case_definitions(cfg):
-        out[case] = {}
-        for layout in ("staggered", "aligned"):
-            label = f"{case}/{layout}"
-
-            def report(fraction, base=completed, current_label=label):
-                if progress is not None:
-                    progress((base + fraction) / total_runs, current_label)
-
-            out[case][layout] = run_case(
-                cfg, case, layout, mesh_kind=mesh_kind, progress=report
-            )
-            completed += 1
-    return out
+    return implementation(*args, **kwargs)

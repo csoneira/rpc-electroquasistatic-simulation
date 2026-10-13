@@ -1,263 +1,200 @@
 # Full temporal 2D MRPC model
 
-## Canonical and legacy implementations
+## Canonical implementation
 
-The canonical implementation described in this document is:
+The production path is:
 
 ```text
-src/mrpc_sim/model2d_nodal.py
-src/mrpc_sim/mesh2d.py
-src/mrpc_sim/runner2d_nodal_adaptive.py
-scripts/run_corners_2d.py
-configs/default.json → temporal2d
+PhaseSpaceRegion / WorldRPCSpec
+        ↓
+mrpc_sim.simulation.SlowRPCSimulation
+        ↓
+mrpc_sim.model2d_nodal.RPC2DNodalTemporal
+        ↓
+mrpc_sim.eqs_solver
+        ↓
+PointResult → result_store → mrpc_analysis
 ```
 
-The earlier `src/mrpc_sim/transient2d.py`, `src/mrpc_sim/runner2d.py`, and the
-`transient2d` configuration block are retained only as a tested legacy
-prototype and provenance reference. They are not selected by any current Make
-target or production script. This deliberate retention makes old numerical
-experiments reproducible without obscuring that the nodal model is canonical.
+The model is configured through the `temporal2d` block. The earlier independent
+cell-centered `transient2d` implementation and runner were removed once the
+nodal solver became canonical; Git history retains that prototype for provenance.
+`runner2d_nodal_adaptive.py` remains only as a compatibility adapter for a small
+set of historical scripts and does not own simulation mechanics.
 
 ## Purpose
 
-The temporal 2D pipeline is the direct extension of the original distributed-RC
-model to one continuous x-z discretization of the complete MRPC stack. It is
-designed specifically to avoid a hybrid local/global treatment.
+The temporal 2D model is one continuous x-z electroquasistatic discretization of
+the complete MRPC stack. Every glass/gas/spacer interface is represented in the
+same WORLD and the same physical model is advanced for the entire run. There is
+no handoff between a local spacer solver and a global reduced-order solver.
 
-The validated implementation uses a nodal finite-volume representation in which
-every glass/gas/spacer interface is an explicit mesh line. Potential is continuous
-across material interfaces, and the same full-stack model is advanced at every
-accepted time step.
-
-The governing semi-discrete equation is
+The semi-discrete electrical equation is
 
 ```text
-C dV/dt + G V = I_load(V)
+C dV/dt + G V = I_dep(V)
 ```
 
-where C and G are the sparse finite-volume capacitance and bulk-conduction
-matrices. Glass, gas, and spacer all carry their configured linear dielectric
-and Ohmic bulk response. The default gas and spacer conductivities are small but
-finite (`1e-17 S/m` and `1e-16 S/m`, respectively); they are conservative model
-inputs rather than material-calibrated measurements. The loading source remains
-a separate interface process and is factored explicitly as
+where `C` and `G` are sparse nodal finite-volume/distributed-network matrices.
+Glass, gas and spacer contribute their configured dielectric and Ohmic bulk
+response. Irradiation loading remains a distinct interface/receiver process:
 
 ```text
 j = flux * q_dep(E_eff)
 ```
 
-and is deposited with equal and opposite signs on the exact gas-facing
-interface nodes. The incident flux is an operating-point input. The
-deposited-charge law `q_dep(E_eff)` is the detector-response closure.
+The incident flux is an operating-point coordinate. `q_dep(E_eff)` is the
+strong detector-response closure.
 
-## Uniform numerical treatment
+## Numerical treatment
 
-There is no switch between 1D and 2D regions and no switch between static and
-dynamic field solvers at different times. The complete 80 mm x-domain and the
-complete 2.15 mm z-stack are solved simultaneously at every implicit time step.
+Potential is continuous across material interfaces. Backward Euler with an
+implicit Newton solve advances the slow electrical state. Step-size adaptation
+changes numerical resolution only; it never switches the physical model.
 
-Cost is controlled by mesh sparsity instead:
+The default `temporal2d` policy uses:
 
-- 0.025 mm x cells around spacer features;
-- 0.25 mm x cells in the surrounding transition zone;
-- 2.0 mm x cells in smooth far-field regions;
-- 0.025 mm z cells in every gas gap;
-- 0.07 mm z cells in glass.
+- locally refined x spacing around spacer features;
+- explicit gas/glass z interfaces;
+- 0.025 mm nominal fine x spacing near spacer features;
+- 0.025 mm nominal gas-gap z spacing;
+- Newton tolerance `1e-7 V`;
+- adaptive timesteps from `0.002 s` up to `500 s`.
 
-The full 16-case validation matrix used 3.9k-9.4k unknowns per run with this
-default sparse mesh.
+These are numerical controls, not physical coordinates. Physical point identity
+is handled separately from mesh/timestep policy.
 
-## Geometry
+## Geometry and materials
 
-The full stack contains four glass plates and three gas gaps. Two spacer shapes
-are supported by the same solver:
+The reference stack contains four glass plates and three 0.25 mm gas gaps.
+Supported spacer cross-sections include:
 
-- `disk`: a rectangular x-z cross section spanning the full gas gap, with the
-  configured 2 mm lateral width;
-- `fishing_line`: a circular x-z cross section whose default diameter is
-  0.25 mm, equal to the gas-gap thickness.
+- `disk`: rectangular x-z profile spanning a gas gap;
+- `fishing_line`: circular x-z profile.
 
-Aligned and staggered layouts use the same positions as the existing 1D
-pipeline.
+The current model is two-dimensional with an implicit unit out-of-plane depth.
+A disk cross-section is therefore not a full 3D circular button, and a fishing
+line is an extruded cylinder in the suppressed direction.
 
-## Rate loading and deposited-charge closure
+Passive glass, gas and spacer conductivities are assembled into the same EQS
+conductance matrix. Keep these leakage currents distinct from event-rate
+loading. The default gas/spacer conductivities are effective model inputs rather
+than measurements for a fully specified material/environment.
 
-The rate-loading chain is written explicitly as
+## Deposition and nonlinear feedback
+
+The source chain is
 
 ```text
-constant incident flux
-        -> q_dep(E_eff)
-        -> j = flux * q_dep
-        -> interface current loading
-        -> EQS voltage/field redistribution
-        -> E_eff feedback into q_dep
+incident source
+    → q_dep(E_eff)
+    → physical Step-1 receiver deposition
+    → I_dep
+    → implicit Step-2 EQS redistribution
+    → updated E_eff
 ```
 
-The effective gap field is evaluated from the potential difference between the
-two glass-facing interface rows for every x node. Columns intersecting spacer
-material do not generate avalanche current. The resulting current is deposited
-on the lower and upper glass-facing interface nodes.
+Step 1 owns deposition/receiver mapping. Step 2 owns the nonlinear derivative,
+Newton iteration and electrical update. Columns physically occupied by spacers
+do not generate ordinary gas-gap avalanche loading. Nonlocal deposition backends
+may intercept charge on explicit physical spacer receivers; they must not invent
+compensating glass charge.
 
-Within this chain, `q_dep(E_eff)` is the only strong detector-response
-phenomenology. The relation `j = flux * q_dep` is an averaging identity, and
-the downstream field redistribution is computed by the electroquasistatic
-model rather than imposed by a fitted rate-to-field law.
+See `RATE_LOADING_CLOSURE.md` and `K_GAUSSIAN_SPECIES_SPREAD.md`.
 
-The historical normalized logistic response remains available, but it is now
-interpreted strictly as one option for `q_dep(E)/q_ref`. A constant-charge
-baseline and directly tabulated empirical `q_dep(E/E0)` curves are also
-supported. See `docs/RATE_LOADING_CLOSURE.md` and
-`src/mrpc_sim/rate_loading.py`.
+## Execution and persistence
 
-## Time integration
-
-The model uses backward Euler with Newton iterations and backtracking. The
-physical model is unchanged throughout a run. Finite gas/spacer leakage enters
-the same linear G matrix as glass conduction; it does not add unknowns or alter
-the Newton structure of the nonlinear rate-loading source.
-
-The adaptive controller changes only the time-step size:
-
-- initial and minimum dt: 0.002 s;
-- maximum dt: 500 s;
-- attempted dt doubles when the solution changes very slowly;
-- an attempted step is reduced when the maximum effective-gap field change is
-  larger than 1% of E0.
-
-This is numerical adaptivity only, not a change of physical regime.
-
-## Outputs
-
-For every shape/case/layout the pipeline stores:
-
-- `time_history_2d.csv`, including incident flux, mean deposited charge per
-  event, and mean loading current density;
-- `equilibrium_gap_profiles_2d.csv`, including `q_dep_pC_per_event`;
-- `equilibrium_2d.npz` with V, Ex, Ez, |E|, material map, final
-  `q_dep_C_per_event`, incident flux, and the selected deposited-charge model;
-- `time_snapshots_2d.npz` with solved potential snapshots.
-
-The run root also stores `rate_loading_config_snapshot.json` so the selected
-closure and its parameters are preserved with the numerical results.
-
-The top-level `summary_2d.csv` also stores runtime, mesh size, effective-field
-statistics, current-conservation diagnostics and late-time step diagnostics.
-
-## Running
-
-Run the complete 16-case matrix:
+Use the canonical phase-space launcher:
 
 ```bash
-make transient2d
+make scan-list
+make scan-plan SCAN=<scan_id>
+make scan SCAN=<scan_id>
+make analyze SCAN=<scan_id>
 ```
 
-Generate the 2D figures:
+The launcher executes independent physical points and writes raw primitive
+results. Analysis is deliberately downstream and must not advance or rerun
+physics.
 
-```bash
-make plots2d
-```
+Recording is demand-driven. Final state and provenance are the normal baseline;
+temporal fields, snapshots or full potential history are retained only when the
+planned analysis requests them.
 
-A selected subset can be run directly, for example:
-
-```bash
-python3 scripts/run_corners_2d.py \
-  --cases highR_hi \
-  --shapes disk fishing_line \
-  --layouts aligned staggered
-```
+The historical pandas-oriented `scripts/run_corners_2d.py` pipeline is retained
+for old publication outputs and can be invoked explicitly with
+`make compatibility-2d-corners`. New studies should not use it.
 
 ## Validation status
 
-The numerical validation figures quoted below were obtained for the historical
-zero-gas/spacer-conductivity baseline. They validate the discretization and
-workflow lineage, but they must not be presented as a validation of the new
-finite-leakage defaults until the matrix is rerun on this branch.
+The nodal 2D model has been exercised through:
 
-The complete historical validation matrix has been run:
+1. the full shape × rate/resistivity × layout reference matrix;
+2. late-time stationarity checks;
+3. current-conservation and boundary-reaction checks;
+4. timestep convergence;
+5. representative mesh convergence;
+6. comparison against the retained 1D reference model;
+7. stationary planar validation against the Lippmann-Riegler limit;
+8. Carboni qualitative high-rate mechanism checks;
+9. Abbrescia independent rate/current cross-validation.
 
-```text
-2 spacer shapes × 4 operating corners × 2 layouts = 16 runs
+After the architecture refactor of October 2026, the three principal validation
+anchors were rerun locally without retuning physics:
+
+- Riegler: same-closure EQS/DC agreement remained within the established
+  numerical tolerance;
+- Carboni: stationary residual, terminal KCL and boundary-reaction consistency
+  remained at numerical precision, with the qualitative saturation and
+  high-rate linear I-V behavior preserved;
+- Abbrescia: the accepted leave-one-condition-out current and gas-voltage
+  predictions were reproduced.
+
+Use:
+
+```bash
+make validate-riegler
+make validate-carboni
+make validate-abbrescia
 ```
 
-All runs reached their configured end times:
+when execution architecture changes.
 
-- high-rate cases: 300 s;
-- Low-R cosmic: 10,000 s;
-- float-glass cosmic: 50,000 s.
+## Mesh-sensitive local fields
 
-Final numerical diagnostics over the complete matrix were:
+Global/effective gap-field observables are substantially better converged than
+raw pointwise fields at ideal sharp/tangent contacts. In the historical fishing-
+line refinement, the mean/median effective fields were stable while the raw
+contact maximum increased with refinement.
 
-- worst DC nodal residual / gap current: 1.61e-7;
-- worst external-electrode current-balance error: 2.07e-6;
-- worst gap-current spread: 1.17e-5;
-- largest final accepted-step field change / E0: 7.84e-6.
+Therefore do not use the mathematical tangent-point maximum as a detector-design
+observable without a finite contact patch, rounding radius, deformation model,
+or other physically justified regularization. Prefer profiles, percentiles,
+active-column fractions and finite-region extrema.
 
-A representative time-step convergence test for high-R/high-rate aligned
-fishing line tightened the accepted per-step field-change criterion from 2% to
-1% to 0.5%. The final mean, median and P99 fields were unchanged to numerical
-precision, while the number of time steps increased as expected.
+## Relationship to the 1D model
 
-A representative spatial-convergence test for the same case gave:
+`model.py` / `runner1d.py` retain the original distributed-RC approximation as a
+reference/regression model. `runner.py` is only a backwards-compatible import
+facade for historical callers. Neither is part of the production 2D execution
+chain.
 
-```text
-mesh       mean effective E    median effective E    gas P99
-coarse       96.6781             96.2182             130.1 kV/cm
-default      96.6293             96.2182             169.4 kV/cm
-fine         96.6258             96.2182             172.7 kV/cm
-```
+Differences between 1D and 2D spacer cases are scientific model differences and
+must not be tuned away merely to recover the old reduced-order result.
 
-Thus the global/effective field is well converged at the default mesh. The raw
-field maximum at the mathematically sharp fishing-line/glass tangency is not
-converged: it rises from about 179 kV/cm on the default mesh to about 227 kV/cm
-on the fine mesh. Raw contact maxima must therefore not be treated as physical
-observables without a finite contact/rounding model.
+## Current physical limitations
 
-## 1D regression comparison
+The simulation is a macroscopic EQS detector model, not a microscopic avalanche
+transport calculation. In particular:
 
-The original 1D distributed-RC solver remains valuable as a regression and
-mechanism reference.
+- `q_dep(E_eff)` supplies phenomenological/microscopic closure information;
+- the production source is not yet generated by a full Garfield++ track/avalanche
+  backend;
+- spacer surface charge is not yet an independent evolved PDE/state variable;
+- material conductivities are effective inputs unless explicitly calibrated;
+- the WORLD is fixed during the electrical solve;
+- mechanics is currently one-way diagnostic/post-processing;
+- the x-z representation omits genuine 3D current paths around finite disks.
 
-Aligned disk cases agree extremely closely in the median effective field.
-Staggered high-rate cases differ more because the 2D model allows continuous
-lateral redistribution throughout the actual glass volumes. In the current
-comparison:
-
-- Low-R/high-rate staggered median: about 8% lower in 2D than in the 1D reference;
-- float-glass/high-rate staggered median: about 1.2% lower in 2D.
-
-These differences are retained as model predictions to investigate; they are
-not calibrated away.
-
-## Current status
-
-The temporal 2D path has passed the first validation ladder:
-
-1. complete four-corner × two-layout × two-shape execution;
-2. late-time stationarity diagnostics;
-3. current-conservation checks;
-4. time-step convergence;
-5. representative spatial convergence;
-6. comparison against the established 1D reference.
-
-It can now be used as the primary research pipeline for comparative spacer-field
-studies. The original 1D solver should be retained as a fast regression/reference
-model.
-
-## Remaining physical limitations
-
-The calculation is genuinely two-dimensional and time dependent, but it remains
-a macroscopic detector model rather than a microscopic avalanche simulation.
-
-- the deposited-charge closure q_dep(E_eff) is the strong rate-loading phenomenology;
-- gas transport is not yet derived from a named Magboltz/Garfield++ gas mixture;
-- gas and spacer bulk conductivities are constant configurable effective
-  values, not yet calibrated to a specified gas mixture, spacer polymer,
-  humidity, temperature, or irradiation history;
-- the fishing-line/glass tangency is geometrically sharp;
-- mechanical deformation is not coupled into the temporal solve. A separate
-  one-way equilibrium Maxwell-traction/beam post-processor is available for
-  exploratory scale estimates; see `ELECTROMECHANICAL_POSTPROCESS.md`.
-
-For publication-quality peak-field statements at the fishing-line contact, a
-finite contact patch, rounding radius or experimentally justified deformation
-model should be introduced.
+These limitations should be extended as explicit new model layers, not hidden
+inside the existing EQS core.

@@ -9,47 +9,63 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from mrpc_sim.potential_plotting import plot_equilibrium_potential_npz
+from mrpc_analysis.potential_plotting import plot_saved_potential_npz
 
 
 def _title_for_point(point_dir: Path) -> str:
+    """Build a useful title from canonical or archived point metadata."""
+
+    manifest_path = point_dir / "manifest.json"
+    if manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            point = manifest.get("point", {})
+            label = str(point.get("label", "")).strip()
+            if label:
+                return f"Electrostatic potential V(x,z) — {label}"
+        except (json.JSONDecodeError, OSError):
+            pass
+
     spec_path = point_dir / "point_spec.json"
     if not spec_path.exists():
-        return "Equilibrium electrostatic potential V(x,z)"
-
+        return "Electrostatic potential V(x,z)"
     try:
         spec = json.loads(spec_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
-        return "Equilibrium electrostatic potential V(x,z)"
+        return "Electrostatic potential V(x,z)"
 
-    p = spec.get("parameters", {})
+    parameters = spec.get("parameters", {})
     pieces = []
-    if "layout" in p:
-        pieces.append(str(p["layout"]))
-    if "spacer_shape" in p:
-        pieces.append(str(p["spacer_shape"]).replace("_", " "))
-    if "rate_Hz_cm2" in p:
-        pieces.append(f"{float(p['rate_Hz_cm2']):g} Hz/cm²")
-    if "voltage_per_gap_V" in p:
-        pieces.append(f"{float(p['voltage_per_gap_V'])/1000:g} kV/gap")
-
+    if "layout" in parameters:
+        pieces.append(str(parameters["layout"]))
+    if "spacer_shape" in parameters:
+        pieces.append(str(parameters["spacer_shape"]).replace("_", " "))
+    if "rate_Hz_cm2" in parameters:
+        pieces.append(f"{float(parameters['rate_Hz_cm2']):g} Hz/cm²")
+    if "voltage_per_gap_V" in parameters:
+        pieces.append(f"{float(parameters['voltage_per_gap_V'])/1000:g} kV/gap")
     suffix = " — " + " / ".join(pieces) if pieces else ""
-    return "Equilibrium electrostatic potential V(x,z)" + suffix
+    return "Electrostatic potential V(x,z)" + suffix
+
+
+def _potential_files(root: Path) -> list[Path]:
+    """Prefer canonical stores while retaining archived result compatibility."""
+
+    canonical = sorted(root.rglob("final_state.npz"))
+    archived = sorted(root.rglob("equilibrium_2d.npz"))
+    return canonical + archived
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description=(
-            "Generate full-stack maps of the primary nodal potential solution "
-            "for saved 2D scan points."
-        )
+        description="Generate full-stack nodal-potential maps from saved 2D results."
     )
     parser.add_argument(
         "results_root",
         type=Path,
         help=(
-            "Scan result directory containing data/points/*/equilibrium_2d.npz, "
-            "or any directory below which equilibrium_2d.npz files exist."
+            "Canonical campaign containing points/*/final_state.npz, or any "
+            "directory containing canonical/archived 2D potential NPZ files."
         ),
     )
     parser.add_argument(
@@ -57,8 +73,8 @@ def main() -> None:
         type=Path,
         default=None,
         help=(
-            "Optional output directory. For canonical scan layout, defaults to "
-            "<results_root>/figures/points. Otherwise maps are written beside "
+            "Optional output directory. Canonical campaigns default to "
+            "<campaign>/analysis/potential-maps; archived outputs default beside "
             "their source NPZ files."
         ),
     )
@@ -67,31 +83,30 @@ def main() -> None:
     args = parser.parse_args()
 
     root = args.results_root.resolve()
-    files = sorted(root.rglob("equilibrium_2d.npz"))
+    files = _potential_files(root)
     if not files:
-        raise SystemExit(f"No equilibrium_2d.npz files found below {root}")
+        raise SystemExit(f"No final_state.npz or equilibrium_2d.npz files found below {root}")
 
-    canonical_points = root / "data" / "points"
-    canonical = canonical_points.is_dir()
+    canonical_points = root / "points"
+    canonical_campaign = canonical_points.is_dir()
     output_root = (
         args.output_root.resolve()
         if args.output_root is not None
-        else (root / "figures" / "points" if canonical else None)
+        else (root / "analysis" / "potential-maps" if canonical_campaign else None)
     )
 
     written = []
     for npz_path in files:
         point_dir = npz_path.parent
-        if canonical and point_dir.parent == canonical_points:
-            point_id = point_dir.name
-            output = output_root / f"{point_id}_potential_map.png"
+        if canonical_campaign and point_dir.parent == canonical_points:
+            output = output_root / f"{point_dir.name}_potential_map.png"
         elif output_root is not None:
             relative = point_dir.relative_to(root)
             output = output_root / relative / "potential_map.png"
         else:
             output = point_dir / "potential_map.png"
 
-        plot_equilibrium_potential_npz(
+        plot_saved_potential_npz(
             npz_path,
             output,
             title=_title_for_point(point_dir),

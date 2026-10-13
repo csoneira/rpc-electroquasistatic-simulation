@@ -11,9 +11,10 @@ coordinates.
 The repository keeps this distinction explicitly through
 `mrpc_sim.phase_space.PhysicalPhaseSpacePoint` and `NumericalPolicy`. The current
 `WorldRPCSpec` / `DirectRPC2DSpec` / `LayeredGlassRPC2DSpec` classes are
-**execution/build specifications** used to feed the legacy production model API;
-their embedded `cfg` may still contain both physical and numerical blocks for
-compatibility. They must not be interpreted as redefining physical phase space.
+**execution/build specifications** used by the production model-construction
+API; their embedded `cfg` may still contain both physical and numerical blocks
+for backwards compatibility. They must not be interpreted as redefining physical
+phase space.
 
 ```text
 physical PhaseSpaceRegion       NumericalPolicy

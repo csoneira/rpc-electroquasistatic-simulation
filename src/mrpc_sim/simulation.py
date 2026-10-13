@@ -25,9 +25,9 @@ from .eqs_solver import (
     stationary_residual_inf_A,
 )
 from .model2d_nodal import RPC2DNodalTemporal
+from .operating_points import case_definitions, case_end_time, default_snapshot_times
 from .rpc_environment import build_rpc_world_environment
 from .rpc_world import RPCWorldSetup, build_rpc_world_mesh, build_rpc_world_setup
-from .runner import case_definitions, case_end_time, default_snapshot_times
 
 
 @dataclass(frozen=True)

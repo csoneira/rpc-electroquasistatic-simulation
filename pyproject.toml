@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mrpc-spacer-field-simulation"
 version = "0.1.0"
-description = "Distributed-RC proof-of-concept model for MRPC spacer-induced electric-field perturbations"
+description = "Full-stack 2D electroquasistatic MRPC simulation with spacer, rate-loading, validation, and phase-space studies"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

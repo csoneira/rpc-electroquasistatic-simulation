@@ -2,8 +2,8 @@ from copy import deepcopy
 
 import numpy as np
 
+from mrpc_analysis.legacy_plotting import _mean_field_curve_values, _selected_case_labels
 from mrpc_sim.config import load_config
-from mrpc_sim.plotting import _mean_field_curve_values, _selected_case_labels
 
 
 def test_gas_only_field_curves_mask_every_spacer_footprint_for_mean():

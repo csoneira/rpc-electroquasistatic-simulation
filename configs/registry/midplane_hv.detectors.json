@@ -3,7 +3,7 @@
     "reference_mrpc_3gap_staggered_disk_midplane_hv": {
       "display_name": "Reference 3-gap MRPC — staggered disk spacers + embedded mid-plane HV sheets",
       "status": "ready",
-      "backend": "legacy_mrpc_midplane_hv",
+      "backend": "world_mrpc_midplane_hv",
       "description": "Variant of the canonical 3-gap staggered-disk MRPC in which each intermediate glass plate is split conceptually into two half-thickness slabs with a full-width zero-thickness conductive sheet at the plate mid-plane. The sheet is held at that plate's nominal voltage-ladder potential and provides a bulk-charge escape/supply path.",
       "geometry": {
         "n_gaps": 3,

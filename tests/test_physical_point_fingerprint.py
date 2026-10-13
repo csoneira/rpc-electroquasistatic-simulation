@@ -19,17 +19,37 @@ def _point(cfg: dict) -> WorldRPCSpec:
     )
 
 
-def test_physical_fingerprint_ignores_known_numerics_but_tracks_physics():
+def test_physical_fingerprint_ignores_numerics_and_redundant_catalog_metadata():
     base = load_config("configs/default.json")
     baseline = world_point_physical_fingerprint(_point(base))
 
-    numerical = deepcopy(base)
-    numerical["temporal2d"]["mesh"]["x_coarse_dx_mm"] *= 2.0
-    numerical["temporal2d"]["adaptive_time"]["dt_max_s"] *= 3.0
-    numerical["temporal2d"]["newton"]["max_iter"] += 5
-    numerical["plotting"]["equal_aspect"] = not numerical["plotting"]["equal_aspect"]
-    assert world_point_physical_fingerprint(_point(numerical)) == baseline
+    nonphysical = deepcopy(base)
+    nonphysical["temporal2d"]["mesh"]["x_coarse_dx_mm"] *= 2.0
+    nonphysical["temporal2d"]["adaptive_time"]["dt_max_s"] *= 3.0
+    nonphysical["temporal2d"]["newton"]["max_iter"] += 5
+    nonphysical["temporal2d"]["spacer_shapes"] = ["disk"]
+    nonphysical["plotting"]["equal_aspect"] = not nonphysical["plotting"]["equal_aspect"]
+    nonphysical["avalanche"]["rate_high_Hz_cm2"] *= 7.0
+    nonphysical["avalanche"]["rate_cosmic_Hz_cm2"] *= 11.0
+    nonphysical["avalanche"]["efficiency_threshold_electrons"] *= 2.0
+    assert world_point_physical_fingerprint(_point(nonphysical)) == baseline
 
     physical = deepcopy(base)
     physical["electrical"]["voltage_per_gap_V"] += 100.0
     assert world_point_physical_fingerprint(_point(physical)) != baseline
+
+
+def test_physical_fingerprint_tracks_resolved_operating_coordinates():
+    cfg = load_config("configs/default.json")
+    baseline = _point(cfg)
+
+    changed_rate = WorldRPCSpec(
+        cfg=cfg,
+        point_id=baseline.point_id,
+        label=baseline.label,
+        rho_ohm_cm=baseline.rho_ohm_cm,
+        rate_hz_cm2=baseline.rate_hz_cm2 * 2.0,
+        layout=baseline.layout,
+        spacer_shape=baseline.spacer_shape,
+    )
+    assert world_point_physical_fingerprint(changed_rate) != world_point_physical_fingerprint(baseline)

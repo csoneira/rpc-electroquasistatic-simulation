@@ -25,9 +25,9 @@ sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mrpc_sim.deposition import ZERO_SPREAD_BACKEND
+from mrpc_sim.operating_points import case_end_time
 from mrpc_sim.result_store import save_point_result
 from mrpc_sim.rpc_world import RPCWorldSetup, build_rpc_world_mesh
-from mrpc_sim.runner import case_end_time
 from mrpc_sim.simulation import FixedTimeStop, RecordingPolicy, spec_from_case
 from mrpc_sim.world import WorldBounds2D, WorldObject2D, WorldPoint2D, WorldRegion2D
 from mrpc_sim.world_mesh import EQSMaterial2D

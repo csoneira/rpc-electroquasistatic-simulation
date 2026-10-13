@@ -1,6 +1,7 @@
+from mrpc_analysis.legacy_io import glass_charge_to_table, glass_current_to_table
 from mrpc_sim.config import load_config
-from mrpc_sim.io import glass_charge_to_table, glass_current_to_table
-from mrpc_sim.runner import case_end_time, run_case
+from mrpc_sim.operating_points import case_end_time
+from mrpc_sim.runner1d import run_case
 
 
 def test_case_specific_equilibrium_times():

@@ -290,7 +290,7 @@ def main():
             r / "time_snapshots_local_field_per_gap.csv", cfg
         )
 
-    from mrpc_sim.plotting import (
+    from mrpc_analysis.legacy_plotting import (
         plot_combined_local_field_maps,
         plot_cosmic_stationarity,
         plot_efficiency_suite,

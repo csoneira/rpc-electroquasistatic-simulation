@@ -8,10 +8,10 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from mrpc_analysis.legacy_io import save_results
 from mrpc_sim.config import load_config
-from mrpc_sim.runner import run_four_corners
-from mrpc_sim.io import save_results
 from mrpc_sim.progress import ProgressBar
+from mrpc_sim.runner1d import run_four_corners
 
 p=argparse.ArgumentParser()
 p.add_argument("--config",default="configs/default.json")

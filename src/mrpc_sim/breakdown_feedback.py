@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import solve_ivp
 
-
-EPS0 = 8.8541878128e-12
+from .physics import EPS0
 
 
 @dataclass(frozen=True)

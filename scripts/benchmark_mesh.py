@@ -11,7 +11,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from mrpc_sim.config import load_config, with_overrides
 from mrpc_sim.progress import ProgressBar
-from mrpc_sim.runner import run_case
+from mrpc_sim.runner1d import run_case
 
 p=argparse.ArgumentParser(); p.add_argument("--config",default="configs/default.json"); p.add_argument("--out",default="results/generated/mesh_benchmark.csv"); p.add_argument("--uniform-dx-mm",type=float,default=0.1); a=p.parse_args(); cfg=load_config(a.config)
 rows=[]

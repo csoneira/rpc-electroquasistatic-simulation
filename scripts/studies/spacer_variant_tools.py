@@ -2,10 +2,9 @@ from __future__ import annotations
 
 """Shared utilities for exploratory spacer-geometry studies.
 
-The studies in this directory alter only the physical WORLD handed to the
-production nodal EQS model. They deliberately reuse the canonical transient
-superstep implementation rather than implementing a study-specific Newton or
-time-integration loop.
+Studies in this directory alter the physical WORLD handed to the production
+nodal EQS model. They reuse the canonical simulation facade and never implement
+a study-specific Newton loop or time integrator.
 """
 
 import csv
@@ -17,28 +16,15 @@ from typing import Iterable, Mapping
 
 import numpy as np
 
-from mrpc_sim.rpc_world import RPC_OBJECT_ID, RPCWorldSetup
-from mrpc_sim.simulation import PointResult, SlowRPCSimulation, WorldRPCSpec
+from mrpc_sim.rpc_world import RPC_OBJECT_ID
+from mrpc_sim.simulation import PointResult, SlowRPCSimulation
 from mrpc_sim.world import World2D, WorldRegion2D
 
 
-class PreparedWorldRPCSimulation(SlowRPCSimulation):
-    """Canonical slow simulation using an explicitly prepared WORLD setup."""
-
-    def __init__(
-        self,
-        spec: WorldRPCSpec,
-        setup: RPCWorldSetup,
-        *,
-        mesh_nodes: tuple[np.ndarray, np.ndarray] | None = None,
-    ):
-        prepared = SlowRPCSimulation.from_world_setup(
-            spec,
-            setup,
-            mesh_nodes=mesh_nodes,
-        )
-        self.spec = prepared.spec
-        self.model = prepared.model
+# Historical study scripts imported this constructor-like name. Keep the name as
+# a compatibility alias, but point it directly at the canonical factory rather
+# than maintaining a study-specific SlowRPCSimulation subclass.
+PreparedWorldRPCSimulation = SlowRPCSimulation.from_world_setup
 
 
 def replace_detector_regions(

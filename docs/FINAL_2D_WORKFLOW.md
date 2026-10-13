@@ -1,177 +1,156 @@
-# Final 2D analysis workflow
+# 2D execution and analysis workflow
 
-This document records the current end-to-end 2D workflow after the validated
-full temporal solver, the final figure suite, the temporal GIFs, and the focused
-fishing-line border refinement were added.
+## Canonical workflow
 
-## 1. Full temporal 2D calculation
-
-The primary research calculation remains the validated nodal full-stack x-z
-model:
+New calculations use the persisted phase-space architecture:
 
 ```bash
-make transient2d
+make scan-list
+make scan-plan SCAN=<scan_id>
+make scan SCAN=<scan_id>
+make analyze SCAN=<scan_id>
 ```
 
-This runs the selected shape/case/layout matrix with one physical model across
-the complete detector and complete simulated time. Spatial cost is controlled
-with a sparse nonuniform mesh rather than by switching to a different model far
-from spacers.
+Execution and analysis are separate by design.
 
-The standard output root is:
+`run_phase_space_region.py`:
+
+1. expands the physical phase-space points;
+2. resolves numerical and stopping policy;
+3. derives the recording policy from planned analyses;
+4. executes each point independently through `SlowRPCSimulation`;
+5. persists raw primitive results and provenance.
+
+`analyze_phase_space_region.py` loads only completed persisted points and writes
+analysis outputs. It never advances the electrical state or silently reruns a
+point.
+
+Canonical campaign data live under:
 
 ```text
-results/temporal2d/
+results/phase_space/<scan_id>/
 ```
 
-Each case/layout contains:
+unless an explicit output directory is supplied.
 
-- `equilibrium_2d.npz`;
-- `time_snapshots_2d.npz`;
-- `time_history_2d.csv`;
-- `equilibrium_gap_profiles_2d.csv`.
+## Planning without computation
 
-## 2. Final figure suite
-
-Generate the complete publication-oriented figure suite with:
+Use:
 
 ```bash
-make figures2d-final
+make scan-plan SCAN=<scan_id>
 ```
 
-The suite contains, for each shape and operating corner:
-
-- full-stack local |E| maps;
-- tightly zoomed middle-gap |E|, Ex and Ez maps;
-- field-vector and equipotential plots;
-- temporal mean/median field histories;
-- solved middle-gap profile evolution using actual stored checkpoints.
-
-Generate equilibrium current-flow maps zoomed around the middle-gap spacer with:
+or:
 
 ```bash
-make currents2d
+python scripts/run_phase_space_region.py --scan <scan_id> --plan-only
 ```
 
-Their logarithmic color scale shows current-density magnitude. Normalized arrows
-show direction. All material regions include the passive bulk current
-`J = sigma E`. Active gas additionally includes the separate rate-loading
-current channel `j = flux*q_dep(E_eff)`. Spacer material therefore carries its
-configured weak bulk leakage current. Equilibrium displacement current is zero.
+This resolves the point count, stop policy, planned analyses, recording policy
+and output path without solving or writing a campaign.
 
-## 3. Temporal GIFs
+## Resume
 
-Generate the zoomed temporal spacer animations with:
+Use:
 
 ```bash
-make gifs2d
+make scan-resume SCAN=<scan_id>
 ```
 
-The GIFs use stored 2D potential snapshots and reconstruct the local field at
-the solved times. They therefore do not interpolate between only the initial and
-final states.
+Resume reuses only compatible completed point stores. Campaign revision,
+physical point plan, numerical policy and stop policy are checked before reuse.
 
-## 4. Brute-force fishing-line border refinement
+## Validation after architecture changes
 
-For the specific illustrative case
-
-```text
-lowR_hi + fishing_line
-```
-
-the final workflow includes a much denser local equilibrium reconstruction of
-the middle-gap fishing-line border.
-
-Run it with:
+The accepted regression anchors are:
 
 ```bash
-make refine-line-border
+make architecture
+make validate-riegler
+make validate-carboni
+make validate-abbrescia
 ```
 
-For a substantially finer complete rerun, including validation, static 2D
-comparison, all 16 temporal cases, all figure suites, GIFs, and the local
-fishing-line border refinement, use:
+or collectively:
 
 ```bash
-make PYTHON=.venv/bin/python all2d-very-fine
+make validate-core
 ```
 
-This uses `configs/temporal2d_very_fine.json` and writes to separate
-`*_very_fine` result directories. The temporal meshes contain roughly
-45,000–127,000 unknowns per case, depending on spacer shape and layout, so this
-workflow is intentionally much more expensive than the validated default.
+Do not tune physical inputs or loosen numerical tolerances merely to recover an
+old result. If a validation changes materially, determine whether the cause is
+an API/interface break, a numerical change, or a physical-model change.
 
-or explicitly:
+## Historical publication figure pipeline
+
+The repository still contains scripts that generated the older dense 2D figure
+suite, current maps, GIFs and fishing-line local refinements from the historical
+pandas-oriented result tree under `results/temporal2d/`.
+
+That output format is **not the canonical campaign store**. The old runner now
+exists only as `runner2d_nodal_adaptive.py`, a compatibility adapter around the
+same canonical simulator.
+
+If reproduction of those archived outputs is specifically required, first
+create the compatibility result tree:
 
 ```bash
-python3 scripts/refine_fishing_line_border.py \
+make compatibility-2d-corners
+```
+
+Then invoke the relevant historical plotting script explicitly, for example:
+
+```bash
+python scripts/make_final_2d_figure_suite.py \
+  --config configs/default.json \
+  --results results/temporal2d \
+  --out results/temporal2d/final_figures
+
+python scripts/make_2d_current_maps.py \
+  --config configs/default.json \
+  --results results/temporal2d \
+  --out results/temporal2d/current_maps
+
+python scripts/make_2d_spacer_gifs.py \
+  --config configs/default.json \
+  --results results/temporal2d \
+  --out results/temporal2d/gifs
+```
+
+These commands are retained for reproducibility, not as templates for new
+studies. New analysis should consume the canonical `result_store` format through
+`mrpc_analysis`.
+
+## Fishing-line border refinement
+
+The existing local border refinement is a post-processing electrostatic
+reconstruction of a previously solved equilibrium state. It is not a second
+transient model and does not replace the full detector solve.
+
+The historical command remains:
+
+```bash
+python scripts/refine_fishing_line_border.py \
   --config configs/default.json \
   --settings configs/fishing_line_border_refinement.json \
   --results results/temporal2d \
   --out results/fishing_line_border_refinement
 ```
 
-The reference settings use:
+Its dense local patch inherits boundary potentials from the solved detector and
+reconstructs the curved-interface field at much finer spatial density. It still
+does not regularize the ideal tangent contact, so raw pointwise maxima remain
+mesh/contact-model sensitive.
 
-- aligned and staggered layouts;
-- middle gap (index 1);
-- a 0.90 mm × 0.60 mm local patch;
-- 0.0015 mm spacing in both x and z;
-- approximately 601 × 401 local nodes.
+## Rule for new work
 
-The local patch boundary potentials are interpolated directly from the final
-full temporal 2D equilibrium solution. Inside the patch, the electrostatic
-problem
+Do not add new physics or new studies to the historical publication pipeline.
+Use:
 
 ```text
-div(epsilon grad(V)) = 0
+simulation.py → result_store → mrpc_analysis
 ```
 
-is re-solved at much higher spatial density with the actual circular
-fishing-line dielectric geometry.
-
-The workflow writes:
-
-- aligned/staggered compressed local field arrays;
-- local |E| maps;
-- very tight right-border close-ups;
-- a nominal-centered percent-deviation close-up;
-- a numerical summary comparing the refined field with the interpolated
-  full-model field on the same patch.
-
-## Interpretation of the local refinement
-
-The border refinement is a **post-processing electrostatic reconstruction of the
-temporal equilibrium state**, not a second transient solver. It is deliberately
-used only where the global temporal mesh is visually too coarse to resolve the
-fishing-line boundary in detail.
-
-This means:
-
-- the global detector rate behavior and glass charging still come from the
-  validated full temporal 2D model;
-- the local patch inherits that state through its boundary potentials;
-- the dense local solve is used only to reconstruct the equilibrium field near
-  the curved dielectric interface.
-
-This is a useful and computationally efficient way to visualize the border, but
-it does not regularize the mathematically sharp fishing-line/glass tangency.
-Raw pointwise maximum fields at the tangent contact remain mesh-sensitive and
-should not be quoted as physical peak fields without a finite contact patch,
-rounding radius or deformation model.
-
-## Recommended working order
-
-For a clean reproduction from scratch:
-
-```bash
-make validate2d
-make transient2d
-make plots2d
-make figures2d-final
-make gifs2d
-make refine-line-border
-```
-
-The original 1D distributed-RC model should remain available as a fast
-regression/reference path.
+and extend the canonical recording/analysis contracts when a new observable is
+required.

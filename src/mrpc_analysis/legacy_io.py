@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+"""Tabular outputs for the retained reduced-order 1D reference workflow.
+
+These helpers consume completed reference-model results and build pandas tables.
+They belong to :mod:`mrpc_analysis`; they do not advance simulation physics.
+"""
+
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from .physics import efficiency_from_gap_fields
+from .legacy_efficiency import efficiency_from_gap_fields
 
 
 def result_to_tables(result, cfg):
@@ -106,9 +113,9 @@ def glass_current_to_table(result):
     """Return the equilibrium conductive current-density components in glass.
 
     The distributed-RC model has two lateral conductor chains per plate and a
-    through-thickness branch joining them.  ``Jx_lower`` and ``Jx_upper`` are
+    through-thickness branch joining them. ``Jx_lower`` and ``Jx_upper`` are
     obtained from the voltage gradients on those chains; ``Jz`` is the
-    through-glass branch current divided by cell area.  These are reduced-order
+    through-glass branch current divided by cell area. These are reduced-order
     x-z components per unit area, not a 2D/3D field-solver reconstruction.
     """
     m = result.model
@@ -147,7 +154,8 @@ def save_results(results, cfg, outdir):
     for case_results in results.values():
         for result in case_results.values():
             p, s = result_to_tables(result, cfg)
-            profiles.append(p); summaries.append(s)
+            profiles.append(p)
+            summaries.append(s)
             h = result.history.copy()
             h.insert(0, "layout", result.layout)
             h.insert(0, "label", result.label)
@@ -156,9 +164,15 @@ def save_results(results, cfg, outdir):
             snapshots.append(snapshots_to_table(result))
             glass_charges.append(glass_charge_to_table(result))
             glass_currents.append(glass_current_to_table(result))
-    pd.concat(profiles, ignore_index=True).to_csv(outdir / "equilibrium_local_field_per_gap.csv", index=False)
-    pd.concat(summaries, ignore_index=True).to_csv(outdir / "equilibrium_summary.csv", index=False)
-    pd.concat(histories, ignore_index=True).to_csv(outdir / "time_history.csv", index=False)
+    pd.concat(profiles, ignore_index=True).to_csv(
+        outdir / "equilibrium_local_field_per_gap.csv", index=False
+    )
+    pd.concat(summaries, ignore_index=True).to_csv(
+        outdir / "equilibrium_summary.csv", index=False
+    )
+    pd.concat(histories, ignore_index=True).to_csv(
+        outdir / "time_history.csv", index=False
+    )
     pd.concat(snapshots, ignore_index=True).to_csv(
         outdir / "time_snapshots_local_field_per_gap.csv", index=False
     )

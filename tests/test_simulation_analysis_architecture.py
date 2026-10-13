@@ -10,6 +10,7 @@ import pytest
 from mrpc_analysis.comparisons import compare_gap_fields
 from mrpc_analysis.metrics import temporal_history_dataframe
 from mrpc_sim.config import load_config
+from mrpc_sim.operating_points import case_definitions, case_end_time
 from mrpc_sim.simulation import (
     DirectRPC2DSpec,
     FixedTimeStop,
@@ -26,6 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 CANONICAL_SCIENTIFIC_DRIVERS = (
     ROOT / "scripts" / "studies" / "compare_spacer_k_width_vs_diagonal.py",
+    ROOT / "scripts" / "studies" / "compare_trapezoid_vs_disk.py",
+    ROOT / "scripts" / "studies" / "compare_embedded_conductor.py",
+    ROOT / "scripts" / "studies" / "compare_external_hv_feed.py",
+    ROOT / "scripts" / "studies" / "compare_closed_rpc_hv_boundary.py",
+    ROOT / "scripts" / "studies" / "compare_small_disk_assembly_stagger.py",
     ROOT / "scripts" / "compare_bulk_leakage.py",
     ROOT / "scripts" / "compare_bulk_leakage_long_time.py",
     ROOT / "scripts" / "validation" / "run_mondal_2022_gifpp.py",
@@ -34,6 +40,16 @@ CANONICAL_SCIENTIFIC_DRIVERS = (
     ROOT / "scripts" / "validation" / "run_carboni_production_eqs.py",
     ROOT / "scripts" / "validation" / "run_abbrescia_2024_independent_rate_validation.py",
     ROOT / "scripts" / "validation" / "run_more_rate_capability_validations.py",
+)
+
+REMOVED_LEGACY_PATHS = (
+    ROOT / "src" / "mrpc_sim" / "transient2d.py",
+    ROOT / "src" / "mrpc_sim" / "runner2d.py",
+    ROOT / "src" / "mrpc_sim" / "potential_plotting.py",
+    ROOT / "src" / "mrpc_sim" / "plotting.py",
+    ROOT / "src" / "mrpc_sim" / "io.py",
+    ROOT / "tests" / "test_transient2d.py",
+    ROOT / "scripts" / "check_physics_fast_ci.py",
 )
 
 
@@ -195,7 +211,32 @@ def test_analysis_comparison_does_not_modify_simulation_state():
     assert np.array_equal(result.V, before)
 
 
-def test_simulation_core_has_no_analysis_or_plotting_dependency():
+def test_named_operating_points_are_solver_neutral():
+    cfg = load_config(ROOT / "configs" / "default.json")
+    cases = case_definitions(cfg)
+
+    assert set(cases) == {"lowR_cos", "lowR_hi", "highR_cos", "highR_hi"}
+    assert case_end_time(cfg, "lowR_hi") == pytest.approx(300.0)
+    assert case_end_time(cfg, "lowR_cos") == pytest.approx(10000.0)
+    assert case_end_time(cfg, "highR_cos") == pytest.approx(50000.0)
+
+
+def test_removed_alternate_paths_stay_removed():
+    for path in REMOVED_LEGACY_PATHS:
+        assert not path.exists(), path
+
+
+def test_simulation_package_has_no_plotting_dependency():
+    sim_root = ROOT / "src" / "mrpc_sim"
+    for path in sim_root.glob("*.py"):
+        imports = _imported_modules(path)
+        assert not any(
+            module == "matplotlib" or module.startswith("matplotlib.")
+            for module in imports
+        ), path
+
+
+def test_simulation_core_has_no_analysis_dependency():
     sim_root = ROOT / "src" / "mrpc_sim"
     allowed_analysis_bridge = {"runner2d_nodal_adaptive.py"}
     for path in sim_root.glob("*.py"):
@@ -207,20 +248,36 @@ def test_simulation_core_has_no_analysis_or_plotting_dependency():
             ), path
         if path.name in {"simulation.py", "eqs_solver.py", "model2d_nodal.py"}:
             assert not any(
-                module == "matplotlib" or module.startswith("matplotlib.")
-                for module in imports
-            ), path
-            assert not any(
                 module == "pandas" or module.startswith("pandas.")
                 for module in imports
             ), path
 
 
+def test_canonical_simulation_does_not_depend_on_legacy_runner_facade():
+    imports = _imported_modules(ROOT / "src" / "mrpc_sim" / "simulation.py")
+    assert "runner" not in imports
+    assert "mrpc_sim.runner" not in imports
+    assert "operating_points" in imports
+
+
+def test_production_modules_do_not_depend_on_2d_compatibility_runner():
+    sim_root = ROOT / "src" / "mrpc_sim"
+    for path in sim_root.glob("*.py"):
+        if path.name == "runner2d_nodal_adaptive.py":
+            continue
+        imports = _imported_modules(path)
+        assert "runner2d_nodal_adaptive" not in imports, path
+        assert "mrpc_sim.runner2d_nodal_adaptive" not in imports, path
+
+
 def test_study_scripts_cannot_bypass_canonical_simulation_facade():
     studies = ROOT / "scripts" / "studies"
     for path in studies.glob("*.py"):
+        imports = _imported_modules(path)
         text = path.read_text(encoding="utf-8")
+        assert "mrpc_sim.runner" not in imports, path
         assert "mrpc_sim.model2d_nodal" not in text, path
+        assert "mrpc_sim.runner2d_nodal_adaptive" not in text, path
         assert "RPC2DNodalTemporal(" not in text, path
         assert ".implicit_step(" not in text, path
 
@@ -231,6 +288,7 @@ def test_validation_scripts_cannot_touch_production_solver_internals():
     forbidden_imports = {
         "mrpc_sim.model2d_nodal",
         "mrpc_sim.eqs_solver",
+        "mrpc_sim.runner2d_nodal_adaptive",
         "scipy.sparse.linalg",
     }
     for path in validations.glob("*.py"):
@@ -247,7 +305,9 @@ def test_canonical_scientific_drivers_share_simulation_mechanics():
         imports = _imported_modules(path)
         text = path.read_text(encoding="utf-8")
         assert "mrpc_sim.simulation" in imports, path
+        assert "mrpc_sim.runner" not in imports, path
         assert "mrpc_sim.model2d_nodal" not in imports, path
+        assert "mrpc_sim.runner2d_nodal_adaptive" not in imports, path
         assert "scipy.sparse.linalg" not in imports, path
         assert "RPC2DNodalTemporal(" not in text, path
         assert ".implicit_step(" not in text, path
