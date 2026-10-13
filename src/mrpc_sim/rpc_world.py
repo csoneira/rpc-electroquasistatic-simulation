@@ -517,6 +517,7 @@ def build_rpc_world_mesh(
     exactly. If WORLD contains exterior material, the detector mesh is translated
     into its WORLD position and coarse exterior cells fill the remaining domain.
     """
+
     local_x, _, _ = build_temporal_2d_x_mesh(cfg, layout, spacer_shape)
     local_z, _, _ = build_temporal_2d_z_mesh(cfg, spacer_shape)
     detector = setup.detector
