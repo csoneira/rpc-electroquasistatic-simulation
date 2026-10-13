@@ -126,8 +126,8 @@ def _disk_profile_parameters_m(cfg: dict) -> tuple[str, float, float, float]:
     profile = str(g.get("disk_profile", "flat")).strip().lower()
     if profile not in {"flat", "trapezoid"}:
         raise WorldDefinitionError("disk_profile must be 'flat' or 'trapezoid'")
-    if envelope_m <= 0.0 or not np.isfinite(envelope_m):
-        raise WorldDefinitionError("disk spacer width must be finite and positive")
+    if envelope_m < 0.0 or not np.isfinite(envelope_m):
+        raise WorldDefinitionError("disk spacer width must be finite and non-negative")
     if profile == "flat":
         return profile, envelope_m, envelope_m, envelope_m
 
@@ -517,7 +517,6 @@ def build_rpc_world_mesh(
     exactly. If WORLD contains exterior material, the detector mesh is translated
     into its WORLD position and coarse exterior cells fill the remaining domain.
     """
-
     local_x, _, _ = build_temporal_2d_x_mesh(cfg, layout, spacer_shape)
     local_z, _, _ = build_temporal_2d_z_mesh(cfg, spacer_shape)
     detector = setup.detector
