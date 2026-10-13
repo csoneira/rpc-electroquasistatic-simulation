@@ -1,0 +1,89 @@
+{
+  "aligned_offsets_mm_by_gap": [
+    [
+      0.0
+    ],
+    [
+      0.0
+    ],
+    [
+      0.0
+    ]
+  ],
+  "architectural_changes": false,
+  "assembly_error_offsets_mm_by_gap": [
+    [
+      -0.5
+    ],
+    [
+      0.0
+    ],
+    [
+      0.5
+    ]
+  ],
+  "case": "lowR_hi",
+  "charge_model": "lippmann_riegler_qEg_lut",
+  "config": "/home/csoneira/mrpc-spacer-field-simulation/configs/default.json",
+  "controlled_variables": "Only disk center positions change; detector, materials, rate, mesh nodes and numerical policy are shared.",
+  "deposition_backend": "local_gap_column_qE_zero_spread",
+  "disk_diameter_mm": 2.0,
+  "geometry_only": false,
+  "offset_fraction_of_diameter": 0.25,
+  "outer_disk_offset_mm": 0.5,
+  "repository_revision": "d5fe4fa974a168590f714e3896643eb23710033c",
+  "study": "small_disk_assembly_stagger",
+  "summary": [
+    {
+      "active_max_abs_field_difference_pp": 2.5739241034944405,
+      "active_mean_field_difference_pp": -0.21661409583768604,
+      "active_rms_field_difference_pp": 1.011177739380158,
+      "aligned_supersteps": 71,
+      "assembly_stagger_supersteps": 103,
+      "case": "lowR_hi",
+      "end_time_s": 300.0,
+      "gap_index": 0,
+      "global_max_abs_potential_difference_V": 80.89933994138573,
+      "near_stack_max_abs_field_difference_pp": 2.5739241034944405,
+      "near_stack_max_abs_potential_difference_V": 80.89933994138573,
+      "near_stack_mean_abs_field_difference_pp": 1.4923926605862767,
+      "offset_fraction_of_diameter": 0.25,
+      "outer_disk_offset_mm": 0.5,
+      "study": "small_disk_assembly_stagger"
+    },
+    {
+      "active_max_abs_field_difference_pp": 0.5274604418754381,
+      "active_mean_field_difference_pp": -0.17222218418277258,
+      "active_rms_field_difference_pp": 0.27739823529178886,
+      "aligned_supersteps": 71,
+      "assembly_stagger_supersteps": 103,
+      "case": "lowR_hi",
+      "end_time_s": 300.0,
+      "gap_index": 1,
+      "global_max_abs_potential_difference_V": 80.89933994138573,
+      "near_stack_max_abs_field_difference_pp": 0.5274604418754381,
+      "near_stack_max_abs_potential_difference_V": 80.89933994138573,
+      "near_stack_mean_abs_field_difference_pp": 0.35794440582354203,
+      "offset_fraction_of_diameter": 0.25,
+      "outer_disk_offset_mm": 0.5,
+      "study": "small_disk_assembly_stagger"
+    },
+    {
+      "active_max_abs_field_difference_pp": 2.5739241033857607,
+      "active_mean_field_difference_pp": -0.216614095871595,
+      "active_rms_field_difference_pp": 1.0111777394155381,
+      "aligned_supersteps": 71,
+      "assembly_stagger_supersteps": 103,
+      "case": "lowR_hi",
+      "end_time_s": 300.0,
+      "gap_index": 2,
+      "global_max_abs_potential_difference_V": 80.89933994138573,
+      "near_stack_max_abs_field_difference_pp": 2.5739241033857607,
+      "near_stack_max_abs_potential_difference_V": 80.89933994138573,
+      "near_stack_mean_abs_field_difference_pp": 1.4923926606475568,
+      "offset_fraction_of_diameter": 0.25,
+      "outer_disk_offset_mm": 0.5,
+      "study": "small_disk_assembly_stagger"
+    }
+  ]
+}

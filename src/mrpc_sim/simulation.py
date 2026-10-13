@@ -26,7 +26,7 @@ from .eqs_solver import (
 )
 from .model2d_nodal import RPC2DNodalTemporal
 from .rpc_environment import build_rpc_world_environment
-from .rpc_world import build_rpc_world_mesh, build_rpc_world_setup
+from .rpc_world import RPCWorldSetup, build_rpc_world_mesh, build_rpc_world_setup
 from .runner import case_definitions, case_end_time, default_snapshot_times
 
 
@@ -356,6 +356,56 @@ class SlowRPCSimulation:
     def __init__(self, spec: SimulationPoint):
         self.spec = spec
         self.model = build_model(spec)
+
+    @classmethod
+    def from_world_setup(
+        cls,
+        spec: WorldRPCSpec,
+        setup: RPCWorldSetup,
+        *,
+        mesh_nodes: tuple[np.ndarray, np.ndarray] | None = None,
+    ) -> "SlowRPCSimulation":
+        """Build a canonical simulation from a deliberately prepared WORLD.
+
+        Geometry studies may alter WORLD while retaining the production model
+        and execution mechanics. Keeping that construction behind this facade
+        prevents study drivers from importing or instantiating solver internals.
+        """
+
+        if not isinstance(spec, WorldRPCSpec):
+            raise TypeError("prepared WORLD studies require WorldRPCSpec")
+        if not isinstance(setup, RPCWorldSetup):
+            raise TypeError("setup must be RPCWorldSetup")
+
+        materials = dict(setup.materials)
+        environment = build_rpc_world_environment(setup.world, materials, spec.cfg)
+        world = replace(setup.world, environment=environment)
+        prepared = replace(setup, world=world, materials=materials)
+        if mesh_nodes is None:
+            x_nodes, z_nodes = build_rpc_world_mesh(
+                spec.cfg,
+                prepared,
+                spec.layout,
+                spec.spacer_shape,
+            )
+        else:
+            x_nodes = np.asarray(mesh_nodes[0], dtype=float)
+            z_nodes = np.asarray(mesh_nodes[1], dtype=float)
+
+        instance = cls.__new__(cls)
+        instance.spec = spec
+        instance.model = RPC2DNodalTemporal(
+            x_nodes,
+            z_nodes,
+            spec.layout,
+            spec.spacer_shape,
+            float(spec.rho_ohm_cm) / 100.0,
+            float(spec.rate_hz_cm2),
+            spec.cfg,
+            world=world,
+            materials=materials,
+        )
+        return instance
 
     def _primitive_observables(self, V: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         effective = np.asarray(self.model.gap_effective_fields(V), dtype=float)

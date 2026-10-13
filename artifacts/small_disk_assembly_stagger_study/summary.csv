@@ -1,0 +1,4 @@
+study,case,gap_index,offset_fraction_of_diameter,outer_disk_offset_mm,active_mean_field_difference_pp,active_rms_field_difference_pp,active_max_abs_field_difference_pp,near_stack_mean_abs_field_difference_pp,near_stack_max_abs_field_difference_pp,global_max_abs_potential_difference_V,near_stack_max_abs_potential_difference_V,end_time_s,aligned_supersteps,assembly_stagger_supersteps
+small_disk_assembly_stagger,lowR_hi,0,0.25,0.5,-0.21661409583768604,1.011177739380158,2.5739241034944405,1.4923926605862767,2.5739241034944405,80.89933994138573,80.89933994138573,300.0,71,103
+small_disk_assembly_stagger,lowR_hi,1,0.25,0.5,-0.17222218418277258,0.27739823529178886,0.5274604418754381,0.35794440582354203,0.5274604418754381,80.89933994138573,80.89933994138573,300.0,71,103
+small_disk_assembly_stagger,lowR_hi,2,0.25,0.5,-0.216614095871595,1.0111777394155381,2.5739241033857607,1.4923926606475568,2.5739241033857607,80.89933994138573,80.89933994138573,300.0,71,103

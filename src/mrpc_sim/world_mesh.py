@@ -228,6 +228,9 @@ def world_critical_coordinates(world: World2D) -> tuple[np.ndarray, np.ndarray]:
         else:
             x.append(surface.coordinate_m)
             z.extend([surface.span_min_m, surface.span_max_m])
+    for point in world.points:
+        x.append(point.x_m)
+        z.append(point.z_m)
     return np.asarray(sorted(set(x))), np.asarray(sorted(set(z)))
 
 

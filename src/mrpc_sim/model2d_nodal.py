@@ -457,9 +457,30 @@ class RPC2DNodalTemporal:
                     )
                 fixed[node] = value
 
+        for point in self.world.points:
+            bc = point.boundary_condition
+            if bc.get("type") != "dirichlet":
+                continue
+            column = int(np.argmin(np.abs(self.x - point.x_m)))
+            row = int(np.argmin(np.abs(self.z - point.z_m)))
+            if (
+                abs(self.x[column] - point.x_m) > 1e-10
+                or abs(self.z[row] - point.z_m) > 1e-10
+            ):
+                raise WorldDefinitionError(
+                    f"mesh misses Dirichlet point {point.point_id!r}"
+                )
+            node = self.node(row, column)
+            value = float(bc["value_V"])
+            if node in fixed and not np.isclose(fixed[node], value, atol=1e-12):
+                raise WorldDefinitionError(
+                    "conflicting Dirichlet values on one WORLD mesh node"
+                )
+            fixed[node] = value
+
         if not fixed:
             raise WorldDefinitionError(
-                "EQS WORLD requires at least one Dirichlet surface"
+                "EQS WORLD requires at least one Dirichlet surface or point"
             )
         self.fixed_idx = np.asarray(sorted(fixed), dtype=int)
         self.fixed_V = np.asarray([fixed[i] for i in self.fixed_idx], dtype=float)

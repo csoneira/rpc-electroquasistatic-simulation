@@ -359,6 +359,21 @@ def _extend_axis(
     return out
 
 
+def _insert_mesh_coordinates(
+    nodes: np.ndarray,
+    coordinates: list[float],
+    *,
+    atol_m: float = 1e-14,
+) -> np.ndarray:
+    """Insert missing WORLD coordinates without perturbing existing nodes."""
+
+    out = list(np.asarray(nodes, dtype=float))
+    for coordinate in coordinates:
+        if not np.any(np.isclose(out, coordinate, rtol=0.0, atol=atol_m)):
+            out.append(float(coordinate))
+    return np.asarray(sorted(out), dtype=float)
+
+
 def build_rpc_world_mesh(
     cfg: dict,
     setup: RPCWorldSetup,
@@ -401,7 +416,20 @@ def build_rpc_world_mesh(
         raise WorldDefinitionError("WORLD exterior mesh steps must be positive")
 
     b = setup.world.bounds
+    x = _extend_axis(detector_x, b.x_min_m, b.x_max_m, exterior_dx)
+    z = _extend_axis(detector_z, b.z_min_m, b.z_max_m, exterior_dz)
+    surface_x: list[float] = []
+    surface_z: list[float] = []
+    for surface in setup.world.surfaces:
+        if surface.orientation == "horizontal":
+            surface_x.extend([surface.span_min_m, surface.span_max_m])
+            surface_z.append(surface.coordinate_m)
+        else:
+            surface_x.append(surface.coordinate_m)
+            surface_z.extend([surface.span_min_m, surface.span_max_m])
+    surface_x.extend(point.x_m for point in setup.world.points)
+    surface_z.extend(point.z_m for point in setup.world.points)
     return (
-        _extend_axis(detector_x, b.x_min_m, b.x_max_m, exterior_dx),
-        _extend_axis(detector_z, b.z_min_m, b.z_max_m, exterior_dz),
+        _insert_mesh_coordinates(x, surface_x),
+        _insert_mesh_coordinates(z, surface_z),
     )

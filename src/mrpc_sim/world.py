@@ -186,6 +186,43 @@ class WorldSurface2D:
 
 
 @dataclass(frozen=True)
+class WorldPoint2D:
+    """One zero-dimensional physical point inside WORLD.
+
+    Point boundary conditions are useful for an explicitly modelled finite-
+    conductivity feed: the material route occupies ordinary WORLD regions and
+    only its source-contact node is prescribed by the external supply.
+    """
+
+    point_id: str
+    x_m: float
+    z_m: float
+    object_id: str | None = None
+    role: str = "point"
+    boundary_condition: Mapping[str, Any] = field(default_factory=dict)
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.point_id.strip():
+            raise WorldDefinitionError("point_id must be non-empty")
+        if not np.isfinite(self.x_m) or not np.isfinite(self.z_m):
+            raise WorldDefinitionError("WORLD point coordinates must be finite")
+        if self.object_id is not None and not self.object_id.strip():
+            raise WorldDefinitionError("point object_id must be non-empty when supplied")
+        bc_type = self.boundary_condition.get("type")
+        if bc_type is not None and bc_type != "dirichlet":
+            raise WorldDefinitionError(
+                "WORLD point boundary condition type must be 'dirichlet'"
+            )
+        if bc_type == "dirichlet":
+            value = self.boundary_condition.get("value_V")
+            if value is None or not np.isfinite(float(value)):
+                raise WorldDefinitionError(
+                    f"Dirichlet point {self.point_id!r} requires finite value_V"
+                )
+
+
+@dataclass(frozen=True)
 class WorldObject2D:
     """Logical object living inside WORLD, for example one RPC detector."""
 
@@ -193,6 +230,7 @@ class WorldObject2D:
     kind: str
     region_ids: tuple[str, ...]
     surface_ids: tuple[str, ...] = ()
+    point_ids: tuple[str, ...] = ()
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -210,6 +248,10 @@ class WorldObject2D:
             raise WorldDefinitionError(
                 f"WORLD object {self.object_id!r} contains duplicate surface ids"
             )
+        if len(set(self.point_ids)) != len(self.point_ids):
+            raise WorldDefinitionError(
+                f"WORLD object {self.object_id!r} contains duplicate point ids"
+            )
 
 
 @dataclass(frozen=True)
@@ -221,6 +263,7 @@ class World2D:
     fill_material_id: str
     regions: tuple[WorldRegion2D, ...] = ()
     surfaces: tuple[WorldSurface2D, ...] = ()
+    points: tuple[WorldPoint2D, ...] = ()
     objects: tuple[WorldObject2D, ...] = ()
     environment: "WorldEnvironment2D | None" = None
     outer_boundary: Mapping[str, Any] = field(default_factory=dict)
@@ -262,12 +305,22 @@ class World2D:
                     f"WORLD surface {surface.surface_id!r} lies outside WORLD bounds"
                 )
 
+        point_ids = [point.point_id for point in self.points]
+        if len(set(point_ids)) != len(point_ids):
+            raise WorldDefinitionError("WORLD point ids must be unique")
+        for point in self.points:
+            if not self.bounds.contains_point(point.x_m, point.z_m):
+                raise WorldDefinitionError(
+                    f"WORLD point {point.point_id!r} lies outside WORLD bounds"
+                )
+
         object_ids = [obj.object_id for obj in self.objects]
         if len(set(object_ids)) != len(object_ids):
             raise WorldDefinitionError("WORLD object ids must be unique")
 
         known_regions = set(region_ids)
         known_surfaces = set(surface_ids)
+        known_points = set(point_ids)
         known_objects = set(object_ids)
         for obj in self.objects:
             unknown_regions = sorted(set(obj.region_ids).difference(known_regions))
@@ -282,6 +335,12 @@ class World2D:
                     f"WORLD object {obj.object_id!r} references unknown surfaces: "
                     + ", ".join(unknown_surfaces)
                 )
+            unknown_points = sorted(set(obj.point_ids).difference(known_points))
+            if unknown_points:
+                raise WorldDefinitionError(
+                    f"WORLD object {obj.object_id!r} references unknown points: "
+                    + ", ".join(unknown_points)
+                )
         for region in self.regions:
             if region.object_id is not None and region.object_id not in known_objects:
                 raise WorldDefinitionError(
@@ -293,6 +352,12 @@ class World2D:
                 raise WorldDefinitionError(
                     f"WORLD surface {surface.surface_id!r} references unknown object "
                     f"{surface.object_id!r}"
+                )
+        for point in self.points:
+            if point.object_id is not None and point.object_id not in known_objects:
+                raise WorldDefinitionError(
+                    f"WORLD point {point.point_id!r} references unknown object "
+                    f"{point.object_id!r}"
                 )
 
         if self.environment is not None:
@@ -335,6 +400,12 @@ class World2D:
             if surface.surface_id == surface_id:
                 return surface
         raise KeyError(surface_id)
+
+    def point(self, point_id: str) -> WorldPoint2D:
+        for point in self.points:
+            if point.point_id == point_id:
+                return point
+        raise KeyError(point_id)
 
     def object(self, object_id: str) -> WorldObject2D:
         for obj in self.objects:

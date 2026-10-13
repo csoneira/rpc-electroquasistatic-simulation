@@ -17,9 +17,7 @@ from typing import Iterable, Mapping
 
 import numpy as np
 
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
-from mrpc_sim.rpc_environment import build_rpc_world_environment
-from mrpc_sim.rpc_world import RPC_OBJECT_ID, RPCWorldSetup, build_rpc_world_mesh
+from mrpc_sim.rpc_world import RPC_OBJECT_ID, RPCWorldSetup
 from mrpc_sim.simulation import PointResult, SlowRPCSimulation, WorldRPCSpec
 from mrpc_sim.world import World2D, WorldRegion2D
 
@@ -27,33 +25,20 @@ from mrpc_sim.world import World2D, WorldRegion2D
 class PreparedWorldRPCSimulation(SlowRPCSimulation):
     """Canonical slow simulation using an explicitly prepared WORLD setup."""
 
-    def __init__(self, spec: WorldRPCSpec, setup: RPCWorldSetup):
-        if not isinstance(spec, WorldRPCSpec):
-            raise TypeError("prepared WORLD studies currently require WorldRPCSpec")
-
-        self.spec = spec
-        materials = dict(setup.materials)
-        environment = build_rpc_world_environment(setup.world, materials, spec.cfg)
-        world = replace(setup.world, environment=environment)
-        prepared = replace(setup, world=world, materials=materials)
-        x_nodes, z_nodes = build_rpc_world_mesh(
-            spec.cfg,
-            prepared,
-            spec.layout,
-            spec.spacer_shape,
+    def __init__(
+        self,
+        spec: WorldRPCSpec,
+        setup: RPCWorldSetup,
+        *,
+        mesh_nodes: tuple[np.ndarray, np.ndarray] | None = None,
+    ):
+        prepared = SlowRPCSimulation.from_world_setup(
+            spec,
+            setup,
+            mesh_nodes=mesh_nodes,
         )
-        rho_ohm_m = float(spec.rho_ohm_cm) / 100.0
-        self.model = RPC2DNodalTemporal(
-            x_nodes,
-            z_nodes,
-            spec.layout,
-            spec.spacer_shape,
-            rho_ohm_m,
-            float(spec.rate_hz_cm2),
-            spec.cfg,
-            world=world,
-            materials=materials,
-        )
+        self.spec = prepared.spec
+        self.model = prepared.model
 
 
 def replace_detector_regions(

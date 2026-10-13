@@ -1,0 +1,40 @@
+{
+  "all_potentials_finite": true,
+  "direct_fixed_node_count": 184,
+  "fast_settle_time_s": 1e-07,
+  "gas_reduced_field_difference_max_abs_pp": 0.8016008500458263,
+  "gas_reduced_field_difference_mean_pp": 0.0026870392643636772,
+  "gas_reduced_field_difference_rms_pp": 0.06095427897755848,
+  "near_spacer_reduced_field_difference_max_abs_pp": 1.4026559256308246e-06,
+  "near_spacer_reduced_field_difference_mean_pp": -6.587670611135435e-07,
+  "near_spacer_reduced_field_difference_rms_pp": 6.762116688146045e-07,
+  "nx": 128,
+  "nz": 83,
+  "routed_dirichlet_point_ids": [
+    "hv_return_terminal",
+    "hv_positive_terminal"
+  ],
+  "routed_fixed_node_count": 2,
+  "routing_branch_diagnostics": {
+    "positive": {
+      "branch_max_V": 9000.00000100165,
+      "branch_min_V": 9000.0,
+      "electrode_mean_V": 9000.000000760683,
+      "terminal_V": 9000.0,
+      "terminal_minus_electrode_mean_V": -7.606831786688417e-07
+    },
+    "return": {
+      "branch_max_V": 1.0338289757262084e-09,
+      "branch_min_V": 0.0,
+      "electrode_mean_V": 7.930307823827475e-10,
+      "terminal_V": 0.0,
+      "terminal_minus_electrode_mean_V": -7.930307823827475e-10
+    }
+  },
+  "routing_material_epsilon_r": 1.0,
+  "routing_material_sigma_S_m": 58000000.0,
+  "routing_potential_max_V": 9000.00000100165,
+  "routing_potential_min_V": 0.0,
+  "shared_mesh": true,
+  "zero_rate": true
+}
