@@ -12,11 +12,14 @@ Examples:
 
   python scripts/run_phase_space_region.py --list
   python scripts/run_phase_space_region.py --scan rate_test --plan-only
+  python scripts/run_phase_space_region.py --scan rate_test --dry-run
+  python scripts/run_phase_space_region.py --scan rate_test --ask-for-confirm
   python scripts/run_phase_space_region.py --scan rate_test
   python scripts/run_phase_space_region.py --scan rate_test --resume
 """
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -25,8 +28,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from mrpc_analysis.requirements import ANALYSIS_REQUIREMENTS, requirements_for_analyses
 from mrpc_sim.campaign import execute_scan_plan_to_store
-from mrpc_sim.scan2d import load_scan_catalog
-from mrpc_sim.scan_region import build_scan_region_plan
+from mrpc_sim.scan_region import build_scan_region_plan, list_scan_region_summaries
 from mrpc_sim.simulation import EquilibriumStop, FixedTimeStop, RecordingPolicy
 
 
@@ -60,12 +62,29 @@ def _describe_stop_policy(stop_policy) -> str:
 
 
 def _list_scans(catalog_path: Path) -> None:
-    catalog = load_scan_catalog(catalog_path)
-    for scan_id, definition in catalog["scans"].items():
-        name = definition.get("display_name", scan_id)
-        description = str(definition.get("description", "")).strip()
-        suffix = f" — {description}" if description else ""
-        print(f"{scan_id}: {name}{suffix}")
+    for summary in list_scan_region_summaries(catalog_path):
+        name = summary.display_name
+        suffix = f" — {summary.description}" if summary.description.strip() else ""
+        print(f"{summary.scan_id}: {summary.point_count} points — {name}{suffix}")
+
+
+def _print_point_plan(plan) -> None:
+    print("physical points:")
+    for point in plan.region.points:
+        coordinates = dict(plan.physical_coordinates_by_point[point.point_id])
+        print(
+            f"  {point.point_id}: "
+            + json.dumps(coordinates, sort_keys=True, separators=(",", ":"))
+        )
+
+
+def _confirm_execution() -> bool:
+    try:
+        answer = input("\nProceed? [Y/n] ").strip().lower()
+    except EOFError:
+        print("\nNo interactive input available; aborting before execution.")
+        return False
+    return answer in {"", "y", "yes"}
 
 
 def main() -> None:
@@ -81,12 +100,22 @@ def main() -> None:
     parser.add_argument(
         "--list",
         action="store_true",
-        help="list catalog scans and exit without constructing or solving points",
+        help="list catalog scans and expanded point counts without executing physics",
     )
     parser.add_argument(
         "--plan-only",
         action="store_true",
         help="resolve and print the campaign plan, then exit before any solve or write",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="alias-style planning mode: print the resolved plan without solving or writing",
+    )
+    parser.add_argument(
+        "--ask-for-confirm",
+        action="store_true",
+        help="print the resolved plan and require Y/n before executing any point",
     )
     parser.add_argument(
         "--output",
@@ -152,7 +181,9 @@ def main() -> None:
 
     print(f"region: {plan.region.region_id}")
     print(f"points: {len(plan.region.points)}")
+    print(f"base config: {plan.base_config_path}")
     print(f"stop: {_describe_stop_policy(plan.stop_policy)}")
+    print(f"numerical policy: {plan.numerical_policy}")
     print(f"planned analyses: {', '.join(planned_analyses)}")
     print(f"recording source: {recording_source}")
     print(f"recording policy: {policy}")
@@ -160,8 +191,16 @@ def main() -> None:
     print(f"output: {output}")
     print("analysis: not run by this command")
 
+    if args.plan_only or args.dry_run or args.ask_for_confirm:
+        _print_point_plan(plan)
     if args.plan_only:
         print("plan-only: no simulation executed and no output written")
+        return
+    if args.dry_run:
+        print("dry-run: no simulation executed and no output written")
+        return
+    if args.ask_for_confirm and not _confirm_execution():
+        print("Simulation aborted; no phase-space points were executed.")
         return
 
     last_pct = -1
