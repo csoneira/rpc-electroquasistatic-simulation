@@ -21,12 +21,19 @@ CONFIG_PARAMETER_PATHS = {
     # key ``spacer_width_mm``.
     "disk_spacer_diameter_mm": ("geometry", "spacer_width_mm"),
     "spacer_width_mm": ("geometry", "spacer_width_mm"),
+    "disk_profile": ("geometry", "disk_profile"),
+    "disk_bottom_width_mm": ("geometry", "disk_bottom_width_mm"),
+    "disk_top_width_mm": ("geometry", "disk_top_width_mm"),
+    "disk_core_enabled": ("geometry", "disk_core_enabled"),
+    "disk_core_radius_mm": ("geometry", "disk_core_radius_mm"),
     "voltage_per_gap_V": ("electrical", "voltage_per_gap_V"),
     "epsilon_r_glass": ("electrical", "epsilon_r_glass"),
     "epsilon_r_spacer": ("electrical", "epsilon_r_spacer"),
     "epsilon_r_gas": ("electrical", "epsilon_r_gas"),
     "sigma_gas_S_m": ("electrical", "sigma_gas_S_m"),
     "sigma_spacer_S_m": ("electrical", "sigma_spacer_S_m"),
+    "disk_core_epsilon_r": ("electrical", "disk_core_epsilon_r"),
+    "disk_core_sigma_S_m": ("electrical", "disk_core_sigma_S_m"),
     "fishing_line_diameter_mm": (
         "temporal2d",
         "fishing_line_diameter_mm",
@@ -174,6 +181,26 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
             raise ValueError(
                 "disk_spacer_diameter_mm is valid only for spacer_shape='disk'"
             )
+        disk_specific = {
+            "disk_profile",
+            "disk_bottom_width_mm",
+            "disk_top_width_mm",
+            "disk_core_enabled",
+            "disk_core_radius_mm",
+            "disk_core_epsilon_r",
+            "disk_core_sigma_S_m",
+        }
+        if set(parameters) & disk_specific and parameters["spacer_shape"] != "disk":
+            raise ValueError("disk profile/core parameters require spacer_shape='disk'")
+        if "disk_profile" in parameters and str(parameters["disk_profile"]) not in {
+            "flat",
+            "trapezoid",
+        }:
+            raise ValueError("disk_profile must be flat or trapezoid")
+        if "disk_core_enabled" in parameters and not isinstance(
+            parameters["disk_core_enabled"], bool
+        ):
+            raise ValueError("disk_core_enabled must be a boolean")
         if (
             "deposited_charge_model" in parameters
             and parameters["deposited_charge_model"] not in CHARGE_MODELS
@@ -201,6 +228,11 @@ def expand_scan(catalog: dict[str, Any], label: str) -> tuple[dict, list[dict]]:
             "voltage_per_gap_V",
             "disk_spacer_diameter_mm",
             "spacer_width_mm",
+            "disk_bottom_width_mm",
+            "disk_top_width_mm",
+            "disk_core_radius_mm",
+            "disk_core_epsilon_r",
+            "disk_core_sigma_S_m",
             "fishing_line_diameter_mm",
             "spacer_distance_mm",
             "irradiation_sigma_mm",

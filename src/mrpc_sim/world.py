@@ -84,8 +84,9 @@ class WorldRegion2D:
     """One material region embedded in WORLD.
 
     ``bounds`` are mandatory even when ``geometry`` describes a more detailed
-    circle, polygon or future CAD-derived shape. They allow containment and mesh
-    critical coordinates to be validated independently of the shape backend.
+    circle, convex polygon or future CAD-derived shape. They allow containment
+    and mesh critical coordinates to be validated independently of the shape
+    backend.
 
     Regions are rasterized in increasing ``priority`` order. A larger priority
     therefore overrides a smaller one where material regions overlap. This is
@@ -128,6 +129,23 @@ class WorldRegion2D:
                     f"circle region {self.region_id!r} requires positive radius_m"
                 )
             return bool((x_m - cx) ** 2 + (z_m - cz) ** 2 <= radius**2 + atol_m**2)
+        if geometry_type == "convex_polygon":
+            vertices = np.asarray(self.geometry.get("vertices_m"), dtype=float)
+            if (
+                vertices.ndim != 2
+                or vertices.shape[0] < 3
+                or vertices.shape[1] != 2
+                or np.any(~np.isfinite(vertices))
+            ):
+                raise WorldDefinitionError(
+                    f"convex polygon region {self.region_id!r} requires finite Nx2 vertices_m"
+                )
+            edges = np.roll(vertices, -1, axis=0) - vertices
+            relative = np.asarray([float(x_m), float(z_m)]) - vertices
+            cross = edges[:, 0] * relative[:, 1] - edges[:, 1] * relative[:, 0]
+            edge_scale = max(float(np.max(np.linalg.norm(edges, axis=1))), 1e-30)
+            tol = float(atol_m) * edge_scale
+            return bool(np.all(cross >= -tol) or np.all(cross <= tol))
         raise WorldDefinitionError(
             f"unsupported WORLD geometry type {geometry_type!r} for region {self.region_id!r}"
         )
