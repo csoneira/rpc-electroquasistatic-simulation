@@ -68,7 +68,13 @@ It is **not** a list of every individual `pytest` unit test. Instead, it records
 | 38 | Conductive-core transient behavior | Same core study evaluated at intermediate times | The core can temporarily reshape/smooth the field, especially in the high-R staggered case, but the effect disappears as the detector approaches the same steady state. |
 | 39 | Conductive-core conductivity convergence | Three conductivities spanning two decades | 1e-5-1e-3 S/m converge to effectively the same final physics. Increasing to 1e-3 S/m mainly adds severe numerical stiffness/cost. |
 
-## 6. Main conclusions so far
+## 6. Validation/regression checkpoints
+
+| # | Study / test | What was tested | Main conclusion / status |
+|---|---|---|---|
+| 40 | Post-architecture-refactor validation regression | Local rerun of architecture-boundary tests plus Riegler, Carboni, and Abbrescia validation anchors after the simulation/analysis architecture refactor | **Refactor validated.** Architecture tests passed 10/10; Riegler passed 16/16 with Eq. 6 and same-LUT DC agreement within `1e-8`; Carboni preserved saturation and high-rate linear I-V with residual/KCL/boundary-flux consistency near machine precision; Abbrescia reproduced the accepted cross-predictions (`-4.205%`, `+4.390%` current errors and `+13.261 V`, `-3.553 V` gas-voltage errors). No physics parameters were retuned. |
+
+## 7. Main conclusions so far
 
 1. **The EQS electrodynamics itself is well validated in the planar stationary limit.** The Lippmann-Riegler benchmark is reproduced when the same `q(E)` source closure is supplied.
 2. **The macroscopic high-rate chain `flux -> deposited charge -> current -> resistive voltage loss` is experimentally credible.** Abbrescia 2024 provides the strongest independent quantitative check currently in the repository.
@@ -77,8 +83,9 @@ It is **not** a list of every individual `pytest` unit test. Instead, it records
 5. **A floating conductor inside a spacer is not enough.** It redistributes potential transiently but provides no DC charge-removal path, so it reaches essentially the same steady state as the insulating spacer.
 6. **The most promising original spacer-engineering direction now is controlled electrical relaxation**, e.g. a buried core connected through a deliberately large resistance rather than a purely floating conductor. This has been proposed but is not part of the completed-study list above.
 7. **Pointwise fields at idealized spacer contacts are not trustworthy design observables by themselves.** Profiles, percentiles, active-column fractions, and finite-contact models are more robust.
+8. **The architecture refactor has a validated physics checkpoint.** Riegler, Carboni, and Abbrescia preserve their established conclusions after the refactor without retuning physics inputs.
 
-## 7. Explicitly not yet completed / future studies
+## 8. Explicitly not yet completed / future studies
 
 These should not be confused with completed results:
 
@@ -90,7 +97,7 @@ These should not be confused with completed results:
 - configured `disk_diameter_high_rate` sensitivity scan (documented but intentionally unrun in the tracked reference state);
 - fast-gas-flow positive-ion clearing idea (research concept/literature note, not yet simulated).
 
-## 8. Useful source documents and scripts
+## 9. Useful source documents and scripts
 
 - `README.md`
 - `docs/DEVELOPMENT_NOTES.md`
