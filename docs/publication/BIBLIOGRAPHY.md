@@ -89,6 +89,20 @@ DOI: https://doi.org/10.1088/1748-0221/16/11/P11010
 
 Project relevance: modern end-to-end high-rate MRPC simulation including field establishment/recovery, avalanche production, signals, efficiency, and timing.
 
+### Stocco & Franck — semi-analytical irradiated-RPC model
+
+**D. Stocco and C. M. Franck**, “A semi-analytical approach to modeling performance deterioration in irradiated resistive plate chambers,” *Journal of Physics D: Applied Physics* **58** (2025) 265204.  
+DOI: https://doi.org/10.1088/1361-6463/ade3e9
+
+Project relevance: modern stochastic/semi-analytical treatment of irradiation-induced local gap-voltage deterioration, including a spatial two-dimensional extension. It is important prior art for spatial high-rate response and narrows the present project's novelty claim to direct heterogeneous finite-geometry EQS rather than high-rate spatial modeling in general.
+
+### Stocco, Pulver & Franck — Markov high-rate RPC model
+
+**D. Stocco, M. Pulver and C. M. Franck**, “Markov modeling of performance deterioration in irradiated resistive plate chambers,” *The European Physical Journal C* **85** (2025) 1381.  
+DOI: https://doi.org/10.1140/epjc/s10052-025-15105-w
+
+Project relevance: piecewise deterministic Markov formulation for irradiated RPCs with arbitrary charge spectra and local deposited charge conditioned on instantaneous gap voltage. This establishes that field/voltage-dependent high-rate feedback is not by itself a novelty of the present project. The publisher corrected the article through an erratum, *Eur. Phys. J. C* **85** (2025) 1436, DOI https://doi.org/10.1140/epjc/s10052-025-15172-z.
+
 ---
 
 ## 2. Spacer geometry, local electrostatics, and mechanical support
@@ -222,6 +236,7 @@ The principal literature discussions feeding this bibliography are:
 - [`SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md`](SPACER_ALIGNMENT_RATE_MECHANICS_LITERATURE_REVIEW.md)
 - [`LIPPMANN_RIEGLER_FIG11A_REFERENCE.md`](LIPPMANN_RIEGLER_FIG11A_REFERENCE.md)
 - [`PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md`](PUBLICATION_POSITIONING_VALIDATION_AND_MULTIPHYSICS_ROADMAP.md)
+- [`STOCCO_2025_HIGH_RATE_MODELS.md`](STOCCO_2025_HIGH_RATE_MODELS.md)
 - [`MULTIPHYSICS_EQS_MECHANICAL_COUPLING.md`](MULTIPHYSICS_EQS_MECHANICAL_COUPLING.md)
 - [`ALICE_250UM_EMPIRICAL_CHARGE.md`](ALICE_250UM_EMPIRICAL_CHARGE.md)
 - [`DEPOSITED_CHARGE_SEMANTICS.md`](DEPOSITED_CHARGE_SEMANTICS.md)
