@@ -119,7 +119,12 @@ def _world_bounds_and_origin(cfg: dict) -> tuple[WorldBounds2D, float, float, st
 
 
 def _disk_profile_parameters_m(cfg: dict) -> tuple[str, float, float, float]:
-    """Return profile id, envelope width, bottom width and top width in metres."""
+    """Return profile id, envelope width, bottom width and top width in metres.
+
+    A zero-width flat disk is the historical no-spacer sentinel and produces no
+    spacer region. Trapezoidal faces and enabled conductive cores still require
+    strictly positive physical dimensions.
+    """
 
     g = cfg["geometry"]
     envelope_m = float(g["spacer_width_mm"]) * 1e-3
