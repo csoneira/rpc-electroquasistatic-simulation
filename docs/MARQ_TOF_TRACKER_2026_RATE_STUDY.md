@@ -173,6 +173,106 @@ the lowest-rate point at that same resistivity. Horizontal markers at 5% and
 10% field loss make the practical rate-capability scale visible without
 pretending that field loss is identical to electronics efficiency loss.
 
+## Completed campaign: 2026-10-14
+
+The first full production campaign was completed on branch
+`results/marq-tof-tracker-2026` at commit
+`94d83ec2e4160b394c3949a681f1246d359f9470`, generated from implementation
+revision `b69dd8ec00aba4c0e86cc642e6fa2be91d9d6e3d`.
+
+All 32 planned phase-space points completed successfully and the persisted
+results were analyzed without rerunning the physics.
+
+### Mean gas-field loss
+
+The table below reports the mean final gas-field change relative to the
+corresponding 0.013 Hz/cm² point at the same bulk resistivity.
+
+| rho [ohm cm] | 30 Hz/cm² | 100 Hz/cm² | 300 Hz/cm² | 1 kHz/cm² | 3 kHz/cm² | 10 kHz/cm² |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3e11 | -0.022% | -0.072% | -0.212% | -0.674% | -1.796% | -4.313% |
+| 6e11 | -0.043% | -0.142% | -0.415% | -1.268% | -3.078% | -6.380% |
+| 1.3e12 | -0.093% | -0.303% | -0.860% | -2.416% | -5.037% | -9.172% |
+| 3e12 | -0.210% | -0.670% | -1.789% | -4.303% | -7.804% | -12.132% |
+
+For the `rho = 1.3e12 ohm cm` sensitivity point, which is useful as a
+conventional-soda-lime reference scale, the model therefore predicts:
+
+- negligible bulk loading at 30--100 Hz/cm²;
+- less than 1% mean-field loss at 300 Hz/cm²;
+- about 2.4% loss at 1 kHz/cm²;
+- about 5.0% loss at 3 kHz/cm²;
+- about 9.2% loss at 10 kHz/cm².
+
+### First sampled field-loss thresholds
+
+The first sampled points satisfying the 5% and 10% loss criteria are:
+
+| rho [ohm cm] | first sampled >=5% loss | first sampled >=10% loss |
+| ---: | ---: | ---: |
+| 3e11 | >10 kHz/cm² | >10 kHz/cm² |
+| 6e11 | 10 kHz/cm² | >10 kHz/cm² |
+| 1.3e12 | 3 kHz/cm² | >10 kHz/cm² |
+| 3e12 | 3 kHz/cm² | 10 kHz/cm² |
+
+These are discrete scan thresholds, not interpolated physical turn-on points.
+
+### Current-density / charge-feedback interpretation
+
+The stored current densities show the expected nonlinear negative feedback from
+the field-dependent `q(E,g)` closure. For example, at `rho = 1.3e12 ohm cm`,
+the mean current density rises from about 0.039 nA/cm² at 30 Hz/cm² to about
+1.01 nA/cm² at 1 kHz/cm² and 2.10 nA/cm² at 3 kHz/cm². Dividing the current
+density by the incident rate gives an effective deposited-charge scale that
+falls as the field sags. This reduces the resistive loading compared with a
+constant-charge estimate.
+
+This behavior is a consequence of the adopted production closure and should not
+be interpreted as a direct MARQ avalanche-charge measurement.
+
+### Numerical-status caveat
+
+The campaign used a fixed-time stop at 20 s; it did **not** stop on an explicit
+equilibrium criterion. For the highest-resistivity point (`3e12 ohm cm`) and
+`epsilon_r = 7`, the simple dielectric relaxation estimate
+`tau = rho * epsilon` is about 1.86 s, so 20 s corresponds to roughly 10.8
+relaxation times. This makes the endpoint plausibly close to equilibrium, but
+the stored diagnostics should still be inspected before labeling every endpoint
+strictly stationary.
+
+## Scientific conclusion
+
+Within this canonical EQS model, the MARQ TOF-tracker does **not** show a bulk
+rate-capability problem unless the **local detector hit density** reaches the
+kHz/cm² regime.
+
+For local rates in the tens of Hz/cm², the predicted resistive field loss is
+negligible over the full resistivity scan. At several hundred Hz/cm² the loss is
+still modest. Around 1 kHz/cm², measurable loading appears but remains moderate
+for the 1.3e12 ohm cm sensitivity point. The first clear several-percent losses
+occur at a few kHz/cm², with the pessimistic 3e12 ohm cm case degrading more
+strongly.
+
+Therefore the present calculation does **not** support treating the quoted MARQ
+beam or total reaction rate as evidence of an MRPC rate problem. The decisive
+missing experimental/simulation input is the maximum local TOF-tracker hit
+density `Phi(x,y)` in Hz/cm². A MARQ GEANT hit map or measured occupancy map
+should be compared directly with these curves.
+
+The practical interpretation is:
+
+- tens of Hz/cm²: no bulk-rate concern in this model;
+- several hundred Hz/cm²: small loading, worth quantifying but not alarming;
+- around 1 kHz/cm²: measurable but still moderate field reduction;
+- several kHz/cm²: rate capability becomes a genuine design/performance issue;
+- around 10 kHz/cm²: substantial field loss for conventional high-resistivity
+  soda-lime glass.
+
+This conclusion applies to the planar bulk-rate model. It does not include local
+field perturbations near fishing-line or adhesive-tape spacers, detailed HV
+sheet-resistance transport, electronics thresholds, or an experimentally
+measured MARQ-specific avalanche-charge closure.
+
 ## Interpretation rule
 
 Do not compare the MARQ 30 Mcps beam rate or the total reaction rate directly to
