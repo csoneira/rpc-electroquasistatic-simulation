@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "scans": {
+    "marq_tof_tracker_2026_rate": {
+      "display_name": "J-PARC MARQ TOF-TRACKER MRPC RATE SCAN",
+      "description": "Five-gap MARQ TOF-tracker representative planar stack: 5 x 0.26 mm gas gaps, six 0.4 mm soda-lime plates, 13 kV total study voltage, Lippmann-Riegler q(E,g) closure. Scan local hit rate and uncertain soda-lime bulk resistivity.",
+      "base_config": "marq_tof_tracker_2026.json",
+      "end_time_s": 20.0,
+      "fixed": {
+        "layout": "aligned",
+        "spacer_shape": "disk",
+        "gap_mm": 0.26,
+        "glass_thickness_mm": 0.4,
+        "voltage_per_gap_V": 2600.0,
+        "deposited_charge_model": "lippmann_riegler_qEg_lut"
+      },
+      "axes": {
+        "rate_Hz_cm2": [
+          0.013,
+          10.0,
+          30.0,
+          100.0,
+          300.0,
+          1000.0,
+          3000.0,
+          10000.0
+        ],
+        "rho_ohm_cm": [
+          300000000000.0,
+          600000000000.0,
+          1300000000000.0,
+          3000000000000.0
+        ]
+      },
+      "analysis": {
+        "target_rate_Hz_cm2": 1000.0,
+        "target_rho_ohm_cm": 1300000000000.0,
+        "rate_markers_Hz_cm2": [
+          30.0,
+          100.0,
+          300.0,
+          1000.0
+        ],
+        "interpretation": "The MARQ global beam/reaction rate is not a local MRPC flux. These markers span plausible-to-stress local hit densities; compare to a detector hit map when available."
+      }
+    }
+  }
+}

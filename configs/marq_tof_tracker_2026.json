@@ -1,0 +1,96 @@
+{
+  "_extends": "default.json",
+  "geometry": {
+    "n_gaps": 5,
+    "gap_mm": 0.26,
+    "glass_thickness_mm": 0.4,
+    "spacer_width_mm": 0.0,
+    "domain_mm": 500.0,
+    "stagger_offsets_mm": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "aligned_offset_mm": 0.0
+  },
+  "electrical": {
+    "voltage_per_gap_V": 2600.0,
+    "epsilon_r_glass": 7.0,
+    "epsilon_r_gas": 1.0,
+    "sigma_gas_S_m": 1e-17,
+    "rho_low_ohm_cm": 300000000000.0,
+    "rho_high_ohm_cm": 3000000000000.0
+  },
+  "temporal2d": {
+    "spacer_shapes": [
+      "disk"
+    ],
+    "fishing_line_diameter_mm": 0.26,
+    "mesh": {
+      "x_fine_dx_mm": 0.25,
+      "x_medium_dx_mm": 1.0,
+      "x_coarse_dx_mm": 10.0,
+      "x_fine_halfwidth_mm": 1.0,
+      "x_medium_halfwidth_mm": 5.0,
+      "z_gap_dz_mm": 0.026,
+      "z_glass_dz_mm": 0.08
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.001,
+      "dt_initial_s": 0.001,
+      "dt_max_s": 1.0,
+      "growth_factor": 2.0,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.01,
+      "grow_below_fraction": 0.001
+    }
+  },
+  "rate_loading": {
+    "deposited_charge_model": "lippmann_riegler_qEg_lut",
+    "lippmann_riegler_qEg_lut": {
+      "pressure_mbar": 1013.0,
+      "low_field_turnoff_width_kV_cm": 2.0,
+      "derivative_step_kV_cm": 0.001
+    }
+  },
+  "historical_case": {
+    "name": "J-PARC MARQ TOF-tracker MRPC (Tomida et al.; RPC2026 context)",
+    "references": [
+      "N. Tomida et al., Nucl. Instrum. Meth. A 1077 (2025) 170517, DOI 10.1016/j.nima.2025.170517",
+      "R. Koike, RPC2024, TOF-tracker MRPC prototype",
+      "N. Tomida, RPC2026, Development of MRPCs for J-PARC and muography"
+    ],
+    "prototype_active_area_mm2": [
+      500.0,
+      1000.0
+    ],
+    "glass_size_mm2": [
+      520.0,
+      1020.0
+    ],
+    "n_gaps": 5,
+    "gas_gap_mm": 0.26,
+    "soda_lime_glass_thickness_mm": 0.4,
+    "gas_mixture": "R134a:isobutane:SF6 = 90:5:5",
+    "readout_strip_pitch_mm": 5.0,
+    "hv_electrode": "T-9188 carbon tape, approximately 1e7 ohm/square in the 2025 prototype",
+    "gap_spacers": "260 um fishing lines in the 2025 prototype; the RPC2026 abstract also reports new double-sided-adhesive-tape spacer techniques",
+    "operation_mode": "avalanche",
+    "model_assumptions": {
+      "total_applied_voltage_V": 13000.0,
+      "voltage_note": "13 kV is the documented operating scale of the closely related MARQ carbonless 5-gap prototype; use as an explicit study assumption until the exact RPC2026 TOF-tracker operating point is recovered.",
+      "soda_lime_epsilon_r": 7.0,
+      "bulk_resistivity_scan_ohm_cm": [
+        300000000000.0,
+        600000000000.0,
+        1300000000000.0,
+        3000000000000.0
+      ],
+      "charge_closure": "lippmann_riegler_qEg_lut",
+      "charge_closure_note": "The 0.26 mm gap lies inside the native 0.2-0.3 mm LUT range, but the LUT gas/source physics is not a MARQ-specific measurement.",
+      "spacer_geometry_note": "The rate campaign is a planar central-slice study. Published fishing-line/tape spacer positions are not encoded because their full layout was not recovered; local spacer-field perturbations are therefore outside this study."
+    }
+  }
+}
