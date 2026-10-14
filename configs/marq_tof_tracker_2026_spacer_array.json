@@ -48,6 +48,6 @@
       "epsilon_r_spacer": 3.2,
       "sigma_spacer_S_m": 1e-16
     },
-    "model_dimensionality_note": "The canonical solver is x-z with implicit out-of-plane depth. A row through 2 mm circular dots is therefore represented as 2 mm-wide through-depth spacer strips. This is appropriate for local field-distortion/conservative row-slice studies but over-represents spacer area and must not be interpreted as the full 3D detector-average spacer fraction."
+    "model_dimensionality_note": "The canonical solver is x-z with implicit out-of-plane depth. A row through 2 mm circular dots is therefore represented as 2 mm-wide spacer strips extruded through the implicit depth. This is appropriate for local field-distortion/conservative row-slice studies but over-represents spacer area and must not be interpreted as the full 3D detector-average spacer fraction."
   }
 }
