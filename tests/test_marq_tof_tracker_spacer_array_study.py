@@ -45,18 +45,19 @@ def test_marq_spacer_array_campaign_is_compact_eight_point_scan():
     assert definition["end_time_s"] == 20.0
     assert len(points) == 8
 
-    rates = sorted({float(point["rate_Hz_cm2"]) for point in points})
-    rhos = sorted({float(point["rho_ohm_cm"]) for point in points})
+    rates = sorted({float(point["parameters"]["rate_Hz_cm2"]) for point in points})
+    rhos = sorted({float(point["parameters"]["rho_ohm_cm"]) for point in points})
     assert rates == [0.013, 300.0, 1000.0, 3000.0]
     assert rhos == [1.3e12, 3.0e12]
 
     for point in points:
-        assert point["layout"] == "aligned"
-        assert point["spacer_shape"] == "disk"
-        assert point["gap_mm"] == 0.26
-        assert point["glass_thickness_mm"] == 0.4
-        assert point["voltage_per_gap_V"] == 2600.0
-        assert point["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
+        parameters = point["parameters"]
+        assert parameters["layout"] == "aligned"
+        assert parameters["spacer_shape"] == "disk"
+        assert parameters["gap_mm"] == 0.26
+        assert parameters["glass_thickness_mm"] == 0.4
+        assert parameters["voltage_per_gap_V"] == 2600.0
+        assert parameters["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
 
 
 def test_spacer_array_config_records_dimensionality_caveat():
