@@ -1,0 +1,5577 @@
+{
+  "deposition": {
+    "backend_id": "local_gap_column_qE_zero_spread",
+    "closure_id": "lippmann_riegler_qEg_lut",
+    "component_ids": [
+      "positive_ion",
+      "electron"
+    ],
+    "receiver_kinds": [
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face",
+      "resistive_plate_gas_face"
+    ],
+    "receiver_metadata": [
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "lower",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "lower",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "lower",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "lower",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "lower",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 0,
+        "side": "upper",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 1,
+        "side": "upper",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 2,
+        "side": "upper",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 3,
+        "side": "upper",
+        "x_index": 66
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 0
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 1
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 2
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 3
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 4
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 5
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 6
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 7
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 8
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 9
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 10
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 11
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 12
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 13
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 14
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 15
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 16
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 17
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 18
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 19
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 20
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 21
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 22
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 23
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 24
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 25
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 26
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 27
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 28
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 29
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 30
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 31
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 32
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 33
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 34
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 35
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 36
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 37
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 38
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 39
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 40
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 41
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 42
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 43
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 44
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 45
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 46
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 47
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 48
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 49
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 50
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 51
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 52
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 53
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 54
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 55
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 56
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 57
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 58
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 59
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 60
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 61
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 62
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 63
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 64
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 65
+      },
+      {
+        "assembled_to_eqs": true,
+        "gap_index": 4,
+        "side": "upper",
+        "x_index": 66
+      }
+    ],
+    "receiver_surface_ids": [
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap0:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap1:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap2:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap3:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap4:lower_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap0:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap1:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap2:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap3:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface",
+      "rpc_detector_0:gap4:upper_resistive_surface"
+    ]
+  },
+  "execution": {
+    "completed": true,
+    "end_time_s": 20.0,
+    "initial_state_source": "model_default",
+    "recording_policy": {
+      "record_current_density_history": false,
+      "record_gap_field_history": false,
+      "record_potential_history": false,
+      "record_stationary_residual_history": false,
+      "snapshot_times_s": []
+    },
+    "step3_status": "idle",
+    "stop_reason": "fixed_time_reached",
+    "supersteps": 168
+  },
+  "point": {
+    "cfg": {
+      "avalanche": {
+        "alpha_eff_cm_inv_at_nominal": 1400,
+        "current_response_E50_over_E0": 0.85,
+        "current_response_width_over_E0": 0.045,
+        "efficiency_threshold_electrons": 1000000,
+        "mean_primary_electrons_per_cluster": 2.3,
+        "primary_cluster_density_mm_inv": 10,
+        "rate_cosmic_Hz_cm2": 0.013,
+        "rate_high_Hz_cm2": 10000,
+        "space_charge_saturation_electrons": 16000000
+      },
+      "electrical": {
+        "epsilon_r_gas": 1.0,
+        "epsilon_r_glass": 7.0,
+        "epsilon_r_spacer": 3.2,
+        "rho_high_ohm_cm": 3000000000000.0,
+        "rho_low_ohm_cm": 300000000000.0,
+        "sigma_gas_S_m": 1e-17,
+        "sigma_spacer_S_m": 1e-16,
+        "voltage_per_gap_V": 2600.0
+      },
+      "electrostatics2d": {
+        "disk_edge_halfwidth_mm": 0.75,
+        "dx_mm": 0.005,
+        "dz_mm": 0.0025,
+        "fishing_line_diameter_mm": 0.25,
+        "fishing_line_halfwidth_mm": 0.475
+      },
+      "geometry": {
+        "aligned_offset_mm": 0.0,
+        "domain_mm": 500.0,
+        "gap_mm": 0.26,
+        "glass_thickness_mm": 0.4,
+        "n_gaps": 5,
+        "spacer_width_mm": 0.0,
+        "stagger_offsets_mm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "historical_case": {
+        "gap_spacers": "260 um fishing lines in the 2025 prototype; the RPC2026 abstract also reports new double-sided-adhesive-tape spacer techniques",
+        "gas_gap_mm": 0.26,
+        "gas_mixture": "R134a:isobutane:SF6 = 90:5:5",
+        "glass_size_mm2": [
+          520.0,
+          1020.0
+        ],
+        "hv_electrode": "T-9188 carbon tape, approximately 1e7 ohm/square in the 2025 prototype",
+        "model_assumptions": {
+          "bulk_resistivity_scan_ohm_cm": [
+            300000000000.0,
+            600000000000.0,
+            1300000000000.0,
+            3000000000000.0
+          ],
+          "charge_closure": "lippmann_riegler_qEg_lut",
+          "charge_closure_note": "The 0.26 mm gap lies inside the native 0.2-0.3 mm LUT range, but the LUT gas/source physics is not a MARQ-specific measurement.",
+          "soda_lime_epsilon_r": 7.0,
+          "spacer_geometry_note": "The rate campaign is a planar central-slice study. Published fishing-line/tape spacer positions are not encoded because their full layout was not recovered; local spacer-field perturbations are therefore outside this study.",
+          "total_applied_voltage_V": 13000.0,
+          "voltage_note": "13 kV is the documented operating scale of the closely related MARQ carbonless 5-gap prototype; use as an explicit study assumption until the exact RPC2026 TOF-tracker operating point is recovered."
+        },
+        "n_gaps": 5,
+        "name": "J-PARC MARQ TOF-tracker MRPC (Tomida et al.; RPC2026 context)",
+        "operation_mode": "avalanche",
+        "prototype_active_area_mm2": [
+          500.0,
+          1000.0
+        ],
+        "readout_strip_pitch_mm": 5.0,
+        "references": [
+          "N. Tomida et al., Nucl. Instrum. Meth. A 1077 (2025) 170517, DOI 10.1016/j.nima.2025.170517",
+          "R. Koike, RPC2024, TOF-tracker MRPC prototype",
+          "N. Tomida, RPC2026, Development of MRPCs for J-PARC and muography"
+        ],
+        "soda_lime_glass_thickness_mm": 0.4
+      },
+      "irradiation": {
+        "normalization": "mean",
+        "parameters": {},
+        "profile": "uniform"
+      },
+      "mesh": {
+        "coarse_dx_mm": 0.5,
+        "fine_dx_mm": 0.1,
+        "fine_halfwidth_mm": 2,
+        "medium_dx_mm": 0.25,
+        "medium_halfwidth_mm": 5
+      },
+      "plotting": {
+        "cases": [
+          "lowR_cos",
+          "lowR_hi",
+          "highR_cos",
+          "highR_hi"
+        ],
+        "charge_surface_band_mm": 0.02,
+        "charge_zoom_margin_mm": 3,
+        "colormap": "seismic",
+        "current_map_z_samples": 7,
+        "current_quiver_columns": 24,
+        "current_zoom_margin_mm": 3,
+        "equal_aspect": false,
+        "gas_only_field_curves": true,
+        "mark_actual_minmax": true,
+        "symmetric_about_nominal": true
+      },
+      "rate_loading": {
+        "deposited_charge_model": "lippmann_riegler_qEg_lut",
+        "lippmann_riegler_qEg_lut": {
+          "derivative_step_kV_cm": 0.001,
+          "low_field_turnoff_width_kV_cm": 2.0,
+          "pressure_mbar": 1013.0
+        },
+        "normalized_logistic": {
+          "E50_over_E0": 0.85,
+          "width_over_E0": 0.045
+        },
+        "reference_charge": {
+          "source": "toy_avalanche"
+        }
+      },
+      "simulation": {
+        "case_end_times_s": {
+          "highR_cos": 50000,
+          "lowR_cos": 10000
+        },
+        "cosmic_end_s": 10000,
+        "equilibrium_checkpoints_s": [
+          300,
+          500,
+          1000,
+          3000,
+          10000,
+          20000,
+          30000,
+          50000
+        ],
+        "equilibrium_max_snapshot_change_kVcm": 0.001,
+        "high_rate_end_s": 300
+      },
+      "temporal2d": {
+        "adaptive_time": {
+          "dt_initial_s": 0.001,
+          "dt_max_s": 1.0,
+          "dt_min_s": 0.001,
+          "grow_below_fraction": 0.001,
+          "growth_factor": 2.0,
+          "max_gap_field_change_fraction": 0.01,
+          "shrink_factor": 0.5
+        },
+        "fishing_line_diameter_mm": 0.26,
+        "mesh": {
+          "x_coarse_dx_mm": 10.0,
+          "x_fine_dx_mm": 0.25,
+          "x_fine_halfwidth_mm": 1.0,
+          "x_medium_dx_mm": 1.0,
+          "x_medium_halfwidth_mm": 5.0,
+          "z_gap_dz_mm": 0.026,
+          "z_glass_dz_mm": 0.08
+        },
+        "newton": {
+          "max_iter": 20,
+          "tol_V": 1e-07
+        },
+        "spacer_shapes": [
+          "disk"
+        ]
+      }
+    },
+    "label": "marq_tof_tracker_2026_rate/p0008",
+    "layout": "aligned",
+    "physical_fingerprint": "05ffcff10111c1a15d7d53f4d2abb218fdc9f28595dd09f15a76938b79c98f74",
+    "point_id": "p0008",
+    "rate_hz_cm2": 10.0,
+    "rho_ohm_cm": 3000000000000.0,
+    "spacer_shape": "disk",
+    "type": "WorldRPCSpec"
+  },
+  "schema_version": 1
+}
