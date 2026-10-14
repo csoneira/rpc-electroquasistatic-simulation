@@ -1,0 +1,53 @@
+{
+  "_extends": "marq_tof_tracker_2026.json",
+  "geometry": {
+    "domain_mm": 200.0,
+    "spacer_width_mm": 2.0,
+    "disk_profile": "flat",
+    "spacer_center_offsets_mm_by_gap": [
+      [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96],
+      [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96],
+      [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96],
+      [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96],
+      [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96]
+    ]
+  },
+  "electrical": {
+    "epsilon_r_spacer": 3.2,
+    "sigma_spacer_S_m": 1e-16
+  },
+  "temporal2d": {
+    "spacer_shapes": ["disk"],
+    "mesh": {
+      "x_fine_dx_mm": 0.1,
+      "x_medium_dx_mm": 0.5,
+      "x_coarse_dx_mm": 2.0,
+      "x_fine_halfwidth_mm": 1.5,
+      "x_medium_halfwidth_mm": 4.0,
+      "z_gap_dz_mm": 0.026,
+      "z_glass_dz_mm": 0.08
+    }
+  },
+  "spacer_array_case": {
+    "name": "MARQ adhesive/Mylar dot-spacer row surrogate",
+    "source_basis": [
+      "N. Tomida, RPC2026, Development of MRPCs for J-PARC and muography: gas spacers made from double-sided adhesive tape.",
+      "C.-Y. Hsieh et al., RPC2024, Development of Carbonless MRPC for MARQ Experiment in Japan: 200 x 200 mm Mylar spacer/sticker sheet; each dot spacer is 2 mm diameter and 0.26 mm thick."
+    ],
+    "sheet_size_mm": [200.0, 200.0],
+    "dot_diameter_mm": 2.0,
+    "dot_thickness_mm": 0.26,
+    "drawing_interpretation": {
+      "pitch_mm": 16.0,
+      "edge_offset_mm": 4.0,
+      "centers_mm": [4, 20, 36, 52, 68, 84, 100, 116, 132, 148, 164, 180, 196],
+      "note": "The RPC2024 dimension drawing is interpreted as a regular 16 mm square lattice with the first/last dot centers 4 mm from the sheet edges; 4 + 12*16 + 4 = 200 mm. This transfer of the 2024 spacer-sheet drawing to the RPC2026 tape-spacer case is explicit and should be replaced if the RPC2026 slide deck provides a different production layout."
+    },
+    "cross_gap_registration_assumption": "Identical x-row registration in all five gaps. The available public sources do not specify relative lateral registration of the five sticker sheets.",
+    "material_assumptions": {
+      "epsilon_r_spacer": 3.2,
+      "sigma_spacer_S_m": 1e-16
+    },
+    "model_dimensionality_note": "The canonical solver is x-z with implicit out-of-plane depth. A row through 2 mm circular dots is therefore represented as 2 mm-wide through-depth spacer strips. This is appropriate for local field-distortion/conservative row-slice studies but over-represents spacer area and must not be interpreted as the full 3D detector-average spacer fraction."
+  }
+}

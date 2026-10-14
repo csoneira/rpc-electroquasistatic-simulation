@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "scans": {
+    "marq_tof_tracker_2026_spacer_array_rate": {
+      "display_name": "J-PARC MARQ TOF-TRACKER ADHESIVE-DOT SPACER ARRAY",
+      "description": "Source-transfer 2D row surrogate of the 200 x 200 mm MARQ adhesive/Mylar dot-spacer sheet: five 0.26 mm gaps, 2 mm dot cross-sections at 16 mm pitch with 4 mm edge offset, identical row registration across gaps. Compact rate/resistivity scan for local field distortion.",
+      "base_config": "marq_tof_tracker_2026_spacer_array.json",
+      "end_time_s": 20.0,
+      "fixed": {
+        "layout": "aligned",
+        "spacer_shape": "disk",
+        "gap_mm": 0.26,
+        "glass_thickness_mm": 0.4,
+        "voltage_per_gap_V": 2600.0,
+        "deposited_charge_model": "lippmann_riegler_qEg_lut"
+      },
+      "axes": {
+        "rate_Hz_cm2": [0.013, 300.0, 1000.0, 3000.0],
+        "rho_ohm_cm": [1300000000000.0, 3000000000000.0]
+      },
+      "analysis": {
+        "target_rate_Hz_cm2": 1000.0,
+        "target_rho_ohm_cm": 1300000000000.0,
+        "purpose": "Compare local field distortion and rate loading in the explicit spacer-row surrogate. Do not interpret the 2D row mean as a full 3D dot-array detector average."
+      }
+    }
+  }
+}
