@@ -274,8 +274,10 @@ Start here for details:
 - `docs/K_GAUSSIAN_SPECIES_SPREAD.md` — physical deposition receivers;
 - `docs/SCIENTIFIC_DATA_BOUNDARIES.md` — production inputs vs external evidence;
 - `docs/DEVELOPMENT_NOTES.md` — historical development notes;
-- `docs/STUDIES_AND_TESTS_SUMMARY.md` — 2026-10-16 inventory of configured and
-  completed studies, geometry/validation/test categories, and cleanup proposal;
+- `docs/STUDIES_AND_TESTS_SUMMARY.md` — completed scientific-study and validation
+  inventory accumulated through the October 2026 spacer-engineering work;
+- `docs/REPOSITORY_STUDY_AUDIT_AND_CLEANUP_2026-10-16.md` — dated audit of active
+  geometries, scan definitions, study drivers, result status, and cleanup plan;
 - `docs/REAL_DETECTOR_SIMULATION_TARGETS_2026-10-16.md` — dated literature survey
   and ranked real-detector targets for spacer-registration and rate-loading work.
 
