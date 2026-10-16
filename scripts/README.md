@@ -1,43 +1,53 @@
 # Scripts
 
-This directory is intentionally small at the top level. There are only two normal user-facing entry points for the simulation framework:
-
-- `run_phase_space_region.py` — resolve, plan, execute and resume a phase-space selection;
-- `analyze_phase_space_region.py` — analyze a completed persisted campaign without advancing physics.
-
-Typical use:
-
-```bash
-python scripts/run_phase_space_region.py --list
-python scripts/run_phase_space_region.py --scan <id> --plan-only
-python scripts/run_phase_space_region.py --scan <id>
-python scripts/analyze_phase_space_region.py results/phase_space/<id>
-```
-
-The Makefile exposes the same workflow as `scan-list`, `scan-plan`, `scan`, `scan-resume` and `analyze`.
-
-## The execution rule
-
-A new detector study should normally be expressed as a physical phase-space definition:
+The script tree mirrors the project architecture and its execution order.
 
 ```text
-phase-space coordinates
-        -> resolved SimulationPoint / WorldRPCSpec
-        -> WORLD / geometry construction
-        -> mrpc_sim.simulation
-        -> persisted PointResult
-        -> analysis
+scripts/
+  01_phase_space/
+  02_simulation/
+  03_persistence/
+  04_analysis/
+  studies/
+  validation/
 ```
 
-If a new question only changes rate, resistivity, voltage, geometry, spacer properties, source closure or another physical coordinate already supported by the point resolver, add a scan/configuration rather than writing another runner.
+The numeric prefixes are intentional: reading `scripts/` from top to bottom gives the canonical execution sequence.
 
-No study script should copy the production Newton loop, timestep controller, deposition loop or result-store implementation.
+## Ordered execution stages
+
+```text
+01_phase_space
+    resolve the selected phase space into physical points
+        ↓
+02_simulation
+    construct/advance each WORLD through mrpc_sim.simulation
+        ↓
+03_persistence
+    write primitive PointResult data through mrpc_sim.result_store
+        ↓
+04_analysis
+    consume completed stores through mrpc_analysis
+```
+
+Normal use:
+
+```bash
+python scripts/01_phase_space/run_phase_space_region.py --list
+python scripts/01_phase_space/run_phase_space_region.py --scan <id> --plan-only
+python scripts/01_phase_space/run_phase_space_region.py --scan <id>
+python scripts/04_analysis/analyze_phase_space_region.py results/phase_space/<id>
+```
+
+The phase-space launcher orchestrates stages 01–03. Stages 02 and 03 therefore contain architecture notes rather than duplicate CLIs. Analysis remains a separate downstream command by design.
+
+The Makefile exposes the same sequence as `scan-list`, `scan-plan`, `scan`, `scan-resume`, and `analyze`.
 
 ## `studies/`
 
 Focused detector-design investigations live here. They are consumers/extensions of the canonical core, not alternate execution architectures.
 
-A focused study may be appropriate when it needs a deliberately specialized WORLD construction, controlled comparison or reduction that does not fit the generic phase-space catalog cleanly. When it advances detector physics, it must still execute through `mrpc_sim.simulation` or the canonical campaign layer. Analysis-only study scripts should consume stored results.
+A focused study may use specialized WORLD construction or study-specific reduction, but when it advances detector physics it must still execute through `mrpc_sim.simulation` or the canonical campaign layer. Analysis-only study scripts should consume stored results.
 
 ## `validation/`
 
@@ -54,10 +64,10 @@ make validate-core
 
 ## Maintenance and historical workflows
 
-Maintenance/regression/registry-inspection utilities are deliberately outside this directory under `tools/`.
+Maintenance/regression/registry-inspection utilities are under `tools/`.
 
-Historical reduced-order, publication, presentation and compatibility workflows are deliberately outside this directory under `legacy/`. They are retained for provenance and reproducibility, not as templates for new physics.
+Historical reduced-order, publication, presentation and compatibility workflows are under `legacy/`. They are retained for provenance and reproducibility, not as templates for new physics.
 
 ## Rule of thumb
 
-If code needs to **advance a physical phase-space point**, it belongs in the canonical simulation/campaign path. If it only consumes persisted results, it belongs in `mrpc_analysis` or analysis/postprocessing. If it reproduces an old output pipeline, it belongs in `legacy/`.
+If code advances a physical phase-space point, it belongs in the numbered execution hierarchy. If it only consumes persisted results, it belongs in `mrpc_analysis` or downstream analysis/postprocessing. If it reproduces an old output pipeline, it belongs in `legacy/`.

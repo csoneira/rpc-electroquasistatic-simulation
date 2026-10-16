@@ -6,7 +6,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCHER = ROOT / "scripts" / "run_phase_space_region.py"
+LAUNCHER = ROOT / "scripts" / "01_phase_space" / "run_phase_space_region.py"
 
 
 def _run(*args: str, input_text: str | None = None) -> subprocess.CompletedProcess[str]:

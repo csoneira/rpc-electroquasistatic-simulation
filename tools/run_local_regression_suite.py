@@ -50,7 +50,7 @@ def physical_fast(env: dict[str, str], scratch: Path) -> None:
         "fresh 300 s PHYSICAL FAST canonical campaign",
         [
             PYTHON,
-            "scripts/run_phase_space_region.py",
+            "scripts/01_phase_space/run_phase_space_region.py",
             "--scan",
             "test_physics_fast",
             "--output",

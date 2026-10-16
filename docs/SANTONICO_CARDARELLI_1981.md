@@ -46,7 +46,7 @@ streamer charge or efficiency.
 First inspect the resolved campaign without solving anything:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/santonico_cardarelli_1981_scans.json \
   --scan santonico_cardarelli_1981_rate \
   --plan-only
@@ -55,7 +55,7 @@ python scripts/run_phase_space_region.py \
 Run the canonical simulator:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/santonico_cardarelli_1981_scans.json \
   --scan santonico_cardarelli_1981_rate
 ```

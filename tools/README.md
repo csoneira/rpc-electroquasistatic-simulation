@@ -8,11 +8,11 @@ Current tools:
 - `run_local_regression_suite.py` — orchestrates the broader local scientific regression gates in an isolated scratch workspace;
 - `registry.py` — inspects reusable detector/material/case metadata under `configs/registry/`.
 
-For ordinary simulation work use:
+For ordinary simulation work use the ordered execution hierarchy:
 
 ```bash
-python scripts/run_phase_space_region.py --scan <id>
-python scripts/analyze_phase_space_region.py results/phase_space/<id>
+python scripts/01_phase_space/run_phase_space_region.py --scan <id>
+python scripts/04_analysis/analyze_phase_space_region.py results/phase_space/<id>
 ```
 
 or the equivalent Make targets.

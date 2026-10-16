@@ -46,16 +46,34 @@ Key modules:
 - `src/mrpc_sim/result_store.py` — raw primitive persistence;
 - `src/mrpc_analysis/` — downstream metrics, comparisons, plotting, and analysis.
 
-The normal user-facing scripts are deliberately limited to:
+The script tree must mirror that execution order directly at its root:
 
-- `scripts/run_phase_space_region.py` — canonical campaign execution;
-- `scripts/analyze_phase_space_region.py` — canonical stored-result analysis.
+```text
+scripts/
+  01_phase_space/
+  02_simulation/
+  03_persistence/
+  04_analysis/
+  studies/
+  validation/
+```
+
+The normal user-facing entry points are deliberately limited to:
+
+- `scripts/01_phase_space/run_phase_space_region.py` — phase-space resolution plus canonical campaign execution/persistence;
+- `scripts/04_analysis/analyze_phase_space_region.py` — canonical stored-result analysis.
+
+Stages `02_simulation/` and `03_persistence/` are architecture signposts only. Do
+not add alternate user-facing runners there: the phase-space launcher must call
+the production `mrpc_sim.campaign`, `mrpc_sim.simulation`, and
+`mrpc_sim.result_store` layers directly.
 
 `scripts/studies/` contains focused research consumers of the core and
 `scripts/validation/` contains scientific validation. `tools/` is maintenance and
 regression infrastructure. `legacy/` contains historical/reference/publication
-workflows and is not public API. Do not add new top-level `scripts/*.py` runners
-unless they are replacing one of the two canonical entry points.
+workflows and is not public API. Do not add unclassified top-level `scripts/*.py`
+files; place workflow code in the numbered execution hierarchy and research or
+validation consumers in their dedicated directories.
 
 `runner2d_nodal_adaptive.py` is a **compatibility adapter only** for historical
 scripts that expect the old pandas-oriented result ABI. It must not acquire new
@@ -139,7 +157,7 @@ properties, spacer blocking/interception semantics, or environment metadata.
 
 ## Command-line workflow
 
-Prefer the canonical launcher:
+Prefer the Makefile surface:
 
 ```bash
 make scan-list
@@ -147,6 +165,13 @@ make scan-plan SCAN=<id>
 make scan SCAN=<id>
 make scan-resume SCAN=<id>
 make analyze SCAN=<id>
+```
+
+The equivalent direct entry points are:
+
+```bash
+python scripts/01_phase_space/run_phase_space_region.py --scan <id>
+python scripts/04_analysis/analyze_phase_space_region.py results/phase_space/<id>
 ```
 
 For accepted validation anchors:

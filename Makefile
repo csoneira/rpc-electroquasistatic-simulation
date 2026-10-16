@@ -3,6 +3,8 @@ SCAN ?= rate_test
 SCAN_DEFINITIONS ?= configs/parameter_scans.json
 SCAN_FLAGS ?=
 CAMPAIGN_DIR ?= results/phase_space/$(SCAN)
+PHASE_SPACE_RUNNER ?= scripts/01_phase_space/run_phase_space_region.py
+ANALYSIS_RUNNER ?= scripts/04_analysis/analyze_phase_space_region.py
 
 .PHONY: help install smoke test architecture scan-list scan-plan scan scan-resume analyze \
 	validate-riegler validate-carboni validate-abbrescia validate-core local-ci \
@@ -55,19 +57,19 @@ architecture:
 	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_simulation_analysis_architecture.py
 
 scan-list:
-	$(PYTHON) scripts/run_phase_space_region.py --catalog $(SCAN_DEFINITIONS) --list
+	$(PYTHON) $(PHASE_SPACE_RUNNER) --catalog $(SCAN_DEFINITIONS) --list
 
 scan-plan:
-	$(PYTHON) scripts/run_phase_space_region.py --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) --plan-only $(SCAN_FLAGS)
+	$(PYTHON) $(PHASE_SPACE_RUNNER) --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) --plan-only $(SCAN_FLAGS)
 
 scan:
-	$(PYTHON) scripts/run_phase_space_region.py --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) $(SCAN_FLAGS)
+	$(PYTHON) $(PHASE_SPACE_RUNNER) --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) $(SCAN_FLAGS)
 
 scan-resume:
-	$(PYTHON) scripts/run_phase_space_region.py --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) --resume $(SCAN_FLAGS)
+	$(PYTHON) $(PHASE_SPACE_RUNNER) --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) --resume $(SCAN_FLAGS)
 
 analyze:
-	$(PYTHON) scripts/analyze_phase_space_region.py $(CAMPAIGN_DIR)
+	$(PYTHON) $(ANALYSIS_RUNNER) $(CAMPAIGN_DIR)
 
 validate-riegler:
 	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_lippmann_riegler_fig3b_validation.py tests/test_lippmann_riegler_lut.py

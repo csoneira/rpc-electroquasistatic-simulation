@@ -44,7 +44,7 @@ jobs:
 
       - name: Force fresh 300 s PHYSICAL FAST canonical campaign
         run: |
-          python scripts/run_phase_space_region.py \
+          python scripts/01_phase_space/run_phase_space_region.py \
             --scan test_physics_fast \
             --output "$RUNNER_TEMP/mrpc-physical-fast"
 

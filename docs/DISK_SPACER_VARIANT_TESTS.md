@@ -66,24 +66,24 @@ rasterization into the EQS model.
 ## Run the trapezoid comparison
 
 ```bash
-.venv/bin/python scripts/run_phase_space_region.py \
+.venv/bin/python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/spacer_variant_tests.json \
   --scan test_disk_trapezoid_profile \
   --output results/phase_space/test_disk_trapezoid_profile
 
-.venv/bin/python scripts/analyze_disk_spacer_variants.py \
+.venv/bin/python legacy/analyze_disk_spacer_variants.py \
   results/phase_space/test_disk_trapezoid_profile
 ```
 
 ## Run the conductive-core comparison
 
 ```bash
-.venv/bin/python scripts/run_phase_space_region.py \
+.venv/bin/python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/spacer_variant_tests.json \
   --scan test_disk_conductive_core \
   --output results/phase_space/test_disk_conductive_core
 
-.venv/bin/python scripts/analyze_disk_spacer_variants.py \
+.venv/bin/python legacy/analyze_disk_spacer_variants.py \
   results/phase_space/test_disk_conductive_core
 ```
 

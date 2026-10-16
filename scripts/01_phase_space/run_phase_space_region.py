@@ -10,12 +10,12 @@ step.
 
 Examples:
 
-  python scripts/run_phase_space_region.py --list
-  python scripts/run_phase_space_region.py --scan rate_test --plan-only
-  python scripts/run_phase_space_region.py --scan rate_test --dry-run
-  python scripts/run_phase_space_region.py --scan rate_test --ask-for-confirm
-  python scripts/run_phase_space_region.py --scan rate_test
-  python scripts/run_phase_space_region.py --scan rate_test --resume
+  python scripts/01_phase_space/run_phase_space_region.py --list
+  python scripts/01_phase_space/run_phase_space_region.py --scan rate_test --plan-only
+  python scripts/01_phase_space/run_phase_space_region.py --scan rate_test --dry-run
+  python scripts/01_phase_space/run_phase_space_region.py --scan rate_test --ask-for-confirm
+  python scripts/01_phase_space/run_phase_space_region.py --scan rate_test
+  python scripts/01_phase_space/run_phase_space_region.py --scan rate_test --resume
 """
 
 import argparse
@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 import sys
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
 from mrpc_analysis.requirements import ANALYSIS_REQUIREMENTS, requirements_for_analyses
