@@ -21,6 +21,7 @@ The authoritative execution path is:
 ```text
 PhaseSpaceRegion
     -> SimulationPoint / WorldRPCSpec
+    -> physical WORLD / geometry
     -> SlowRPCSimulation
        Step 1: deposition / I_dep
        Step 2: EQS solve
@@ -31,6 +32,11 @@ PhaseSpaceRegion
     -> mrpc_analysis
 ```
 
+A geometry choice is part of resolving a physical phase-space point into a WORLD;
+it is not a separate execution architecture. If a new research question can be
+represented as another phase-space coordinate or named selection, extend the
+phase-space configuration instead of creating another simulation runner.
+
 Key modules:
 
 - `src/mrpc_sim/simulation.py` — canonical simulation facade and point execution;
@@ -39,6 +45,17 @@ Key modules:
 - `src/mrpc_sim/campaign.py` / `scan_region.py` — independent point campaigns;
 - `src/mrpc_sim/result_store.py` — raw primitive persistence;
 - `src/mrpc_analysis/` — downstream metrics, comparisons, plotting, and analysis.
+
+The normal user-facing scripts are deliberately limited to:
+
+- `scripts/run_phase_space_region.py` — canonical campaign execution;
+- `scripts/analyze_phase_space_region.py` — canonical stored-result analysis.
+
+`scripts/studies/` contains focused research consumers of the core and
+`scripts/validation/` contains scientific validation. `tools/` is maintenance and
+regression infrastructure. `legacy/` contains historical/reference/publication
+workflows and is not public API. Do not add new top-level `scripts/*.py` runners
+unless they are replacing one of the two canonical entry points.
 
 `runner2d_nodal_adaptive.py` is a **compatibility adapter only** for historical
 scripts that expect the old pandas-oriented result ABI. It must not acquire new
@@ -128,6 +145,7 @@ Prefer the canonical launcher:
 make scan-list
 make scan-plan SCAN=<id>
 make scan SCAN=<id>
+make scan-resume SCAN=<id>
 make analyze SCAN=<id>
 ```
 

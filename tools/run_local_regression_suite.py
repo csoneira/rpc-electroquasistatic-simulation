@@ -60,7 +60,7 @@ def physical_fast(env: dict[str, str], scratch: Path) -> None:
     )
     run(
         "PHYSICAL FAST canonical-campaign invariants",
-        [PYTHON, "scripts/check_physics_fast_campaign.py", str(campaign_root)],
+        [PYTHON, "tools/check_physics_fast_campaign.py", str(campaign_root)],
         env=env,
     )
 
@@ -111,7 +111,7 @@ def long_time(env: dict[str, str], scratch: Path) -> None:
         "accelerated matched long-time bulk leakage probe",
         [
             PYTHON,
-            "scripts/compare_bulk_leakage_long_time.py",
+            "legacy/compare_bulk_leakage_long_time.py",
             "--end-time-s",
             "1000000",
             "--dt-max-s",

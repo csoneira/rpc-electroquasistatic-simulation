@@ -50,7 +50,7 @@ jobs:
 
       - name: Validate PHYSICAL FAST canonical-campaign invariants
         run: |
-          python scripts/check_physics_fast_campaign.py \
+          python tools/check_physics_fast_campaign.py \
             "$RUNNER_TEMP/mrpc-physical-fast"
 
       - name: Upload PHYSICAL FAST raw campaign

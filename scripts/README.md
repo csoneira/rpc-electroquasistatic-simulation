@@ -1,18 +1,9 @@
 # Scripts
 
-The repository contains current campaign tools plus historical publication and
-reference scripts. They do not all have equal architectural status.
+This directory is intentionally small at the top level. There are only two normal user-facing entry points for the simulation framework:
 
-## Canonical entry points
-
-Use these for new simulation work:
-
-- `run_phase_space_region.py` — list, plan, execute, and resume catalog-defined
-  physical phase-space campaigns;
-- `analyze_phase_space_region.py` — analyze completed canonical campaign stores
-  without rerunning physics;
-- `check_physics_fast_campaign.py` — invariant checks for the small canonical
-  PHYSICAL FAST campaign.
+- `run_phase_space_region.py` — resolve, plan, execute and resume a phase-space selection;
+- `analyze_phase_space_region.py` — analyze a completed persisted campaign without advancing physics.
 
 Typical use:
 
@@ -23,66 +14,50 @@ python scripts/run_phase_space_region.py --scan <id>
 python scripts/analyze_phase_space_region.py results/phase_space/<id>
 ```
 
-The Makefile exposes these as `scan-list`, `scan-plan`, `scan`, `scan-resume`,
-and `analyze`.
+The Makefile exposes the same workflow as `scan-list`, `scan-plan`, `scan`, `scan-resume` and `analyze`.
 
-Before broad tests after an architecture change, run the cheap smoke gate:
+## The execution rule
 
-```bash
-make smoke
+A new detector study should normally be expressed as a physical phase-space definition:
+
+```text
+phase-space coordinates
+        -> resolved SimulationPoint / WorldRPCSpec
+        -> WORLD / geometry construction
+        -> mrpc_sim.simulation
+        -> persisted PointResult
+        -> analysis
 ```
 
-It checks the simulation/analysis boundary, registry plumbing, and both plotting
-layers without launching a scientific campaign.
+If a new question only changes rate, resistivity, voltage, geometry, spacer properties, source closure or another physical coordinate already supported by the point resolver, add a scan/configuration rather than writing another runner.
 
-## Focused research studies
+No study script should copy the production Newton loop, timestep controller, deposition loop or result-store implementation.
 
-`scripts/studies/` contains explicit detector-design experiments. New studies
-should:
+## `studies/`
 
-1. define/modify a physical WORLD or resolved simulation point;
-2. execute through `mrpc_sim.simulation`;
-3. persist primitive raw outputs when useful;
-4. perform study-specific reductions/plots outside the simulation core;
-5. avoid copied Newton loops, timestep controllers, or alternate solver paths.
+Focused detector-design investigations live here. They are consumers/extensions of the canonical core, not alternate execution architectures.
 
-## Validation
+A focused study may be appropriate when it needs a deliberately specialized WORLD construction, controlled comparison or reduction that does not fit the generic phase-space catalog cleanly. When it advances detector physics, it must still execute through `mrpc_sim.simulation` or the canonical campaign layer. Analysis-only study scripts should consume stored results.
 
-`scripts/validation/` contains literature benchmarks and scientific validation
-campaigns. Production-solver validation scripts must use the canonical
-simulation facade. Independent analytical/reference calculations may use their
-own derivation when independence is the point, but they must not become an
-alternate production execution path.
+## `validation/`
 
-The three accepted architecture-regression anchors are exposed through:
+Literature benchmarks and independent scientific validation live here. Production-solver validation must use the canonical simulation facade. Independent analytical/reference calculations may use their own derivation when independence is the purpose, but they must not become an alternate production path.
+
+The accepted core validation anchors are exposed through:
 
 ```bash
 make validate-riegler
 make validate-carboni
 make validate-abbrescia
+make validate-core
 ```
 
-## Historical/reference workflows
+## Maintenance and historical workflows
 
-Several top-level scripts predate the canonical `result_store` campaign
-architecture. They remain because they reproduce archived figures, presentation
-material, the reduced-order 1D reference model, electromechanical postprocessing,
-or older pandas-oriented 2D outputs.
+Maintenance/regression/registry-inspection utilities are deliberately outside this directory under `tools/`.
 
-Examples include:
-
-- `run_corners.py` and `benchmark_mesh.py` — reduced-order 1D reference work;
-- `run_corners_2d.py` and older `make_*_2d*.py` scripts — historical 2D result
-  tree / publication figures;
-- `run_mariana_*.py`, `render_mariana_*.py` — archived presentation campaign;
-- `run_parameter_scan_2d.py` — older rich scan/output orchestrator still used by
-  a few specialized electromechanics/flux studies.
-
-Do not use these as templates for new physics. Migrate a historical workflow to
-the canonical campaign/result-store API when it becomes active research again.
+Historical reduced-order, publication, presentation and compatibility workflows are deliberately outside this directory under `legacy/`. They are retained for provenance and reproducibility, not as templates for new physics.
 
 ## Rule of thumb
 
-If a new script needs to **advance the detector state**, it should call
-`mrpc_sim.simulation` or the canonical campaign layer. If it only reads stored
-results, it belongs conceptually to analysis/postprocessing.
+If code needs to **advance a physical phase-space point**, it belongs in the canonical simulation/campaign path. If it only consumes persisted results, it belongs in `mrpc_analysis` or analysis/postprocessing. If it reproduces an old output pipeline, it belongs in `legacy/`.

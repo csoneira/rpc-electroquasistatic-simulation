@@ -28,7 +28,7 @@ jobs:
       - name: Run matched long-time comparison
         run: |
           mkdir -p long_time
-          python scripts/compare_bulk_leakage_long_time.py \
+          python legacy/compare_bulk_leakage_long_time.py \
             --end-time-s 1000000 \
             --out long_time/highR_cos_staggered_disk_long_time.csv
 

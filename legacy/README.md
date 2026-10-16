@@ -1,0 +1,33 @@
+# Historical and compatibility workflows
+
+This directory contains workflows that predate the canonical phase-space/result-store architecture or exist to reproduce archived publication, presentation, reduced-order, electromechanical or compatibility outputs.
+
+They are preserved for scientific provenance and reproducibility, but they are **not part of the public execution API and must not be used as templates for new physics work**.
+
+The canonical workflow is:
+
+```text
+phase-space selection
+    -> resolved physical points
+    -> WORLD / geometry per point
+    -> mrpc_sim.simulation
+    -> persisted PointResult
+    -> mrpc_analysis
+```
+
+Use `scripts/run_phase_space_region.py` and `scripts/analyze_phase_space_region.py` for new work.
+
+Examples retained here include:
+
+- reduced-order 1D corner and mesh/reference studies;
+- the former pandas-oriented 2D output pipeline;
+- historical plotting and local-field figure generators;
+- older electromechanical and flux-saturation orchestration;
+- Mariana/DFH presentation-generation workflows;
+- local microgap and refinement utilities tied to historical result formats.
+
+The files were moved out of the top-level `scripts/` directory on **2026-10-16** so that the repository's normal user surface exposes one unambiguous execution path.
+
+Where practical, old commands remain runnable with `legacy/<script>.py`. Some archived documents intentionally retain historical paths as provenance; `docs/README.md` explains that historical notes can mention superseded commands.
+
+If one of these workflows becomes active research again, migrate its physical parameterization into the canonical phase-space/configuration layer and its reductions into `mrpc_analysis` or an analysis-only study script rather than extending the legacy runner.

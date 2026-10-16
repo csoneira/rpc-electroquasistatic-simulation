@@ -110,7 +110,7 @@ These should not be confused with completed results:
 - `docs/validation/MONDAL_2022_CURRENT_ANCHORED_RESULT.md`
 - `docs/K_GAUSSIAN_SPECIES_SPREAD.md`
 - `docs/ION_COLLECTION_DEVELOPMENT_NOTE.md`
-- `scripts/run_local_regression_suite.py`
+- `tools/run_local_regression_suite.py`
 - `scripts/studies/compare_spacer_k_width_vs_diagonal.py`
 - `scripts/studies/compare_trapezoid_vs_disk.py`
 - `scripts/studies/compare_embedded_conductor.py`

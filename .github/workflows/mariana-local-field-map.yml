@@ -30,7 +30,7 @@ jobs:
           pip install -e .[dev]
 
       - name: Render staggered DFH local-field map
-        run: python scripts/render_mariana_dfh_local_field.py
+        run: python legacy/render_mariana_dfh_local_field.py
 
       - name: Insert local-field map into a regenerated presentation copy
         run: |
