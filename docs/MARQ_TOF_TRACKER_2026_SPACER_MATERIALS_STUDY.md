@@ -254,7 +254,7 @@ PYTHONPATH=src python -m pytest -q \
 Plan:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/marq_tof_tracker_2026_spacer_materials_scans.json \
   --scan marq_tof_tracker_2026_spacer_materials \
   --plan-only
@@ -263,7 +263,7 @@ python scripts/run_phase_space_region.py \
 Run:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/marq_tof_tracker_2026_spacer_materials_scans.json \
   --scan marq_tof_tracker_2026_spacer_materials
 ```
@@ -271,7 +271,7 @@ python scripts/run_phase_space_region.py \
 Resume if interrupted:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/marq_tof_tracker_2026_spacer_materials_scans.json \
   --scan marq_tof_tracker_2026_spacer_materials \
   --resume

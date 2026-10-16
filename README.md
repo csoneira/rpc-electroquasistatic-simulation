@@ -5,17 +5,13 @@ A phase-space-driven 2D electroquasistatic simulator for RPC/MRPC detector studi
 The public workflow of this repository is deliberately simple:
 
 ```text
-phase-space selection
+01 phase-space selection / point resolution
         ↓
-resolve physical points
+02 simulation of each resolved WORLD
         ↓
-build detector WORLD / geometry for each point
+03 persistence of primitive PointResult data
         ↓
-run one simulation per point
-        ↓
-persist primitive point results
-        ↓
-analyze the completed phase-space dataset
+04 analysis of completed campaign stores
 ```
 
 The central rule is: **simulation advances physics; analysis never does**. A phase-space point is a fully specified detector and operating condition. Geometry is therefore part of resolving a point into a physical WORLD; it is not a separate simulation workflow. Once a campaign has been swept and stored, any number of analyses can be applied to the same persisted results without rerunning the detector physics.
@@ -105,12 +101,14 @@ Analyze the stored campaign without advancing physics:
 make analyze SCAN=rate_test
 ```
 
-The two normal user-facing Python entry points are therefore:
+The normal Python entry points follow the same ordered hierarchy:
 
 ```bash
-python scripts/run_phase_space_region.py --scan rate_test
-python scripts/analyze_phase_space_region.py results/phase_space/rate_test
+python scripts/01_phase_space/run_phase_space_region.py --scan rate_test
+python scripts/04_analysis/analyze_phase_space_region.py results/phase_space/rate_test
 ```
+
+Stages `02_simulation` and `03_persistence` intentionally have no independent user-facing CLI. They are internal production stages called by the phase-space campaign launcher; exposing additional runners there would create a second execution path.
 
 ## Defining a study
 
@@ -127,7 +125,7 @@ Reusable detector/material metadata also exists under `configs/registry/`. The r
 
 ## Repository layout
 
-The repository is organized around the canonical workflow:
+The repository is organized so the filesystem itself mirrors the project architecture:
 
 ```text
 src/
@@ -135,11 +133,14 @@ src/
   mrpc_analysis/     analyses that consume stored results
 
 configs/             canonical phase-space inputs plus reusable metadata
+
 scripts/
-  run_phase_space_region.py       canonical execution entry point
-  analyze_phase_space_region.py   canonical analysis entry point
-  studies/                        focused research consumers of the core
-  validation/                     literature and physics-validation campaigns
+  01_phase_space/    select/resolve a phase-space region; canonical campaign launcher
+  02_simulation/     architectural stage; implemented in src/mrpc_sim
+  03_persistence/    architectural stage; implemented in src/mrpc_sim/result_store.py
+  04_analysis/       analyze completed stores without rerunning physics
+  studies/           focused research consumers of the core
+  validation/        literature and physics-validation campaigns
 
 tools/               maintenance, registry inspection and regression utilities
 legacy/              historical/reference/publication workflows; not public API
@@ -150,6 +151,8 @@ docs/                model, architecture, validation and research documentation
 tests/               software, architecture and physics-regression tests
 ```
 
+The numeric prefixes directly under `scripts/` are deliberate. Reading them from top to bottom gives the canonical execution order; `studies/` and `validation/` are consumers of that core rather than additional execution stages.
+
 ### What is the shareable core?
 
 For reuse as a clean skeleton, the essential pieces are:
@@ -157,8 +160,7 @@ For reuse as a clean skeleton, the essential pieces are:
 - `src/mrpc_sim/`;
 - `src/mrpc_analysis/`;
 - the canonical configuration format in `configs/`;
-- `scripts/run_phase_space_region.py`;
-- `scripts/analyze_phase_space_region.py`;
+- `scripts/01_phase_space/` through `scripts/04_analysis/`;
 - `Makefile`, `pyproject.toml`, core tests and architecture/model documentation.
 
 `legacy/`, publication material, committed study artifacts and experiment-specific studies preserve scientific provenance, but they are not required to understand or extend the execution architecture.

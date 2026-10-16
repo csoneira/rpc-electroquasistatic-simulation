@@ -11,9 +11,17 @@ make scan SCAN=<scan_id>
 make analyze SCAN=<scan_id>
 ```
 
-Execution and analysis are separate by design.
+Execution and analysis are separate by design. The script hierarchy mirrors the execution order directly under `scripts/`:
 
-`run_phase_space_region.py`:
+```text
+scripts/
+  01_phase_space/
+  02_simulation/
+  03_persistence/
+  04_analysis/
+```
+
+`01_phase_space/run_phase_space_region.py`:
 
 1. expands the physical phase-space points;
 2. resolves numerical and stopping policy;
@@ -21,7 +29,9 @@ Execution and analysis are separate by design.
 4. executes each point independently through `SlowRPCSimulation`;
 5. persists raw primitive results and provenance.
 
-`analyze_phase_space_region.py` loads only completed persisted points and writes
+Stages `02_simulation` and `03_persistence` are internal production stages called by the launcher rather than separate CLIs.
+
+`04_analysis/analyze_phase_space_region.py` loads only completed persisted points and writes
 analysis outputs. It never advances the electrical state or silently reruns a
 point.
 
@@ -44,7 +54,7 @@ make scan-plan SCAN=<scan_id>
 or:
 
 ```bash
-python scripts/run_phase_space_region.py --scan <scan_id> --plan-only
+python scripts/01_phase_space/run_phase_space_region.py --scan <scan_id> --plan-only
 ```
 
 This resolves the point count, stop policy, planned analyses, recording policy
@@ -102,17 +112,17 @@ make compatibility-2d-corners
 Then invoke the relevant historical plotting script explicitly, for example:
 
 ```bash
-python scripts/make_final_2d_figure_suite.py \
+python legacy/make_final_2d_figure_suite.py \
   --config configs/default.json \
   --results results/temporal2d \
   --out results/temporal2d/final_figures
 
-python scripts/make_2d_current_maps.py \
+python legacy/make_2d_current_maps.py \
   --config configs/default.json \
   --results results/temporal2d \
   --out results/temporal2d/current_maps
 
-python scripts/make_2d_spacer_gifs.py \
+python legacy/make_2d_spacer_gifs.py \
   --config configs/default.json \
   --results results/temporal2d \
   --out results/temporal2d/gifs
@@ -128,10 +138,10 @@ The existing local border refinement is a post-processing electrostatic
 reconstruction of a previously solved equilibrium state. It is not a second
 transient model and does not replace the full detector solve.
 
-The historical command remains:
+The historical command remains available under `legacy/`:
 
 ```bash
-python scripts/refine_fishing_line_border.py \
+python legacy/refine_fishing_line_border.py \
   --config configs/default.json \
   --settings configs/fishing_line_border_refinement.json \
   --results results/temporal2d \
@@ -149,7 +159,7 @@ Do not add new physics or new studies to the historical publication pipeline.
 Use:
 
 ```text
-simulation.py → result_store → mrpc_analysis
+01 phase-space -> 02 simulation -> 03 persistence -> 04 analysis
 ```
 
 and extend the canonical recording/analysis contracts when a new observable is

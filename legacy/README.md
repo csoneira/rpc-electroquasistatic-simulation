@@ -7,15 +7,13 @@ They are preserved for scientific provenance and reproducibility, but they are *
 The canonical workflow is:
 
 ```text
-phase-space selection
-    -> resolved physical points
-    -> WORLD / geometry per point
-    -> mrpc_sim.simulation
-    -> persisted PointResult
-    -> mrpc_analysis
+01 phase-space selection / point resolution
+    -> 02 mrpc_sim.simulation
+    -> 03 persisted PointResult / result_store
+    -> 04 mrpc_analysis
 ```
 
-Use `scripts/run_phase_space_region.py` and `scripts/analyze_phase_space_region.py` for new work.
+Use `scripts/01_phase_space/run_phase_space_region.py` and `scripts/04_analysis/analyze_phase_space_region.py` for new work.
 
 Examples retained here include:
 

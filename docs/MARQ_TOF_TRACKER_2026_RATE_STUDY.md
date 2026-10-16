@@ -113,7 +113,7 @@ stored execution diagnostics before treating the final state as stationary.
 Plan the campaign first:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/marq_tof_tracker_2026_scans.json \
   --scan marq_tof_tracker_2026_rate \
   --plan-only
@@ -122,7 +122,7 @@ python scripts/run_phase_space_region.py \
 Run it:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/marq_tof_tracker_2026_scans.json \
   --scan marq_tof_tracker_2026_rate
 ```
@@ -130,7 +130,7 @@ python scripts/run_phase_space_region.py \
 Resume an interrupted campaign with:
 
 ```bash
-python scripts/run_phase_space_region.py \
+python scripts/01_phase_space/run_phase_space_region.py \
   --catalog configs/marq_tof_tracker_2026_scans.json \
   --scan marq_tof_tracker_2026_rate \
   --resume
