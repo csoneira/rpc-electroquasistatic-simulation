@@ -129,14 +129,14 @@ This preserves existing runners during the migration. Standalone JSON configurat
 
 ## Command-line inspection
 
-From the repository root:
+Registry inspection is a maintenance operation under `tools/`:
 
 ```bash
-python scripts/registry.py list materials
-python scripts/registry.py list detectors
-python scripts/registry.py list cases
-python scripts/registry.py show detector riegler_expanded
-python scripts/registry.py expand-case riegler_exact_vs_expanded_validation
+python tools/registry.py list materials
+python tools/registry.py list detectors
+python tools/registry.py list cases
+python tools/registry.py show detector riegler_expanded
+python tools/registry.py expand-case riegler_exact_vs_expanded_validation
 ```
 
 ## Registered detectors

@@ -36,7 +36,7 @@ jobs:
           python -m pip install -e '.[dev]'
 
       - name: Run local Abbrescia validation gate
-        run: python scripts/run_local_regression_suite.py --gate abbrescia
+        run: python tools/run_local_regression_suite.py --gate abbrescia
 
       - name: Upload outputs
         if: always()

@@ -1,27 +1,35 @@
-# MRPC spacer-field simulation
+# MRPC phase-space simulation
 
-Macroscopic 2D electroquasistatic simulation of multigap resistive plate
-chambers (MRPCs), focused on rate-induced field redistribution, spacer geometry,
-and detector-design comparisons.
+A phase-space-driven 2D electroquasistatic simulator for RPC/MRPC detector studies.
 
-The production model solves the complete x-z detector stack as one coupled
-nodal system. The original reduced-order 1D distributed-RC model is retained
-only as a reference/regression path.
+The public workflow of this repository is deliberately simple:
 
-## Canonical architecture
+```text
+phase-space selection
+        ↓
+resolve physical points
+        ↓
+build detector WORLD / geometry for each point
+        ↓
+run one simulation per point
+        ↓
+persist primitive point results
+        ↓
+analyze the completed phase-space dataset
+```
+
+The central rule is: **simulation advances physics; analysis never does**. A phase-space point is a fully specified detector and operating condition. Geometry is therefore part of resolving a point into a physical WORLD; it is not a separate simulation workflow. Once a campaign has been swept and stored, any number of analyses can be applied to the same persisted results without rerunning the detector physics.
+
+## Core architecture
 
 ```text
 PhaseSpaceRegion
         ↓
 SimulationPoint / WorldRPCSpec
         ↓
+WORLD + mesh + materials + sources
+        ↓
 SlowRPCSimulation
-        ↓
-Step 1: physical deposition / I_dep
-Step 2: nonlinear EQS solve
-Step 3: optional one-way diagnostics
-        ↓
-StopPolicy
         ↓
 PointResult
         ↓
@@ -30,66 +38,35 @@ result_store
 mrpc_analysis
 ```
 
-The important rule is simple: **simulation advances physics; analysis never
-does**. Recording requirements are chosen before execution, raw primitive
-results are persisted, and downstream analyses consume those stored results.
-
-Core modules:
-
-- `src/mrpc_sim/simulation.py` — canonical execution facade;
-- `src/mrpc_sim/model2d_nodal.py` — full-stack nodal x-z electrical model;
-- `src/mrpc_sim/eqs_solver.py` — implicit nonlinear Step-2 solver;
-- `src/mrpc_sim/rpc_world.py`, `world.py`, `world_mesh.py` — physical WORLD,
-  geometry and material rasterization;
-- `src/mrpc_sim/deposition.py`, `spacer_idep.py` — Step-1 deposition;
-- `src/mrpc_sim/campaign.py`, `scan_region.py` — phase-space execution;
-- `src/mrpc_sim/result_store.py` — raw persistence;
-- `src/mrpc_analysis/` — analysis and visualization.
-
-See `docs/SIMULATION_ANALYSIS_ARCHITECTURE.md` for the execution contract.
-
-## Physical model
-
-The electrical state satisfies the semi-discrete EQS equation
+The production electrical model solves the complete x-z detector stack as one coupled nodal electroquasistatic system,
 
 ```text
-C dV/dt + G V = I_dep(V)
+C dV/dt + G V = I_dep(V),
 ```
 
-on one nonuniform Cartesian x-z mesh. Glass, gas and spacer contribute their
-configured dielectric and Ohmic response to the same system.
-
-Irradiation enters separately:
+with irradiation represented through the explicit chain
 
 ```text
 incident flux Phi
     → deposited charge per event q_dep(E_eff)
     → j = Phi q_dep
-    → physical receiver/interface deposition
+    → physical interface deposition
     → EQS redistribution
-    → updated E_eff
+    → updated E_eff.
 ```
 
-`q_dep(E_eff)` is the detector-response closure. `j = Phi*q_dep` is bookkeeping,
-not an independently fitted current law.
+The main implementation lives in:
 
-The default reference detector has:
+- `src/mrpc_sim/phase_space.py`, `scan_region.py`, `campaign.py` — phase-space definition and execution;
+- `src/mrpc_sim/rpc_world.py`, `world.py`, `world_mesh.py` — detector WORLD and geometry construction;
+- `src/mrpc_sim/simulation.py` — canonical single-point simulation facade;
+- `src/mrpc_sim/model2d_nodal.py`, `eqs_solver.py` — full-stack x-z EQS model and nonlinear solve;
+- `src/mrpc_sim/result_store.py` — persisted primitive results and provenance;
+- `src/mrpc_analysis/` — analysis of stored campaigns.
 
-| Quantity | Value |
-|---|---:|
-| gas gaps | 3 |
-| gas-gap thickness | 0.25 mm |
-| glass thickness | 0.35 mm |
-| lateral detector width | 80 mm |
-| nominal voltage per gap | 3 kV |
-| nominal field | 120 kV/cm |
-| disk-spacer width | 2 mm |
-| staggered offsets | 0, -17.5, +17.5 mm |
+See `docs/SIMULATION_ANALYSIS_ARCHITECTURE.md` for the execution contract and `docs/MODEL.md` for the physical model.
 
-The model is 2D with an implicit unit out-of-plane depth. A disk spacer is
-therefore represented by its x-z profile, not by a complete 3D circular button.
-
-## Install
+## Quick start
 
 ```bash
 python3 -m venv .venv
@@ -98,188 +75,162 @@ python -m pip install --upgrade pip
 pip install -e .[dev]
 ```
 
-## Canonical workflow
-
-List available phase-space studies:
+List the available phase-space selections:
 
 ```bash
 make scan-list
 ```
 
-Inspect a scan without solving anything:
+Resolve one selection into its concrete points without solving anything:
 
 ```bash
 make scan-plan SCAN=rate_test
 ```
 
-Run it:
+Sweep the phase space and persist one result per point:
 
 ```bash
 make scan SCAN=rate_test
 ```
 
-Resume compatible completed points:
+Resume a partially completed compatible campaign:
 
 ```bash
 make scan-resume SCAN=rate_test
 ```
 
-Analyze the persisted campaign:
+Analyze the stored campaign without advancing physics:
 
 ```bash
 make analyze SCAN=rate_test
 ```
 
-The launcher itself can also be used directly:
+The two normal user-facing Python entry points are therefore:
 
 ```bash
-python scripts/run_phase_space_region.py --scan rate_test --plan-only
-python scripts/run_phase_space_region.py --scan rate_test --resume
+python scripts/run_phase_space_region.py --scan rate_test
+python scripts/analyze_phase_space_region.py results/phase_space/rate_test
 ```
 
-## Tests and physics validation
+## Defining a study
 
-Run the cheap structural/reference smoke gate first:
+The canonical execution inputs are:
 
-```bash
-make smoke
+- `configs/default.json` — a resolved detector/material/source/numerical base configuration;
+- `configs/parameter_scans.json` — named phase-space selections using fixed coordinates, independent axes and coupled axes.
+
+A point can vary detector geometry, material properties and operating conditions through the same phase-space machinery. Typical coordinates include rate, bulk resistivity, gap width, glass thickness, voltage, spacer shape, spacer size and spacer registration.
+
+If a new scientific question can be expressed as another phase-space coordinate or another named phase-space selection, add it there rather than creating a new simulation runner.
+
+Reusable detector/material metadata also exists under `configs/registry/`. The registry is bookkeeping and construction metadata; it is **not** a second execution engine.
+
+## Repository layout
+
+The repository is organized around the canonical workflow:
+
+```text
+src/
+  mrpc_sim/          production phase-space, WORLD, simulation and persistence code
+  mrpc_analysis/     analyses that consume stored results
+
+configs/             canonical phase-space inputs plus reusable metadata
+scripts/
+  run_phase_space_region.py       canonical execution entry point
+  analyze_phase_space_region.py   canonical analysis entry point
+  studies/                        focused research consumers of the core
+  validation/                     literature and physics-validation campaigns
+
+tools/               maintenance, registry inspection and regression utilities
+legacy/              historical/reference/publication workflows; not public API
+results/             generated campaign and validation stores
+artifacts/           deliberately committed evidence from selected studies
+data/                production inputs and external/reference datasets
+docs/                model, architecture, validation and research documentation
+tests/               software, architecture and physics-regression tests
 ```
 
-Run the full unit/integration suite:
+### What is the shareable core?
 
-```bash
-make test
-```
+For reuse as a clean skeleton, the essential pieces are:
 
-Run the architecture-boundary regression:
+- `src/mrpc_sim/`;
+- `src/mrpc_analysis/`;
+- the canonical configuration format in `configs/`;
+- `scripts/run_phase_space_region.py`;
+- `scripts/analyze_phase_space_region.py`;
+- `Makefile`, `pyproject.toml`, core tests and architecture/model documentation.
 
-```bash
-make architecture
-```
+`legacy/`, publication material, committed study artifacts and experiment-specific studies preserve scientific provenance, but they are not required to understand or extend the execution architecture.
 
-The three principal physics-validation anchors are:
+## Focused studies and validation
+
+`scripts/studies/` contains explicit detector-design investigations. They may construct specialized WORLDS or perform study-specific reductions, but new simulations must still pass through the canonical simulation machinery rather than carrying copied Newton loops, timestep controllers or alternate production solvers.
+
+`scripts/validation/` contains literature benchmarks and independent scientific checks. The principal validation anchors are exposed as:
 
 ```bash
 make validate-riegler
 make validate-carboni
 make validate-abbrescia
-```
-
-Their roles are different:
-
-- **Lippmann-Riegler:** quantitative stationary planar electrodynamic validation.
-  With the same `q(E)` closure, the EQS solution reproduces the Riegler DC
-  fixed point to numerical precision.
-- **Carboni:** qualitative high-rate mechanism cross-check. The model reproduces
-  current saturation and high-rate I-V linearization; no absolute calibration
-  of Carboni's irradiation coordinate is claimed.
-- **Abbrescia 2024 ALICE STD:** independent rate/current cross-validation of the
-  macroscopic `flux → charge → current → resistive voltage loss` chain. The
-  accepted leave-one-condition-out comparison predicts the other irradiation
-  condition to about 4% in current and within about 13 V in corrected gas
-  voltage.
-
-After major execution-architecture changes, run all three:
-
-```bash
 make validate-core
 ```
 
-`make local-ci` runs the broader and more expensive local scientific regression
-suite.
-
-## Current research studies
-
-Study scripts live in `scripts/studies/`; committed numerical outputs for recent
-geometry studies live under `artifacts/`.
-
-Recent questions include:
-
-- aligned versus staggered spacer layouts;
-- disk versus fishing-line profiles;
-- finite-width versus diagonal deposition kernels;
-- trapezoidal disk profiles;
-- insulating spacers with floating conductive cores;
-- explicit external HV routing versus direct electrode Dirichlet conditions;
-- small assembly misalignment/staggering of nominally aligned disks;
-- closed-RPC boundary-condition comparisons.
-
-The recent spacer studies are intentionally implemented as modifications of the
-physical WORLD while reusing the same canonical simulation mechanics.
-
-## Result locations
-
-There are two output conventions because the repository contains both current
-campaign infrastructure and archived study/publication work:
-
-- `results/phase_space/<scan>/` — canonical persisted phase-space campaigns;
-- `artifacts/<study>/` — committed outputs for focused recent design studies;
-- `results/validation/` — regenerated validation outputs, normally local unless
-  deliberately promoted to tracked reference evidence;
-- `docs/publication/` — archived publication/presentation material and reference
-  figures.
-
-Experimental/reference evidence and production physics inputs are deliberately
-separated under `data/`; see `docs/SCIENTIFIC_DATA_BOUNDARIES.md`.
-
-## Compatibility and historical code
-
-Historical paths are intentionally retained only where they still reproduce a
-reference result or archived output:
-
-- `src/mrpc_sim/mesh1d.py` → `model1d.py` → `runner1d.py` — reduced-order 1D
-  reference implementation;
-- `src/mrpc_sim/mesh.py`, `model.py`, `runner.py` — thin compatibility facades
-  for old 1D imports;
-- `runner2d_nodal_adaptive.py` — adapter for older scripts that expect the former
-  pandas-oriented 2D result ABI.
-
-The independent pre-nodal 2D transient solver has been removed; Git history is
-the provenance archive. New studies must use `mrpc_sim.simulation` directly.
-
-When an old output pipeline is specifically needed:
+For code integrity:
 
 ```bash
-make reference-1d-corners
-make compatibility-2d-corners
+make smoke
+make test
+make architecture
 ```
 
-Do not build new physics on either compatibility path.
+Maintenance/regression utilities live under `tools/`; they are not normal study entry points.
 
-## Important interpretation limits
+## Results and reproducibility
 
-The current simulation is a macroscopic detector model. In particular:
+Canonical campaigns are stored under:
+
+```text
+results/phase_space/<scan>/
+```
+
+Each completed point carries its resolved physical definition, numerical policy/provenance and primitive outputs. Compatible completed points can therefore be reused during `--resume`, and analyses can be added later without recomputing the physical campaign.
+
+`artifacts/<study>/` is reserved for deliberately committed, compact scientific evidence from selected focused studies. Arbitrary generated scans do not belong there.
+
+## Historical code
+
+Older reduced-order, pandas-oriented, publication-specific and presentation workflows are retained under `legacy/` for provenance and reproducibility. They are intentionally outside the normal user path. When an old scientific workflow becomes active research again, migrate it to the phase-space/result-store architecture instead of extending the legacy runner.
+
+The reduced-order 1D implementation and compatibility facades inside `src/mrpc_sim/` are likewise retained only where they support reference/regression behavior. New production work should extend `mrpc_sim.simulation`, the WORLD construction layer, phase-space resolution, persistence, or `mrpc_analysis`.
+
+## Interpretation limits
+
+The model is macroscopic. In particular:
 
 - microscopic avalanche/transport fluctuations are not simulated event by event;
-- the production `q_dep(E,gap)` closure carries important phenomenology;
-- extrapolation of Lippmann-Riegler charge data far beyond its native gap range
-  is provisional;
+- the selected `q_dep(E,gap)` closure carries important phenomenology;
 - spacer surface charge is not yet evolved as an independent surface-state PDE;
-- the WORLD is fixed during the electrical solve;
-- electromechanics is presently one-way;
-- ideal tangent/contact field maxima are mesh/contact-model sensitive;
-- genuine 3D current paths around finite disk spacers are outside the x-z model.
+- electromechanics is currently one-way;
+- the production WORLD is x-z with an implicit out-of-plane depth;
+- true 3D current paths around finite circular spacer buttons are outside the present model;
+- ideal tangent/contact peak fields are mesh/contact-model sensitive.
 
-Use field profiles, percentiles, active-column fractions and finite-region
-metrics instead of over-interpreting raw pointwise contact maxima.
+Use profiles, percentiles, active-column fractions and finite-region metrics rather than over-interpreting raw pointwise contact maxima.
 
 ## Documentation
 
-Start here for details:
+Start with:
 
-- `docs/SIMULATION_ANALYSIS_ARCHITECTURE.md` — execution and analysis contract;
+- `docs/README.md` — documentation map;
+- `docs/SIMULATION_ANALYSIS_ARCHITECTURE.md` — canonical execution/persistence/analysis contract;
+- `docs/PHASE_SPACE.md` — phase-space coordinates and supplied selections;
 - `docs/MODEL.md` — detector/electrical model;
 - `docs/TRANSIENT_2D.md` — temporal 2D solver;
 - `docs/RATE_LOADING_CLOSURE.md` — deposited-charge closure;
-- `docs/K_GAUSSIAN_SPECIES_SPREAD.md` — physical deposition receivers;
-- `docs/SCIENTIFIC_DATA_BOUNDARIES.md` — production inputs vs external evidence;
-- `docs/DEVELOPMENT_NOTES.md` — historical development notes;
-- `docs/STUDIES_AND_TESTS_SUMMARY.md` — completed scientific-study and validation
-  inventory accumulated through the October 2026 spacer-engineering work;
-- `docs/REPOSITORY_STUDY_AUDIT_AND_CLEANUP_2026-10-16.md` — dated audit of active
-  geometries, scan definitions, study drivers, result status, and cleanup plan;
-- `docs/REAL_DETECTOR_SIMULATION_TARGETS_2026-10-16.md` — dated literature survey
-  and ranked real-detector targets for spacer-registration and rate-loading work.
+- `docs/SCIENTIFIC_DATA_BOUNDARIES.md` — production inputs versus external evidence;
+- `docs/STUDIES_AND_TESTS_SUMMARY.md` — completed scientific-study history;
+- `docs/REPOSITORY_STUDY_AUDIT_AND_CLEANUP_2026-10-16.md` — repository audit that motivated the cleanup;
+- `docs/REAL_DETECTOR_SIMULATION_TARGETS_2026-10-16.md` — literature-driven detector targets.
 
-For script navigation see `scripts/README.md`. For AI-assisted development,
-`AGENTS.md` states the current architecture and non-negotiable conventions.
+For AI-assisted development, `AGENTS.md` states the architecture and branch conventions.

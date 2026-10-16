@@ -6,7 +6,8 @@ This directory contains both current model documentation and historical/research
 
 Start here when changing production simulation code:
 
-- `SIMULATION_ANALYSIS_ARCHITECTURE.md` — canonical execution, recording, persistence, and analysis boundaries.
+- `SIMULATION_ANALYSIS_ARCHITECTURE.md` — canonical phase-space execution, recording, persistence, and analysis boundaries.
+- `PHASE_SPACE.md` — physical scan coordinates and supplied phase-space selections.
 - `MODEL.md` — detector and electrical model.
 - `TRANSIENT_2D.md` — current temporal 2D EQS implementation.
 - `RATE_LOADING_CLOSURE.md` — deposited-charge closure and rate-loading convention.
@@ -14,7 +15,7 @@ Start here when changing production simulation code:
 - `SCIENTIFIC_DATA_BOUNDARIES.md` — separation between production physics inputs and external validation evidence.
 - `IRRADIATION_PROFILES.md` — irradiation-profile definitions and extension points.
 
-`README.md` at the repository root and `AGENTS.md` summarize the current canonical workflow. If an older note conflicts with the documents above, the canonical architecture/model documents take precedence.
+The repository root `README.md` is the public workflow: phase-space selection -> resolved point/WORLD -> simulation -> persisted result -> analysis. `AGENTS.md` summarizes the same architecture for AI-assisted development. If an older note conflicts with the documents above, the canonical architecture/model documents take precedence.
 
 ## Numerical and specialized model notes
 
@@ -32,8 +33,17 @@ Recent design-study documentation includes:
 - `CLOSED_RPC_HV_BOUNDARY_STUDY.md`
 - `TRAPEZOID_EXTERNAL_HV_FEED_STUDY.md`
 - `SMALL_DISK_ASSEMBLY_STAGGER_STUDY.md`
+- `STUDIES_AND_TESTS_SUMMARY.md` — compact completed-study history.
 
-Numerical outputs for recent focused studies are normally committed under `artifacts/<study>/`. Generated validation and phase-space campaign outputs are normally local and ignored unless deliberately promoted to reference evidence.
+Numerical outputs for selected focused studies are committed under `artifacts/<study>/`. Generated validation and phase-space campaign outputs are normally local and ignored unless deliberately promoted to reference evidence.
+
+## Repository organization notes
+
+- `REPOSITORY_STUDY_AUDIT_AND_CLEANUP_2026-10-16.md` records the study/configuration audit that motivated the public-surface cleanup.
+- `REAL_DETECTOR_SIMULATION_TARGETS_2026-10-16.md` records the literature-driven detector targets for future phase-space studies.
+- `scripts/` now exposes only the canonical execution/analysis entry points plus `studies/` and `validation/`.
+- `tools/` contains maintenance and regression utilities.
+- `legacy/` contains old reduced-order, publication, presentation and compatibility workflows retained for provenance.
 
 ## Exploratory ideas and rejected/provisional models
 
@@ -45,9 +55,10 @@ In particular, ion-collection-factor material documents a model that was investi
 
 - `DEVELOPMENT_NOTES.md` records chronological implementation history.
 - `conversation_archive/` contains project handoff/conversation provenance.
-- `publication/` contains publication/presentation-specific material.
-- Historical notes may mention superseded scripts, module names, or command lines. Git history is the code-level provenance archive; do not restore removed solver implementations solely to reproduce old module names.
+- `publication/` contains publication/presentation-specific material and reference figures.
+- root-level `legacy/` contains historical executable workflows that were intentionally removed from the normal `scripts/` surface on 2026-10-16.
+- Historical notes may mention superseded script locations, module names, or command lines. Git history is the code-level provenance archive; do not restore removed solver implementations solely to reproduce old names.
 
 ## Development rule
 
-New production work should normally extend the current `mrpc_sim.simulation` / WORLD / deposition / EQS interfaces and put derived metrics or plotting in `mrpc_analysis`. Avoid creating parallel solvers or study-specific execution frameworks.
+New production work should normally extend the current `mrpc_sim.simulation` / WORLD / phase-space / persistence interfaces and put derived metrics or plotting in `mrpc_analysis`. Avoid creating parallel solvers or study-specific execution frameworks. If a new question can be represented as another phase-space coordinate or named selection, prefer that over adding another runner.

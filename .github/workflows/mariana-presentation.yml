@@ -46,8 +46,8 @@ jobs:
 
       - name: Regenerate requested presentation refinements
         run: |
-          python scripts/run_mariana_presentation_refinements_stable.py
-          python scripts/run_microgap_local.py \
+          python legacy/run_mariana_presentation_refinements_stable.py
+          python legacy/run_microgap_local.py \
             --out docs/publication/mariana_presentation_results/07_microgap
 
       - name: Regenerate Carboni production-EQS comparison
@@ -58,7 +58,7 @@ jobs:
 
       - name: Regenerate refined DFH aligned-staggered sensitivity
         if: ${{ inputs.run_dfh == true }}
-        run: python scripts/run_mariana_dfh_charge_anchor.py
+        run: python legacy/run_mariana_dfh_charge_anchor.py
 
       - name: Upload regenerated presentation package
         if: always()

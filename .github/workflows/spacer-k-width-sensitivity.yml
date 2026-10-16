@@ -36,7 +36,7 @@ jobs:
           python -m pip install -e '.[dev]'
 
       - name: Run local spacer-K sensitivity gate
-        run: python scripts/run_local_regression_suite.py --gate spacer-k
+        run: python tools/run_local_regression_suite.py --gate spacer-k
 
       - name: Upload comparison outputs
         if: always()
