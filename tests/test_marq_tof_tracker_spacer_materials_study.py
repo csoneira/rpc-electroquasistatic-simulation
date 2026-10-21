@@ -43,12 +43,17 @@ def test_spacer_material_campaign_has_sixteen_points_and_eight_coupled_cases():
     assert definition["end_time_s"] == 20.0
     assert len(points) == 16
 
-    rates = sorted({float(point["rate_Hz_cm2"]) for point in points})
+    rates = sorted({float(point["parameters"]["rate_Hz_cm2"]) for point in points})
     assert rates == [0.013, 1000.0]
-    assert {float(point["rho_ohm_cm"]) for point in points} == {GLASS_RHO_OHM_CM}
+    assert {float(point["parameters"]["rho_ohm_cm"]) for point in points} == {
+        GLASS_RHO_OHM_CM
+    }
 
     material_pairs = {
-        (float(point["epsilon_r_spacer"]), float(point["sigma_spacer_S_m"]))
+        (
+            float(point["parameters"]["epsilon_r_spacer"]),
+            float(point["parameters"]["sigma_spacer_S_m"]),
+        )
         for point in points
     }
     assert len(material_pairs) == 8
@@ -66,12 +71,13 @@ def test_spacer_material_campaign_has_sixteen_points_and_eight_coupled_cases():
     assert material_pairs == expected_pairs
 
     for point in points:
-        assert point["layout"] == "aligned"
-        assert point["spacer_shape"] == "disk"
-        assert point["gap_mm"] == 0.26
-        assert point["glass_thickness_mm"] == 0.4
-        assert point["voltage_per_gap_V"] == 2600.0
-        assert point["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
+        parameters = point["parameters"]
+        assert parameters["layout"] == "aligned"
+        assert parameters["spacer_shape"] == "disk"
+        assert parameters["gap_mm"] == 0.26
+        assert parameters["glass_thickness_mm"] == 0.4
+        assert parameters["voltage_per_gap_V"] == 2600.0
+        assert parameters["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
 
 
 def test_material_metadata_records_sources_and_model_boundary():
