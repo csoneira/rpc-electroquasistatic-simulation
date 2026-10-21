@@ -180,6 +180,11 @@ The first full production campaign was completed on branch
 `94d83ec2e4160b394c3949a681f1246d359f9470`, generated from implementation
 revision `b69dd8ec00aba4c0e86cc642e6fa2be91d9d6e3d`.
 
+Compact committed evidence is promoted under
+`artifacts/marq_tof_tracker_2026_rate_study/`. The exact original raw campaign
+commit remains reachable through the annotated tag
+`archive/marq-tof-tracker-2026-results-2026-10-14`.
+
 All 32 planned phase-space points completed successfully and the persisted
 results were analyzed without rerunning the physics.
 

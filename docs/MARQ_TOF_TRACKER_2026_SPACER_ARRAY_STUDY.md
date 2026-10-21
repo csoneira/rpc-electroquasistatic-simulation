@@ -258,3 +258,20 @@ healthy.
 
 Do not convert local field distortion directly into detector efficiency without
 an appropriate signal/threshold model.
+
+## Completed campaign and preserved evidence
+
+All 8 planned points completed at implementation revision
+`c4142b34bc2abf9f73ae5878a0e49111af43d3be`. Compact committed evidence is
+promoted under `artifacts/marq_tof_tracker_2026_spacer_array_study/`; the exact
+raw campaign commit remains reachable through the annotated tag
+`archive/marq-tof-tracker-2026-spacer-array-results-2026-10-14`.
+
+The stored row-surrogate metrics show that, for `rho = 1.3e12 ohm cm`, the
+mean field changes by about `-0.86%`, `-2.42%`, and `-5.04%` at 300, 1000, and
+3000 Hz/cm2. At 3000 Hz/cm2, approximately 93.1% of the represented gas-row
+area lies below 95% of nominal, while none lies below 90%. For the pessimistic
+`3e12 ohm cm` case, the corresponding mean losses are about `-1.79%`,
+`-4.31%`, and `-7.82%`; approximately 98.7% of the row lies below 95% of
+nominal at 3000 Hz/cm2. These remain 2D aligned-row surrogate quantities, not
+full-detector 3D area fractions.

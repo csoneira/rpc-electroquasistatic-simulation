@@ -1,0 +1,274 @@
+{
+  "base_config_path": "configs/marq_tof_tracker_2026_spacer_materials.json",
+  "created_utc": "2026-10-14T12:38:22.495246+00:00",
+  "execution": {
+    "completed_point_ids": [
+      "p0001",
+      "p0002",
+      "p0003",
+      "p0004",
+      "p0005",
+      "p0006",
+      "p0007",
+      "p0008",
+      "p0009",
+      "p0010",
+      "p0011",
+      "p0012",
+      "p0013",
+      "p0014",
+      "p0015",
+      "p0016"
+    ],
+    "completed_points": 16,
+    "status": "completed",
+    "total_points": 16
+  },
+  "implementation_revision": "f9871392fdf104d7ca87d6c16209a76c2489148d",
+  "numerical_policy": {
+    "coupling": {
+      "mode": "implicit_newton"
+    },
+    "mesh": {
+      "x_coarse_dx_mm": 2.0,
+      "x_fine_dx_mm": 0.1,
+      "x_fine_halfwidth_mm": 1.5,
+      "x_medium_dx_mm": 0.5,
+      "x_medium_halfwidth_mm": 4.0,
+      "z_gap_dz_mm": 0.026,
+      "z_glass_dz_mm": 0.08
+    },
+    "solver": {
+      "max_iter": 20,
+      "tol_V": 1e-07
+    },
+    "time_integration": {
+      "dt_initial_s": 0.001,
+      "dt_max_s": 1.0,
+      "dt_min_s": 0.001,
+      "grow_below_fraction": 0.001,
+      "growth_factor": 2.0,
+      "max_gap_field_change_fraction": 0.01,
+      "shrink_factor": 0.5
+    }
+  },
+  "physical_coordinates_by_point": {
+    "p0001": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 3.24,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 1e-15,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0002": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 3.4,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 6.666666666666667e-16,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0003": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307692e-13,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0004": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307692e-11,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0005": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307692e-10,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0006": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307693e-09,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0007": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307693e-07,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0008": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 0.013,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307693e-05,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0009": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 3.24,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 1e-15,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0010": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 3.4,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 6.666666666666667e-16,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0011": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307692e-13,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0012": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307692e-11,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0013": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307692e-10,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0014": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307693e-09,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0015": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307693e-07,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    },
+    "p0016": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_spacer": 7.0,
+      "gap_mm": 0.26,
+      "glass_thickness_mm": 0.4,
+      "layout": "aligned",
+      "rate_Hz_cm2": 1000.0,
+      "rho_ohm_cm": 1300000000000.0,
+      "sigma_spacer_S_m": 7.692307692307693e-05,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 2600.0
+    }
+  },
+  "point_order": [
+    "p0001",
+    "p0002",
+    "p0003",
+    "p0004",
+    "p0005",
+    "p0006",
+    "p0007",
+    "p0008",
+    "p0009",
+    "p0010",
+    "p0011",
+    "p0012",
+    "p0013",
+    "p0014",
+    "p0015",
+    "p0016"
+  ],
+  "region_id": "marq_tof_tracker_2026_spacer_materials",
+  "scan_id": "marq_tof_tracker_2026_spacer_materials",
+  "schema_version": 1,
+  "stop_policy": {
+    "end_time_s": 20.0,
+    "type": "FixedTimeStop"
+  }
+}

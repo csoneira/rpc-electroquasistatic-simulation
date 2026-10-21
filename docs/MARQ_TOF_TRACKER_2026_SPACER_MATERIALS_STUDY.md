@@ -322,3 +322,22 @@ If the highly insulating cases win this first study, the scientifically correct
 next step is an explicit spacer-surface-charge model. If a moderately conductive
 case wins on field quality, its per-dot leakage and local field enhancement must
 still be checked before considering it a viable construction material.
+
+## Completed campaign and preserved evidence
+
+All 16 planned points completed at implementation revision
+`f9871392fdf104d7ca87d6c16209a76c2489148d`. Compact committed evidence is
+promoted under `artifacts/marq_tof_tracker_2026_spacer_materials_study/`; the
+exact raw campaign and its stored-result analysis remain reachable through the
+annotated tag
+`archive/marq-tof-tracker-2026-spacer-materials-results-2026-10-14`.
+
+At 1000 Hz/cm2, the Mylar, Kapton, and 100-times-more-resistive glass-like
+cases retain a fifth-percentile gas field near 97.5% of nominal with no
+represented gas-row area below 90% of nominal. Making the spacer glass-matched
+or more conductive lowers that fifth percentile to about 92.7% or below while
+raising the ideal single-dot leakage scale by orders of magnitude. In this
+specific row-surrogate calculation, the highly insulating cases therefore
+dominate the tested conductive alternatives on both reported field quality and
+ohmic leakage. That conclusion does not include discharge or independently
+evolving surface-charge physics.

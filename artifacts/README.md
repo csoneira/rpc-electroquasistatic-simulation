@@ -2,7 +2,9 @@
 
 `artifacts/` contains **deliberately committed outputs from focused scientific/design studies**. These files are evidence attached to a specific study and are kept so results can be inspected without rerunning expensive simulations.
 
-Current examples include trapezoidal spacers, embedded conductive cores, external-HV routing, closed-RPC boundary comparisons, and small assembly-stagger studies.
+Current examples include trapezoidal spacers, embedded conductive cores,
+external-HV routing, closed-RPC boundary comparisons, small assembly-stagger
+studies, and the completed MARQ planar/spacer-array/spacer-material campaigns.
 
 ## What belongs here
 

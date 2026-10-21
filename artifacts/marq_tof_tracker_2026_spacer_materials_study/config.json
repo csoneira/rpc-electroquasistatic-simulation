@@ -1,0 +1,79 @@
+{
+  "_extends": "marq_tof_tracker_2026_spacer_array.json",
+  "electrical": {
+    "rho_low_ohm_cm": 1300000000000.0,
+    "rho_high_ohm_cm": 1300000000000.0
+  },
+  "spacer_material_study": {
+    "name": "MARQ adhesive-dot spacer material conductivity study",
+    "glass_reference": {
+      "rho_ohm_cm": 1300000000000.0,
+      "epsilon_r": 7.0,
+      "sigma_S_m": 7.692307692307692e-11,
+      "note": "Reference value used in the prior MARQ sensitivity study; not a measured resistivity of the production MARQ glass."
+    },
+    "material_cases": [
+      {
+        "id": "mylar_A_23C",
+        "class": "high_resistivity_polymer",
+        "epsilon_r_spacer": 3.24,
+        "sigma_spacer_S_m": 1e-15,
+        "source": "Mylar A technical datasheet: volume resistivity 1e15 ohm m; permittivity 3.24 at 23 C, 1 kHz."
+      },
+      {
+        "id": "kapton_HN_23C",
+        "class": "high_resistivity_polymer",
+        "epsilon_r_spacer": 3.4,
+        "sigma_spacer_S_m": 6.666666666666667e-16,
+        "source": "DuPont Kapton HN datasheet: volume resistivity about 1.5e17 ohm cm; dielectric constant 3.4 at 23 C, 1 kHz for thin film."
+      },
+      {
+        "id": "glass_eps_100x_more_resistive",
+        "class": "controlled_conductivity_sweep",
+        "epsilon_r_spacer": 7.0,
+        "sigma_spacer_S_m": 7.692307692307692e-13,
+        "source": "Synthetic control point: glass-matched permittivity and 100x lower conductivity than the reference glass."
+      },
+      {
+        "id": "glass_matched",
+        "class": "same_as_electrode_glass_reference",
+        "epsilon_r_spacer": 7.0,
+        "sigma_spacer_S_m": 7.692307692307692e-11,
+        "source": "Synthetic same-material reference using the study glass epsilon and resistivity."
+      },
+      {
+        "id": "glass_eps_10x_more_conductive",
+        "class": "controlled_conductivity_sweep",
+        "epsilon_r_spacer": 7.0,
+        "sigma_spacer_S_m": 7.692307692307692e-10,
+        "source": "Synthetic control point: glass-matched permittivity and 10x higher conductivity than the reference glass."
+      },
+      {
+        "id": "glass_eps_100x_more_conductive",
+        "class": "controlled_conductivity_sweep",
+        "epsilon_r_spacer": 7.0,
+        "sigma_spacer_S_m": 7.692307692307693e-9,
+        "source": "Synthetic control point: glass-matched permittivity and 100x higher conductivity than the reference glass."
+      },
+      {
+        "id": "glass_eps_1e4x_more_conductive",
+        "class": "semiconductive_stress",
+        "epsilon_r_spacer": 7.0,
+        "sigma_spacer_S_m": 7.692307692307693e-7,
+        "source": "Synthetic semiconductive stress point, still finite-resistivity and non-metallic."
+      },
+      {
+        "id": "glass_eps_1e6x_more_conductive",
+        "class": "semiconductive_stress",
+        "epsilon_r_spacer": 7.0,
+        "sigma_spacer_S_m": 7.692307692307693e-5,
+        "source": "Synthetic near-conductive stress point, still finite-resistivity and non-metallic."
+      }
+    ],
+    "source_urls": [
+      "https://mylar.com/wp-content/uploads/2025/08/mylar_a_500_micron_made_in_uk-1.pdf",
+      "https://www.dupont.com/content/dam/dupont/amer/us/en/ei-transformation/public/documents/en/EI-10206-Kapton-HN-Data-Sheet.pdf"
+    ],
+    "model_scope": "Ranks electrostatic field quality and finite-conductivity leakage in the canonical EQS model. It does not model spark inception, streamer development, surface flashover, or explicit charge accumulation on gas-spacer interfaces."
+  }
+}
