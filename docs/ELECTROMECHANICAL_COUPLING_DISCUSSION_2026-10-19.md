@@ -37,13 +37,13 @@ A ver si alguna de las estrategias te puede servir, antes de tirar a la malla m�
 [19/10, 16:58] Alberto Suárez: A una cosa así me refiero en el tema del reetiquetado. Este es el problema que le tutoricé a este chiquillo del que he hablado alguna vez. Tienes un tambor con algunos imanes incrustados (visto de frente, uno de cada dos elementos es un imán y el otro es el aire entre ellos). El tambor rota sobre una chapa de metal curvado. Pues en cada paso, haces que, según la velocidad angular del tambor, cada elemento sea o aire o imán. Así, solo mallas una vez. Esto que muestro es solo la idea de la malla, la de verdad es mucho más fina (cada imán son muchos elementos), pero la clave es esto que cuento y ahorra muchos recursos y esfuerzo
 ```
 
-![Illustration accompanying the 16:58 message: fixed-mesh element relabelling for a rotating magnet/air geometry](assets/electromechanical_coupling_2026-10-19/element_relabeling_rotating_magnets.jpg)
+![Illustration accompanying the 16:58 message: fixed-mesh element relabelling for a rotating magnet/air geometry](assets/electromechanical_coupling_2026-10-19/element_relabeling_rotating_magnets.webp)
 
 ```text
 [19/10, 17:03] Alberto Suárez: Y esto es una iteración del método para magnetostática del que te hablaba. Pues algo así puedes plantear también con lo que te puse arriba
 ```
 
-![Illustration accompanying the 17:03 message: Picard iteration in the magnetostatic solver](assets/electromechanical_coupling_2026-10-19/picard_iteration_magnetostatics.jpg)
+![Illustration accompanying the 17:03 message: Picard iteration in the magnetostatic solver](assets/electromechanical_coupling_2026-10-19/picard_iteration_magnetostatics.webp)
 
 ## Future continuation point
 
