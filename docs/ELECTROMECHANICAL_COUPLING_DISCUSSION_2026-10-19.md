@@ -12,7 +12,7 @@ The main ideas raised for future work are:
 2. Avoid remeshing if possible, for example by keeping a fixed mesh and relabelling elements/material regions as the geometry changes.
 3. Consider a weakly coupled fixed-point/Picard iteration in which deformation changes the local gap, the gap changes the electric field and electrostatic pressure, and the updated pressure changes the deformation, iterating until the displacement converges.
 
-The transcript below is reproduced **verbatim** from the text supplied for archival purposes. The messages at 16:58 and 17:03 refer to illustrative images that were part of the original conversation; those images were not supplied with this archival request and are therefore not included here.
+The transcript below is reproduced **verbatim** from the text supplied for archival purposes. The two illustrative images supplied with the conversation are embedded immediately after the messages at 16:58 and 17:03 to which they refer.
 
 ## Verbatim transcript
 
@@ -35,8 +35,15 @@ Los pasos 1 y, especialmente, 2, han sido validados con datos experimentales. El
 
 A ver si alguna de las estrategias te puede servir, antes de tirar a la malla móvil
 [19/10, 16:58] Alberto Suárez: A una cosa así me refiero en el tema del reetiquetado. Este es el problema que le tutoricé a este chiquillo del que he hablado alguna vez. Tienes un tambor con algunos imanes incrustados (visto de frente, uno de cada dos elementos es un imán y el otro es el aire entre ellos). El tambor rota sobre una chapa de metal curvado. Pues en cada paso, haces que, según la velocidad angular del tambor, cada elemento sea o aire o imán. Así, solo mallas una vez. Esto que muestro es solo la idea de la malla, la de verdad es mucho más fina (cada imán son muchos elementos), pero la clave es esto que cuento y ahorra muchos recursos y esfuerzo
+```
+
+![Illustration accompanying the 16:58 message: fixed-mesh element relabelling for a rotating magnet/air geometry](assets/electromechanical_coupling_2026-10-19/element_relabeling_rotating_magnets.jpg)
+
+```text
 [19/10, 17:03] Alberto Suárez: Y esto es una iteración del método para magnetostática del que te hablaba. Pues algo así puedes plantear también con lo que te puse arriba
 ```
+
+![Illustration accompanying the 17:03 message: Picard iteration in the magnetostatic solver](assets/electromechanical_coupling_2026-10-19/picard_iteration_magnetostatics.jpg)
 
 ## Future continuation point
 
