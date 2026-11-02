@@ -457,12 +457,6 @@ V(t)=v e^{-\lambda t}.
 Then
 
 \[
--GCv? 
-\]
-
-More explicitly,
-
-\[
 -\lambda Cv+Gv=0,
 \]
 
