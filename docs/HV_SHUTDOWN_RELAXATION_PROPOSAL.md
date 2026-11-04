@@ -93,6 +93,20 @@ For every operating point and shutdown protocol:
 - Build HV–flux maps of mode amplitudes, effective fitted time constants, and residual/fit quality. Plot the intrinsic `tau_k` spectrum separately because it may be constant across the operating-point plane.
 - Use Fourier analysis as a secondary description if useful. A shutdown is a nonperiodic decay, so FFT peaks alone should not be treated as relaxation-time estimates; exponential/eigenmode analysis is the primary method for this RC/EQS model.
 
+### Relaxation timescales and material response
+
+The relaxation calculation is also a timescale test for the physical process represented by the detector model. For each significant mode, report its decay time `tau_k` and associated frequency scale
+
+\[
+f_k=\frac{1}{2\pi\tau_k}.
+\]
+
+Use the modes that materially contribute to the measured detector observables to define the frequency band relevant to recovery. Then compare that band with broadband measurements of the electrode material's complex electrical response, including the frequency dependence of conductivity and permittivity (or equivalently complex admittivity/permittivity), at appropriate temperature and material conditions.
+
+The constant-`G`, constant-`C` simulation can predict the relaxation spectrum implied by its entered DC/effective material properties. It cannot, by itself, establish that real `sigma` and `epsilon` are constant across that spectrum. That requires measured material data. If the measured response changes appreciably over the dynamically relevant band, the comparison would motivate a later dispersive constitutive model, for example a frequency-dependent admittivity or an equivalent time-domain material-memory model. If the measured properties are effectively constant over that band, the existing nondispersive material approximation is supported for this process.
+
+This is the follow-up raised in the discussion after Pecharromán's talk at the DRD1 Materials Workshop. The repository already records that discussion in `conversation_archive/2026-11-02_DRD1_MATERIAL_RESPONSE_AND_EQS.md`; the present shutdown study supplies the detector-specific timescale range needed to make the material comparison concrete.
+
 ### Requested data products
 
 - The resolved scan plan and full geometry/material/source provenance for every point.
@@ -108,6 +122,7 @@ For every operating point and shutdown protocol:
 3. **Relaxation analysis:** compare passive eigenmodes with the observed transients. Decide whether a small set of modes explains the selected observables over useful time ranges.
 4. **HV–flux campaign:** only after the controls pass, run the planned two-dimensional grid and produce the mode/amplitude maps.
 5. **Interpretation:** compare the timescales with the physical operating cycle or available electrode-material spectroscopy. Do not infer frequency-dependent material properties from a geometry-dependent RC relaxation spectrum alone.
+6. **Material-response decision:** compare the significant simulated mode frequencies with measured `epsilon(f)`/`sigma(f)` data. Recommend a dispersive constitutive extension only if the measured variation over the relevant band is large enough to affect the predicted detector response.
 
 ### Scope and interpretation
 

@@ -43,6 +43,11 @@ Numerical outputs for selected focused studies are committed under `artifacts/<s
   It must switch the external source to zero at a specified `t0` after
   equilibration, preserve the detector's internal state, and record the
   post-switch voltage history. See `HV_SHUTDOWN_RELAXATION_PROPOSAL.md`.
+- [ ] Use the calculated relaxation spectrum to identify the temporal/frequency
+  range that controls detector recovery, then compare it with measured
+  frequency-dependent electrode `epsilon` and `sigma` data. Use that comparison
+  to decide whether a dispersive material response is warranted; see the
+  proposal and the archived [DRD1 material-response discussion](conversation_archive/2026-11-02_DRD1_MATERIAL_RESPONSE_AND_EQS.md).
 - [ ] Add anisotropic material tensors and directional conductive/capacitive
   matrix assembly for the electrode material, retaining the scalar isotropic
   model as the equal-components limit. See
