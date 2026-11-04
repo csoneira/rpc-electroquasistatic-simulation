@@ -52,7 +52,7 @@ These are distinct boundary/source protocols and should be labeled separately in
 The study can use the existing canonical phase-space and simulation path; it should not create a parallel solver. Before launching the scan, confirm or add the following capabilities through the current WORLD, recording, persistence, and analysis interfaces:
 
 - A physical external-HV route in the detector geometry, including the electrode connection, feed material, dimensions, conductivity, permittivity, and source terminal. The route geometry must remain identical across the scan.
-- A reproducible source schedule that holds the chosen voltage through equilibration and changes it at a defined `t0`. The source change must not rebuild the WORLD or erase the internal state.
+- **Required implementation:** a reproducible source schedule in the canonical transient path that holds the chosen voltage through equilibration and changes it at a defined `t0`. The source change must not rebuild the WORLD or erase the internal state.
 - A uniform flux operating coordinate and an explicit switch schedule for the three protocols above.
 - A way to establish equilibrium, switch the source, and continue the same transient. If equilibrium is prepared in a separate run, the saved state must be restartable without losing potentials or charge.
 - Full potential-history recording requested before execution, plus the timestep resolution and total duration needed by the proposed analysis. Analysis must consume persisted results and must not advance or rerun simulation physics.

@@ -39,6 +39,14 @@ Numerical outputs for selected focused studies are committed under `artifacts/<s
 
 ## Proposed near-term work
 
+- [ ] Add a time-dependent HV source schedule to the canonical transient path.
+  It must switch the external source to zero at a specified `t0` after
+  equilibration, preserve the detector's internal state, and record the
+  post-switch voltage history. See `HV_SHUTDOWN_RELAXATION_PROPOSAL.md`.
+- [ ] Add anisotropic material tensors and directional conductive/capacitive
+  matrix assembly for the electrode material, retaining the scalar isotropic
+  model as the equal-components limit. See
+  `ANISOTROPIC_ELECTRODE_MATERIAL_PROPOSAL.md`.
 - `HV_SHUTDOWN_RELAXATION_PROPOSAL.md` — establish a uniformly irradiated
   equilibrium, switch the external geometric HV source off, and map the
   resulting voltage-relaxation modes and amplitudes over initial HV and flux.
@@ -50,8 +58,8 @@ Numerical outputs for selected focused studies are committed under `artifacts/<s
   in-plane than through-thickness conductivity. The proposal specifies the
   tensor-capability audit, material/geometry controls, validation, and current
   and field observables. It treats charge spreading separately from charge
-  evacuation and discharge suppression; those effects require explicit paths
-  and validated criteria.
+  evacuation. Breakdown and discharge physics are outside the scope of this
+  work.
 
 ## Repository organization notes
 

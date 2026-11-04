@@ -1,6 +1,6 @@
 # Anisotropic electrode material study
 
-**Status:** proposed future work; anisotropic material tensors are not yet a demonstrated production capability.
+**Status:** proposed future work; tensor-aware material properties and directional matrix assembly must be implemented before the detector study. Breakdown and discharge physics are out of scope.
 
 ## Original request
 
@@ -43,7 +43,7 @@ The study should therefore report **redistribution**, **current to each boundary
 
 ### Required model capabilities
 
-Spatially assigned scalar material properties are not sufficient for anisotropy: each cell currently needs directional constitutive data and the solver needs to use them in the appropriate face fluxes. Before the campaign, audit and, if needed, implement the following within the canonical WORLD and EQS path:
+Spatially assigned scalar material properties are not sufficient for anisotropy. The current implementation stores scalar `epsilon_r` and `sigma_S_m` per material, so tensor-aware constitutive properties and directional face fluxes are required implementation work in the canonical WORLD and EQS path:
 
 - A positive-definite conductivity tensor for electrode materials, initially diagonal and aligned with `x`, `y`, and `z`.
 - Independent permittivity-tensor support if dielectric anisotropy is part of the candidate material description. Keep `sigma` and `epsilon` independently configurable and measured.
@@ -86,7 +86,7 @@ For each material tensor and operating point, compare:
 - equilibrium and transient recovery, including relaxation times and amplitudes where temporal runs are available;
 - charge/current balance and sensitivity to mesh, contact representation, and domain size.
 
-If discharge suppression is a target, define an observable that the model can support. A first reduced-order comparison may report field-based risk proxies over finite, physically resolved regions. A quantitative discharge claim requires an additional validated breakdown/inception model and should be treated as a later extension.
+The study should report field and current changes as electrical observables. It will not implement or evaluate breakdown, spark inception, streamer development, surface flashover, or discharge suppression. Those questions are outside this work.
 
 ### Execution stages
 
@@ -95,8 +95,8 @@ If discharge suppression is a target, define an observable that the model can su
 3. **Numerical validation:** verify analytic anisotropic slabs/networks, interface flux continuity, charge/current conservation, mesh convergence, and recovery of the isotropic reference.
 4. **Controlled detector comparison:** run the two one-coordinate sweeps at fixed geometry and operating point; inspect fields and directional currents before launching broader campaigns.
 5. **Operating-plane study:** if the controlled results are sound, scan the selected HV and flux ranges and analyze interactions between material anisotropy, rate loading, and spacer geometry.
-6. **Discharge-risk assessment:** only after defining and validating a discharge criterion, determine whether any predicted reduction in field/current corresponds to lower discharge risk.
+6. **Interpretation:** report electrical redistribution and current changes without making a discharge-suppression claim.
 
 ### Scope
 
-This proposal concerns an effective anisotropic material description in the existing x-z EQS detector model. It does not specify a particular commercial material, guarantee that anisotropy prevents discharges, resolve a three-dimensional contact network, or model discharge plasma. Those claims require material data, additional physics, and validation beyond assigning spatial material properties.
+This proposal concerns an effective anisotropic material description in the existing x-z EQS detector model. It does not specify a particular commercial material, resolve a three-dimensional contact network, or model discharge physics. The first implementation assumes in-plane isotropy and requires measured or explicitly hypothetical directional material data.
