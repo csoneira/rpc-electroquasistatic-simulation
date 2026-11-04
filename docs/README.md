@@ -46,6 +46,12 @@ Numerical outputs for selected focused studies are committed under `artifacts/<s
   controls, and distinguishes geometry/material time constants from
   operating-point-dependent transient amplitudes. This is a proposed study, not
   an implemented campaign.
+- `ANISOTROPIC_ELECTRODE_MATERIAL_PROPOSAL.md` — assess electrodes with higher
+  in-plane than through-thickness conductivity. The proposal specifies the
+  tensor-capability audit, material/geometry controls, validation, and current
+  and field observables. It treats charge spreading separately from charge
+  evacuation and discharge suppression; those effects require explicit paths
+  and validated criteria.
 
 ## Repository organization notes
 
