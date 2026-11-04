@@ -37,6 +37,16 @@ Recent design-study documentation includes:
 
 Numerical outputs for selected focused studies are committed under `artifacts/<study>/`. Generated validation and phase-space campaign outputs are normally local and ignored unless deliberately promoted to reference evidence.
 
+## Proposed near-term work
+
+- `HV_SHUTDOWN_RELAXATION_PROPOSAL.md` — establish a uniformly irradiated
+  equilibrium, switch the external geometric HV source off, and map the
+  resulting voltage-relaxation modes and amplitudes over initial HV and flux.
+  The proposal separates an HV trip from irradiation-stop and combined-shutdown
+  controls, and distinguishes geometry/material time constants from
+  operating-point-dependent transient amplitudes. This is a proposed study, not
+  an implemented campaign.
+
 ## Repository organization notes
 
 - `REPOSITORY_STUDY_AUDIT_AND_CLEANUP_2026-10-16.md` records the study/configuration audit that motivated the public-surface cleanup.
