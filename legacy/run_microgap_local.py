@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
-from mrpc_sim.microgap_local import (
+from microgap_local import (
     MicrogapSpec,
     centerline_microgap_statistics,
     series_center_estimate_E_V_m,

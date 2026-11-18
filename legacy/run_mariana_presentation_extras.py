@@ -20,15 +20,15 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
 from mrpc_sim.geometry2d import spacer_centers_by_gap_mm
-from mrpc_sim.lippmann_riegler_lut import charge_pC, source_curves
-from mrpc_sim.model2d_nodal import RPC2DNodalTemporal
+from mrpc_sim.step_1_deposition.lippmann_riegler_lut import charge_pC, source_curves
+from mrpc_sim.step_2_eqs_evolution.model2d_nodal import RPC2DNodalTemporal
 from mrpc_sim.runner2d_nodal_adaptive import build_operating_point_model
 
-DEFAULT_CFG = REPO_ROOT / "configs/default.json"
+DEFAULT_CFG = REPO_ROOT / "configs/global/defaults/default.json"
 
 
 def savefig(fig, path: Path) -> None:
@@ -243,7 +243,7 @@ def make_resistivity_rate_eqs(out: Path) -> None:
 
 
 def main() -> None:
-    out = REPO_ROOT / "docs/publication/mariana_presentation_results"
+    out = REPO_ROOT / "docs/documentation/publication/mariana_presentation_results"
     out.mkdir(parents=True, exist_ok=True)
     make_qeg_lut(out)
     make_fishing_line_field(out)

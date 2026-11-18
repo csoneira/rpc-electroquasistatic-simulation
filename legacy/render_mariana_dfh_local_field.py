@@ -32,7 +32,7 @@ import pandas as pd
 from scipy.sparse.linalg import spsolve
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from mrpc_sim.config import load_config

@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
 
@@ -137,7 +137,7 @@ def main():
     p = argparse.ArgumentParser(
         description="Generate the publication-oriented temporal-2D figure suite."
     )
-    p.add_argument("--config", default=REPO_ROOT / "configs/default.json")
+    p.add_argument("--config", default=REPO_ROOT / "configs/global/defaults/default.json")
     p.add_argument("--results", default=REPO_ROOT / "results/temporal2d")
     p.add_argument(
         "--out",

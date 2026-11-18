@@ -11,11 +11,11 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
 from mrpc_sim.progress import ProgressBar
-from mrpc_sim.rate_loading import deposited_charge_per_event_C
+from mrpc_sim.step_1_deposition.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.runner import case_definitions
 from mrpc_sim.runner2d_nodal_adaptive import run_case
 
@@ -201,7 +201,7 @@ def main():
     )
     parser.add_argument(
         "--config",
-        default=REPO_ROOT / "configs/default.json",
+        default=REPO_ROOT / "configs/global/defaults/default.json",
     )
     parser.add_argument(
         "--out",
@@ -216,7 +216,7 @@ def main():
     parser.add_argument(
         "--cases",
         nargs="+",
-        choices=tuple(case_definitions(load_config(REPO_ROOT / "configs/default.json"))),
+        choices=tuple(case_definitions(load_config(REPO_ROOT / "configs/global/defaults/default.json"))),
         default=None,
     )
     parser.add_argument(

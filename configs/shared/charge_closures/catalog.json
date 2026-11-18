@@ -1,0 +1,95 @@
+{
+  "charge_closures": {
+    "zero": {
+      "implementation_model": "zero",
+      "category": "physical_limit",
+      "status": "canonical",
+      "provenance": "analytic zero-source limit",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "none",
+      "source": "software/src/mrpc_sim/step_1_deposition/rate_loading.py",
+      "notes": "Explicit passive limit q_dep(E)=0."
+    },
+    "constant": {
+      "implementation_model": "constant",
+      "category": "configurable_reference",
+      "status": "supported",
+      "provenance": "user-configured reference charge",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "field independent",
+      "source": "software/src/mrpc_sim/step_1_deposition/rate_loading.py",
+      "notes": "Useful for analytic limits and controlled validation; not a detector-response prediction by itself."
+    },
+    "tabulated": {
+      "implementation_model": "tabulated",
+      "category": "generic_empirical_table",
+      "status": "supported",
+      "provenance": "user-supplied table",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "E/E0",
+      "source": "rate_loading.tabulated configuration",
+      "notes": "The physical meaning, gas, gap, environment and provenance are supplied by the case using the table."
+    },
+    "alice_250um_empirical": {
+      "implementation_model": "tabulated_qEg_lut",
+      "category": "experimental_empirical",
+      "status": "supported_with_scope",
+      "provenance": "digitized ALICE-TOF charge data with repository per-gap mapping",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "absolute |E| in kV/cm, pressure in mbar, gap in mm",
+      "table_file": "alice_250um_empirical.csv",
+      "gap_support_mm": [
+        0.25
+      ],
+      "source": "data/measurements/akindinov_et_al_2004_nima_532_562/README.md",
+      "reference_environment": {
+        "pressure_mbar": 1013,
+        "pressure_status": "repository reference assumption; source digitization does not record pressure"
+      },
+      "notes": "Each row is assigned to the measured 0.25 mm gap. The ten-gap total charge is divided by ten as an explicit repository-level macroscopic mapping assumption. All prepared empirical tables use q(E,P,g); below the first tabulated field the shared lookup returns zero."
+    },
+    "lippmann_riegler_qEg_lut": {
+      "implementation_model": "tabulated_qEg_lut",
+      "category": "literature_simulation_digitization",
+      "status": "canonical_for_riegler_validation",
+      "provenance": "digitized Lippmann-Riegler simulation results",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "absolute |E| in kV/cm, pressure in mbar, gap in mm",
+      "gap_support_mm": [
+        0.1,
+        0.2,
+        0.3
+      ],
+      "reference_environment": {
+        "source_pressure_mbar": 970,
+        "tabulated_pressure_mbar": [
+          970,
+          1013
+        ],
+        "pressure_transfer": "equal reduced field, E proportional to P"
+      },
+      "table_file": "lippmann_riegler_qEg_lut.csv",
+      "source": "data/simulations/lippmann_riegler_2004_nima_517_54/README.md",
+      "notes": "Prepared q(E,P,g) values from digitized native 0.1, 0.2 and 0.3 mm curves at 970 mbar and their equal-reduced-field mapping to 1013 mbar. The smooth 10 kV/cm low-field turnoff is baked into the CSV during preparation. Runtime uses only the shared piecewise-linear interpolation and endpoint policies for all three coordinates."
+    },
+    "abbrescia_2024_alice_std_anchor": {
+      "implementation_model": "tabulated_qEg_lut",
+      "category": "experimental_current_flux_anchor",
+      "status": "supported_with_scope",
+      "provenance": "Abbrescia et al. 2024 ALICE STD digitized Fig. 12 current and Fig. 14 gamma-cluster rate; anchored at ABS=10 knee",
+      "quantity": "mean deposited charge per incident gamma-cluster and modeled gap",
+      "field_coordinate": "absolute |E| in kV/cm, pressure in mbar, gap in mm",
+      "source": "data/measurements/abbrescia_et_al_2024_epjc_84_300/charge_closure_provenance.json",
+      "calculation": "The constant table value is derived from the ABS=10 anchor: I=delta_voltage/R_total and q=I/(gamma_cluster_rate_per_cm2 * 2500 cm2 active area). The CSV repeats this q at field endpoints 0 and 200 kV/cm for the 0.25 mm reference gap; shared endpoint and gap extrapolation keep it constant.",
+      "notes": "Field-independent, gap-independent constant q closure anchored to one measured operating point; the gap-independent extension is an explicit modeling assumption.",
+      "table_file": "abbrescia_2024_alice_std_anchor.csv",
+      "gap_support_mm": [
+        0.25
+      ],
+      "reference_environment": {
+        "pressure_mbar": 1013,
+        "pressure_status": "repository reference assumption"
+      }
+    }
+  }
+}

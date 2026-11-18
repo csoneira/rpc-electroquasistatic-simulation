@@ -1,108 +1,103 @@
 PYTHON ?= python3
-SCAN ?= rate_test
-SCAN_DEFINITIONS ?= configs/parameter_scans.json
-SCAN_FLAGS ?=
-CAMPAIGN_DIR ?= results/phase_space/$(SCAN)
-PHASE_SPACE_RUNNER ?= scripts/01_phase_space/run_phase_space_region.py
-ANALYSIS_RUNNER ?= scripts/04_analysis/analyze_phase_space_region.py
+PROPOSAL ?= passive_hv_turn_on
+PROPOSAL_ROOT ?= configs/specific/proposals
+DIMENSION ?= 2D
+ABSTRACT_EXPERIMENTS ?=
+ABSTRACT_EXPERIMENT_LIST = $(ABSTRACT_EXPERIMENTS)
+ABSTRACT_EXPERIMENT_FLAGS = $(foreach item,$(ABSTRACT_EXPERIMENT_LIST),--abstract-experiment $(item))
+DIMENSION_FLAG = --dimension $(DIMENSION)
+EXPERIMENT_TAG = $(if $(strip $(ABSTRACT_EXPERIMENTS)),selected,$(DIMENSION))
+RUN_TAG ?= $(shell date -u +%Y%m%dT%H%M%SZ)
+ifeq ($(DIMENSION),3D)
+ifeq ($(strip $(SKIP_ANALYSIS)),)
+SKIP_ANALYSIS = 1
+endif
+endif
+ifeq ($(strip $(STOP_AFTER_STEPS)),)
+ifeq ($(strip $(STOP_AFTER_WALL_SECONDS)),)
+RUN ?= $(PROPOSAL)_$(EXPERIMENT_TAG)_full_$(RUN_TAG)
+else
+RUN ?= $(PROPOSAL)_$(EXPERIMENT_TAG)_wallclock_$(STOP_AFTER_WALL_SECONDS)s_$(RUN_TAG)
+endif
+else
+RUN ?= $(PROPOSAL)_$(EXPERIMENT_TAG)_smoke_$(STOP_AFTER_STEPS)_steps_$(RUN_TAG)
+endif
+PROPOSAL_RUN_DIR ?= results/$(PROPOSAL)/$(RUN)
+STOP_AFTER_FLAG = $(if $(strip $(STOP_AFTER_STEPS)),--stop-after-steps $(STOP_AFTER_STEPS),)
+STOP_AFTER_WALL_FLAG = $(if $(strip $(STOP_AFTER_WALL_SECONDS)),--stop-after-wall-seconds $(STOP_AFTER_WALL_SECONDS),)
+PROPOSAL_RUNNER ?= software/orchestration/run_proposal.py
+ANALYSIS_RUNNER ?= software/orchestration/analyze_proposal.py
+ANALYSIS_COMMAND = $(if $(filter 1 true yes,$(SKIP_ANALYSIS)),@echo "Analysis skipped; run make analyze when ready",$(PYTHON) $(ANALYSIS_RUNNER) $(PROPOSAL_RUN_DIR))
 
-.PHONY: help install smoke test architecture scan-list scan-plan scan scan-resume analyze \
-	validate-riegler validate-carboni validate-abbrescia validate-core local-ci \
-	reference-1d-corners compatibility-2d-corners \
-	electromechanics-test electromechanics-250um-scan flux-saturation-test
+.PHONY: help install test-fast smoke test architecture proposal-list proposal-plan proposal-run proposal-resume \
+	analyze geometry-plots
 
 help:
-	@echo "Canonical phase-space workflow"
+	@echo "Canonical proposal workflow"
 	@echo "  make install                  install project + dev dependencies"
-	@echo "  make scan-list                list phase-space selections"
-	@echo "  make scan-plan SCAN=<id>      resolve all points without solving"
-	@echo "  make scan SCAN=<id>           simulate and persist every point"
-	@echo "  make scan-resume SCAN=<id>    reuse compatible completed points"
-	@echo "  make analyze SCAN=<id>        analyze a persisted campaign"
+	@echo "  make proposal-list                         list available proposals"
+	@echo "  make proposal-plan PROPOSAL=<id>           resolve fixed experiments without solving"
+	@echo "  add ABSTRACT_EXPERIMENTS=<id id> to select only listed abstract experiments"
+	@echo "  make proposal-run PROPOSAL=<id>            run 2D fully, persist, then analyze"
+	@echo "  make proposal-run PROPOSAL=<id> DIMENSION=3D  use the proposal's 3D wall budget (default 180 s per point)"
+	@echo "  add DIMENSION=all only to deliberately run all dimensions without the 3D budget"
+	@echo "  make proposal-resume PROPOSAL=<id> RUN=<name>  reuse compatible fixed experiments"
+	@echo "  make proposal-run PROPOSAL=<id> STOP_AFTER_STEPS=0  store initialized WORLD without solving"
+	@echo "  STOP_AFTER_WALL_SECONDS overrides the proposal's per-experiment budget"
+	@echo "  repeat proposal-resume with the same RUN and wall budget to continue"
+	@echo "  add SKIP_ANALYSIS=1 to stop after simulation and persistence"
+	@echo "  outputs: results/<proposal>/<run>/ (set RUN=<name> to choose the run directory)"
+	@echo "  make analyze PROPOSAL=<id> RUN=<name>       analyze a persisted run"
+	@echo "  make geometry-plots           plot WORLD geometry and meshes for all proposals (no simulation)"
 	@echo ""
 	@echo "Code and physics checks"
-	@echo "  make smoke                    run the cheap architecture/regression gate"
+	@echo "  make test-fast                run the selected quick regression checks"
+	@echo "  make smoke                    alias for test-fast"
 	@echo "  make test                     run the full pytest suite"
 	@echo "  make architecture             test simulation/analysis boundaries"
-	@echo "  make validate-riegler"
-	@echo "  make validate-carboni"
-	@echo "  make validate-abbrescia"
-	@echo "  make validate-core            run the accepted validation anchors"
-	@echo "  make local-ci                 run the broader scientific regression suite"
+	@echo "  Scientific comparisons run through proposal-run and its configured analysis."
+	@echo "  Historical standalone validation scripts are archived under legacy/validation."
 	@echo ""
-	@echo "Historical/reference workflows (legacy/, not templates for new work)"
-	@echo "  make reference-1d-corners"
-	@echo "  make compatibility-2d-corners"
+	@echo "Historical workflows are under legacy/; see legacy/Makefile"
 
 install:
 	$(PYTHON) -m pip install -e .[dev]
 
-smoke:
-	PYTHONPATH=src $(PYTHON) -m pytest -q \
-		tests/test_simulation_analysis_architecture.py \
-		tests/test_compatibility_facades.py \
-		tests/test_analysis_store_integrity.py \
-		tests/test_physical_point_fingerprint.py \
-		tests/test_registry.py \
-		tests/test_registry_runner.py \
-		tests/test_mesh1d.py \
-		tests/test_runner1d.py \
-		tests/test_potential_plotting.py \
-		tests/test_plotting.py
+test-fast:
+	PYTHONPATH=software/src $(PYTHON) -m pytest -q \
+		software/tests/test_simulation_analysis_architecture.py \
+		software/tests/test_phase_space_execution.py \
+		software/tests/test_phase_space_cli_planning.py \
+		software/tests/test_proposal_execution_order.py \
+		software/tests/test_proposal_result_store.py \
+		software/tests/test_analysis_store_integrity.py \
+		software/tests/test_physical_point_fingerprint.py
+
+smoke: test-fast
 
 test:
-	PYTHONPATH=src $(PYTHON) -m pytest -q
+	PYTHONPATH=software/src $(PYTHON) -m pytest -q
 
 architecture:
-	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_simulation_analysis_architecture.py
+	PYTHONPATH=software/src $(PYTHON) -m pytest -q software/tests/test_simulation_analysis_architecture.py
 
-scan-list:
-	$(PYTHON) $(PHASE_SPACE_RUNNER) --catalog $(SCAN_DEFINITIONS) --list
+proposal-list:
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal-root $(PROPOSAL_ROOT) --list
 
-scan-plan:
-	$(PYTHON) $(PHASE_SPACE_RUNNER) --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) --plan-only $(SCAN_FLAGS)
+proposal-plan:
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --plan-only $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
 
-scan:
-	$(PYTHON) $(PHASE_SPACE_RUNNER) --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) $(SCAN_FLAGS)
+proposal-run:
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
+	$(ANALYSIS_COMMAND)
 
-scan-resume:
-	$(PYTHON) $(PHASE_SPACE_RUNNER) --scan $(SCAN) --catalog $(SCAN_DEFINITIONS) --output $(CAMPAIGN_DIR) --resume $(SCAN_FLAGS)
+proposal-resume:
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --resume $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
+	$(ANALYSIS_COMMAND)
 
 analyze:
-	$(PYTHON) $(ANALYSIS_RUNNER) $(CAMPAIGN_DIR)
+	$(PYTHON) $(ANALYSIS_RUNNER) $(PROPOSAL_RUN_DIR)
 
-validate-riegler:
-	PYTHONPATH=src $(PYTHON) -m pytest -q tests/test_lippmann_riegler_fig3b_validation.py tests/test_lippmann_riegler_lut.py
 
-validate-carboni:
-	$(PYTHON) tools/run_local_regression_suite.py --gate carboni
-
-validate-abbrescia:
-	$(PYTHON) tools/run_local_regression_suite.py --gate abbrescia
-
-validate-core: architecture validate-riegler validate-carboni validate-abbrescia
-
-local-ci:
-	$(PYTHON) tools/run_local_regression_suite.py
-
-# Historical reduced-order 1D reference runner.
-reference-1d-corners:
-	$(PYTHON) legacy/run_corners.py --config configs/default.json
-
-# Historical pandas-oriented 2D output pipeline.
-compatibility-2d-corners:
-	$(PYTHON) legacy/run_corners_2d.py --config configs/default.json --out results/temporal2d
-
-# Specialized historical workflows retained for reproducibility. New work should
-# be migrated to the canonical phase-space + result-store architecture.
-electromechanics-test:
-	$(PYTHON) legacy/run_parameter_scan_2d.py test_electromechanical_two_lines --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
-	$(PYTHON) legacy/postprocess_electromechanics.py
-
-electromechanics-250um-scan:
-	$(PYTHON) legacy/run_parameter_scan_2d.py electromechanical_250um_distance_scan --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
-	$(PYTHON) legacy/postprocess_electromechanical_scan.py
-
-flux-saturation-test:
-	$(PYTHON) legacy/run_parameter_scan_2d.py timing_rpc_flux_saturation --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
-	$(PYTHON) legacy/make_flux_saturation_figure.py
+geometry-plots:
+	MPLBACKEND=Agg $(PYTHON) software/orchestration/plot_proposal_geometry_mesh.py

@@ -1,0 +1,33 @@
+{
+  "study": "marq_tof_tracker_2026_spacer_array_rate",
+  "classification": "promoted_scientific_evidence",
+  "generated_utc": "2026-10-14T11:01:23.274758+00:00",
+  "implementation_revision": "c4142b34bc2abf9f73ae5878a0e49111af43d3be",
+  "result_commit": "220ecb4b59b0fceeedecc99548232e258f05bea4",
+  "raw_result_archive_tag": "archive/marq-tof-tracker-2026-spacer-array-results-2026-10-14",
+  "canonical_simulation_entry_point": "software/orchestration/01_phase_space/run_phase_space_region.py",
+  "analysis_entry_point": "scripts/studies/analyze_marq_tof_tracker_2026_spacer_array.py",
+  "config_snapshot": "config.json",
+  "config_sha256": "001c0d852f3a8b6c6a0a04c4be86306a213f9f68456829275ab89ac2605d4383",
+  "scan_catalog_snapshot": "scan_catalog.json",
+  "scan_catalog_sha256": "16d9b343ca4d9a1c1bb6116e33e7947b772e750ba24e4d16352164053fc4f622",
+  "campaign_manifest": "region_manifest.json",
+  "completed_points": 8,
+  "total_points": 8,
+  "stop_policy": {
+    "type": "FixedTimeStop",
+    "end_time_s": 20.0
+  },
+  "deposited_charge_closure": "lippmann_riegler_qEg_lut",
+  "rate_quantity": "uniform local detector incident flux",
+  "rate_unit": "Hz/cm2",
+  "assumptions_and_caveats": [
+    "The 16 mm pitch and 4 mm edge offset are transferred from the documented RPC2024 MARQ spacer-sheet drawing.",
+    "All five spacer sheets are assumed to have identical x registration.",
+    "The x-z solver extrudes each 2 mm dot cross-section through the implicit depth, so integrated field fractions are conservative row-surrogate metrics rather than detector-wide 3D area averages.",
+    "Pointwise ideal-contact extrema remain mesh/contact-model sensitive."
+  ],
+  "metric_definitions": {
+    "spacer_row_metrics.csv": "Area-weighted gas-field quantiles, low-field row fractions, loading current density, and rate-normalized row mean field for every completed point."
+  }
+}

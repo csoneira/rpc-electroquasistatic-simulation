@@ -12,7 +12,7 @@ from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.electrostatics2d import gas_field_statistics, solve_local_gap_2d
 
@@ -63,7 +63,7 @@ def main():
     p = argparse.ArgumentParser(
         description="True 2D local electrostatic comparison of disk edge and fishing line"
     )
-    p.add_argument("--config", default=REPO_ROOT / "configs/default.json")
+    p.add_argument("--config", default=REPO_ROOT / "configs/global/defaults/default.json")
     p.add_argument("--out", default=REPO_ROOT / "results/electrostatics2d")
     args = p.parse_args()
 

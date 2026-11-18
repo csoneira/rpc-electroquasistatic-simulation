@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mrpc-spacer-field-simulation"
 version = "0.1.0"
-description = "Phase-space-driven 2D electroquasistatic RPC/MRPC simulation with persisted campaign results and analysis"
+description = "Proposal-driven 2D/3D electroquasistatic RPC/MRPC simulation with persisted fixed-experiment results and analysis"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -20,8 +20,8 @@ dependencies = [
 dev = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["software/src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
-testpaths = ["tests"]
+pythonpath = ["software/src"]
+testpaths = ["software/tests"]

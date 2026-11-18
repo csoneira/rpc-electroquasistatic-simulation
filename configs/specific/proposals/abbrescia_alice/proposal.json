@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "proposal_id": "abbrescia_alice",
+  "display_name": "Abbrescia ALICE RPC validation",
+  "description": "Compare the ALICE standard RPC response with the constant charge closure inferred from the measured current-to-flux ratio, in 2D and 3D.",
+  "end_time_s": 11000.0,
+  "fixed": {
+    "rho_ohm_cm": 15625000000.0,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 2.0,
+    "glass_thickness_mm": 2.0,
+    "deposited_charge_model": "abbrescia_2024_alice_std_anchor"
+  },
+  "axes": {
+    "voltage_per_gap_V": [
+      9876.359042607131,
+      10353.622483012701
+    ],
+    "rate_Hz_cm2": [
+      71.80591805289168,
+      267.97211565673985
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      10.0,
+      100.0,
+      999.0,
+      1000.0,
+      1001.0,
+      9999.0,
+      10000.0,
+      10001.0,
+      11000.0
+    ]
+  },
+  "abstract_experiments": {
+    "reference_geometry_2d": {
+      "display_name": "Fixed reference geometry (2D)",
+      "physical_setup": "setups/physical/abbrescia_alice_3d.json",
+      "computational_setup": "setups/computational/abbrescia_alice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "reference_geometry"
+    },
+    "reference_geometry_3d": {
+      "display_name": "Fixed reference geometry (3D)",
+      "physical_setup": "setups/physical/abbrescia_alice_3d.json",
+      "computational_setup": "setups/computational/abbrescia_alice_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "reference_geometry"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/abbrescia_alice/analyze_2d.py"
+    },
+    "3D": {
+      "script": "software/src/mrpc_analysis/specific/abbrescia_alice/analyze_3d.py"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

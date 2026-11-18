@@ -37,7 +37,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
 
-          path = Path("docs/publication/PRESENTATION_FOR_MARIANA_PETRIS.md")
+          path = Path("docs/documentation/publication/PRESENTATION_FOR_MARIANA_PETRIS.md")
           text = path.read_text(encoding="utf-8")
           old = "![Local reduced field in the five-gap staggered disk-spacer configuration at 50 kHz/cm²](mariana_presentation_results/08_dfh_anchor_reduced_field_50000_staggered.svg)"
           new = """| Local field magnitude | Reduced field relative to nominal |\n|---|---|\n| ![Local gas-field magnitude in the five-gap staggered disk-spacer configuration at 50 kHz/cm²](mariana_presentation_results/12_dfh_staggered_local_field_50000.svg) | ![Local reduced field in the five-gap staggered disk-spacer configuration at 50 kHz/cm²](mariana_presentation_results/08_dfh_anchor_reduced_field_50000_staggered.svg) |"""
@@ -81,8 +81,8 @@ jobs:
         with:
           name: mariana-dfh-local-field-map
           path: |
-            docs/publication/PRESENTATION_FOR_MARIANA_PETRIS.md
-            docs/publication/mariana_presentation_results/12_dfh_staggered_local_field_50000.svg
-            docs/publication/mariana_presentation_results/12_dfh_staggered_local_field_50000_summary.csv
+            docs/documentation/publication/PRESENTATION_FOR_MARIANA_PETRIS.md
+            docs/documentation/publication/mariana_presentation_results/12_dfh_staggered_local_field_50000.svg
+            docs/documentation/publication/mariana_presentation_results/12_dfh_staggered_local_field_50000_summary.csv
           if-no-files-found: error
           retention-days: 30

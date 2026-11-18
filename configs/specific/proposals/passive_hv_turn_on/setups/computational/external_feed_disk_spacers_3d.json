@@ -1,0 +1,30 @@
+{
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 1.0,
+      "dx_background_mm": 2.0,
+      "dx_exterior_mm": 4.0,
+      "spacer_fine_dx_mm": 0.25,
+      "spacer_medium_dx_mm": 0.5,
+      "spacer_fine_halfwidth_mm": 0.5,
+      "spacer_medium_halfwidth_mm": 1.5,
+      "dy_mm": 4.0,
+      "dy_feature_mm": 0.75,
+      "dz_mm": 0.5,
+      "dz_gap_mm": 0.25,
+      "dz_solid_mm": 0.75,
+      "dz_exterior_mm": 2.0,
+      "spacer_refinement_mm": 0.5
+    }
+  },
+  "_extends": "external_feed_fishing_lines_3d.json",
+  "_variables": {},
+  "stopping": {
+    "after_hv_off_equilibrium": {
+      "window_s": 100.0,
+      "relative_tolerance": 0.005,
+      "min_time_s": 100.0
+    }
+  },
+  "geometry_slice_2d": null
+}

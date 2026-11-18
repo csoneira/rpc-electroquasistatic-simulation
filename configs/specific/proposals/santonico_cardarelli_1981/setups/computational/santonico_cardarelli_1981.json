@@ -1,0 +1,26 @@
+{
+  "temporal2d": {
+    "spacer_shapes": [
+      "disk"
+    ],
+    "mesh": {
+      "x_fine_dx_mm": 0.5,
+      "x_medium_dx_mm": 1.0,
+      "x_coarse_dx_mm": 5.0,
+      "x_fine_halfwidth_mm": 1.0,
+      "x_medium_halfwidth_mm": 5.0,
+      "z_gap_dz_mm": 0.05,
+      "z_glass_dz_mm": 0.1
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.0002,
+      "dt_initial_s": 0.0002,
+      "dt_max_s": 1.0,
+      "growth_factor": 2.0,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.02,
+      "grow_below_fraction": 0.002
+    }
+  },
+  "_extends": "../../../../../shared/computational/defaults/default.json"
+}

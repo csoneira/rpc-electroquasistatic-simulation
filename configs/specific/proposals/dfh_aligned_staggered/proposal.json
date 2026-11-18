@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "proposal_id": "dfh_aligned_staggered",
+  "display_name": "DFH aligned vs staggered disk spacers",
+  "description": "Compare aligned and staggered disk-spacer arrays in the five-gap DFH RPC under top-hat HV and irradiation programs, in 2D and 3D.",
+  "end_time_s": 11000.0,
+  "fixed": {
+    "rho_ohm_cm": 15000000000.0,
+    "gap_mm": 0.17,
+    "glass_thickness_mm": 0.7,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut",
+    "spacer_shape": "disk"
+  },
+  "axes": {
+    "voltage_per_gap_V": [
+      900.0,
+      1140.0,
+      1300.0
+    ],
+    "rate_Hz_cm2": [
+      100.0,
+      1000.0,
+      10000.0
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      10.0,
+      100.0,
+      999.0,
+      1000.0,
+      1001.0,
+      9999.0,
+      10000.0,
+      10001.0,
+      11000.0
+    ]
+  },
+  "abstract_experiments": {
+    "aligned_2d": {
+      "display_name": "Aligned disk arrays (2D)",
+      "fixed": {
+        "layout": "aligned"
+      },
+      "physical_setup": "setups/physical/dfh_aligned_3d.json",
+      "computational_setup": "setups/computational/dfh_aligned_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "aligned"
+    },
+    "staggered_2d": {
+      "display_name": "Staggered disk arrays (2D)",
+      "fixed": {
+        "layout": "staggered"
+      },
+      "physical_setup": "setups/physical/dfh_staggered_3d.json",
+      "computational_setup": "setups/computational/dfh_staggered_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "staggered"
+    },
+    "aligned_3d": {
+      "display_name": "Aligned disk arrays (3D)",
+      "fixed": {
+        "layout": "aligned"
+      },
+      "physical_setup": "setups/physical/dfh_aligned_3d.json",
+      "computational_setup": "setups/computational/dfh_aligned_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "aligned"
+    },
+    "staggered_3d": {
+      "display_name": "Staggered disk arrays (3D)",
+      "fixed": {
+        "layout": "staggered"
+      },
+      "physical_setup": "setups/physical/dfh_staggered_3d.json",
+      "computational_setup": "setups/computational/dfh_staggered_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "staggered"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

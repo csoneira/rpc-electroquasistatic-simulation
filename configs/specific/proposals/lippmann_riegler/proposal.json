@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "proposal_id": "lippmann_riegler",
+  "display_name": "Lippmann–Riegler comparison",
+  "description": "Compare zero-deposition and Lippmann–Riegler charge-closure predictions for planar and spacer-containing RPC geometries in 2D and 3D.",
+  "stop": {
+    "mode": "equilibrium",
+    "residual_inf_A": 1e-09,
+    "min_time_s": 10.0,
+    "max_time_s": 1000.0,
+    "consecutive_steps": 2
+  },
+  "fixed": {
+    "rho_ohm_cm": 1000000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "fishing_line",
+    "gap_mm": 0.3,
+    "glass_thickness_mm": 3.0,
+    "voltage_per_gap_V": 3000.0,
+    "epsilon_r_glass": 8.0,
+    "sigma_gas_S_m": 0.0
+  },
+  "axes": {
+    "rate_Hz_cm2": [
+      0.0,
+      100.0,
+      200.0,
+      300.0,
+      400.0,
+      500.0,
+      600.0
+    ],
+    "deposited_charge_model": [
+      "zero",
+      "lippmann_riegler_qEg_lut"
+    ]
+  },
+  "outputs": {},
+  "abstract_experiments": {
+    "planar_2d": {
+      "display_name": "Planar reference (no spacers) (2D)",
+      "fixed": {
+        "spacer_shape": "disk"
+      },
+      "physical_setup": "setups/physical/planar_3d.json",
+      "computational_setup": "setups/computational/planar_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "planar"
+    },
+    "finite_spacers_2d": {
+      "display_name": "Finite geometry with two spacers (2D)",
+      "physical_setup": "setups/physical/spacers_3d.json",
+      "computational_setup": "setups/computational/spacers_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "finite_spacers"
+    },
+    "planar_3d": {
+      "display_name": "Finite-y planar reference (3D)",
+      "fixed": {
+        "spacer_shape": "disk"
+      },
+      "physical_setup": "setups/physical/planar_3d.json",
+      "computational_setup": "setups/computational/planar_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "planar"
+    },
+    "finite_spacers_3d": {
+      "display_name": "Finite-y geometry with two spacers (3D)",
+      "physical_setup": "setups/physical/spacers_3d.json",
+      "computational_setup": "setups/computational/spacers_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "finite_spacers"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/lippmann_riegler_dc/analyze_2d.py"
+    },
+    "3D": {
+      "script": "software/src/mrpc_analysis/specific/lippmann_riegler_dc/analyze_3d.py"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

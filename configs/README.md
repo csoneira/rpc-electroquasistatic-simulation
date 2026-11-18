@@ -1,61 +1,108 @@
-# Configuration surface
+# Simulation configuration
 
-The canonical execution model has one phase-space configuration surface.
-
-## Canonical campaign execution
-
-New campaigns use:
-
-- `default.json` (or another explicit base configuration) for resolved detector, material, source and numerical defaults;
-- `parameter_scans.json` for named physical phase-space selections, scan axes and stopping policy;
-- `mrpc_sim.scan_region` to expand those definitions into concrete `SimulationPoint` / `WorldRPCSpec` objects plus numerical policy.
-
-The intended lifecycle is:
+The configuration tree distinguishes reusable models and defaults from the
+particular studies that use them:
 
 ```text
-base configuration + phase-space selection
-        -> resolved physical points
-        -> WORLD / geometry construction per point
-        -> canonical simulation
-        -> persisted point results
-        -> downstream analyses
+configs/
+  shared/                    reusable simulator inputs
+    physical/                 reusable materials and physical defaults
+    computational/            reusable mesh and solver defaults
+    charge_closures/           prepared closure tables and their catalog
+  specific/
+    proposals/                user-authored runnable studies
+      <proposal-id>/
+        proposal.json
+        setups/
+          physical/
+          computational/
 ```
 
-Use:
+## `shared/`: reusable inputs
+
+`shared/` contains shared defaults and definitions that can be selected by
+multiple proposals. It is not read-only: users may add a reusable charge
+closure there, but changes to this area can affect more than one study.
+
+Prepared charge-closure tables are kept in `shared/charge_closures/`. This is
+the simulation-ready input area: the solver reads the prepared table and does
+not digitize or transform the original source data in `data/`. The closure
+catalog in that same directory records each model's implementation, provenance,
+validity range, and associated input file. Original digitizations and their
+scientific records remain under `data/`.
+
+Prepared empirical closures share one CSV schema for `q(E,P,g)`: `gap_mm`,
+`pressure_mbar`, `field_kV_cm`, and `q_pC_per_gap`. They also share one
+piecewise-linear evaluator. The field coordinate is zero below the first
+tabulated field and clamped above the last; gap and pressure are interpolated
+between tabulated values and clamped outside them. A single tabulated gap or
+pressure therefore gives a constant extension along that coordinate. Source
+digitization and preparation assumptions are recorded in the corresponding
+subdirectory under `data/`.
+
+To add a reusable tabulated q(E,P,g) closure, prepare a CSV in this directory
+with the columns `gap_mm`, `pressure_mbar`, `field_kV_cm`, and
+`q_pC_per_gap`, then add a catalog entry whose `implementation_model` is
+`tabulated_qEg_lut` and whose `table_file` names that CSV. In the proposal
+setup, select the catalog ID with `rate_loading.deposited_charge_model`.
+The evaluator uses `environment.internal_pressure_mbar` when present, falling
+back to `rate_loading.tabulated_qEg_lut.pressure_mbar`. It is linear in field,
+pressure and gap, returns zero below the first field point, and clamps above
+the last field point and outside the tabulated pressure and gap ranges. The
+catalog entry records the table's provenance and physical validity range.
+
+`shared/physical/` contains reusable physical defaults, including passive
+materials used by reusable WORLD regions, such as exterior air and HV-feed
+insulation. Detector-specific gas and glass properties are resolved from each
+physical setup. `shared/computational/` contains reusable mesh, time
+integration, solver, and stopping defaults.
+Historical detector registries, including exploratory breakdown and
+Townsend-feedback configurations,
+are retained under `legacy/configs/registry/` and are not loaded by proposal
+execution. Compact JSON inputs used only by automated tests live under
+`software/tests/fixtures/configs/validation/`. Scientific validation proposals
+belong in `specific/proposals/`.
+
+## `specific/proposals/`: define runnable proposals
+
+Create a folder under `specific/proposals/` and add its `proposal.json`. A
+proposal is the runnable scientific study. It defines abstract experiments,
+fixed values or sweep axes, requested outputs, and proposal-specific analysis
+entry points. Each abstract experiment pairs one physical setup with one
+computational setup. Physical setup files describe geometry, materials,
+charge closure, and operation programs. Computational setup files describe
+dimension, mesh, solver, and computational stopping. Proposals select
+prepared charge closures by ID from `shared/charge_closures/`.
+
+A 2D experiment may use a physical setup that defines `world3d` and
+`geometry3d`. Pair it with a computational setup containing `temporal2d` and
+`geometry_slice_2d`; the slice defaults to the x-z plane at `y=0`:
+
+```json
+"geometry_slice_2d": { "plane": "xz", "coordinate_mm": 0.0 }
+```
+
+Use `"plane": "yz"` to take a y-z section at `x=coordinate_mm`. The slice
+plane is part of the computational setup, so it can be changed without
+duplicating the physical 3D geometry.
+
+The runner discovers `proposal.json` files automatically; no central
+registration file is needed. `proposal_id` identifies the study and is passed
+to the runner:
 
 ```bash
-make scan-list
-make scan-plan SCAN=<id>
-make scan SCAN=<id>
-make analyze SCAN=<id>
+make proposal-list
+make proposal-plan PROPOSAL=<proposal-id>
+make proposal-run PROPOSAL=<proposal-id>
 ```
 
-If a new scientific question can be represented by adding or varying a physical coordinate, prefer extending the phase-space catalog over creating another runner.
+Geometry/mesh preflight figures are created by `make geometry-plots` and stored
+in `results/<proposal>/geometry_mesh/`. Simulation runs are stored in
+`results/<proposal>/<run>/`.
 
-## Registry / reusable metadata
-
-`configs/registry/` provides reusable detector, material, source and environment bookkeeping:
-
-- `materials.json` — reusable constitutive presets;
-- `detectors.json` — detector geometry/electrode/material references;
-- `cases.json` — named metadata cases referencing detector codenames;
-- family fragments `*.materials.json`, `*.detectors.json`, `*.cases.json` — validation or study-specific metadata families.
-
-The registry is useful for structured construction/provenance but is **not a second campaign execution engine**. The phase-space launcher remains the canonical execution path.
-
-Quick registry inspection is a maintenance operation under `tools/`:
-
-```bash
-python tools/registry.py list materials
-python tools/registry.py list detectors
-python tools/registry.py list cases
-python tools/registry.py expand-case riegler_exact_vs_expanded_validation
-```
-
-See `docs/configuration/CASE_DETECTOR_MATERIAL_REGISTRIES.md` for the registry schema.
-
-## Study- and validation-specific configuration files
-
-Several standalone JSON files are retained because focused studies and literature validations require source-specific assumptions, detector reconstructions or historical provenance. They are inputs to those studies; their presence does not imply multiple competing simulation architectures.
-
-For a clean shared skeleton, the essential configuration concept is simply: **one base physical configuration plus one explicit phase-space selection that resolves to self-describing points**.
+One resolved combination of abstract-experiment variables is a **fixed
+experiment**. The proposal's fixed values and axes define its **phase-space
+region**. A **run** executes some or all fixed experiments and stores each as
+an internal point. A **scan** means expanding values or axes; it is not a
+separate config object. Earlier campaign- and scan-oriented commands remain
+compatibility aliases.

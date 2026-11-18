@@ -44,13 +44,13 @@ jobs:
 
       - name: Force fresh 300 s PHYSICAL FAST canonical campaign
         run: |
-          python scripts/01_phase_space/run_phase_space_region.py \
+          python software/orchestration/01_phase_space/run_phase_space_region.py \
             --scan test_physics_fast \
             --output "$RUNNER_TEMP/mrpc-physical-fast"
 
       - name: Validate PHYSICAL FAST canonical-campaign invariants
         run: |
-          python tools/check_physics_fast_campaign.py \
+          python software/tests/support/check_physics_fast_campaign.py \
             "$RUNNER_TEMP/mrpc-physical-fast"
 
       - name: Upload PHYSICAL FAST raw campaign

@@ -1,0 +1,52 @@
+{
+  "world3d": {
+    "y_min_mm": -10.0,
+    "y_max_mm": 10.0
+  },
+  "geometry3d": {
+    "spacer_length_mm": 20.0
+  },
+  "_extends": "glass_resistivity_transients_2d.json",
+  "electrical": {
+    "voltage_per_gap_V": null
+  },
+  "_variables": {
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "spacer_shape": "@point.spacer_shape"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "flux_scale": 1.0
+      },
+      {
+        "time_s": 1000.0,
+        "flux_scale": 0.0
+      },
+      {
+        "time_s": 10000.0,
+        "hv_scale": 0.0
+      }
+    ]
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  },
+  "geometry": {
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  }
+}

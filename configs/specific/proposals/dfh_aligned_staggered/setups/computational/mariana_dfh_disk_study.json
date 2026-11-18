@@ -1,0 +1,65 @@
+{
+  "mesh": {
+    "fine_dx_mm": 0.06,
+    "medium_dx_mm": 0.18,
+    "coarse_dx_mm": 0.6,
+    "fine_halfwidth_mm": 2.0,
+    "medium_halfwidth_mm": 5.0
+  },
+  "simulation": {
+    "high_rate_end_s": 100.0,
+    "cosmic_end_s": 100.0,
+    "case_end_times_s": {},
+    "equilibrium_max_snapshot_change_kVcm": 0.001,
+    "equilibrium_checkpoints_s": [
+      0.01,
+      0.1,
+      1.0,
+      10.0,
+      50.0,
+      100.0
+    ]
+  },
+  "electrostatics2d": {
+    "dx_mm": 0.005,
+    "dz_mm": 0.0025,
+    "disk_edge_halfwidth_mm": 0.75,
+    "fishing_line_halfwidth_mm": 0.475,
+    "fishing_line_diameter_mm": 0.17
+  },
+  "temporal2d": {
+    "spacer_shapes": [
+      "disk"
+    ],
+    "fishing_line_diameter_mm": 0.17,
+    "mesh": {
+      "x_fine_dx_mm": 0.035,
+      "x_medium_dx_mm": 0.15,
+      "x_coarse_dx_mm": 0.75,
+      "x_fine_halfwidth_mm": 0.75,
+      "x_medium_halfwidth_mm": 2.5,
+      "z_gap_dz_mm": 0.012,
+      "z_glass_dz_mm": 0.045
+    },
+    "newton": {
+      "tol_V": 1e-07,
+      "max_iter": 80
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.0005,
+      "dt_initial_s": 0.0005,
+      "dt_max_s": 100.0,
+      "growth_factor": 1.7,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.008,
+      "grow_below_fraction": 0.0008
+    }
+  },
+  "plotting": {
+    "equal_aspect": false,
+    "colormap": "seismic",
+    "symmetric_about_nominal": true,
+    "mark_actual_minmax": true,
+    "gas_only_field_curves": true
+  }
+}

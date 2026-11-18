@@ -1,0 +1,852 @@
+from __future__ import annotations
+
+"""Canonical full-stack simulation facade.
+
+The fundamental execution unit is one fully specified phase-space point. A point
+owns its fixed WORLD/geometry/material/environment/irradiation/numerical setup
+and is advanced by repeated slow-solver supersteps until an explicit stop policy
+is satisfied. Analysis never advances the simulation; it only consumes finished
+point results.
+
+The core returns primitive simulation state/observables and solver diagnostics.
+Study-level reductions, comparisons, validation metrics and plotting belong in
+``mrpc_analysis``.
+
+Within each accepted evolution step, the spatial model evaluates the Step 1
+deposited current from the current potential as part of the coupled solve, then
+Step 2 advances the potential. Step 3 is not called by this transient driver;
+its electromechanical diagnostics remain an optional, separate operation.
+"""
+
+from bisect import bisect_right
+from dataclasses import dataclass
+from time import perf_counter
+from types import MappingProxyType
+from typing import Mapping
+
+import numpy as np
+
+from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+    StationaryEQSResult,
+    solve_stationary_eqs,
+    stationary_residual_inf_A,
+)
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.backends.api import EQSSpatialModel, SimulationPointSpec
+from mrpc_sim.shared.phase_space import WorldRPCSpec
+from mrpc_sim.shared.operations import OperationSchedule
+from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.run_contracts import (
+    EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
+)
+from mrpc_sim.shared.results import SimulationResult
+
+
+@dataclass(frozen=True)
+class AdaptiveTimeControl:
+    dt_min_s: float
+    dt_initial_s: float
+    dt_max_s: float
+    growth_factor: float
+    shrink_factor: float
+    max_gap_field_change_fraction: float
+    grow_below_fraction: float
+
+    @classmethod
+    def from_mapping(cls, block: Mapping[str, object]) -> "AdaptiveTimeControl":
+        out = cls(
+            dt_min_s=float(block.get("dt_min_s", 0.002)),
+            dt_initial_s=float(block.get("dt_initial_s", 0.002)),
+            dt_max_s=float(block.get("dt_max_s", 500.0)),
+            growth_factor=float(block.get("growth_factor", 2.0)),
+            shrink_factor=float(block.get("shrink_factor", 0.5)),
+            max_gap_field_change_fraction=float(
+                block.get("max_gap_field_change_fraction", 0.01)
+            ),
+            grow_below_fraction=float(block.get("grow_below_fraction", 0.001)),
+        )
+        if out.dt_min_s <= 0.0 or out.dt_initial_s <= 0.0 or out.dt_max_s <= 0.0:
+            raise ValueError("adaptive timesteps must be positive")
+        if out.dt_min_s > out.dt_max_s:
+            raise ValueError("dt_min_s must not exceed dt_max_s")
+        if out.growth_factor <= 1.0:
+            raise ValueError("growth_factor must exceed one")
+        if not 0.0 < out.shrink_factor < 1.0:
+            raise ValueError("shrink_factor must lie in (0,1)")
+        if out.max_gap_field_change_fraction <= 0.0:
+            raise ValueError("max_gap_field_change_fraction must be positive")
+        if out.grow_below_fraction < 0.0:
+            raise ValueError("grow_below_fraction must be non-negative")
+        return out
+
+
+@dataclass(frozen=True)
+class StationarySimulationResult:
+    """Primitive output of a direct canonical stationary Step-2 solve."""
+
+    spec: SimulationPointSpec
+    model: EQSSpatialModel
+    potential_V: np.ndarray
+    iterations: int
+    residual_inf_A: float
+
+    @property
+    def V(self) -> np.ndarray:
+        return self.potential_V
+
+
+
+
+def build_model(spec: SimulationPointSpec) -> EQSSpatialModel:
+    """Construct a model through the point's dimension-specific backend."""
+
+    return backend_for_dimension(spec.dimension).build_model(spec)
+
+
+class SlowRPCSimulation:
+    """Canonical orchestration facade for one fixed slow-RPC phase-space point."""
+
+    def __init__(self, spec: SimulationPointSpec):
+        self.spec = spec
+        self.backend = backend_for_dimension(spec.dimension)
+        self.model = build_model(spec)
+
+    @classmethod
+    def from_world_setup(
+        cls,
+        spec: WorldRPCSpec,
+        setup,
+        *,
+        mesh_nodes=None,
+    ) -> "SlowRPCSimulation":
+        """Build a canonical simulation from a deliberately prepared WORLD.
+
+        Geometry studies may alter WORLD while retaining the production model
+        and execution mechanics. Keeping that construction behind this facade
+        prevents study drivers from importing or instantiating solver internals.
+        """
+
+        backend = backend_for_dimension(spec.dimension)
+
+        instance = cls.__new__(cls)
+        instance.spec = spec
+        instance.backend = backend
+        instance.model = backend.build_from_world_setup(spec, setup, mesh_nodes)
+        return instance
+
+    def run_transient(
+        self,
+        *,
+        end_time_s: float | None = None,
+        stop_policy: StopPolicy | None = None,
+        recording_policy: RecordingPolicy | None = None,
+        operation_schedule: OperationSchedule | None = None,
+        initial_potential_V=None,
+        resume_state: Mapping[str, object] | None = None,
+        wall_time_before_transient_s: float = 0.0,
+        checkpoints=None,
+        progress=None,
+        timing_callback=None,
+    ) -> SimulationResult:
+        """Advance repeated physical supersteps until the stop policy completes.
+
+        One accepted superstep is Step 1 deposition -> Step 2 EQS -> optional
+        Step 3. Step 3 is currently idle/diagnostic-only and never feeds back.
+        ``end_time_s`` remains as a compatibility shorthand for FixedTimeStop.
+
+        ``initial_potential_V`` is an explicit preparation/initial-condition hook.
+        When omitted, the production model's ordinary initial state is used.
+        """
+
+        transient_started = perf_counter()
+        if stop_policy is None:
+            if end_time_s is None:
+                raise ValueError("either end_time_s or stop_policy is required")
+            stop_policy = FixedTimeStop(float(end_time_s))
+        elif end_time_s is not None:
+            raise ValueError("pass either end_time_s or stop_policy, not both")
+
+        if recording_policy is None:
+            recording_policy = RecordingPolicy.final_only()
+
+        physical_stop_policy = (
+            stop_policy.target_policy
+            if isinstance(stop_policy, WallClockStop) and stop_policy.target_policy is not None
+            else stop_policy
+        )
+        horizon_s = (
+            physical_stop_policy.end_time_s
+            if isinstance(physical_stop_policy, FixedTimeStop)
+            else physical_stop_policy.max_time_s
+            if isinstance(physical_stop_policy, (EquilibriumStop, StepCountStop))
+            else stop_policy.max_time_s
+        )
+        if isinstance(stop_policy, WallClockStop):
+            horizon_s = min(horizon_s, stop_policy.max_time_s)
+        if operation_schedule is not None:
+            operation_schedule.validate_horizon(horizon_s)
+            operation_hv_scale = operation_schedule.initial_hv_scale
+            operation_flux_scale = operation_schedule.initial_flux_scale
+            if (
+                (
+                    operation_schedule.equilibrium_hv_off is not None
+                    or operation_schedule.equilibrium_stop_after_hv_off is not None
+                )
+                and not recording_policy.record_potential_history
+            ):
+                raise ValueError(
+                    "equilibrium operation policies require full potential-history recording"
+                )
+        else:
+            operation_hv_scale = operation_flux_scale = 1.0
+
+        def apply_model_operations(hv_scale, flux_scale, potential_V, *, trigger, time_s):
+            nonlocal dt
+            operation_started = perf_counter()
+            updated = self.model.apply_operations(
+                hv_scale=hv_scale,
+                flux_scale=flux_scale,
+                potential_V=potential_V,
+            )
+            if timing_callback is not None:
+                timing_callback({
+                    "event": "operation_update",
+                    "simulated_time_s": float(time_s),
+                    "elapsed_s": perf_counter() - operation_started,
+                    "status": trigger,
+                    "details": dict(getattr(self.model, "_last_operation_timing", {})),
+                })
+            # A source change is a boundary-condition discontinuity. Restart
+            # adaptive stepping at its configured initial size instead of
+            # carrying forward a grown pre-event step.
+            if trigger != "initial":
+                dt = ctl.dt_initial_s
+            return updated
+
+        if operation_schedule is not None:
+            if not hasattr(self.model, "apply_operations"):
+                raise TypeError(
+                    "time-dependent operations are unsupported by this solver backend"
+                )
+            apply_model_operations(
+                operation_hv_scale,
+                operation_flux_scale,
+                None,
+                trigger="initial",
+                time_s=0.0,
+            )
+
+        requested_snapshots = list(recording_policy.snapshot_times_s)
+        if checkpoints is not None:
+            requested_snapshots.extend(float(t) for t in checkpoints)
+        requested_snapshots = sorted(set(requested_snapshots))
+        if requested_snapshots and (
+            requested_snapshots[0] < 0.0 or requested_snapshots[-1] > horizon_s + 1e-12
+        ):
+            raise ValueError("snapshot/checkpoint times must lie inside the simulated interval")
+
+        backend_policy = self.backend.numerical_policy(self.spec.cfg)
+        ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
+        dt = ctl.dt_initial_s
+        initialization_started = perf_counter()
+        if initial_potential_V is None:
+            V = self.model.initial_state()
+            initial_state_source = "model_default"
+        else:
+            V = np.asarray(initial_potential_V, dtype=float).copy()
+            if V.shape != (self.model.N,):
+                raise ValueError("initial_potential_V has incompatible shape")
+            if np.any(~np.isfinite(V)):
+                raise ValueError("initial_potential_V must be finite")
+            V[self.model.fixed_idx] = self.model.fixed_V
+            initial_state_source = "provided"
+        if resume_state is not None:
+            controller = resume_state["controller"]
+            initial_state_source = str(controller.get("initial_state_source", "model_default"))
+            V = np.asarray(resume_state["potential_V"], dtype=float).copy()
+            if V.shape != (self.model.N,) or np.any(~np.isfinite(V)):
+                raise ValueError("resume checkpoint potential has incompatible shape or values")
+            if operation_schedule is not None:
+                operation_hv_scale = float(controller["operation_hv_scale"])
+                operation_flux_scale = float(controller["operation_flux_scale"])
+                V = self.model.apply_operations(
+                    hv_scale=operation_hv_scale,
+                    flux_scale=operation_flux_scale,
+                    potential_V=V,
+                )
+            V[self.model.fixed_idx] = self.model.fixed_V
+        if timing_callback is not None:
+            timing_callback({
+                "event": "initialize_state",
+                "elapsed_s": perf_counter() - initialization_started,
+                "simulated_time_s": 0.0,
+                "status": initial_state_source,
+                "details": {
+                    "unknowns": int(self.model.N),
+                    **getattr(self.model, "_last_operation_timing", {}),
+                },
+            })
+
+        previous_E = np.abs(self.model.gap_effective_fields(V))
+        if resume_state is None:
+            snapshots: dict[float, np.ndarray] = {}
+            times: list[float] = []
+            dts: list[float] = []
+            changes: list[float] = []
+            potentials: list[np.ndarray] = []
+            t = 0.0
+            next_operation = 0
+            last_operation_time_s = 0.0
+            hv_off_time_s: float | None = None
+            equilibrium_hv_off_triggered = False
+            applied_operation_events: list[dict[str, object]] = []
+            next_snapshot = 0
+            equilibrium_hits = 0
+            accepted_steps = 0
+            stopped_at_hv_equilibrium = False
+        else:
+            controller = resume_state["controller"]
+            snapshots = {
+                float(key): np.asarray(value, dtype=float).copy()
+                for key, value in resume_state.get("snapshots", {}).items()
+            }
+            times = np.asarray(resume_state["times_s"], dtype=float).tolist()
+            dts = np.asarray(resume_state["accepted_dt_s"], dtype=float).tolist()
+            changes = np.asarray(
+                resume_state["max_gap_field_change_fraction"], dtype=float
+            ).tolist()
+            history = resume_state.get("potential_history_V")
+            potentials = (
+                [row.copy() for row in np.asarray(history, dtype=float)]
+                if history is not None else []
+            )
+            t = float(controller["time_s"])
+            dt = float(controller["next_dt_s"])
+            next_operation = int(controller["next_operation_index"])
+            last_operation_time_s = float(controller["last_operation_time_s"])
+            hv_off_time_s = controller.get("hv_off_time_s")
+            hv_off_time_s = None if hv_off_time_s is None else float(hv_off_time_s)
+            equilibrium_hv_off_triggered = bool(
+                controller["equilibrium_hv_off_triggered"]
+            )
+            applied_operation_events = list(controller["applied_operation_events"])
+            next_snapshot = bisect_right(requested_snapshots, t + 1e-12)
+            equilibrium_hits = int(controller["equilibrium_hits"])
+            accepted_steps = int(controller["accepted_steps"])
+            stopped_at_hv_equilibrium = bool(
+                controller.get("stopped_at_hv_equilibrium", False)
+            )
+        stop_reason = (
+            "fixed_time_reached" if isinstance(physical_stop_policy, FixedTimeStop)
+            else "step_count_not_reached" if isinstance(physical_stop_policy, StepCountStop)
+            else "max_time_reached"
+        )
+        # A fixed-time policy describes the target horizon; it is not already
+        # complete at initialization.  Only a zero-duration horizon is done.
+        completed = isinstance(physical_stop_policy, FixedTimeStop) and horizon_s <= 0.0
+
+        def record(time_s: float, accepted_dt_s: float, change: float) -> None:
+            record_started = perf_counter()
+            times.append(float(time_s))
+            dts.append(float(accepted_dt_s))
+            changes.append(float(change))
+            if any((
+                recording_policy.record_potential_history,
+                recording_policy.record_gap_field_history,
+                recording_policy.record_current_density_history,
+                recording_policy.record_stationary_residual_history,
+            )):
+                potentials.append(V.copy())
+            if timing_callback is not None:
+                timing_callback({
+                    "event": "record_state",
+                    "step_index": accepted_steps,
+                    "simulated_time_s": float(time_s),
+                    "dt_s": float(accepted_dt_s),
+                    "elapsed_s": perf_counter() - record_started,
+                    "details": {
+                        "potential_history": recording_policy.record_potential_history,
+                        "field_history": recording_policy.record_gap_field_history,
+                        "current_history": recording_policy.record_current_density_history,
+                    },
+                })
+
+        def save_due_snapshots() -> None:
+            nonlocal next_snapshot
+            while next_snapshot < len(requested_snapshots) and t >= requested_snapshots[next_snapshot] - 1e-12:
+                snapshots[float(requested_snapshots[next_snapshot])] = V.copy()
+                next_snapshot += 1
+
+        def check_equilibrium_hv_off() -> None:
+            nonlocal V, operation_hv_scale, previous_E
+            nonlocal equilibrium_hv_off_triggered, hv_off_time_s
+            cutoff = (
+                operation_schedule.equilibrium_hv_off
+                if operation_schedule is not None else None
+            )
+            if (
+                cutoff is None
+                or equilibrium_hv_off_triggered
+                or operation_hv_scale <= 0.0
+                or t < cutoff.min_time_s
+                or t - last_operation_time_s < cutoff.window_s
+            ):
+                return
+            reference_time = t - cutoff.window_s
+            reference_index = bisect_right(times, reference_time) - 1
+            if reference_index < 0:
+                return
+            if np.isclose(times[reference_index], reference_time, rtol=0.0, atol=1e-12):
+                reference_V = potentials[reference_index]
+            else:
+                next_index = reference_index + 1
+                if next_index >= len(times):
+                    return
+                span = times[next_index] - times[reference_index]
+                if span <= 0.0:
+                    return
+                fraction = (reference_time - times[reference_index]) / span
+                reference_V = (
+                    potentials[reference_index] * (1.0 - fraction)
+                    + potentials[next_index] * fraction
+                )
+            max_delta_V = float(np.max(np.abs(V - reference_V)))
+            nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
+            voltage_scale = (
+                float(np.max(np.abs(nominal_fixed)))
+                if nominal_fixed is not None and np.size(nominal_fixed)
+                else max(float(getattr(self.model, "E0", 0.0)), 1.0)
+            )
+            relative_delta = max_delta_V / max(voltage_scale, 1.0)
+            if relative_delta > cutoff.relative_tolerance:
+                return
+            V = apply_model_operations(
+                hv_scale=0.0,
+                flux_scale=operation_flux_scale,
+                potential_V=V,
+                trigger="equilibrium_hv_off",
+                time_s=t,
+            )
+            operation_hv_scale = 0.0
+            hv_off_time_s = float(t)
+            equilibrium_hv_off_triggered = True
+            event_E = np.abs(self.model.gap_effective_fields(V))
+            event_change = float(
+                np.max(np.abs(event_E - previous_E)) / self.model.E0
+            )
+            previous_E = event_E
+            applied_operation_events.append({
+                "time_s": float(t),
+                "hv_scale": 0.0,
+                "flux_scale": float(operation_flux_scale),
+                "trigger": "equilibrium",
+                "observation_window_s": float(cutoff.window_s),
+                "max_window_change_V": max_delta_V,
+                "relative_window_change": relative_delta,
+                "relative_tolerance": float(cutoff.relative_tolerance),
+            })
+            record(t, 0.0, event_change)
+
+        def check_equilibrium_stop_after_hv_off() -> bool:
+            cutoff = (
+                operation_schedule.equilibrium_stop_after_hv_off
+                if operation_schedule is not None else None
+            )
+            if (
+                cutoff is None
+                or hv_off_time_s is None
+                or operation_hv_scale > 0.0
+                or operation_flux_scale > 0.0
+                or t - hv_off_time_s < max(cutoff.window_s, cutoff.min_time_s)
+            ):
+                return False
+            reference_time = t - cutoff.window_s
+            reference_index = bisect_right(times, reference_time) - 1
+            if reference_index < 0:
+                return False
+            if np.isclose(times[reference_index], reference_time, rtol=0.0, atol=1e-12):
+                reference_V = potentials[reference_index]
+            else:
+                next_index = reference_index + 1
+                if next_index >= len(times):
+                    return False
+                span = times[next_index] - times[reference_index]
+                if span <= 0.0:
+                    return False
+                fraction = (reference_time - times[reference_index]) / span
+                reference_V = (
+                    potentials[reference_index] * (1.0 - fraction)
+                    + potentials[next_index] * fraction
+                )
+            max_delta_V = float(np.max(np.abs(V - reference_V)))
+            nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
+            voltage_scale = (
+                float(np.max(np.abs(nominal_fixed)))
+                if nominal_fixed is not None and np.size(nominal_fixed)
+                else max(float(getattr(self.model, "E0", 0.0)), 1.0)
+            )
+            return max_delta_V <= cutoff.relative_tolerance * max(voltage_scale, 1.0)
+
+        if resume_state is None:
+            record(0.0, 0.0, 0.0)
+            save_due_snapshots()
+        if isinstance(physical_stop_policy, StepCountStop) and physical_stop_policy.max_steps == 0:
+            completed = True
+            stop_reason = "step_count_reached"
+        if (
+            isinstance(stop_policy, WallClockStop)
+            and not completed
+            and wall_time_before_transient_s + perf_counter() - transient_started
+            >= stop_policy.max_wall_time_s
+        ):
+            stop_reason = "wall_clock_limit_reached"
+            completed = False
+        if progress is not None:
+            progress(0.0)
+
+        while not completed and (t < horizon_s - 1e-12 or (
+            operation_schedule is not None
+            and next_operation < len(operation_schedule.events)
+            and operation_schedule.events[next_operation].time_s <= horizon_s + 1e-12
+            and operation_schedule.events[next_operation].time_s <= t + 1e-12
+        )):
+            targets = [horizon_s]
+            if next_snapshot < len(requested_snapshots):
+                targets.append(requested_snapshots[next_snapshot])
+            if (
+                operation_schedule is not None
+                and next_operation < len(operation_schedule.events)
+            ):
+                targets.append(operation_schedule.events[next_operation].time_s)
+            target = min(value for value in targets if value >= t - 1e-12)
+            dt_try = min(dt, target - t, horizon_s - t)
+            if dt_try <= 0.0:
+                if (
+                    operation_schedule is not None
+                    and next_operation < len(operation_schedule.events)
+                    and abs(operation_schedule.events[next_operation].time_s - t) <= 1e-12
+                ):
+                    event = operation_schedule.events[next_operation]
+                    if (
+                        equilibrium_hv_off_triggered
+                        and event.hv_scale == 0.0
+                        and event.flux_scale is None
+                    ):
+                        next_operation += 1
+                        save_due_snapshots()
+                        continue
+                    if event.hv_scale is not None:
+                        previous_hv_scale = operation_hv_scale
+                        operation_hv_scale = event.hv_scale
+                        if previous_hv_scale > 0.0 and operation_hv_scale == 0.0:
+                            hv_off_time_s = float(t)
+                    if event.flux_scale is not None:
+                        operation_flux_scale = event.flux_scale
+                    V = apply_model_operations(
+                        hv_scale=operation_hv_scale,
+                        flux_scale=operation_flux_scale,
+                        potential_V=V,
+                        trigger="scheduled",
+                        time_s=t,
+                    )
+                    event_E = np.abs(self.model.gap_effective_fields(V))
+                    event_change = float(
+                        np.max(np.abs(event_E - previous_E)) / self.model.E0
+                    )
+                    previous_E = event_E
+                    record(t, 0.0, event_change)
+                    if event.hv_scale is not None or event.flux_scale is not None:
+                        last_operation_time_s = t
+                    applied_operation_events.append({
+                        "time_s": float(t),
+                        "hv_scale": float(operation_hv_scale),
+                        "flux_scale": float(operation_flux_scale),
+                        "trigger": "scheduled",
+                    })
+                    next_operation += 1
+                    save_due_snapshots()
+                    check_equilibrium_hv_off()
+                    continue
+                save_due_snapshots()
+                continue
+
+            attempt_index = 0
+            while True:
+                attempt_index += 1
+                attempt_started = perf_counter()
+                solve_elapsed = 0.0
+                field_elapsed = 0.0
+                try:
+                    solve_started = perf_counter()
+                    candidate = self.model.implicit_step(
+                        V,
+                        dt_try,
+                    )
+                    solve_elapsed = perf_counter() - solve_started
+                except RuntimeError as error:
+                    solve_elapsed = perf_counter() - solve_started
+                    if timing_callback is not None:
+                        timing_callback({
+                            "event": "solver_attempt",
+                            "step_index": accepted_steps + 1,
+                            "attempt_index": attempt_index,
+                            "simulated_time_s": float(t),
+                            "dt_s": float(dt_try),
+                            "elapsed_s": solve_elapsed,
+                            "status": "solver_error",
+                            "details": {"error": str(error)},
+                        })
+                    if dt_try <= ctl.dt_min_s * (1.0 + 1e-12):
+                        raise
+                    dt_try = max(ctl.dt_min_s, dt_try * ctl.shrink_factor)
+                    continue
+
+                field_started = perf_counter()
+                new_E = np.abs(self.model.gap_effective_fields(candidate))
+                field_elapsed = perf_counter() - field_started
+                change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
+                accepted_attempt = (
+                    change <= ctl.max_gap_field_change_fraction
+                    or dt_try <= ctl.dt_min_s * (1.0 + 1e-12)
+                )
+                if timing_callback is not None:
+                    timing_callback({
+                        "event": "solver_attempt",
+                        "step_index": accepted_steps + 1,
+                        "attempt_index": attempt_index,
+                        "simulated_time_s": float(t),
+                        "dt_s": float(dt_try),
+                        "elapsed_s": perf_counter() - attempt_started,
+                        "status": "accepted" if accepted_attempt else "rejected_field_change",
+                        "details": {
+                            "implicit_solve_s": solve_elapsed,
+                            "field_update_s": field_elapsed,
+                            "relative_field_change": change,
+                            "field_change_limit": ctl.max_gap_field_change_fraction,
+                            **getattr(self.model, "_last_step_timing", {}),
+                        },
+                    })
+                if accepted_attempt:
+                    break
+                dt_try = max(ctl.dt_min_s, dt_try * ctl.shrink_factor)
+
+            V = candidate
+            previous_E = new_E
+            t += dt_try
+            accepted_steps += 1
+            record(t, dt_try, change)
+            if (
+                operation_schedule is not None
+                and next_operation < len(operation_schedule.events)
+                and abs(operation_schedule.events[next_operation].time_s - t) <= 1e-12
+            ):
+                event = operation_schedule.events[next_operation]
+                if (
+                    equilibrium_hv_off_triggered
+                    and event.hv_scale == 0.0
+                    and event.flux_scale is None
+                ):
+                    next_operation += 1
+                    save_due_snapshots()
+                    event = None
+                if event is None:
+                    pass
+                else:
+                    if event.hv_scale is not None:
+                        previous_hv_scale = operation_hv_scale
+                        operation_hv_scale = event.hv_scale
+                        if previous_hv_scale > 0.0 and operation_hv_scale == 0.0:
+                            hv_off_time_s = float(t)
+                    if event.flux_scale is not None:
+                        operation_flux_scale = event.flux_scale
+                    V = apply_model_operations(
+                        hv_scale=operation_hv_scale,
+                        flux_scale=operation_flux_scale,
+                        potential_V=V,
+                        trigger="scheduled",
+                        time_s=t,
+                    )
+                    event_E = np.abs(self.model.gap_effective_fields(V))
+                    event_change = float(
+                        np.max(np.abs(event_E - previous_E)) / self.model.E0
+                    )
+                    previous_E = event_E
+                    record(t, 0.0, event_change)
+                    if event.hv_scale is not None or event.flux_scale is not None:
+                        last_operation_time_s = t
+                    applied_operation_events.append({
+                        "time_s": float(t),
+                        "hv_scale": float(operation_hv_scale),
+                        "flux_scale": float(operation_flux_scale),
+                        "trigger": "scheduled",
+                    })
+                    next_operation += 1
+            save_due_snapshots()
+            if isinstance(physical_stop_policy, StepCountStop) and accepted_steps >= physical_stop_policy.max_steps:
+                stop_reason = "step_count_reached"
+                completed = True
+                break
+            check_equilibrium_hv_off()
+
+            if check_equilibrium_stop_after_hv_off():
+                stop_reason = "equilibrium_after_hv_off"
+                completed = True
+                stopped_at_hv_equilibrium = True
+                break
+
+            if last_operation_time_s == t or hv_off_time_s == t:
+                dt = ctl.dt_initial_s
+            else:
+                dt = min(ctl.dt_max_s, dt_try * ctl.growth_factor) if change < ctl.grow_below_fraction else dt_try
+            if progress is not None:
+                progress(t / horizon_s if horizon_s else 1.0)
+
+            if isinstance(physical_stop_policy, EquilibriumStop) and t >= physical_stop_policy.min_time_s:
+                residual = stationary_residual_inf_A(self.model, V)
+                equilibrium_hits = equilibrium_hits + 1 if residual <= physical_stop_policy.residual_inf_A else 0
+                if equilibrium_hits >= physical_stop_policy.consecutive_steps:
+                    stop_reason = "equilibrium_reached"
+                    completed = True
+                    break
+
+            if (
+                isinstance(stop_policy, WallClockStop)
+                and wall_time_before_transient_s + perf_counter() - transient_started
+                >= stop_policy.max_wall_time_s
+            ):
+                stop_reason = "wall_clock_limit_reached"
+                completed = False
+                break
+
+        final_time_s = float(t)
+        if (
+            isinstance(physical_stop_policy, FixedTimeStop)
+            and stop_reason != "wall_clock_limit_reached"
+        ):
+            if not stopped_at_hv_equilibrium:
+                completed = abs(final_time_s - physical_stop_policy.end_time_s) <= 1e-9 * max(1.0, physical_stop_policy.end_time_s)
+                stop_reason = "fixed_time_reached" if completed else "fixed_time_not_reached"
+        elif (
+            isinstance(physical_stop_policy, StepCountStop)
+            and not completed
+            and stop_reason != "wall_clock_limit_reached"
+        ):
+            stop_reason = "step_count_limit_horizon_reached"
+        elif isinstance(stop_policy, WallClockStop) and not completed and stop_reason != "wall_clock_limit_reached":
+            stop_reason = "simulated_time_horizon_reached"
+
+        if progress is not None and completed:
+            progress(1.0)
+
+        resume_checkpoint = None
+        if isinstance(stop_policy, WallClockStop) and stop_reason == "wall_clock_limit_reached":
+            resume_checkpoint = {
+                "version": 1,
+                "time_s": float(t),
+                "next_dt_s": float(dt),
+                "accepted_steps": int(accepted_steps),
+                "operation_hv_scale": float(operation_hv_scale),
+                "operation_flux_scale": float(operation_flux_scale),
+                "next_operation_index": int(next_operation),
+                "last_operation_time_s": float(last_operation_time_s),
+                "hv_off_time_s": hv_off_time_s,
+                "equilibrium_hv_off_triggered": bool(equilibrium_hv_off_triggered),
+                "equilibrium_hits": int(equilibrium_hits),
+                "applied_operation_events": list(applied_operation_events),
+                "stopped_at_hv_equilibrium": bool(stopped_at_hv_equilibrium),
+                "initial_state_source": initial_state_source,
+            }
+        result = SimulationResult(
+            spec=self.spec,
+            model=self.model,
+            final_potential_V=V.copy(),
+            snapshots=MappingProxyType({float(k): np.asarray(v, dtype=float).copy() for k, v in snapshots.items()}),
+            times_s=np.asarray(times, dtype=float),
+            accepted_dt_s=np.asarray(dts, dtype=float),
+            max_gap_field_change_fraction=np.asarray(changes, dtype=float),
+            potential_history_V=np.stack(potentials, axis=0) if potentials else None,
+            end_time_s=final_time_s,
+            stop_reason=stop_reason,
+            completed=bool(completed),
+            supersteps=int(np.count_nonzero(np.asarray(dts) > 0.0)),
+            recording_policy=recording_policy,
+            operation_schedule=operation_schedule,
+            applied_operation_events=tuple(applied_operation_events),
+            initial_state_source=initial_state_source,
+            step3_status="idle",
+            resume_checkpoint=resume_checkpoint,
+        )
+        if timing_callback is not None:
+            timing_callback({
+                "event": "transient_complete",
+                "step_index": accepted_steps,
+                "simulated_time_s": final_time_s,
+                "elapsed_s": perf_counter() - transient_started,
+                "status": stop_reason,
+                "details": {"completed": bool(completed)},
+            })
+        return result
+
+    def solve_stationary(self, initial_potential_V=None, *, tol_V: float = 1e-8, max_iter: int = 60) -> StationarySimulationResult:
+        """Solve the canonical stationary nonlinear EQS problem directly."""
+
+        solved: StationaryEQSResult = solve_stationary_eqs(
+            self.model, initial_potential_V, tol_V=tol_V, max_iter=max_iter
+        )
+        return StationarySimulationResult(
+            spec=self.spec,
+            model=self.model,
+            potential_V=solved.potential_V.copy(),
+            iterations=solved.iterations,
+            residual_inf_A=solved.residual_inf_A,
+        )
+
+
+def execute_point(
+    point: SimulationPointSpec,
+    stop_policy: StopPolicy,
+    *,
+    recording_policy: RecordingPolicy | None = None,
+    operation_schedule: OperationSchedule | None = None,
+    initial_potential_V=None,
+    resume_state: Mapping[str, object] | None = None,
+    progress=None,
+    timing_callback=None,
+) -> SimulationResult:
+    """Execute one fixed phase-space point to completion."""
+    build_started = perf_counter()
+    simulation = SlowRPCSimulation(point)
+    if timing_callback is not None:
+        model = simulation.model
+        conductance = getattr(model, "G", None)
+        capacitance = getattr(model, "C", None)
+        timing_callback({
+            "event": "model_build",
+            "elapsed_s": perf_counter() - build_started,
+            "details": {
+                "unknowns": int(model.N),
+                "free_unknowns": int(len(model.free_idx)),
+                "fixed_unknowns": int(len(model.fixed_idx)),
+                "conductance_matrix_nnz": int(conductance.nnz) if conductance is not None else None,
+                "capacitance_matrix_nnz": int(capacitance.nnz) if capacitance is not None else None,
+                "mesh_nodes": {
+                    axis: int(len(getattr(model, axis)))
+                    for axis in ("x", "y", "z") if hasattr(model, axis)
+                },
+                "model_constructor_phases_s": getattr(model, "_build_timing", {}),
+            },
+        })
+    return simulation.run_transient(
+        stop_policy=stop_policy,
+        recording_policy=recording_policy or RecordingPolicy.final_only(),
+        operation_schedule=operation_schedule,
+        initial_potential_V=initial_potential_V,
+        resume_state=resume_state,
+        wall_time_before_transient_s=perf_counter() - build_started,
+        progress=progress,
+        timing_callback=timing_callback,
+    )
+
+
+
+

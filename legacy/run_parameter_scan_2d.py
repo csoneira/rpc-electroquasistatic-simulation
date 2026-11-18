@@ -14,11 +14,11 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.progress import ProgressBar
 from mrpc_sim.physics_inputs import load_numeric_physics_input
-from mrpc_sim.rate_loading import deposited_charge_per_event_C
+from mrpc_sim.step_1_deposition.rate_loading import deposited_charge_per_event_C
 from mrpc_sim.runner2d_nodal_adaptive import run_operating_point
 from mrpc_sim.geometry2d import (
     all_spacer_centers_mm,
@@ -1444,7 +1444,7 @@ def main() -> None:
     )
     parser.add_argument("scan", nargs="?", help="scan label from the catalog")
     parser.add_argument(
-        "--definitions", default=REPO_ROOT / "configs/parameter_scans.json"
+        "--definitions", default=REPO_ROOT / "legacy/configs/parameter_scans.json"
     )
     parser.add_argument("--out-root", default=REPO_ROOT / "results/scans")
     parser.add_argument("--list", action="store_true", help="list scan labels")

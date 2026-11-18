@@ -1,0 +1,192 @@
+from __future__ import annotations
+
+from copy import deepcopy
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mrpc_analysis.shared.store import load_stored_region
+from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.shared.config import load_shared_default_config
+from mrpc_sim.shared.phase_space import NumericalPolicy
+from mrpc_sim.proposal.plan import ProposalPlan
+from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.phase_space import WorldRPCSpec
+from mrpc_sim.shared.run_contracts import FixedTimeStop, PhaseSpaceRegion
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _tiny_plan() -> ProposalPlan:
+    cfg = deepcopy(load_shared_default_config())
+    cfg["geometry"].update(
+        {
+            "n_gaps": 1,
+            "gap_mm": 0.25,
+            "glass_thickness_mm": 0.7,
+            "spacer_width_mm": 0.0,
+            "domain_mm": 1.0,
+            "aligned_offset_mm": 10.0,
+            "stagger_offsets_mm": [10.0],
+        }
+    )
+    cfg["rate_loading"]["deposited_charge_model"] = "constant"
+    cfg["rate_loading"]["reference_charge"] = {"source": "fixed_pC", "value_pC": 0.0}
+    cfg["temporal2d"].setdefault("adaptive_time", {}).update(
+        {
+            "dt_min_s": 0.001,
+            "dt_initial_s": 0.001,
+            "dt_max_s": 0.002,
+            "growth_factor": 2.0,
+            "shrink_factor": 0.5,
+            "max_gap_field_change_fraction": 0.05,
+            "grow_below_fraction": 0.001,
+        }
+    )
+    point = WorldRPCSpec(
+        cfg=cfg,
+        point_id="p0001",
+        label="tiny/p0001",
+        rho_ohm_cm=2.1e10,
+        rate_hz_cm2=1.0,
+        layout="aligned",
+        spacer_shape="disk",
+    )
+    return ProposalPlan(
+        proposal_id="tiny",
+        region=PhaseSpaceRegion("tiny", (point,)),
+        fixed_experiment_parameters={
+            "p0001": {
+                "rate_Hz_cm2": 1.0,
+                "rho_ohm_cm": 2.1e10,
+                "layout": "aligned",
+                "spacer_shape": "disk",
+                "gap_mm": 0.25,
+                "glass_thickness_mm": 0.7,
+                "voltage_per_gap_V": 3000.0,
+            }
+        },
+        numerical_policy=NumericalPolicy(
+            mesh=cfg["temporal2d"]["mesh"],
+            time_integration=cfg["temporal2d"]["adaptive_time"],
+            coupling={"mode": "implicit_newton"},
+            solver=cfg["temporal2d"]["newton"],
+        ),
+        stop_policy=FixedTimeStop(0.002),
+    )
+
+
+def test_proposal_persists_final_experiment_then_hands_off_to_analysis(tmp_path):
+    run = execute_proposal_to_store(_tiny_plan(), tmp_path)
+    assert run.completed
+    assert len(run.fixed_experiment_directories) == 1
+
+    point_dir = run.fixed_experiment_directories[0]
+    assert (tmp_path / "region_manifest.json").exists()
+    assert (point_dir / "manifest.json").exists()
+    assert (point_dir / "final_state.npz").exists()
+    assert (point_dir / "diagnostics.npz").exists()
+    assert not (point_dir / "history.npz").exists()
+    assert not (point_dir / "snapshots.npz").exists()
+
+    region_manifest = json.loads(
+        (tmp_path / "region_manifest.json").read_text(encoding="utf-8")
+    )
+    assert region_manifest["stop_policy"]["type"] == "FixedTimeStop"
+    assert region_manifest["stop_policy"]["end_time_s"] == 0.002
+    assert region_manifest["execution"]["status"] == "completed"
+    assert region_manifest["execution"]["completed_point_ids"] == ["p0001"]
+    assert region_manifest["execution"]["completed_points"] == 1
+    assert region_manifest["execution"]["total_points"] == 1
+
+    manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["execution"]["completed"] is True
+    assert manifest["execution"]["stop_reason"] == "fixed_time_reached"
+    assert manifest["execution"]["step3_status"] == "idle"
+    assert manifest["execution"]["initial_state_source"] == "model_default"
+
+    stored_region = load_stored_region(tmp_path)
+    assert len(stored_region.points) == 1
+    stored = stored_region.points[0]
+    assert stored.point_id == "p0001"
+    assert stored.completed
+    assert stored.history is None
+    assert stored.snapshots is None
+    assert stored.final_state["potential_V"].ndim == 1
+    assert "gap_effective_fields_V_m" not in stored.final_state
+    assert "deposition_current_A" not in stored.final_state
+    assert not stored.derived_state
+    assert not any(key.startswith("final_") for key in stored.diagnostics)
+
+    derive_proposal_run_outputs(tmp_path)
+    stored = load_stored_region(tmp_path).points[0]
+    assert stored.derived_state["gap_effective_fields_V_m"].shape[0] == 1
+    assert (
+        stored.derived_state["deposition_current_A"].shape
+        == stored.final_state["potential_V"].shape
+    )
+
+    element_shape = stored.final_state["region_elem"].shape
+    assert "element_E_magnitude_V_m" not in stored.final_state
+    assert stored.derived_state["element_E_magnitude_V_m"].shape == element_shape
+    assert np.isfinite(stored.derived_state["element_E_magnitude_V_m"]).all()
+
+    expected_final_diagnostics = {
+        "final_stationary_residual_inf_A",
+        "final_stationary_residual_rel_gap_current",
+        "final_net_deposition_current_A",
+        "final_bottom_electrode_current_A_per_m_depth",
+        "final_top_electrode_current_A_per_m_depth",
+        "final_electrode_balance_rel",
+        "final_gap_current_spread_rel",
+    }
+    assert expected_final_diagnostics <= set(stored.diagnostics)
+    for name in expected_final_diagnostics:
+        assert np.isfinite(stored.diagnostics[name]).all()
+    assert abs(float(stored.diagnostics["final_net_deposition_current_A"])) < 1e-18
+
+
+def test_rerun_with_lighter_recording_removes_stale_optional_outputs(tmp_path):
+    plan = _tiny_plan()
+    rich = RecordingPolicy.temporal_analysis(snapshot_times_s=(0.001, 0.002))
+    first = execute_proposal_to_store(plan, tmp_path, recording_policy=rich)
+    point_dir = first.fixed_experiment_directories[0]
+    assert (point_dir / "history.npz").exists()
+    assert (point_dir / "snapshots.npz").exists()
+
+    second = execute_proposal_to_store(
+        plan,
+        tmp_path,
+        recording_policy=RecordingPolicy.final_only(),
+    )
+    assert second.completed
+    assert not (point_dir / "history.npz").exists()
+    assert not (point_dir / "snapshots.npz").exists()
+
+
+def test_run_analysis_requires_completed_proposal_run_by_default(tmp_path):
+    (tmp_path / "region_manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 6,
+                "execution": {
+                    "status": "running",
+                    "completed_point_ids": [],
+                    "completed_points": 0,
+                    "total_points": 1,
+                },
+                "point_order": ["p0001"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="analysis requires a completed proposal run"):
+        load_stored_region(tmp_path)
+
+    partial = load_stored_region(tmp_path, require_complete=False)
+    assert partial.points == ()
+    assert partial.manifest["execution"]["status"] == "running"

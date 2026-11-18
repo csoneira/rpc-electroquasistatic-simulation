@@ -1,0 +1,5 @@
+{
+  "_extends": "planar_3d.json",
+  "_variables": {},
+  "geometry_slice_2d": null
+}

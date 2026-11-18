@@ -8,17 +8,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from mrpc_analysis.comparisons import compare_gap_fields
-from mrpc_analysis.metrics import field_state_metrics, passive_current_metrics
+from mrpc_analysis.general.comparisons import compare_gap_fields
+from mrpc_analysis.general.metrics import field_state_metrics, passive_current_metrics
 from mrpc_sim.config import load_config
-from mrpc_sim.simulation import run_case
+from mrpc_sim.step_2_eqs_evolution.simulation import run_case
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Compare canonical 2D finite gas/spacer leakage against zero leakage."
     )
-    parser.add_argument("--config", default="configs/default.json")
+    parser.add_argument("--config", default="configs/global/defaults/default.json")
     parser.add_argument(
         "--case",
         required=True,

@@ -1,0 +1,11 @@
+{
+  "_extends": "direct_electrodes_base.json",
+  "_variables": {},
+  "stopping": {
+    "after_hv_off_equilibrium": {
+      "window_s": 100.0,
+      "relative_tolerance": 0.005,
+      "min_time_s": 100.0
+    }
+  }
+}

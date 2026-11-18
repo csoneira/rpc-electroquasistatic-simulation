@@ -1,6 +1,0 @@
-{
-  "_extends": "default.json",
-  "rate_loading": {
-    "deposited_charge_model": "zero"
-  }
-}

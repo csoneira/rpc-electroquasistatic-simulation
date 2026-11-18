@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "proposal_id": "carboni_high_rate",
+  "display_name": "Carboni high-rate RPC validation",
+  "description": "Reproduce the Carboni RPC operating study with nested HV and flux programs and the Lippmann–Riegler charge closure, in 2D and 3D.",
+  "end_time_s": 11000.0,
+  "fixed": {
+    "rho_ohm_cm": 600000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "fishing_line",
+    "gap_mm": 2.0,
+    "glass_thickness_mm": 2.0,
+    "epsilon_r_glass": 5.0,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut"
+  },
+  "axes": {
+    "voltage_per_gap_V": [
+      10000.0,
+      10800.0
+    ],
+    "rate_Hz_cm2": [
+      1.0,
+      10.0,
+      100.0,
+      1000.0,
+      10000.0
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      999.0
+    ]
+  },
+  "abstract_experiments": {
+    "closed_rpc_external_feed_2d": {
+      "display_name": "Closed RPC with insulated external HV feed (2D)",
+      "physical_setup": "setups/physical/carboni_rpc_3d.json",
+      "computational_setup": "setups/computational/carboni_rpc_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "closed_rpc_external_feed"
+    },
+    "closed_rpc_external_feed_3d": {
+      "display_name": "Full-size closed RPC with finite-y insulated feed (3D)",
+      "physical_setup": "setups/physical/carboni_rpc_3d.json",
+      "computational_setup": "setups/computational/carboni_rpc_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "closed_rpc_external_feed"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/carboni_high_rate/analyze_2d.py"
+    },
+    "3D": {
+      "script": "software/src/mrpc_analysis/specific/carboni_high_rate/analyze_3d.py"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

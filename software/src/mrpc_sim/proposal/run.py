@@ -1,0 +1,414 @@
+from __future__ import annotations
+
+"""Execution of the fixed experiments defined by a proposal.
+
+Proposal runs are simulation infrastructure, not scientific analysis. Each
+fixed experiment runs to its stop criterion, is persisted immediately, and can
+then be released before the next one starts.
+"""
+
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from time import perf_counter
+from typing import Mapping
+
+from mrpc_sim.backends.serialization import jsonable
+from mrpc_sim.storage.result_store import (
+    load_wall_clock_resume_state,
+    save_point_result,
+    stored_world_point_is_reusable,
+)
+from mrpc_sim.proposal.plan import ProposalPlan
+from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
+
+
+@dataclass(frozen=True)
+class ProposalRunResult:
+    proposal_id: str
+    output_directory: Path
+    fixed_experiment_directories: tuple[Path, ...]
+    completed: bool
+
+
+
+def implementation_revision() -> str:
+    """Return the current Git revision when running from a repository checkout."""
+
+    repo_root = Path(__file__).resolve().parents[4]
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    revision = completed.stdout.strip()
+    return revision or "unknown"
+
+
+def _stop_policy_manifest(plan: ProposalPlan) -> dict[str, object]:
+    return {
+        "type": type(plan.stop_policy).__name__,
+        **jsonable(asdict(plan.stop_policy)),
+    }
+
+
+def proposal_run_matches_plan(
+    output_directory: str | Path,
+    plan: ProposalPlan,
+    *,
+    revision: str | None = None,
+) -> bool:
+    """Return whether an existing proposal run matches execution-level policy.
+
+    This deliberately does not inspect individual point outputs; point-level
+    physical identity and recording requirements are validated separately before
+    any resume/skip decision. Reuse is conservative: unknown revisions or any
+    change to numerical/stop policy invalidate the proposal run.
+    """
+
+    path = Path(output_directory) / "region_manifest.json"
+    if not path.exists():
+        return False
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+
+    current_revision = implementation_revision() if revision is None else str(revision)
+    if current_revision == "unknown":
+        return False
+    if manifest.get("schema_version") != PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION:
+        return False
+    if manifest.get("proposal_id") != plan.proposal_id:
+        return False
+    expected_dimension = str(
+        (plan.region.metadata or {}).get("dimension", "2D")
+    ).upper()
+    if manifest.get("dimension") != expected_dimension:
+        return False
+    if manifest.get("implementation_revision") != current_revision:
+        return False
+    expected_experiments = jsonable(
+        (plan.region.metadata or {}).get("abstract_experiments", {})
+    )
+    if manifest.get("abstract_experiments") != expected_experiments:
+        return False
+    if manifest.get("numerical_policy") != _numerical_policy_manifest(plan):
+        return False
+    if manifest.get("stop_policy") != _stop_policy_manifest(plan):
+        return False
+    expected_operations = _operation_manifest(plan)
+    if manifest.get("operation_schedule") != expected_operations:
+        return False
+    stored_outputs = manifest.get("requested_outputs")
+    if stored_outputs is not None and stored_outputs != jsonable(
+        asdict(plan.recording_policy)
+    ):
+        return False
+    if manifest.get("point_order") != [point.point_id for point in plan.region.points]:
+        return False
+    return True
+
+
+def _write_region_manifest(root: Path, manifest: Mapping[str, object]) -> None:
+    """Atomically replace the proposal-run manifest."""
+
+    target = root / "region_manifest.json"
+    temporary = root / ".region_manifest.json.tmp"
+    temporary.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    temporary.replace(target)
+
+
+def _operation_manifest(plan: ProposalPlan):
+    operations = plan.operation_schedule
+    if operations is None:
+        return None
+    if isinstance(operations, Mapping):
+        return {key: value.as_dict() for key, value in operations.items()}
+    return operations.as_dict()
+
+
+def _numerical_policy_manifest(plan: ProposalPlan):
+    policy = plan.numerical_policy
+    if isinstance(policy, Mapping):
+        return {
+            point_id: jsonable(asdict(point_policy))
+            for point_id, point_policy in policy.items()
+        }
+    return jsonable(asdict(policy))
+
+
+def _point_operation(plan: ProposalPlan, point_id: str):
+    operations = plan.operation_schedule
+    if isinstance(operations, Mapping):
+        return operations.get(point_id)
+    return operations
+
+
+def _region_manifest(
+    plan: ProposalPlan,
+    *,
+    revision: str,
+    created_utc: str | None = None,
+    resumed: bool = False,
+) -> dict[str, object]:
+    now = datetime.now(timezone.utc).isoformat()
+    manifest: dict[str, object] = {
+        "schema_version": PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION,
+        "proposal_id": plan.proposal_id,
+        "dimension": str((plan.region.metadata or {}).get("dimension", "2D")).upper(),
+        "post_analysis": jsonable(
+            (plan.region.metadata or {}).get("post_analysis")
+        ),
+        "created_utc": created_utc or now,
+        "implementation_revision": revision,
+        "abstract_experiments": jsonable(
+            (plan.region.metadata or {}).get("abstract_experiments", {})
+        ),
+        "fixed_experiments": jsonable(
+            (plan.region.metadata or {}).get("fixed_experiments", {})
+        ),
+        "fixed_experiment_parameters": {
+            point_id: jsonable(coords)
+            for point_id, coords in plan.fixed_experiment_parameters.items()
+        },
+        "numerical_policy": _numerical_policy_manifest(plan),
+        "stop_policy": _stop_policy_manifest(plan),
+        "operation_schedule": _operation_manifest(plan),
+        "requested_outputs": jsonable(asdict(plan.recording_policy)),
+        "point_order": [point.point_id for point in plan.region.points],
+        "execution": {
+            "status": "running",
+            "completed_point_ids": [],
+            "completed_points": 0,
+            "total_points": len(plan.region.points),
+        },
+    }
+    if resumed:
+        manifest["resumed_utc"] = now
+    return manifest
+
+
+def execute_proposal_to_store(
+    plan: ProposalPlan,
+    output_directory: str | Path,
+    *,
+    recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None = None,
+    progress=None,
+    fail_on_incomplete: bool = True,
+    resume: bool = False,
+) -> ProposalRunResult:
+    """Run all planned fixed experiments sequentially and persist each immediately.
+
+    ``progress`` receives ``(completed_fraction, point_id)``. No analysis is run
+    here. If a point reaches a safety horizon without satisfying its stop policy,
+    its raw result is still written before an optional failure is raised.
+
+    ``resume=True`` is conservative and opt-in. Existing point outputs are reused
+    only when the proposal revision/numerical/stop policy is compatible and the
+    point store itself is complete, physically identical and contains exactly the
+    requested recording payload. Otherwise that point is recomputed.
+    """
+
+    root = Path(output_directory)
+    root.mkdir(parents=True, exist_ok=True)
+    existing_manifest_path = root / "region_manifest.json"
+    revision = implementation_revision()
+    code_digest = simulation_code_digest()
+
+    existing_manifest = None
+    if resume and existing_manifest_path.exists():
+        if not proposal_run_matches_plan(root, plan, revision=revision):
+            raise RuntimeError(
+                "cannot resume proposal run: existing store does not match current "
+                "revision, numerical policy, stop policy, output request, or point plan"
+            )
+        existing_manifest = json.loads(existing_manifest_path.read_text(encoding="utf-8"))
+
+    region_manifest = _region_manifest(
+        plan,
+        revision=revision,
+        created_utc=(
+            str(existing_manifest.get("created_utc"))
+            if existing_manifest is not None and existing_manifest.get("created_utc")
+            else None
+        ),
+        resumed=existing_manifest is not None,
+    )
+    _write_region_manifest(root, region_manifest)
+
+    fixed_experiment_directories: list[Path] = []
+    completed_point_ids: list[str] = []
+    all_completed = True
+    total = len(plan.region.points)
+    timing_log_path = root.parent / "metadata" / "execution_timing.csv"
+
+    for index, point in enumerate(plan.region.points):
+        if isinstance(recording_policy, Mapping):
+            policy = recording_policy.get(point.point_id, RecordingPolicy.final_only())
+        else:
+            policy = recording_policy or RecordingPolicy.final_only()
+
+        point_dir = root / "points" / point.point_id
+        if (
+            resume
+            and existing_manifest is not None
+            and (
+                stored_world_point_is_reusable(
+                    point_dir,
+                    point,
+                    policy,
+                )
+                if _point_operation(plan, point.point_id) is None
+                else stored_world_point_is_reusable(
+                    point_dir,
+                    point,
+                    policy,
+                    operation_schedule=_point_operation(plan, point.point_id),
+                )
+            )
+        ):
+            fixed_experiment_directories.append(point_dir)
+            completed_point_ids.append(point.point_id)
+            region_manifest["execution"] = {
+                "status": "running",
+                "completed_point_ids": list(completed_point_ids),
+                "completed_points": len(completed_point_ids),
+                "total_points": total,
+            }
+            _write_region_manifest(root, region_manifest)
+            if progress is not None:
+                progress((index + 1) / total, point.point_id)
+            continue
+
+        def point_progress(fraction, *, base=index, pid=point.point_id):
+            if progress is not None:
+                progress((base + fraction) / total, pid)
+
+        resume_state = None
+        if resume and point_dir.exists():
+            resume_state = load_wall_clock_resume_state(
+                point_dir,
+                point,
+                policy,
+                operation_schedule=_point_operation(plan, point.point_id),
+            )
+            if resume_state is None:
+                shutil.rmtree(point_dir)
+
+        timing_context = {
+            "proposal_id": plan.proposal_id,
+            "run_id": root.name,
+            "point_id": point.point_id,
+            "dimension": str(point.dimension).upper(),
+            "code_revision": revision,
+            "code_digest": code_digest,
+        }
+        point_started = perf_counter()
+        with ExecutionTimingLog(timing_log_path, timing_context) as timing_log:
+            execution_options = {
+                "recording_policy": policy,
+                "progress": point_progress,
+                "timing_callback": timing_log.write,
+            }
+            if resume_state is not None:
+                execution_options["resume_state"] = resume_state
+            point_operations = _point_operation(plan, point.point_id)
+            if point_operations is not None:
+                execution_options["operation_schedule"] = point_operations
+            try:
+                result = execute_point(point, plan.stop_policy, **execution_options)
+                persistence_started = perf_counter()
+                point_dir = save_point_result(result, point_dir)
+                timing_log.write({
+                    "event": "persist_point",
+                    "elapsed_s": perf_counter() - persistence_started,
+                    "simulated_time_s": float(result.end_time_s),
+                    "step_index": int(result.supersteps),
+                    "status": "complete" if result.completed else "incomplete",
+                })
+                timing_log.write({
+                    "event": "point_total",
+                    "elapsed_s": perf_counter() - point_started,
+                    "simulated_time_s": float(result.end_time_s),
+                    "step_index": int(result.supersteps),
+                    "status": "complete" if result.completed else "incomplete",
+                })
+            except Exception as error:
+                timing_log.write({
+                    "event": "point_failed",
+                    "elapsed_s": perf_counter() - point_started,
+                    "status": type(error).__name__,
+                    "details": {"error": str(error)},
+                })
+                raise
+        fixed_experiment_directories.append(point_dir)
+        point_completed = bool(result.completed)
+        all_completed = all_completed and point_completed
+        if point_completed:
+            completed_point_ids.append(point.point_id)
+
+        completed = point_completed
+        stop_reason = result.stop_reason
+        del result
+
+        region_manifest["execution"] = {
+            "status": "running" if completed else "incomplete",
+            "completed_point_ids": list(completed_point_ids),
+            "completed_points": len(completed_point_ids),
+            "total_points": total,
+            **(
+                {}
+                if completed
+                else {
+                    "failed_point_id": point.point_id,
+                    "failed_point_stop_reason": stop_reason,
+                }
+            ),
+        }
+        _write_region_manifest(root, region_manifest)
+
+        resumable_wall_stop = stop_reason == "wall_clock_limit_reached"
+        if not completed and fail_on_incomplete and not resumable_wall_stop:
+            raise RuntimeError(
+                f"phase-space point {point.point_id!r} did not complete: {stop_reason}; "
+                f"raw output was preserved in {point_dir}"
+            )
+
+    region_manifest["execution"] = {
+        "status": "completed" if all_completed else "incomplete",
+        "completed_point_ids": list(completed_point_ids),
+        "completed_points": len(completed_point_ids),
+        "total_points": total,
+    }
+    _write_region_manifest(root, region_manifest)
+
+    if progress is not None:
+        progress(
+            1.0 if all_completed else len(completed_point_ids) / total,
+            "complete" if all_completed else "incomplete",
+        )
+
+    return ProposalRunResult(
+        proposal_id=plan.proposal_id,
+        output_directory=root,
+        fixed_experiment_directories=tuple(fixed_experiment_directories),
+        completed=all_completed,
+    )
+
+

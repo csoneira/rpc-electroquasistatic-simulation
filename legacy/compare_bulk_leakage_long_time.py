@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from mrpc_analysis.comparisons import compare_gap_fields
-from mrpc_analysis.metrics import field_state_metrics, passive_current_metrics
+from mrpc_analysis.general.comparisons import compare_gap_fields
+from mrpc_analysis.general.metrics import field_state_metrics, passive_current_metrics
 from mrpc_sim.config import load_config
-from mrpc_sim.simulation import run_case
+from mrpc_sim.step_2_eqs_evolution.simulation import run_case
 
 
 DEFAULT_CHECKPOINTS_S = [
@@ -32,7 +32,7 @@ def main():
             "high-R cosmic staggered disk case."
         )
     )
-    parser.add_argument("--config", default="configs/default.json")
+    parser.add_argument("--config", default="configs/global/defaults/default.json")
     parser.add_argument("--end-time-s", type=float, default=1_000_000.0)
     parser.add_argument(
         "--dt-max-s",

@@ -1,0 +1,16 @@
+{
+  "geometry": {
+    "n_gaps": 2,
+    "gap_mm": 1.0,
+    "glass_thickness_mm": 2.0,
+    "stagger_offsets_mm": [
+      -17.5,
+      17.5
+    ],
+    "aligned_offset_mm": 0.0
+  },
+  "electrical": {
+    "voltage_per_gap_V": 6000
+  },
+  "_extends": "../../../../../shared/physical/defaults/default.json"
+}

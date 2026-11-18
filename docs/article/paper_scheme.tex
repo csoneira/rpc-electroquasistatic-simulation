@@ -1,0 +1,460 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+% [Codex addition: AMS math environments used by the added equations.]
+\usepackage{amsmath,amssymb}
+% [Codex addition: graphicx includes the presentation figures below.]
+\usepackage{graphicx}
+\renewcommand{\refname}{[References]}
+
+
+\title{Modelling multigap resistive plate chambers under different spacer configurations and irradiation regimes}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+
+[The calculation resolves the slow redistribution of charge in the detector stack rather than the microscopic development of an individual avalanche. Irradiation enters through a deposited-charge law evaluated at the local effective gap field and applied as an interface-current source. The field and potential then evolve self-consistently through the finite permittivity and conductivity of the gas, glass, and spacer regions. The planar Lippmann--Riegler limit, high-rate current-voltage behavior, and independent ALICE RPC rate measurements provide complementary checks of the formulation. The heterogeneous calculations illustrate how spacer geometry, material response, and irradiation can combine to produce spatially nonuniform field histories. The staggered-spacer result is reported as a sensitivity study for a representative geometry and charge anchor; it is not, by itself, a universal design verdict.]
+We present a simulation tool for determining the multigap Resistive Plate Chamber nominal electric field under different irradiation conditions and applied voltages. The tool makes use of the electroquasistatic formulation for the Maxwell equations and admits different materials, as well as heterogeneous spacer distributions.
+
+We validate the code by comparing its results to: (1) DC model predictions, (2) established Monte Carlo results (Lippmann--Riegler), and (3) experimental cases (Carboni and Abbrescia). We then use it to predict cases of interest, for example microgap behaviour, and to study the relaxation times of an electrode as a function of HV, flux, and electrical properties.
+
+Finally, as a case of interest, we show that under high irradiation conditions the staggered spacer distribution generates strong electric-field discrepancies, making it unsuitable for stable operation.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{The problem}
+
+[An RPC is a gaseous detector in which high voltage is applied across resistive electrodes and one or more gas gaps. In an MRPC, several thin gaps are stacked to obtain fast timing while maintaining useful detection efficiency. The nominal field in a gap is set by the applied voltage and the stack geometry, but under sustained irradiation the field is also affected by deposited avalanche charge and by the finite rate at which charge redistributes through the resistive materials. The local field can therefore depend on position, time, gap number, and nearby structural features.]
+
+[This spatial dependence matters because a single average voltage drop does not determine the field near a spacer, a feedthrough, or a material interface. Local field changes may alter the charge produced by subsequent avalanches and hence feed back on the loading itself. A useful detector model must retain this coupling while remaining tractable over the much longer time interval associated with electrode relaxation.]
+
+[The objective of this work is to formulate and exercise a distributed electroquasistatic description for heterogeneous RPC structures. We focus on the electrical state and its response to prescribed irradiation and charge closures. The model does not, in its present form, predict detector efficiency, timing resolution, or ageing directly; those observables require additional avalanche, signal, and material-response models.]
+
+The nominal field defines the efficiency point in the efficiency-versus-HV curve, but, most importantly, the stability of the electric field determines the excellent timing capabilities of RPCs. The efficiency could remain on the plateau if the reduction of the electric field under irradiation is not strong enough to move the detector off the plateau, but for timing there is no shortcut.
+
+State-of-the-art RPC applications involve high-rate experiments (cite CBM and Mariana's), where RPCs are limited by their rate capability because of charge deposition in the electrodes and the consequent relaxation. Internal electrical effects inside the RPC are strongly involved in these regimes of use. These effects need to be understood and investigated in case unexpected behaviour occurs.
+[Recent high-rate MRPC applications and technology directions are reviewed by Sun, Zhang, and Wang; the DFH geometry and operating assumptions used in the present design study are stated separately below.\cite{sun2026}]
+
+\subsection{State of the art}
+
+[Classical RPC rate models established the relation between avalanche charge, irradiation rate, electrode resistance, and the effective gas voltage. In particular, the Lippmann--Riegler treatment provides a valuable reference for planar layered geometries, while the Carboni model describes characteristic high-rate saturation and the dependence of current on applied voltage. Dynamic recharge models and modern stochastic or semi-analytical treatments address complementary aspects of local field recovery and rate-dependent performance. These approaches are part of the context for the present work; the intended contribution is not the general idea that irradiation changes the field, but a numerical representation of the coupled, spatially heterogeneous EQS response.\cite{lippmann2004space,lippmann2006rate,carboni2003,abbrescia2004,stocco2025}]
+
+[The high-rate literature differs in how it represents the slow field response and the avalanche charge. Carboni relates mean avalanche current to a resistive voltage drop in a stationary model. Abbrescia adds event-driven discharge and recovery through a lumped RC cell, while González-Díaz and co-workers analyze statistical field fluctuations in a reduced charging model. Lippmann, Riegler, and Kalweit instead derive a spatially and temporally resolved quasi-static Maxwell response to deposited charge; their rate calculation uses a charge-versus-field response supplied by separate avalanche simulations and retains stochastic event charges. Liu and co-workers couple a detailed MRPC event and signal simulation to a reduced RC field-recovery model. In the associated Wang avalanche framework, stochastic Townsend multiplication is combined with an imposed avalanche-size limit rather than a stepwise self-consistent update of the avalanche space-charge field. Thus these works address complementary parts of the problem: spatially resolved slow electrodynamics, stochastic avalanche charge generation, and detector signal formation are not all represented at the same level in one model.\cite{riegler2003,lippmann2003,lippmann2004space,carboni2003,abbrescia2004,gonzalezdiaz2006,lippmann2006rate,lippmann_gsi2005,liu2021,wang2018,stocco2025,stocco_markov2025}]
+
+[The present model adopts a continuum mean-source description, \(j_{\mathrm{dep}}=\Phi\,\overline q_{\mathrm{dep}}(E_{\mathrm{eff}})\), and evolves it with one distributed EQS system. It therefore targets the mean spatial field redistribution for heterogeneous geometry, rather than event-by-event field fluctuations or signal formation. The charge closure remains an input and must be justified independently. This places the model alongside, rather than in competition with, microscopic avalanche and stochastic rate simulations: it supplies a spatially heterogeneous slow-field response that can in principle be driven by a more physically derived deposition law. In contrast to a Green-function superposition of point-deposit responses, the present formulation applies the interface current directly and lets the same capacitive and conductive state equations evolve its accumulation and redistribution. A discrete pulse and a mean current are two source descriptions at different levels of averaging within the EQS framework; this distinction concerns representation and scope, not a claim that the Green-function treatment violates charge conservation or Maxwell's equations.]
+
+[Spacer fields and spacer-layout effects have also been studied using electrostatic, finite-element, and detector-specific approaches. Experimental MRPC layouts include both staggered and non-staggered spacers, and recent studies address spacer materials, ageing, and high-rate performance. The present question is narrower than asserting that earlier work ignored spacers: it is how finite material conductivity, deposited-charge loading, and multigap spacer placement jointly shape the evolving local field in a distributed detector model. The distinction between planar analytical rate calculations and heterogeneous numerical EQS calculations is therefore a distinction in geometry and representation, not in the underlying Maxwell physics.\cite{akindinov2004,akindinov_alice_layout2004,jash2015,jash2016,mao2021,das2022,wang_mylar2023,yao_tbs2025,yao_aging2025,sun_spacers2026,sun2026}]
+
+In 2012, Diego Gonzalez said at the RPC Conference that this work had to be performed for 3D, heterogeneous cases. Since then, it has been performed only for homogeneous cases using analytical treatments or simplified models of the electrical system.
+
+[The conference reference appears to be the RPC2012 contribution by D. González-Díaz and A. Sharma, which states that detailed treatment near edges, spacers, and connections, and of general multigap field equilibration, ultimately calls for 3D electrodynamic or quasi-static simulation without idealizing the conductivities of gas, HV coating, resistive plates, or spacers. We cite this as a community motivation for the long-term direction, not as evidence that no heterogeneous spacer simulations existed; the literature includes earlier electrostatic and finite-element studies, and the present production implementation remains 2D. The conference contribution appeared in the RPC2012 proceedings as PoS(RPC2012)084 (2012), DOI 10.22323/1.159.0084; its related journal version appeared in JINST 8 (2013) T02001.\cite{gonzalezdiazsharma2012,gonzalezdiazsharma2013}]
+
+[This sentence records the historical motivation discussed within the project and should not be interpreted as an exhaustive literature-priority claim. Prior numerical work has treated RPC spacer fields and spacer-layout effects. The specific scope here is the coupled heterogeneous EQS response with finite material conductivity and irradiation-driven interface loading, subject to the validation and dimensionality limits stated below.\cite{jash2015,jash2016,mao2021,das2022,stocco2025}]
+
+No one has performed this simulation with different spacer patterns, but different patterns are being used in real experimental cases. It is therefore necessary to understand how this varied spacer distribution might affect bulk currents inside RPC electrodes under high irradiation, and consequently how it might affect the electric field inside the gap.
+
+\subsection{Our solution}
+
+[We use a nodal finite-volume/distributed-network representation of the electroquasistatic current-continuity equation. Material permittivity and conductivity are assigned spatially, and all modeled gas, glass, and spacer regions belong to one electrical domain. The transient state is advanced implicitly, with irradiation represented by a separately specified interface-deposition source. This separation allows charge closures to be changed without replacing the bulk EQS formulation.]
+
+[The project aims to provide the RPC community with a simple, lightweight, open, free-to-use, and reusable tool for exploring the quasi-electrostatic response of RPC designs under different irradiation conditions. It is not intended to reproduce the broad scope of a general-purpose package such as COMSOL or to require a complicated, narrowly specialized workflow. Instead, it is built around physically motivated RPC configurations, materials, interfaces, and deposited-charge loading, so detector designers can test how their chosen geometry and operating conditions affect the slow electric-field response. Its predictions remain subject to the stated model assumptions and validation limits.]
+
+[The production 2D formulation resolves an x-z section of the full stack. The available 3D backend supports uniform irradiation with local zero-spread deposition in the present campaign path; its large-scale campaign predictions are not treated as quantitatively validated until practical spatial and temporal convergence studies have been completed. Throughout this manuscript, statements about validation refer to the specific geometry, closure, and dimensionality actually tested.]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/presentation/01_geometry_aligned_vs_staggered.png}
+\caption{[Aligned and staggered disk-spacer layouts in the representative three-gap x-z geometry used for the presentation study.]}
+\label{fig:aligned-staggered-geometry}
+\end{figure}
+
+
+Our solution is a 3D EQS solver for arbitrary MRPC geometries in the slow-timescale regime.
+
+[This describes the intended general framework. The established production model is the 2D x-z implementation; the available 3D backend is a developing path and its large-scale irradiated campaigns require further convergence and performance work. Neither dimensionality should be described as supporting arbitrary geometry without qualification.]
+
+\section{Main approximation of the model}
+
+We are not trying to model the avalanche because it depends on too many factors, is overcomplicated, and is outside the scope of this work. However, the code modularly admits a microphysical treatment of the avalanche. Comprehensive simulations such as Liu's still use an extremely simplified, non-space-charge avalanche model. Simulations using Monte Carlo methods, such as Riegler's, do not simulate the avalanche either; instead, they use a tabulated charge closure and apply it as a lookup table in their Monte Carlo treatment of deposited-charge effects.
+
+[The scope choice here should not be read as a blanket statement that prior avalanche simulations omit all space-charge physics. Microscopic models differ in their treatment of ionization statistics, field feedback, and space charge; this work instead isolates the slow detector-scale electrical redistribution and takes deposited charge as an input closure.]
+
+[In the present calculation, the avalanche is reduced to its effect on the slow electrical problem: charge transferred to material surfaces per incident particle, or a more general spatial deposition response, supplies an impressed current to the EQS equations. The charge law may depend on the effective gap field, and therefore on the evolving electrical solution. It is an input closure, not a prediction of this solver. Any claim about avalanche multiplication, space-charge saturation, streamer formation, signal induction, or timing performance must be supplied and validated by a separate microscopic or detector-response model.]
+
+[The same interface is intended to accept a species-resolved deposition-response operator. Such an operator can account for where charge from each carrier species is deposited, including nonlocal transport and interception by physical spacer surfaces. The local relation \(j=\Phi q_{\mathrm{dep}}(E_{\mathrm{eff}})\) is recovered as a simpler limiting closure. The calculations discussed here use the closure specified for each comparison; the general operator formulation is an extensibility of the architecture, not evidence that every microscopic transport effect has already been simulated.]
+
+\subsection{Timescales}
+
+[The separation of timescales is the physical basis for advancing a slow electrical state without resolving every avalanche in time. Individual avalanche development and carrier collection occur on nanosecond scales, whereas charge redistribution through resistive detector materials may persist over microseconds or much longer, depending on material resistivity, permittivity, geometry, and electrical boundary conditions. The precise relaxation is generally a spectrum of coupled modes rather than one universal material time.]
+
+[The microscopic interval should include ion collection, not only electron-avalanche development. For a reported 250~\(\mu\mathrm{m}\)-gap MRPC configuration, the positive-ion drift time is approximately \(1.2~\mu\mathrm{s}\), still well below the representative glass Maxwell times estimated above, although about two orders of magnitude longer than a 10 ns electron-development interval. With the illustrative effective interaction area \(A_{\mathrm{eff}}=0.25~\mathrm{mm}^2\), the Poisson probability of another incident particle arriving during 1.2~\(\mu\mathrm{s}\) at \(100~\mathrm{kHz/cm}^2\) is about \(3.0\times10^{-4}\) (0.03\%). This remains a toy overlap estimate because the effective interaction area is not a measured cross-section; it shows why the full relevant ion-collection tail should be used when checking independent-event assumptions.\cite{akindinov_spacecharge2004}]
+
+[For an order-of-magnitude estimate using the repository's representative glass values, take \(\epsilon_r=7\), \(\rho_{\mathrm{low}}=2.1\times10^{10}\,\Omega\,\mathrm{cm}\), and \(\rho_{\mathrm{float}}=1.3\times10^{12}\,\Omega\,\mathrm{cm}\). Converting resistivity to SI units and using \(\tau_M=\rho\epsilon_0\epsilon_r\) gives]
+
+\[
+[\tau_{M,\mathrm{low}}\simeq 1.30\times10^{-2}\,\mathrm{s},\qquad
+\tau_{M,\mathrm{float}}\simeq 8.06\times10^{-1}\,\mathrm{s}.]
+\]
+
+[Compared with a \(10\,\mathrm{ns}\) avalanche-development interval, these material estimates are approximately \(1.3\times10^6\) and \(8.1\times10^7\) times longer, respectively. This is an introductory scale comparison, not the local relaxation time of a complete MRPC. In particular, a full microscopic deposition calculation may include an ionic collection tail extending well beyond the electron-avalanche interval; the relevant full microscopic duration should be compared with the actual EQS relaxation spectrum before coupling assumptions are finalized.]
+
+[The 10 ns estimate below concerns overlap during the fast avalanche-development interval. It is not a bound on the full microscopic charge-collection time: if the microscopic model includes an ionic tail that can perturb a later avalanche, that longer interaction interval must be used in the overlap estimate and compared with the EQS relaxation spectrum.]
+
+[Independent-particle overlap also requires a spatial scale: a flux per unit area alone cannot tell whether two simultaneous avalanches influence the same microscopic region. As a simple Poisson toy model, let \(A_{\mathrm{eff}}\) be a local interaction area and \(\tau_a\) the interval during which one avalanche's microscopic development could affect another. The local arrival rate is \(\lambda=\Phi A_{\mathrm{eff}}\), and the probability that at least one further particle arrives before that interval ends is]
+
+\[
+[P_{\mathrm{overlap}}=1-\exp(-\Phi A_{\mathrm{eff}}\tau_a).]
+\]
+
+[Using \(A_{\mathrm{eff}}\) = \(0.25\,\mathrm{mm}^2\) as a literature-motivated illustrative area, not a measured interaction cross-section, and \(\tau_a\) = \(10\,\mathrm{ns}\), at \(\Phi=100\,\mathrm{kHz}/\mathrm{cm}^2\) the mean local occupancy is \(2.5\times10^{-6}\). Thus \(P_{\mathrm{overlap}}\) is approximately \(2.5\times10^{-6}\), or 2.5 parts per million. This estimate supports treating distinct incident-particle avalanches sequentially at that local scale. It does not imply that primary clusters or multiple gap avalanches belonging to the same incident particle are independent, and it does not neglect the much slower accumulation of deposited charge between events. The numerical value scales linearly with \(A_{\mathrm{eff}}\) and \(\tau_a\) in this low-occupancy regime.\cite{liu2021}]
+
+
+[For a homogeneous material, the Maxwell estimate \(\tau_M=\epsilon/\sigma=\rho\epsilon\) gives an order-of-magnitude charge-relaxation time. In a heterogeneous detector, the actual modes are governed by the generalized eigenproblem \(\mathbf G\boldsymbol{\phi}_k=\lambda_k\mathbf C\boldsymbol{\phi}_k\), with \(\tau_k=1/\lambda_k\) for positive decay rates. A local field history can contain several such modes. Consequently, \(\rho\epsilon\) is a useful scale estimate, while relaxation maps or measured transient histories from the assembled \(\mathbf C,\mathbf G\) system are the appropriate quantitative characterization of a particular geometry.]
+
+[During one avalanche, the slowly varying background field can be treated as frozen when the ratio of the relevant EQS relaxation time to avalanche duration is large. Repeated avalanches can likewise be treated as independent microscopic events when the probability of temporal overlap in the same interaction region is small. These assumptions do not imply that the slow field is uniform: it may vary strongly in space and retain the cumulative influence of all earlier deposited charge.]
+
+We choose the slow timescale: in this regime, the avalanche is not resolved as an avalanche but is represented through deposited charge. \emph{[Author note: use the justification already discussed in the code for why this is appropriate.]}
+
+\section{Mathematical model}
+[Taking the divergence of the Ampere--Maxwell law and using Gauss's law gives free-charge continuity, \(\partial_t\rho_f+\nabla\cdot\mathbf J_f=0\). In the electroquasistatic approximation, Faraday induction is neglected so \(\nabla\times\mathbf E\simeq0\) and \(\mathbf E=-\nabla V\); displacement current is retained. With time-independent permittivity and conductivity, the source-free passive bulk equation is]
+
+\[
+[\nabla\cdot\mathbf J_{\mathrm{tot}}=0,\qquad
+\mathbf J_{\mathrm{tot}}=\sigma(\mathbf r)\mathbf E+\epsilon(\mathbf r)\partial_t\mathbf E,]
+\]
+
+[or equivalently]
+
+\[
+[\nabla\cdot\left(\sigma(\mathbf r)\nabla V+\epsilon(\mathbf r)\nabla\dot V\right)=0.]
+\]
+
+[Thus electroquasistatic does not mean electrostatic: the displacement-current term describes dielectric storage. Deposited avalanche charge enters at gas/material interfaces as an impressed source current, not as a modification of bulk conductivity.]
+
+[External electrodes impose prescribed-potential boundaries. Insulating outer boundaries have zero normal total current. At an internal material interface, potential and normal total current are continuous unless a deposition source is applied there. The source-free bulk equation and these interface/boundary conditions define the continuous problem.] 
+
+[In the nodal discretization, neighboring nodes \(a\) and \(b\) are coupled by link currents \(g_{ab}(V_a-V_b)\) and \(c_{ab}(\dot V_a-\dot V_b)\). Kirchhoff current balance at every free node assembles the passive conductance and capacitance operators. The resulting global equation is]
+
+\[
+[\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=\mathbf I_{\mathrm{dep}}(\mathbf V,t).]
+\]
+
+[Partition nodes into free degrees of freedom \(f\) and prescribed-potential nodes \(d\). The free-node equations are]
+
+\[
+[\mathbf C_{ff}\dot{\mathbf V}_f+\mathbf G_{ff}\mathbf V_f
+=\mathbf I_{\mathrm{dep},f}-\mathbf C_{fd}\dot{\mathbf V}_d-\mathbf G_{fd}\mathbf V_d.]
+\]
+
+[On a constant-voltage plateau, \(\dot{\mathbf V}_d=0\). An ideal scheduled HV step changes the boundary values and applies the corresponding capacitive jump to the free-node potentials. Floating internal glass plates remain solved degrees of freedom. In a full 3D system, \(\mathbf C\), \(\mathbf G\), and \(\mathbf I_{\mathrm{dep}}\) have units of farads, siemens, and amperes; in a 2D section, integrated quantities use the modelled out-of-plane extrusion depth consistently.] 
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/presentation/02_static_staggered_field_magnitude_zoom.png}
+\caption{[Static field-magnitude perturbation around a staggered disk spacer in the 2D x-z model. The idealized spacer edge and contact geometry limit interpretation of pointwise extrema.]}
+\label{fig:static-spacer-field}
+\end{figure}
+
+
+[The effective signed field across gap \(g\) at lateral position \(x\) is obtained from the opposing interface potentials, \(E_{\mathrm{eff},g}(x)=[V_{\mathrm{upper},g}(x)-V_{\mathrm{lower},g}(x)]/d_g\), under the model's field-sign convention. A local charge closure then gives the impressed current density]
+
+\[
+[j_{\mathrm{dep}}(s,t)=\Phi(s,t)q_{\mathrm{dep}}(E_{\mathrm{eff}}(s,t)),]
+\]
+
+[where \(\Phi\) is incident-particle flux and \(q_{\mathrm{dep}}\) is the selected mean deposited charge per incident particle. The source acts on physical gas-facing or other explicitly modelled receiver surfaces; its signed assembly follows the charge-transfer convention.]
+
+[Here, \(q_{\mathrm{dep}}\) denotes an unconditional mean per incident particle and modeled gap, including events that produce negligible or zero transferred charge. A charge mean measured only for triggered or detected events is conditional and cannot be inserted directly into \(j_{\mathrm{dep}}=\Phi q_{\mathrm{dep}}\) unless the corresponding event probability is included. For fixed gas and operating conditions, the present scalar closure depends on the local effective field; irradiation-rate feedback therefore enters through the evolving field, with no separate explicit flux or history dependence at fixed field. In the sustained-irradiation calculations, this relation is an averaged source: individual avalanche pulses and their event-to-event fluctuations are not resolved. The model follows charge deposited on material surfaces and its subsequent redistribution; it does not calculate Ramo/weighting-field induced readout signals.]
+
+[For a single event, the fast microscopic deposition may instead be represented schematically by \(j_{\mathrm{dep}}(s,t)=q_k(s)\delta(t-t_k)\), where \(q_k(s)\) is the signed surface charge density deposited by event \(k\). When the event duration is negligible relative to the relevant EQS relaxation times, integrating the transient balance across the pulse gives the capacitive jump \(\mathbf C\,\Delta\mathbf V\simeq\mathbf Q_{\mathrm{dep}}\); the subsequent passive recovery is governed by \(\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=0\). This is a useful extension of the formulation, but is distinct from the averaged-source runs reported here.]
+
+[For the intended nonlocal microscopic extension, define \(\kappa^{(\alpha)}(s\mid x_0;\mathbf E_{\mathrm{bg}})\) as the conditional mean surface-charge density of carrier species \(\alpha\) deposited per particle entering at \(x_0\), with units \(\mathrm{C\,m^{-2}\,particle^{-1}}\). For source bin \(i\) of area \(A_i\) and receiving surface bin \(j\) of area \(A_j^{\mathrm{surf}}\), the source-averaged response is]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/presentation/04_interface_current_density_around_spacer.png}
+\caption{[Interface-current density around a spacer for the local irradiation-loading calculation. The plotted quantity is an interface current density along the 2D section, not a full 3D surface-current map.]}
+\label{fig:interface-current}
+\end{figure}
+
+
+\[
+[K^{(\alpha)}_{ji}=\frac{1}{A_i}\int_{A_i}\left(\frac{1}{A_j^{\mathrm{surf}}}\int_{A_j^{\mathrm{surf}}}\kappa^{(\alpha)}(s\mid x_0;\mathbf E_{\mathrm{bg}})\,dA_s\right)dA_0,
+\qquad [K^{(\alpha)}_{ji}]={\rm C\,m^{-2}\,particle^{-1}}.]
+\]
+
+[The incident rate in source bin \(i\) is \(R_i=\Phi_iA_i\). Thus the receiver current density and current for species \(\alpha\) are \(j_j^{(\alpha)}=\sum_i\Phi_iA_iK^{(\alpha)}_{ji}\) and \(I_j^{(\alpha)}=A_j^{\mathrm{surf}}j_j^{(\alpha)}\). Signed species contributions are projected to the EQS nodal source. The local \(\Phi q_{\mathrm{dep}}\) law is a limiting local closure. This kernel is the defined interface for future microscopic coupling; the production results here use their stated local or tabulated closures and do not imply that species-resolved kernels have already been generated.]
+
+[For backward Euler with fixed boundary voltage during the step, the free-node nonlinear residual is]
+
+\[
+[\mathbf F(\mathbf V_f^{n+1})=
+\left(\frac{\mathbf C_{ff}}{\Delta t}+\mathbf G_{ff}\right)\mathbf V_f^{n+1}
+-\mathbf I_{\mathrm{dep},f}(\mathbf V_f^{n+1})
+-\frac{\mathbf C_{ff}}{\Delta t}\mathbf V_f^n
++\mathbf G_{fd}\mathbf V_d=\mathbf 0.]
+\]
+
+[Newton iteration solves the nonlinear residual using a Jacobian containing the passive matrix \(\mathbf C_{ff}/\Delta t+\mathbf G_{ff}\) and the source derivative. The current implementation uses sparse direct linear solves within Newton iteration and adapts the time step after convergence/acceptance checks. Replacing this with a scalable iterative solver is a future numerical development, not a speedup claimed in this article.]
+
+Derive the nodal equation from Maxwell's equations using the stated approximations. This is the usual approach, applied globally. The model is fully nodal and admits heterogeneities.
+
+Discuss the construction of the $I_{\mathrm{dep}}$ term and the matrix formalism. This is new and original, and readily admits coupling to any external model.
+
+[The defensible contribution is the implementation of the heterogeneous current-conserving EQS formulation and its modular coupling to a deposited-charge closure. The underlying Maxwell equations and planar rate models are established; novelty should be claimed for the specific spatially resolved formulation, implementation, and demonstrated application, not for the general physical principle.]
+
+\section{Numerical considerations}
+
+Define the WORLD according to electrical properties only: permittivity ($\varepsilon$) and conductivity ($\sigma$). Discuss non-uniform meshing and numerical optimizations.
+
+[The WORLD is the electrical geometry: a spatial assignment of permittivity, conductivity, electrode boundary conditions, and irradiation-receiver surfaces. It is not an avalanche geometry or a mechanical constitutive model. In the implemented 2D model, nonuniform coordinates concentrate resolution near gas gaps and spacer features while retaining a single global nodal system. The mesh must resolve thin gas layers and material interfaces; local peaks at idealized contact points are especially sensitive to mesh spacing and contact representation.]
+
+[For a structured finite-volume mesh, the passive operators are sparse and local. Their entries arise from face-centered material coefficients and neighboring-node differences. The nonlinear source is concentrated at interfaces, but it changes the global solution through the coupled passive operator. This structure motivates future solver work based on matrix-free Jacobian actions and iterative methods preconditioned by the passive EQS operator. Such methods are a proposed scalability direction, not a performance improvement claimed in this article.]
+
+[Mesh convergence should be assessed on physical observables and spatial distributions, not solely on visual smoothness or a single pointwise maximum. Suitable quantities include gap-averaged and percentile field values, integrated receiver current, electrode reaction current, and the extent of the field-perturbed region. The mesh and time-step policies must be reported separately from physical parameter choices.]
+
+[The comparison between 2D and 3D serves as a dimensionality and geometry check only when the 3D configuration and its slice are constructed to represent the same physical cross section. Agreement on such a matched case is a consistency check; it does not replace mesh convergence or validate arbitrary finite 3D geometries. Present 3D campaign outputs with coarse startup meshes are exploratory until those checks are completed.]
+
+Consisteny/Numerical validation: 2D predicts 3D. This has to be the first validation, even before entering into analytical DC model validations.
+
+[For a meaningful dimensionality check, construct a 3D case that is invariant in the suppressed lateral direction and compare its matching slice and integrated quantities with the 2D solution. This checks implementation consistency under matched assumptions. A genuinely finite 3D spacer array contains lateral-current paths absent from the 2D model, so 2D is not expected to predict every local 3D field distribution.]
+
+\section{Validation}
+
+[Validation is organized from controlled limits toward detector comparisons. Each check tests a different part of the chain and should not be read as proving every closure, geometry, or operating condition. The passive problem tests the C,G assembly and boundary treatment; analytical comparisons test the field/loading coupling in a tractable limit; experimental comparisons test selected rate-current-voltage relationships under explicitly stated closure assumptions.]
+
+\begin{enumerate}
+    \item Passive, no-avalanche case: charge time.
+    [In the passive case, \(I_{\mathrm{dep}}=0\) and the applied voltage is switched according to a prescribed schedule. The transient should approach the corresponding stationary solution, and the subsequent discharge should be governed by the same assembled passive operators. A distributed heterogeneous system generally has multiple decay modes, so the result is characterized by the potential/field history and equilibrium residual rather than assuming one exponential time constant.]
+    [In the documented high-resistivity passive illustration, selected solver frames at 0, 0.3, 1, 3, 10, and 30 s correspond to 0\%, 15\%, 30\%, 38\%, 63\%, and 100\% of the plotted relaxation progress. These are normalized visualization frames for that geometry and operation, not a fitted universal relaxation time.]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/presentation/03_passive_potential_time_frames.png}
+\caption{[Potential evolution after the ideal HV step in the passive staggered stack. Frames are selected from the computed transient to show relaxation progress; they are not equally spaced samples of a single exponential mode.]}
+\label{fig:passive-relaxation}
+\end{figure}
+
+    \item Analytical and numerical validation (Lippmann--Riegler):
+    \begin{enumerate}
+        \item DC model: avalanche with $q=\mathrm{constant}$.
+        \item Monte Carlo comparison with $q(E)$ given by Lippmann--Riegler. Note that their Monte Carlo simulation spreads the amount of charge obtained in another simulation, so its precision is limited. Our approach has the advantage that it does not treat surface charge differently, whereas their method has to spread the charges according to an exponential factor.
+            [The Lippmann--Riegler planar layered problem is used as a validation limit for the same charge closure. Agreement in this limit checks the combination of the EQS response and field-dependent deposited-charge feedback. A comparison with a Monte Carlo reconstruction must keep distinct the uncertainty in digitizing or reconstructing the microscopic charge closure from the numerical error of the EQS solver; agreement with a reconstructed curve is not an independent validation of the closure itself. The analytical layered formulation remains valid within its assumptions and is a reference for the heterogeneous solver, not a superseded model.\cite{lippmann2004space,lippmann2006rate}]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/presentation/05_lippmann_riegler_qEg_lut.png}
+\caption{[Reconstructed Lippmann--Riegler deposited-charge curves versus field and gas-gap thickness used by the production charge-closure lookup table. The curves supply the source law; they are not an avalanche calculation performed by the EQS solver.]}
+\label{fig:riegler-charge-closure}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/presentation/lippmann_riegler_planar_eqs_validation.png}
+\caption{[Planar stationary EQS results against the Lippmann--Riegler DC reference for the constant-charge and field-dependent-charge limits.]}
+\label{fig:riegler-planar-validation}
+\end{figure}
+
+[For the field-dependent benchmark, the production \(q(E,g)\) lookup uses the digitized Fig. 11a curves, a monotone interpolation in \(\log_{10}q\), and the documented equal-reduced-field mapping from the approximately 970 mbar microscopic source conditions to 1013 mbar. With this specified source, the EQS stationary solution agrees with an independent solution of the Riegler DC fixed-point equation to numerical precision. Its approximately 0.346-percentage-point RMS difference from digitized Fig. 3b field-dependent means is a residual in reconstructing the historical effective avalanche-charge input, which was not tabulated in that paper; it is not an EQS-versus-DC solver discrepancy. The separate constant-3-pC branch reproduces the analytical DC relation exactly.]
+[A separate geometry-transfer check uses the same canonical \(q(E,g)\) LUT in the exact one-3-mm-plate planar reference and a 100-mm finite chamber with side closures, an inset HV coating, and spacer bars. At the chamber center, the finite-geometry stationary field agrees with the planar solution to within \(7.70\times10^{-5}\) percentage points over 100--600 Hz/cm\(^{2}\). This checks recovery of the planar bulk limit while retaining border and spacer perturbations elsewhere; it tests geometry transfer for a fixed source closure, not the historical source reconstruction itself.]
+[A high-rate continuation of the same planar benchmark shows a strong quasi-plateau: as the field decreases, the field-dependent mean avalanche charge falls by many orders of magnitude and limits further field loss. This should not be called a proven infinite-rate asymptote unless the microscopic closure is established to vanish below a finite field. Results beyond the measured/digitized charge range depend on the chosen low-field continuation and endpoint treatment, so they are reported as model-extrapolation diagnostics rather than microscopic predictions. The corresponding terminal current is reconstructed from the imposed-electrode residual of the EQS equations; it is not an additional source law.\cite{lippmann2006rate}]
+
+    \end{enumerate}
+    \item Experimental validation:
+    \begin{enumerate}
+        \item Carboni: replicate the observed tendencies in the appropriate limit.
+            [The Carboni comparison tests whether the coupled rate-loading model reproduces the characteristic high-rate saturation and current-versus-applied-voltage behavior in the selected detector limit. The available production comparison supports qualitative mechanism-level agreement; parameters and geometry not independently measured should not be presented as a precision fit. In particular, transferring a charge table beyond its native gap range is an explicit extrapolation and must remain identified as such.\cite{carboni2003}]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/presentation/06_carboni_current_vs_flux_production_eqs.png}\hfill
+\includegraphics[width=0.48\linewidth]{figures/presentation/06_carboni_iv_production_eqs.png}
+\caption{[Qualitative Carboni mechanism checks from the production EQS calculation: current saturation with increasing effective irradiation (left) and high-rate current versus applied voltage (right). The published irradiation coordinate is not calibrated to model flux, so no quantitative flux fit is claimed.]}
+\label{fig:carboni-mechanism}
+\end{figure}
+
+        \item Abbrescia: correctly predict the voltage fall. The DC model already predicts this correctly, so if our method works for the DC model, it should also work for this case. In any case, this is a valuable comparison.
+            [The ALICE STD comparison uses a constant deposited-charge anchor inferred from one measured operating point, with a second measured condition retained as an independent cross-check. The project status records agreement at approximately 4\% in current and within 13 V in corrected gas voltage for that selected comparison. This is a useful cross-validation of the rate-current-resistive-drop chain, but the anchor makes it inappropriate to describe both points as parameter-free predictions. The charge conversion convention and measured uncertainty should accompany any numerical result.\cite{abbrescia2024,akindinov2004}]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/presentation/06_abbrescia_independent_rate_validation.png}
+\caption{[Leave-one-condition-out ALICE STD rate/current validation. A charge scale inferred from one irradiation condition is used to predict the other condition through the production EQS model.]}
+\label{fig:abbrescia-cross-validation}
+\end{figure}
+
+[A separate comparison with the GIF++ RPC-P3 study by Mondal et al. is a useful limitation check. Using the reported maximum current density of 16.7 nA/cm2 and nominal 4e10 ohm cm resistivity gives a conservative planar Ohmic drop of about 267 V, whereas inverting the low-rate efficiency curve gives an apparent voltage loss of about 820 V at the highest reported rate point. Even retaining that maximum current at the lower 9.5 kV operating point leaves a large discrepancy. This indicates that the reported efficiency degradation cannot be attributed to the measured-current resistive drop alone under those assumptions; it does not invalidate the EQS voltage-loss calculation. The photon flux, strip-hit rate, and physical avalanche rate are distinct quantities, and the reported 77 fC induced signal charge is not a deposited-charge measurement.\cite{mondal2022gifpp}]
+
+    \end{enumerate}
+    \item \emph{[Open question: use the resistive-paint silver-cross case as a validation?]}
+    [This case should be included only if its geometry, electrical boundary conditions, material data, and independent measured observables are sufficiently documented. Until then it remains a possible future validation target, not evidence used for the claims in this manuscript.]
+\end{enumerate}
+
+[A controlled heterogeneous demonstration was run in a three-gap 2D x-z staggered-disk geometry, using three 0.3 mm gas gaps, 3 kV per gap, 0.35 mm resistive plates, relative permittivity 8, glass resistivity \(10^{12}\,\Omega\,\mathrm{cm}\), and 2 mm disk spacers. The spacer centers are 40.0, 22.5, and 57.5 mm in the three gaps. The model uses the same 0.3 mm Lippmann--Riegler \(q(E)\) closure tested in the planar limit, with the documented equal-\(E/p\) pressure mapping. For a nominal field of \(100\,\mathrm{kV/cm}\), mean effective fields were about \(97.8\,\mathrm{kV/cm}\) at \(300\,\mathrm{Hz/cm}^2\) and \(87.3\,\mathrm{kV/cm}\) at \(10\,\mathrm{kHz/cm}^2\). At \(10\,\mathrm{kHz/cm}^2\), mean deposited charge fell from about 2.56 pC to 0.67 pC as the field decreased, while active-column fields spanned approximately \(81\)--\(95\,\mathrm{kV/cm}\). This is a controlled demonstration of broad rate-induced sag combined with local spacer perturbation in one floating-plate stack, not a calibrated prediction for a built DFH chamber. Sharp spacer edges and pointwise extrema remain mesh-sensitive.]
+
+[In a separate planar stationary production-EQS scan that held geometry and deposited-charge closure fixed, the field reduction at \(50\,\mathrm{kHz/cm}^2\) increased with glass resistivity: approximately 3.95\% for \(2.1\times10^{10}\,\Omega\,\mathrm{cm}\), 8.93\% for \(1.0\times10^{11}\,\Omega\,\mathrm{cm}\), 14.31\% for \(5.0\times10^{11}\,\Omega\,\mathrm{cm}\), and 17.10\% for \(1.3\times10^{12}\,\Omega\,\mathrm{cm}\). This controlled trend illustrates the effect of the resistive material on rate-induced field sag in that planar setup; it is not a universal rate-capability curve for other geometries or charge closures.]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/presentation/07_reduced_field_vs_rate_by_resistivity_eqs.png}
+\caption{[Stationary reduced field versus irradiation rate for several glass resistivities in the fixed planar production-EQS setup.]}
+\label{fig:resistivity-rate}
+\end{figure}
+
+
+\section{Cases of interest}
+
+[The following applications are intended to demonstrate the range of geometries and regimes represented by the electrical model. The maturity of each case differs: planar validation and selected 2D comparisons have established checks, while several 3D campaigns remain subject to computational feasibility and convergence. Fixed-geometry application examples are not automatically independent validations when their material properties, charge closures, or spacer layouts are assumptions.]
+
+[For the irradiation campaigns, the initial nested top-hat schedule applies HV at 10 s, turns flux on at 100 s, turns flux off at 1,000 s, and turns HV off at 10,000 s. These are provisional run times rather than evidence of equilibrium; histories must be inspected and full-state equilibrium conditions checked before plateau values are interpreted as stationary results.]
+
+\begin{enumerate}
+    \item Fishing line: study not only the field increase in the lower regions, but also the field shadow in the surroundings. Compare with disk spacers.
+    [For fishing-line and disk spacers, the comparison should report both the enhanced-field region and the surrounding field shadow. In the documented full-contact line calculation, the active gas-field percentiles were approximately \(P_{50}(|E|/E_0)=1.00\), \(P_{95}=1.12\), and \(P_{99}=1.70\). The perturbation is narrow in x, while the idealized line/glass tangent produces a highly localized enhancement. These percentiles are more robust than a raw maximum at a mathematical contact; the spatial extent and topology should be compared, and any engineering interpretation should use a finite contact or deformation model.]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/presentation/07_fishing_line_reduced_field_map.png}
+\caption{[Reduced-field map around a full-contact fishing-line spacer. The narrow perturbation and idealized tangent-contact peak should be interpreted using field percentiles and mesh/contact sensitivity.]}
+\label{fig:fishing-line-field}
+\end{figure}
+
+    \item Microgaps.
+    [The microgap study resolves field redistribution when a fishing line approaches a glass plate and leaves a small residual gas clearance. In the documented case, a 225 micrometre line in a 250 micrometre nominal gap leaves a 25 micrometre gas layer at 3 kV (nominal field 120 kV/cm); the calculated mean field in the central residual gap is about 297.4 kV/cm, or 2.48 E0. This is a geometrical sensitivity result: enhancement depends on clearance, material properties, and mesh/contact representation, and is not a discharge probability without a validated gas-avalanche model.]
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/presentation/07_microgap_reduced_field_map.png}
+\caption{[Reduced electric field in the 25 micrometre residual gas layer above the fishing-line spacer for the documented idealized geometry.]}
+\label{fig:microgap-field}
+\end{figure}
+
+    \item Real RPCs in different regimes:
+    \begin{enumerate}
+        \item Santonico--Cardarelli RPC.
+        \item miniTRASGO (a good occasion to cite).
+        \item MARQ TOF.
+        \item DFH.
+    \end{enumerate}
+\end{enumerate}
+
+\section{High-rate staggering of spacers (for the DFH design)}
+
+[A static electrostatic field solution contains no irradiation-rate variable, so a statement that staggering helps or harms “in any rate regime” cannot be inferred from electrostatics alone. The comparison must define the geometry and field-quality observable; rate-dependent conclusions require the deposited-charge and material-relaxation model.]
+
+[The DFH comparison asks whether changing the relative spacer positions between gaps changes the spatial high-rate electrical response. A static electrostatic comparison and an irradiated transient comparison answer different questions: the former tests geometric field perturbations at fixed boundary potentials, whereas the latter includes cumulative surface deposition and finite-conductivity relaxation. The sign and magnitude of a layout effect therefore need not be inferred from a static field picture alone.]
+
+[The current representative stress test uses a five-gap disk-spacer half-stack, 170 micrometre gas gaps, 0.7 mm low-resistivity glass, 2 mm disks, 1.14 kV per gap, and \(50\,\mathrm{kHz/cm}^2\). Its fixed 0.46 pC per modeled gap is obtained by dividing a quoted 4.6 pC ten-gap scale by ten. This is a sensitivity anchor, not a calibrated field-dependent charge law for the target DFH chamber or gas mixture. Under the adopted active-column criterion \(E_{\mathrm{eff}}/E_0\geq0.95\), the staggered calculation reports 26.3\% of active columns below the criterion and a fifth percentile near \(0.563E_0\). Under the same anchor, the aligned case has median active-column field about \(0.975E_0\) and no active columns below \(0.95E_0\). The staggered case has a broad upper tail as well as depressed regions, so percentiles and usable-gap metrics are more informative than its arithmetic mean. These values describe this 2D sensitivity case; they do not establish that staggering is unsuitable in every rate regime or detector design.]
+
+\begin{figure}[tbp]
+\centering
+\begin{minipage}[t]{0.49\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/presentation/08_dfh_anchor_reduced_field_50000_aligned.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/presentation/08_dfh_anchor_reduced_field_50000_staggered.png}
+\end{minipage}
+\caption{[Aligned (left) and staggered (right) reduced-field maps at 50 kHz/cm$^2$ for the 2D five-gap sensitivity case with fixed 0.46 pC per gap. The charge anchor is provisional, and these maps are not a 3D finite-spacer prediction.]}
+\label{fig:dfh-aligned-staggered}
+\end{figure}
+
+
+[The scientifically defensible conclusion is that, for the stated geometry, charge anchor, boundary conditions, and numerical discretization, staggering can produce substantial spatial variation in the irradiated field and merits a converged aligned-versus-staggered comparison. A design recommendation requires mesh convergence, uncertainty analysis over the deposited-charge law and material response, a matched aligned baseline, and a field-acceptability criterion tied to detector performance. These numerical values come from the production adaptive 2D x-z half-stack calculation with an idealized one-dimensional spacer-offset pattern. They are not a 3D prediction of finite cylindrical spacer arrays. A 3D comparison must match the physical lateral geometry and establish mesh and temporal convergence before the quantitative layout metrics can be transferred to the detector.]
+[In the 2D representation, a circular button or pad is a sectional profile extruded through the suppressed direction. The calculation can compare local sectional fields and controlled aligned-versus-staggered trends, but its apparent inactive width is not the true 3D inactive area, nor does it resolve lateral current spreading around an isolated button. Area-averaged performance claims for finite pads therefore require a converged 3D calculation.]
+
+\begin{enumerate}
+    \item Correct Tomida's claim that staggering helps avoid electric-field perturbations: this is not true in any rate regime for pure electrostatics.
+    \item Show how a 1 mm imperfection in spacer placement can affect the field.
+    \item Show how much the field can be perturbed at high-rate equilibrium for staggered spacers.
+\end{enumerate}
+
+\section{Future work}
+
+[The most consequential numerical development is a scalable nonlinear solve for large 3D systems. The present Newton formulation repeatedly solves sparse linearized systems. A matrix-free Newton--Krylov method could apply the Jacobian through the passive EQS operator and the interface source derivative, with a multigrid or other suitable preconditioner built around \(\mathbf C/\Delta t+\mathbf G\). Its effectiveness must be benchmarked against the current direct solver on matched meshes and verified against residuals and physical observables before adoption. This is a proposed solver direction rather than a result of the present study.]
+
+[The microscopic extension should provide a deposition operator that maps incident position and phase space to signed, species-resolved charge on actual receiving surfaces. The local \(q_{\mathrm{dep}}(E_{\mathrm{eff}})\) closure is a useful baseline, but a generalized operator is needed to study spatial transport, spacer interception, and field-dependent deposition without folding those effects into an empirical material conductivity.]
+
+[A physical receiving surface and an evolved electrical state are not the same thing: the present EQS state does not include an independent surface-charge degree of freedom on dielectric spacer faces. A future transport kernel may account for charge intercepted by a spacer, but quantitative long-time spacer charging requires adding and validating the corresponding surface-charge evolution and its coupling to the bulk field; intercepted charge must not be reassigned to nearby glass or silently omitted from charge balance.]
+
+[Further work also includes mesh-converged 3D campaigns, systematic temporal error control, independent uncertainty propagation for charge and material properties, and experimental comparisons targeted to spacer-local field response. The mechanical coupling remains a later extension: deformation may alter \(\mathbf C\), \(\mathbf G\), gas-gap dimensions, and the microscopic deposition response, and therefore requires a validated geometry update loop rather than a one-way interpretation of the current electrical model.]
+
+[The repository's present mechanics capability is limited to an optional one-way diagnostic: it evaluates Maxwell traction and represented pressure loads on a frozen WORLD/electrical state, and can pass selected loads to a post-run beam estimate. It does not deform the detector, update the mesh or electrical operators, or feed displacement back into deposition or the EQS evolution. A future two-way electromechanical model therefore requires an explicit geometry-update and state-transfer procedure, as well as validation of the solid constitutive model; it should not be conflated with the existing diagnostic capability.]
+
+[A literature-transfer program should begin with versioned CBM-TOF MRPC2 and CBM inner-wall MRPC1 geometries, because their relevant local flux ranges and low-resistivity glass make the spacer-registration/rate-loading question especially direct. CBM MRPC3/TBS and warm BM@N systems provide useful contrasting cases with different spacer constructions and higher-resistivity glass. Each configuration should keep published values, direct reconstructions, and assumptions visibly distinct; missing cross-gap registration or temperature-dependent resistivity must remain scan variables rather than being silently filled in. These applications are hypotheses and transfer targets, not validated descriptions of a particular detector until geometry and material inputs are confirmed.]
+
+[A further electrode-design extension is to represent resistive surface layers, such as diamond-like carbon, together with patterned current-evacuation conductors. This would add lateral surface conductance and finite-impedance connections to the passive redistribution model while retaining the same charge-conservative avalanche source. The EQS calculation could then study how sheet resistance and evacuation pitch affect slow voltage sag; it could not by itself establish discharge or long-term aging stability near conductor edges, insulating covers, and spacer contacts, which require separate local-field and material validation. Related work spans resistive-MPGD current-evacuation layouts, surface-resistive RPCs, and recent DLC-RPC prototypes.\cite{bencivenni2018_microrwell,bencivenni2019_microrwell,bencivenni2022_srpc,bencivenni2023_srpc,bencivenni2023_microrwell,bencivenni2023_microrwell_lhcb,yamamoto2023_dlc,ieki2024_dlc,takahashi2024_aging,takahashi2025_evacuation,ban2026_dlc,song2026_dlc_review}]
+
+\begin{itemize}
+    \item Couple the model to avalanche Monte Carlo generators.
+    \item Couple the model to other charge-closure generators.
+    \item Study the dependence of electrical properties on event frequency (spectral analysis), which would require a slightly different formalism.
+    [This is a prospective material-response question, not an assumption that glass permittivity or conductivity changes simply because the event rate changes. First compare the geometry-dependent relaxation spectrum with impedance/spectroscopy data for the actual glass; include frequency-dependent constitutive properties only if intrinsic material dispersion is relevant over those timescales.]
+    \item Include temperature-dependent electrical properties, which should be straightforward to change.
+    \item Introduce a thin deposition layer on the spacers, for example one that could increase conductivity. This was the reason why, initially, LIP did not want to use right-angle spacers.
+    \item Next. [Introduce anisotropic permittivity and conductivity tensors for the materials. For example, conductivity could be higher parallel to the electrodes (in the x-y plane) and lower perpendicular to them, increasing lateral charge redistribution while reducing through-thickness conduction and the risk of an effective short circuit. This extension should report lateral redistribution, through-thickness current, and current delivered to each external contact as distinct quantities. Higher in-plane conductivity spreads charge but does not remove it unless the geometry provides a defined drain or supply path; lower normal conductivity can also change recovery times and redistribute the gas field. The EQS calculation can quantify these electrical responses, but it cannot by itself establish discharge suppression. In the first x-z implementation, only the x-versus-z tensor components are resolved; distinguishing x from y requires a 3D model.]
+\end{itemize}
+
+[A complementary future study should equilibrate the detector at selected initial high-voltage and uniform-flux points, switch the external source off without resetting the internal potential state, and record the subsequent voltage, field, and boundary-current histories. For fixed geometry, materials, and post-switch boundary conditions, the passive generalized modes \(\mathbf G\boldsymbol{\phi}_k=\lambda_k\mathbf C\boldsymbol{\phi}_k\) have intrinsic time constants \(\tau_k=1/\lambda_k\); changing the initial operating point primarily changes the modal amplitudes, while an HV-only trip may also retain a nonlinear deposition source during the decay. Irradiation-stop-only and combined HV-plus-flux shutdowns should be separate controls. Compare relevant mode frequencies with measured material spectroscopy before introducing frequency-dependent constitutive properties; a relaxation spectrum alone does not demonstrate material dispersion.]
+
+\section{Conclusions}
+
+[We have described a distributed electroquasistatic framework for the slow electrical response of heterogeneous multigap RPC structures. The model combines spatially assigned permittivity and conductivity with an irradiation-driven interface-current source, allowing the local effective field to feed back on the selected deposited-charge closure. This formulation preserves the physical distinction between passive conduction/displacement current and charge delivered by avalanches.]
+
+[The validation strategy connects a controlled passive transient, the planar Lippmann--Riegler limit, high-rate response mechanisms, and a measurement-anchored ALICE RPC comparison. These tests support the stated implementation in their tested regimes; they do not remove the need to state closure, geometry, and dimensionality assumptions for each application. The heterogeneous spacer studies demonstrate the questions that a spatially resolved EQS model can address, while the 3D campaign results require further convergence before quantitative design conclusions are drawn.]
+
+[The principal result is methodological: a single slow-scale electrical state can represent material heterogeneity, floating electrodes, spacer geometry, and deposited-charge loading within one current-conserving framework. It provides a basis for future coupling to microscopic deposition calculations and, subsequently, to structural mechanics.]
+
+
+% [Codex addition: references cited by the added manuscript text.]
+\begin{thebibliography}{99}
+\bibitem{lippmann2004space} [C. Lippmann and W. Riegler, ``Space charge effects in Resistive Plate Chambers,'' Nuclear Instruments and Methods in Physics Research Section A 517 (2004) 54--76.]
+\bibitem{riegler2003} [W. Riegler, C. Lippmann, and R. Veenhof, ``Detector physics and simulation of resistive plate chambers,'' Nuclear Instruments and Methods in Physics Research Section A 500 (2003) 144--162.]
+\bibitem{lippmann2003} [C. Lippmann and W. Riegler, ``Simulation of space charge effects in resistive plate chambers,'' IEEE Transactions on Nuclear Science 50 (2003) 797--802.]
+\bibitem{lippmann2006rate} [C. Lippmann, W. Riegler, and A. Kalweit, ``Rate effects in resistive plate chambers,'' Nuclear Physics B - Proceedings Supplements 158 (2006) 127--130.]
+\bibitem{lippmann_gsi2005} [C. Lippmann, W. Riegler, and A. Kalweit, ``Rate Effects in Resistive Plate Chambers,'' GSI presentation, 14 December 2005. Slides: https://web-docs.gsi.de/~lippmann/files/presentations/gsi-2005.pdf.]
+\bibitem{gonzalezdiaz2006} [D. González-Díaz, P. Fonte, J. A. Garzón, and A. Mangiarotti, ``An analytical description of rate effects in timing RPCs,'' Nuclear Physics B - Proceedings Supplements 158 (2006) 111--117.]
+\bibitem{carboni2003} [G. Carboni et al., ``A model for RPC detectors operating at high rate,'' Nuclear Instruments and Methods in Physics Research Section A 498 (2003) 135--142.]
+\bibitem{abbrescia2004} [M. Abbrescia, ``The dynamic behaviour of Resistive Plate Chambers,'' Nuclear Instruments and Methods in Physics Research Section A 533 (2004) 7--10.]
+\bibitem{stocco2025} [D. Stocco and C. M. Franck, ``A semi-analytical approach to modeling performance deterioration in irradiated resistive plate chambers,'' Journal of Physics D: Applied Physics 58 (2025) 265204.]
+\bibitem{stocco_markov2025} [D. Stocco, M. Pulver, and C. M. Franck, ``Markov modeling of performance deterioration in irradiated resistive plate chambers,'' The European Physical Journal C 85 (2025) 1381; erratum 85 (2025) 1436.]
+\bibitem{akindinov2004} [A. N. Akindinov et al., ``Operation of the Multigap Resistive Plate Chamber using a gas mixture free of flammable components,'' Nuclear Instruments and Methods in Physics Research Section A 532 (2004) 562--565.]
+\bibitem{akindinov_spacecharge2004} [A. N. Akindinov et al., ``Space charge limited avalanche growth in multigap resistive plate chambers,'' European Physical Journal C 34 (Supplement 1) (2004) s325--s331. DOI: 10.1140/epjcd/s2004-04-031-9.]
+\bibitem{akindinov_alice_layout2004} [A. V. Akindinov et al., ``Results from a large sample of MRPC-strip prototypes for the ALICE TOF detector,'' Nuclear Instruments and Methods in Physics Research Section A 532 (2004) 611--621.]
+\bibitem{jash2015} [A. Jash et al., ``Numerical studies on electrostatic field configuration of Resistive Plate Chambers for the INO-ICAL experiment,'' Journal of Instrumentation 10 (2015) P11009.]
+\bibitem{jash2016} [A. Jash et al., ``Numerical study on the effect of design parameters and spacers on RPC signal and timing properties,'' Journal of Instrumentation 11 (2016) C09014.]
+\bibitem{mao2021} [L. Mao et al., ``Performance study of large-area glass resistive plate chambers with different spacer configurations,'' Journal of Instrumentation 16 (2021) P12022.]
+\bibitem{wang_mylar2023} [B. Wang et al., ``Development of a sealed MRPC with mylar spacers for high luminosity TOF systems,'' Nuclear Instruments and Methods in Physics Research Section A 1054 (2023) 168454.]
+\bibitem{yao_tbs2025} [M. Yao et al., ``A novel anti-aging TBS MRPC for CBM-TOF,'' Nuclear Instruments and Methods in Physics Research Section A 1080 (2025) 170668.]
+\bibitem{yao_aging2025} [M. Yao, K. Wang, X. Wang, W. Li, Y. Zhou, D. Hu, and Y. Sun, ``Investigating MRPC aging and developing anti-aging MRPC with thermal bonding spacers,'' Nuclear Instruments and Methods in Physics Research Section A 1080 (2025) 170673.]
+\bibitem{das2022} [S. Das et al., ``Studies on electrical properties of Resistive Plate Chamber (RPC),'' Journal of Instrumentation 17 (2022) P09041.]
+\bibitem{abbrescia2024} [M. Abbrescia et al., ``High-rate tests on resistive plate chambers operated with eco-friendly gas mixtures,'' European Physical Journal C 84 (2024) 300.]
+\bibitem{mondal2022gifpp} [M. Mondal et al., ``Performance of a prototype bakelite RPC at GIF++ using self-triggered electronics for the CBM Experiment at FAIR,'' Nuclear Instruments and Methods in Physics Research Section A 1025 (2022) 166042. DOI: 10.1016/j.nima.2021.166042; arXiv:2201.00661.]
+\bibitem{liu2021} [J. Liu, Y. Yu, Y. Wang, D. Han, and Y. Li, ``Simulation of MRPC performance under different counting rates,'' Journal of Instrumentation 16 (2021) P11010.]
+\bibitem{sun_spacers2026} [K. Sun et al., ``Noise and performance study of sealed MRPC detectors with different spacers,'' Nuclear Instruments and Methods in Physics Research Section A 1081 (2026) 170902.]
+\bibitem{bencivenni2018_microrwell} [G. Bencivenni et al., ``Performance of \(\mu\)-RWELL detector vs resistivity of the resistive stage,'' Nuclear Instruments and Methods in Physics Research Section A 886 (2018) 36--39. DOI: 10.1016/j.nima.2017.12.037.]
+\bibitem{bencivenni2019_microrwell} [G. Bencivenni et al., ``The \(\mu\)-RWELL layouts for high particle rate,'' Journal of Instrumentation 14 (2019) P05014. DOI: 10.1088/1748-0221/14/05/P05014.]
+\bibitem{bencivenni2022_srpc} [G. Bencivenni et al., ``The surface Resistive Plate Counter: A new RPC based on resistive MPGD technology,'' Nuclear Instruments and Methods in Physics Research Section A 1038 (2022) 166948. DOI: 10.1016/j.nima.2022.166948.]
+\bibitem{bencivenni2023_srpc} [G. Bencivenni et al., ``The surface Resistive Plate Counter (sRPC): an RPC based on MPGD technology,'' Journal of Instrumentation 18 (2023) C06026. DOI: 10.1088/1748-0221/18/06/C06026.]
+\bibitem{bencivenni2023_microrwell} [G. Bencivenni et al., ``The state of art of \(\mu\)-RWELL technology,'' Journal of Instrumentation 18 (2023) C08014. DOI: 10.1088/1748-0221/18/08/C08014.]
+\bibitem{bencivenni2023_microrwell_lhcb} [G. Bencivenni et al., ``The micro-RWELL detector for the phase-2 upgrade of the LHCb muon detector,'' Nuclear Instruments and Methods in Physics Research Section A 1049 (2023) 168075. DOI: 10.1016/j.nima.2023.168075.]
+\bibitem{yamamoto2023_dlc} [K. Yamamoto et al., ``Development of ultra-low mass and high-rate capable RPC based on Diamond-Like Carbon electrodes for MEG II experiment,'' Nuclear Instruments and Methods in Physics Research Section A 1054 (2023) 168450. DOI: 10.1016/j.nima.2023.168450.]
+\bibitem{ieki2024_dlc} [K. Ieki et al., ``Prototype study of 0.1\% X0 and MHz/cm$^2$ tolerant Resistive Plate Chamber with Diamond-Like Carbon electrodes,'' Nuclear Instruments and Methods in Physics Research Section A 1064 (2024) 169375. DOI: 10.1016/j.nima.2024.169375.]
+\bibitem{takahashi2024_aging} [M. Takahashi et al., ``Radiation hardness studies of RPC based on diamond-like carbon electrodes for MEG II experiment,'' Nuclear Instruments and Methods in Physics Research Section A 1066 (2024) 169509. DOI: 10.1016/j.nima.2024.169509.]
+\bibitem{takahashi2025_evacuation} [M. Takahashi et al., ``Development of a high-rate capable DLC-RPC based on a current evacuation pattern,'' Journal of Instrumentation 20 (2025) C06007. DOI: 10.1088/1748-0221/20/06/C06007.]
+\bibitem{ban2026_dlc} [S. Ban, W. Li, W. Ootani, A. Oya, H. Suzuki, M. Takahashi, and K. Yamamoto, ``A resistive plate chamber using diamond-like carbon electrodes with current evacuation patterns,'' Frontiers in Detector Science and Technology 4 (2026). DOI: 10.3389/fdest.2026.1832657.]
+\bibitem{song2026_dlc_review} [G. Song et al., ``Resistive diamond-like carbon coatings for micro-pattern gaseous detectors: a review from USTC,'' Frontiers in Detector Science and Technology 4 (2026). DOI: 10.3389/fdest.2026.1769015.]
+\bibitem{wang2018} [F. Wang et al., ``A standalone simulation framework of the MRPC detector read out in waveforms,'' Journal of Instrumentation 13 (2018) P09007.]
+\bibitem{gonzalezdiazsharma2012} [D. González-Díaz and A. Sharma, ``Current Challenges and Perspectives in Resistive Gaseous Detectors: a manifesto from RPC 2012,'' Proceedings of Science, RPC2012 (2012) 084, DOI: 10.22323/1.159.0084; arXiv:1206.2735. Related journal version: Journal of Instrumentation 8 (2013) T02001, DOI: 10.1088/1748-0221/8/02/T02001.]
+\bibitem{gonzalezdiazsharma2013} [D. González-Díaz and A. Sharma, ``Current Challenges and Perspectives in Resistive Gaseous Detectors: a manifesto from RPC 2012,'' Journal of Instrumentation 8 (2013) T02001, DOI: 10.1088/1748-0221/8/02/T02001.]
+\bibitem{sun2026} [K. Sun, S. Zhang, and Y. Wang, ``High rate MRPC technology for TOF systems and beyond,'' Frontiers in Detector Science and Technology 4 (2026). DOI: 10.3389/fdest.2026.1826588.]
+\end{thebibliography}
+
+\end{document}

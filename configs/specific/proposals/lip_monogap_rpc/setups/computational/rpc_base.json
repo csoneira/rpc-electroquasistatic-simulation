@@ -1,0 +1,33 @@
+{
+  "temporal3d": {
+    "mesh": {
+      "dx_background_mm": 10.0,
+      "dx_exterior_mm": 20.0,
+      "spacer_fine_dx_mm": 2.5,
+      "spacer_medium_dx_mm": 5.0,
+      "spacer_fine_halfwidth_mm": 2.5,
+      "spacer_medium_halfwidth_mm": 5.0,
+      "electrode_refinement_mm": 2.5,
+      "dy_mm": 10.0,
+      "dy_feature_mm": 0.25,
+      "dy_electrode_refinement_mm": 2.5,
+      "dz_gap_mm": 0.05,
+      "dz_solid_mm": 0.5,
+      "dz_exterior_mm": 1.0
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.1,
+      "dt_max_s": 100.0,
+      "growth_factor": 2.0,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.05,
+      "grow_below_fraction": 0.005
+    },
+    "newton": {
+      "tol_V": 1e-07,
+      "max_iter": 20
+    }
+  },
+  "_extends": "../../../../../shared/computational/defaults/one_gap_rpc.json"
+}

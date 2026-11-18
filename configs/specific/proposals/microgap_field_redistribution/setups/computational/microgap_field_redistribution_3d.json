@@ -1,0 +1,33 @@
+{
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 0.05,
+      "dx_background_mm": 0.1,
+      "dx_exterior_mm": 0.25,
+      "spacer_fine_dx_mm": 0.0025,
+      "spacer_medium_dx_mm": 0.01,
+      "spacer_fine_halfwidth_mm": 0.15,
+      "spacer_medium_halfwidth_mm": 0.4,
+      "dy_mm": 0.025,
+      "dy_feature_mm": 0.025,
+      "dz_mm": 0.025,
+      "dz_gap_mm": 0.0025,
+      "dz_solid_mm": 0.025,
+      "dz_exterior_mm": 0.1,
+      "spacer_refinement_mm": 0.0025
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.0002,
+      "dt_initial_s": 0.001,
+      "dt_max_s": 1.0
+    }
+  },
+  "_extends": "microgap_field_redistribution_2d.json",
+  "temporal2d": {
+    "fishing_line_diameter_mm": null
+  },
+  "_variables": {
+    "fishing_line_diameter_mm": "temporal2d.fishing_line_diameter_mm"
+  },
+  "geometry_slice_2d": null
+}

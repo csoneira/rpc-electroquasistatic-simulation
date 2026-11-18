@@ -1,0 +1,76 @@
+{
+  "geometry": {
+    "spacer_center_offsets_mm_by_gap": [
+      [
+        -5.0,
+        0.0,
+        5.0
+      ]
+    ],
+    "side_closure_width_mm": 0.5,
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  },
+  "world": {
+    "world_id": "passive_hv_turn_on_feed_world",
+    "x_min_mm": -15.0,
+    "x_max_mm": 22.0,
+    "z_min_mm": -1.5,
+    "z_max_mm": 6.5,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 0.5,
+    "exterior_dz_mm": 0.1
+  },
+  "hv_feed": {
+    "width_mm": 0.1,
+    "sigma_S_m": 58000000.0,
+    "epsilon_r": 1.0,
+    "detector_tap_x_mm": 1.0,
+    "source_route_x_mm": -10.0,
+    "normal_exit_length_mm": 1.0,
+    "top_terminal_z_mm": 5.35,
+    "return_terminal_z_mm": -0.35,
+    "insulation_thickness_mm": 0.1,
+    "insulation_material_id": "reference_spacer",
+    "housing_half_width_mm": 1.0,
+    "housing_margin_mm": 0.25,
+    "housing_material_id": "reference_spacer"
+  },
+  "_extends": "direct_electrodes_base.json",
+  "_variables": {
+    "layout": "@point.layout",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "equilibrium_hv_off": {
+      "window_s": 100.0,
+      "relative_tolerance": 0.005
+    },
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 10000.0,
+        "hv_scale": 0.0
+      }
+    ]
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  },
+  "electrical": {
+    "voltage_per_gap_V": null
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "world": {
+    "world_id": "lip_monogap_copper_electrodes"
+  },
+  "geometry3d": {
+    "spacer_geometry": "none",
+    "electrode_model": {
+      "base_material": "copper",
+      "epsilon_r": 1.0,
+      "layer_thickness_mm": 0.1,
+      "conductivity_S_m": 58000000.0,
+      "silver_pattern": "none"
+    }
+  },
+  "_extends": "rpc_base.json",
+  "_variables": {
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  },
+  "physical_program": {
+    "initial_hv_scale": 1.0,
+    "initial_flux_scale": 0.0,
+    "events": []
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  },
+  "geometry": {
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  },
+  "electrical": {
+    "voltage_per_gap_V": null
+  }
+}

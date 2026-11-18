@@ -1,0 +1,12 @@
+{
+  "electrostatics2d": {
+    "fishing_line_diameter_mm": 1.0
+  },
+  "temporal2d": {
+    "spacer_shapes": [
+      "fishing_line"
+    ],
+    "fishing_line_diameter_mm": 1.0
+  },
+  "_extends": "../../../../../shared/computational/defaults/default.json"
+}

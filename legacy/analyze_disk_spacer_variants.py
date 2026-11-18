@@ -13,9 +13,9 @@ from matplotlib.colors import TwoSlopeNorm
 import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(REPO / "software" / "src"))
 
-from mrpc_analysis.store import StoredPointResult, load_stored_region
+from mrpc_analysis.general.store import StoredPointResult, load_stored_region
 
 
 def _point_label(point: StoredPointResult) -> str:

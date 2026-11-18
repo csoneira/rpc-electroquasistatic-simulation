@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "scans": {
+    "santonico_cardarelli_1981_rate": {
+      "display_name": "SANTONICO-CARDARELLI 1981 RATE SCAN",
+      "description": "Historical one-gap 1981 RPC: 1.5 mm gas, two 2 mm Bakelite plates, 10 kV total, no internal spacer in the active central cross-section. Uniform irradiation with an explicit 500 pC constant streamer-charge assumption; scan the reported Bakelite resistivity range.",
+      "base_config": "studies/santonico_cardarelli_1981/santonico_cardarelli_1981.json",
+      "end_time_s": 5.0,
+      "fixed": {
+        "layout": "aligned",
+        "spacer_shape": "disk",
+        "gap_mm": 1.5,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 10000.0
+      },
+      "axes": {
+        "rate_Hz_cm2": [
+          0.013,
+          0.1,
+          1.0,
+          5.0,
+          10.0,
+          20.0,
+          50.0,
+          100.0,
+          200.0
+        ],
+        "rho_ohm_cm": [
+          10000000000.0,
+          100000000000.0
+        ]
+      },
+      "analysis": {
+        "target_rate_Hz_cm2": 50.0,
+        "target_rho_ohm_cm": 100000000000.0,
+        "historical_rate_scale_Hz_cm2": 50.0,
+        "streamer_charge_pC_assumed": 500.0
+      }
+    }
+  }
+}

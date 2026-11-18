@@ -1,0 +1,34 @@
+{
+  "study": "marq_tof_tracker_2026_rate",
+  "classification": "promoted_scientific_evidence",
+  "generated_utc": "2026-10-14T06:39:59.951624+00:00",
+  "implementation_revision": "b69dd8ec00aba4c0e86cc642e6fa2be91d9d6e3d",
+  "result_commit": "94d83ec2e4160b394c3949a681f1246d359f9470",
+  "raw_result_archive_tag": "archive/marq-tof-tracker-2026-results-2026-10-14",
+  "canonical_simulation_entry_point": "software/orchestration/01_phase_space/run_phase_space_region.py",
+  "analysis_entry_point": "scripts/studies/analyze_marq_tof_tracker_2026.py",
+  "config_snapshot": "config.json",
+  "config_sha256": "12d04f06f8ee7c36f5f621bc5ad9944cf3476ea502d007f90dcb8994b676ac52",
+  "scan_catalog_snapshot": "scan_catalog.json",
+  "scan_catalog_sha256": "ee1e207b77111c8b3d18d883fe42b6cce34e9912d979c387cf55fe2b307d0ee3",
+  "campaign_manifest": "region_manifest.json",
+  "completed_points": 32,
+  "total_points": 32,
+  "stop_policy": {
+    "type": "FixedTimeStop",
+    "end_time_s": 20.0
+  },
+  "deposited_charge_closure": "lippmann_riegler_qEg_lut",
+  "rate_quantity": "uniform local detector incident flux",
+  "rate_unit": "Hz/cm2",
+  "assumptions_and_caveats": [
+    "This is a planar bulk-rate study with no local spacer region.",
+    "The 13 kV total study voltage and bulk-resistivity sweep are explicit modeling assumptions, not recovered MARQ measurements.",
+    "The MARQ beam or global reaction rate must not be interpreted as detector-local flux.",
+    "The fixed 20 s endpoint is plausibly near equilibrium but was not selected by an explicit stationarity stop policy."
+  ],
+  "metric_definitions": {
+    "rate_performance.csv": "Area-weighted final gas-field and mean loading-current metrics for each rate/resistivity point.",
+    "field_loss_thresholds.csv": "First sampled local rate at which mean field loss reaches 5% or 10%; NaN means the threshold was not reached in the sampled range."
+  }
+}

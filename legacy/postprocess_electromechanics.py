@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
 import numpy as np
 
-from mrpc_sim.electromechanics import (
+from mrpc_sim.step_3_electromechanics.electromechanics import (
     gaussian_regularize_profile,
     maxwell_quantities_pa,
     solve_simply_supported_beam,

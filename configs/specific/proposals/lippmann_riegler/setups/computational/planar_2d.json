@@ -1,0 +1,24 @@
+{
+  "temporal2d": {
+    "mesh": {
+      "x_fine_dx_mm": 0.25,
+      "x_medium_dx_mm": 0.75,
+      "x_coarse_dx_mm": 2.0,
+      "x_fine_halfwidth_mm": 0.5,
+      "x_medium_halfwidth_mm": 1.5,
+      "z_gap_dz_mm": 0.05,
+      "z_glass_dz_mm": 0.5
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.01,
+      "dt_max_s": 100.0
+    }
+  },
+  "_extends": "../../../../../shared/computational/defaults/one_gap_rpc.json",
+  "_variables": {},
+  "geometry_slice_2d": {
+    "plane": "xz",
+    "coordinate_mm": 0.0
+  }
+}

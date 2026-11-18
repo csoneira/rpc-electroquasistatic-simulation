@@ -19,7 +19,7 @@ The stored equilibrium table is:
 
 The calculation is reproducible with:
 
-- `configs/lippmann_like_staggered_mrpc_demo.json`
+- `legacy/configs/studies/lippmann_riegler_demo/lippmann_like_staggered_mrpc_demo.json`
 - `scripts/validation/run_lippmann_like_staggered_mrpc_demo.py`
 
 ## Interpretation limits

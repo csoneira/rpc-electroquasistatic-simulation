@@ -12,10 +12,10 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
-from mrpc_sim.rate_loading import current_density_A_cm2
+from mrpc_sim.step_1_deposition.rate_loading import current_density_A_cm2
 from mrpc_sim.runner import case_definitions
 
 
@@ -181,7 +181,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Plot equilibrium true-2D current maps around middle-gap spacers."
     )
-    parser.add_argument("--config", default=REPO_ROOT / "configs/default.json")
+    parser.add_argument("--config", default=REPO_ROOT / "configs/global/defaults/default.json")
     parser.add_argument("--results", default=REPO_ROOT / "results/temporal2d")
     parser.add_argument(
         "--out", default=REPO_ROOT / "results/temporal2d/current_maps"

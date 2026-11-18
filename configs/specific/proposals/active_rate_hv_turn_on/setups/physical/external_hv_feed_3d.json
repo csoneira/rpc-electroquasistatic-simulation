@@ -1,0 +1,78 @@
+{
+  "geometry": {
+    "gap_mm": null,
+    "domain_mm": 6.0,
+    "glass_thickness_mm": null,
+    "spacer_center_offsets_mm_by_gap": [
+      [
+        -2.0,
+        0.0,
+        2.0
+      ]
+    ],
+    "side_closure_width_mm": 0.2
+  },
+  "world": {
+    "world_id": "campaign_12_external_feed_world",
+    "x_min_mm": -3.0,
+    "x_max_mm": 7.0,
+    "z_min_mm": -1.5,
+    "z_max_mm": 3.5,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0
+  },
+  "world3d": {
+    "y_min_mm": -3.0,
+    "y_max_mm": 3.0
+  },
+  "geometry3d": {
+    "spacer_length_mm": 6.0
+  },
+  "electrical": {
+    "voltage_per_gap_V": null
+  },
+  "hv_feed": {
+    "source_route_x_mm": -2.0,
+    "detector_tap_x_mm": 0.5,
+    "top_terminal_z_mm": 2.55
+  },
+  "rate_loading": {
+    "deposited_charge_model": null,
+    "tabulated_qEg_lut": {
+      "pressure_mbar": 1013.0
+    }
+  },
+  "_extends": "../../../passive_hv_turn_on/setups/physical/external_feed_fishing_lines_3d.json",
+  "_variables": {
+    "layout": "@point.layout",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "flux_scale": 1.0
+      },
+      {
+        "time_s": 1000.0,
+        "flux_scale": 0.0
+      },
+      {
+        "time_s": 10000.0,
+        "hv_scale": 0.0
+      }
+    ]
+  }
+}

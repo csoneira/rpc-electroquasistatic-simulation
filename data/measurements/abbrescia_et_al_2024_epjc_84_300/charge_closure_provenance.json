@@ -1,0 +1,36 @@
+{
+  "closure_id": "abbrescia_2024_alice_std_anchor",
+  "implementation_model": "tabulated_qEg_lut",
+  "reference_charge": {
+    "source": "fixed_pC",
+    "value_pC": 45.091702815832456
+  },
+  "anchor": {
+    "abs_setting": "10",
+    "dose_uGy_h": 510.2040816326532,
+    "gamma_rate_Hz_cm2": 71.80591805289168,
+    "active_area_cm2": 2500.0,
+    "delta_voltage_V": 80.94627793147527,
+    "total_electrode_resistance_ohm": 10000000.0
+  },
+  "source_data": [
+    "data/measurements/abbrescia_et_al_2024_epjc_84_300/fig12_alice_std_efficiency.csv",
+    "data/measurements/abbrescia_et_al_2024_epjc_84_300/fig14_alice_std_gamma_rate_vs_dose.csv"
+  ],
+  "derivation": "At the ABS=10 efficiency knee, infer total current I=delta_voltage/R from the source-to-gas voltage drop and the paper total electrode resistance; divide by total gamma-cluster rate (cluster_rate_per_cm2 * 2500 cm2 active area). This gives q_gamma=45.0917028158 pC.",
+  "cross_check_abs_setting": "2.2",
+  "scope": "A constant q(E,P,g) table anchored at one measured operating point. Pressure and gap independence are explicit extensions, not measured dependencies.",
+  "reference_coordinates": {
+    "gap_mm": 0.25,
+    "pressure_mbar": 1013,
+    "field_kV_cm": [
+      0.0,
+      200.0
+    ]
+  },
+  "prepared_table": "configs/shared/charge_closures/abbrescia_2024_alice_std_anchor.csv",
+  "derived_charge_pC_per_event_gap": 45.091702815832456,
+  "derived_gamma_rate_Hz_cm2_from_digitized_fig14": 71.80591805289168,
+  "preparation_script": "data/measurements/abbrescia_et_al_2024_epjc_84_300/prepare_charge_closure_table.py",
+  "preparation_plot": "data/measurements/abbrescia_et_al_2024_epjc_84_300/charge_closure_preparation.png"
+}

@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "proposal_id": "lip_monogap_rpc",
+  "display_name": "LIP monogap RPC electrode distribution",
+  "description": "Compare copper electrodes, resistive paint, and silver-frame patterns for a wire-fed 30 cm square single-gap RPC.",
+  "stop": {
+    "mode": "equilibrium",
+    "residual_inf_A": 1e-08,
+    "min_time_s": 1.0,
+    "max_time_s": 10000.0,
+    "consecutive_steps": 3
+  },
+  "fixed": {
+    "rho_ohm_cm": 1300000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 0.3,
+    "glass_thickness_mm": 3.0,
+    "voltage_per_gap_V": 3000.0,
+    "deposited_charge_model": "zero"
+  },
+  "axes": {
+    "rate_Hz_cm2": [
+      0.0
+    ]
+  },
+  "outputs": {},
+  "abstract_experiments": {
+    "copper_electrodes": {
+      "display_name": "Cu electrodes",
+      "physical_setup": "setups/physical/copper_electrodes.json",
+      "computational_setup": "setups/computational/copper_electrodes.json",
+      "computational_dimension": "3D",
+      "setup_label": "copper_electrodes"
+    },
+    "resistive_paint": {
+      "display_name": "Resistive-paint electrodes",
+      "physical_setup": "setups/physical/resistive_paint.json",
+      "computational_setup": "setups/computational/resistive_paint.json",
+      "computational_dimension": "3D",
+      "setup_label": "resistive_paint"
+    },
+    "paint_silver_frame": {
+      "display_name": "Resistive paint with silver perimeter frame",
+      "physical_setup": "setups/physical/resistive_paint_silver_frame.json",
+      "computational_setup": "setups/computational/resistive_paint_silver_frame.json",
+      "computational_dimension": "3D",
+      "setup_label": "paint_silver_frame"
+    },
+    "paint_silver_frame_cross": {
+      "display_name": "Resistive paint with silver frame and cross",
+      "physical_setup": "setups/physical/resistive_paint_silver_frame_cross.json",
+      "computational_setup": "setups/computational/resistive_paint_silver_frame_cross.json",
+      "computational_dimension": "3D",
+      "setup_label": "paint_silver_frame_cross"
+    }
+  },
+  "post_analysis": {
+    "3D": {
+      "script": "software/src/mrpc_analysis/specific/lip_monogap_rpc/analyze_3d.py"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

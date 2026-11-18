@@ -35,26 +35,26 @@ jobs:
       - name: Focused physics tests
         run: |
           pytest -q \
-            tests/test_temporal2d_nodal.py \
-            tests/test_lippmann_riegler_fig3b_validation.py \
-            tests/test_microgap_local.py
+            software/tests/test_temporal2d_nodal.py \
+            software/tests/test_lippmann_riegler_fig3b_validation.py \
+            software/tests/test_microgap_local.py
 
       - name: Regenerate Lippmann-Riegler presentation validation
         run: |
-          python scripts/validation/plot_lippmann_riegler_fig3b.py
-          python scripts/validation/extract_lippmann_riegler_original_figures.py
+          python software/validation/literature/plot_lippmann_riegler_fig3b.py
+          python software/validation/literature/extract_lippmann_riegler_original_figures.py
 
       - name: Regenerate requested presentation refinements
         run: |
           python legacy/run_mariana_presentation_refinements_stable.py
           python legacy/run_microgap_local.py \
-            --out docs/publication/mariana_presentation_results/07_microgap
+            --out docs/documentation/publication/mariana_presentation_results/07_microgap
 
       - name: Regenerate Carboni production-EQS comparison
         run: |
-          python scripts/validation/run_carboni_production_eqs.py
-          python scripts/validation/render_carboni_presentation.py
-          python scripts/validation/extract_carboni_original_figures.py
+          python software/validation/literature/run_carboni_production_eqs.py
+          python software/validation/literature/render_carboni_presentation.py
+          python software/validation/literature/extract_carboni_original_figures.py
 
       - name: Regenerate refined DFH aligned-staggered sensitivity
         if: ${{ inputs.run_dfh == true }}
@@ -66,10 +66,10 @@ jobs:
         with:
           name: mariana-presentation-results
           path: |
-            docs/publication/mariana_presentation_results
-            docs/publication/reference_data/lippmann_riegler_planar_eqs_validation.svg
-            docs/publication/reference_data/lippmann_riegler_fig3b_validation.svg
-            docs/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
+            docs/documentation/publication/mariana_presentation_results
+            docs/documentation/publication/reference_data/lippmann_riegler_planar_eqs_validation.svg
+            docs/documentation/publication/reference_data/lippmann_riegler_fig3b_validation.svg
+            docs/documentation/publication/reference_data/lippmann_riegler_fig3b_dc_dense.csv
             results/validation/lippmann_riegler_reference
             results/validation/carboni_eqs
             results/validation/carboni_reference

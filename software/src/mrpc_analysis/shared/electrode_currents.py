@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+"""Post-run reaction-current diagnostics at prescribed-potential electrodes.
+
+These are analysis routines. They are not called by the time integrator and do
+not contribute to the state update. They evaluate information from completed
+potential states and the assembled model. No new physical source is introduced:
+the detector evolves from
+
+    C dV/dt + G V = I_dep
+
+on the unconstrained degrees of freedom.  The functions in this module only
+reconstruct the currents that an ideal external voltage source must provide in
+order to enforce the existing Dirichlet electrode potentials.
+
+With the sign convention used by the nodal EQS assembly, positive reported
+reaction current means conventional current injected by the external source
+into the simulated detector.
+"""
+
+import numpy as np
+
+from mrpc_sim.shared.physics import EPS0
+
+
+def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
+    """Return the full backward-Euler Dirichlet reaction-current balance.
+
+    The discrete residual is
+
+        R = C (V_new - V_old)/dt + G V_new - I_dep(V_new).
+
+    Free rows are solved to zero by the EQS step.  The prescribed rows are the
+    external-source reactions required to keep their potentials fixed.
+    """
+
+    dt_s = float(dt_s)
+    if not np.isfinite(dt_s) or dt_s <= 0.0:
+        raise ValueError("dt_s must be finite and positive")
+
+    V_old = np.asarray(V_old, dtype=float)
+    V_new = np.asarray(V_new, dtype=float)
+    if V_old.shape != (model.N,) or V_new.shape != (model.N,):
+        raise ValueError("V_old and V_new must be full nodal state vectors")
+
+    dVdt = (V_new - V_old) / dt_s
+    I_dep, _ = model.source_vector(V_new)
+
+    I_disp = np.asarray(model.C @ dVdt, dtype=float)
+    I_cond = np.asarray(model.G @ V_new, dtype=float)
+    residual = I_disp + I_cond - I_dep
+
+    bottom = np.asarray(model.fixed_idx[: model.nx], dtype=int)
+    top = np.asarray(model.fixed_idx[model.nx :], dtype=int)
+
+    return {
+        "reaction_vector_A": residual,
+        "displacement_vector_A": I_disp,
+        "conductive_vector_A": I_cond,
+        "deposition_vector_A": I_dep,
+        "I_plus_A": float(np.sum(residual[top])),
+        "I_minus_A": float(np.sum(residual[bottom])),
+        "I_plus_cond_A": float(np.sum(I_cond[top])),
+        "I_minus_cond_A": float(np.sum(I_cond[bottom])),
+        "I_plus_disp_A": float(np.sum(I_disp[top])),
+        "I_minus_disp_A": float(np.sum(I_disp[bottom])),
+        "I_plus_dep_A": float(np.sum(I_dep[top])),
+        "I_minus_dep_A": float(np.sum(I_dep[bottom])),
+        "free_residual_max_A": float(
+            np.max(np.abs(residual[model.free_idx]))
+        ),
+        "global_residual_sum_A": float(np.sum(residual)),
+    }
+
+
+def _vertical_boundary_edge_coefficients(model, element_row: int, i: int):
+    """Rebuild one vertical FV edge coefficient directly from materials."""
+
+    adjacent = []
+    if i > 0:
+        adjacent.append((i - 1, 0.5 * model.dx[i - 1]))
+    if i < model.nx - 1:
+        adjacent.append((i, 0.5 * model.dx[i]))
+
+    c_int = 0.0
+    g_int = 0.0
+    for ie, width in adjacent:
+        c_int += EPS0 * model.epsr_elem[element_row, ie] * width
+        g_int += model.sigma_elem[element_row, ie] * width
+
+    c_edge = c_int * model.depth / model.dz[element_row]
+    g_edge = g_int * model.depth / model.dz[element_row]
+    return c_edge, g_edge
+
+
+def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
+    """Independent top/bottom reaction from direct FV boundary-edge fluxes.
+
+    This check does not use the eliminated reduced matrices or full matrix rows.
+    It reconstructs each vertical boundary-edge coefficient from the material
+    arrays and geometry used by the finite-volume assembly.
+    """
+
+    dt_s = float(dt_s)
+    if not np.isfinite(dt_s) or dt_s <= 0.0:
+        raise ValueError("dt_s must be finite and positive")
+
+    old = model.potential_grid(V_old)
+    new = model.potential_grid(V_new)
+    I_dep, _ = model.source_vector(V_new)
+    I_dep_grid = np.asarray(I_dep).reshape(model.nz, model.nx)
+
+    def sum_boundary(name: str) -> float:
+        if name == "bottom":
+            element_row = 0
+            prescribed_row = 0
+            interior_row = 1
+        elif name == "top":
+            element_row = model.nz - 2
+            prescribed_row = model.nz - 1
+            interior_row = model.nz - 2
+        else:
+            raise ValueError("boundary must be 'bottom' or 'top'")
+
+        total = 0.0
+        for i in range(model.nx):
+            c_edge, g_edge = _vertical_boundary_edge_coefficients(
+                model, element_row, i
+            )
+            dv_new = new[prescribed_row, i] - new[interior_row, i]
+            dv_old = old[prescribed_row, i] - old[interior_row, i]
+            total += (
+                c_edge * (dv_new - dv_old) / dt_s
+                + g_edge * dv_new
+                - I_dep_grid[prescribed_row, i]
+            )
+        return float(total)
+
+    return {
+        "I_plus_A": sum_boundary("top"),
+        "I_minus_A": sum_boundary("bottom"),
+    }

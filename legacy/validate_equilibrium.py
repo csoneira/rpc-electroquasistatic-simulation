@@ -7,14 +7,14 @@ import sys
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
 from mrpc_sim.operating_points import case_end_time
 from mrpc_sim.progress import ProgressBar
 from mrpc_sim.runner1d import run_case
 
-p=argparse.ArgumentParser(); p.add_argument("--config",default="configs/default.json"); p.add_argument("--out",default="results/generated/equilibrium_validation.csv"); a=p.parse_args()
+p=argparse.ArgumentParser(); p.add_argument("--config",default="configs/global/defaults/default.json"); p.add_argument("--out",default="results/generated/equilibrium_validation.csv"); a=p.parse_args()
 cfg=load_config(a.config); checkpoints=cfg["simulation"]["equilibrium_checkpoints_s"]
 rows=[]
 bar = ProgressBar("Equilibrium validation")

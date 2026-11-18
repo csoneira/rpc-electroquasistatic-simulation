@@ -28,11 +28,11 @@ import numpy as np
 import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(REPO / "software" / "src"))
 
 from mrpc_sim.config import load_config
 from mrpc_sim.geometry2d import spacer_centers_by_gap_mm
-from mrpc_sim.microgap_local import MicrogapSpec, solve_fishing_line_microgap
+from microgap_local import MicrogapSpec, solve_fishing_line_microgap
 from mrpc_sim.runner2d_nodal_adaptive import build_operating_point_model, run_operating_point
 
 CFG_PATH = REPO / "configs" / "default.json"

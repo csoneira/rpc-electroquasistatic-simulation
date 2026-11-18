@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from mrpc_sim.config import load_config
@@ -40,8 +40,8 @@ from run_mariana_presentation_campaign import (
     _result_metrics,
 )
 
-CFG_PATH = REPO_ROOT / "configs/mariana_dfh_disk_study.json"
-OUT = REPO_ROOT / "docs/publication/mariana_presentation_results"
+CFG_PATH = REPO_ROOT / "legacy/configs/studies/dfh_disk_study/mariana_dfh_disk_study.json"
+OUT = REPO_ROOT / "docs/documentation/publication/mariana_presentation_results"
 Q_TOTAL_PC = 4.6
 N_GAPS_SOURCE = 10
 Q_PER_GAP_PC = Q_TOTAL_PC / N_GAPS_SOURCE

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "proposal_id": "marq_tof_tracker",
+  "display_name": "MARQ TOF tracker application",
+  "description": "Apply the simulator to the fixed five-gap MARQ TOF tracker geometry across selected voltage and flux operating points, in 2D and 3D.",
+  "end_time_s": 11000.0,
+  "fixed": {
+    "rho_ohm_cm": 1300000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 0.26,
+    "glass_thickness_mm": 0.4,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut"
+  },
+  "axes": {
+    "voltage_per_gap_V": [
+      2400.0,
+      2600.0,
+      2800.0
+    ],
+    "rate_Hz_cm2": [
+      0.013,
+      30.0,
+      100.0,
+      300.0,
+      1000.0
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      10.0,
+      100.0,
+      999.0,
+      1000.0,
+      1001.0,
+      9999.0,
+      10000.0,
+      10001.0,
+      11000.0
+    ]
+  },
+  "abstract_experiments": {
+    "reference_geometry_2d": {
+      "display_name": "Fixed reference geometry (2D)",
+      "physical_setup": "setups/physical/marq_tof_tracker_3d.json",
+      "computational_setup": "setups/computational/marq_tof_tracker_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "reference_geometry"
+    },
+    "reference_geometry_3d": {
+      "display_name": "Fixed reference geometry (3D)",
+      "physical_setup": "setups/physical/marq_tof_tracker_3d.json",
+      "computational_setup": "setups/computational/marq_tof_tracker_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "reference_geometry"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

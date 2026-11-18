@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+"""Dimension-neutral point-region and stop-policy contracts."""
+
+from dataclasses import dataclass
+from typing import Mapping
+
+import numpy as np
+
+from mrpc_sim.backends.api import SimulationPointSpec
+
+
+@dataclass(frozen=True)
+class PhaseSpaceRegion:
+    """Finite set of independent fixed experiments to execute."""
+
+    region_id: str
+    points: tuple[SimulationPointSpec, ...]
+    metadata: Mapping[str, object] | None = None
+
+    def __post_init__(self):
+        if not self.region_id:
+            raise ValueError("region_id must be non-empty")
+        if not self.points:
+            raise ValueError("phase-space region must contain at least one point")
+        ids = [point.point_id for point in self.points]
+        if len(set(ids)) != len(ids):
+            raise ValueError("point_id values must be unique inside a phase-space region")
+
+
+@dataclass(frozen=True)
+class FixedTimeStop:
+    """Advance physical supersteps until a requested physical time is reached."""
+
+    end_time_s: float
+
+    def __post_init__(self):
+        if not np.isfinite(self.end_time_s) or self.end_time_s < 0.0:
+            raise ValueError("end_time_s must be finite and non-negative")
+
+
+@dataclass(frozen=True)
+class EquilibriumStop:
+    """Advance physical supersteps until stationary EQS residual convergence."""
+
+    residual_inf_A: float = 1e-10
+    min_time_s: float = 0.0
+    max_time_s: float = 1e6
+    consecutive_steps: int = 2
+
+    def __post_init__(self):
+        if not np.isfinite(self.residual_inf_A) or self.residual_inf_A <= 0.0:
+            raise ValueError("residual_inf_A must be finite and positive")
+        if not np.isfinite(self.min_time_s) or self.min_time_s < 0.0:
+            raise ValueError("min_time_s must be finite and non-negative")
+        if not np.isfinite(self.max_time_s) or self.max_time_s <= 0.0:
+            raise ValueError("max_time_s must be finite and positive")
+        if self.min_time_s > self.max_time_s:
+            raise ValueError("min_time_s must not exceed max_time_s")
+        if self.consecutive_steps <= 0:
+            raise ValueError("consecutive_steps must be positive")
+
+
+@dataclass(frozen=True)
+class StepCountStop:
+    """Stop after accepted supersteps, with a safety time horizon."""
+
+    max_steps: int
+    max_time_s: float
+
+    def __post_init__(self):
+        if isinstance(self.max_steps, bool) or int(self.max_steps) != self.max_steps or self.max_steps < 0:
+            raise ValueError("max_steps must be a non-negative integer")
+        if not np.isfinite(self.max_time_s) or self.max_time_s <= 0.0:
+            raise ValueError("max_time_s must be finite and positive")
+
+
+@dataclass(frozen=True)
+class WallClockStop:
+    """Stop one launch at a safe solver boundary after a wall-clock budget.
+
+    The simulated-time horizon is a safety limit. Re-launching with ``--resume``
+    starts a fresh wall-clock budget and continues from the persisted checkpoint.
+    """
+
+    max_wall_time_s: float
+    max_time_s: float = 1e6
+    target_policy: FixedTimeStop | EquilibriumStop | StepCountStop | None = None
+
+    def __post_init__(self):
+        if not np.isfinite(self.max_wall_time_s) or self.max_wall_time_s <= 0.0:
+            raise ValueError("max_wall_time_s must be finite and positive")
+        if not np.isfinite(self.max_time_s) or self.max_time_s <= 0.0:
+            raise ValueError("max_time_s must be finite and positive")
+
+
+StopPolicy = FixedTimeStop | EquilibriumStop | StepCountStop | WallClockStop

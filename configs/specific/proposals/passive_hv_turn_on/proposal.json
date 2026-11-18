@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "proposal_id": "passive_hv_turn_on",
+  "display_name": "Passive EQS relaxation and HV turn-on",
+  "description": "Compare passive relaxation for three physical setups: spacer-free direct bias, external feed with fishing-line spacers, and external feed with disk spacers. Each setup is run in 3D and as its x-z cut at y=0.",
+  "end_time_s": 20000,
+  "fixed": {
+    "rate_Hz_cm2": 0.0,
+    "rho_ohm_cm": 21000000000,
+    "spacer_shape": "disk",
+    "gap_mm": 1.0,
+    "glass_thickness_mm": 2.0,
+    "voltage_per_gap_V": 6000.0,
+    "deposited_charge_model": "zero"
+  },
+  "axes": {
+    "layout": [
+      "aligned"
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      0.0,
+      10.0,
+      100.0,
+      1000.0,
+      10000.0,
+      20000.0
+    ]
+  },
+  "abstract_experiments": {
+    "direct_electrodes_2d": {
+      "display_name": "Directly biased, no spacers (2D)",
+      "fixed": {
+        "spacer_shape": "disk"
+      },
+      "physical_setup": "setups/physical/direct_electrodes_3d.json",
+      "computational_setup": "setups/computational/direct_electrodes_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "direct_electrodes"
+    },
+    "external_feed_with_spacers_2d": {
+      "display_name": "Closed RPC, three fishing lines and insulated feed (2D)",
+      "fixed": {
+        "spacer_shape": "fishing_line"
+      },
+      "physical_setup": "setups/physical/external_feed_fishing_lines_3d.json",
+      "computational_setup": "setups/computational/external_feed_fishing_lines_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "external_feed_with_spacers"
+    },
+    "direct_electrodes_3d": {
+      "display_name": "Directly biased, no spacers (3D)",
+      "physical_setup": "setups/physical/direct_electrodes_3d.json",
+      "computational_setup": "setups/computational/direct_electrodes_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "direct_electrodes"
+    },
+    "external_feed_with_spacers_3d": {
+      "display_name": "Closed RPC, three finite-length fishing lines and insulated 3D feed (3D)",
+      "fixed": {
+        "spacer_shape": "fishing_line"
+      },
+      "physical_setup": "setups/physical/external_feed_fishing_lines_3d.json",
+      "computational_setup": "setups/computational/external_feed_fishing_lines_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "external_feed_with_spacers"
+    },
+    "external_feed_with_disk_spacers_2d": {
+      "display_name": "Closed RPC, three disk spacers and insulated feed (2D)",
+      "fixed": {
+        "spacer_shape": "disk",
+        "spacer_width_mm": 2.0
+      },
+      "physical_setup": "setups/physical/external_feed_disk_spacers_3d.json",
+      "computational_setup": "setups/computational/external_feed_disk_spacers_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "external_feed_with_disk_spacers"
+    },
+    "external_feed_with_disk_spacers_3d": {
+      "display_name": "Closed RPC with nine disk spacers in a 3x3 pattern and insulated 3D feed (3D)",
+      "fixed": {
+        "spacer_shape": "disk"
+      },
+      "physical_setup": "setups/physical/external_feed_disk_spacers_3d.json",
+      "computational_setup": "setups/computational/external_feed_disk_spacers_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "external_feed_with_disk_spacers"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/passive_hv_turn_on_direct/analyze_2d.py"
+    },
+    "3D": {
+      "script": "software/src/mrpc_analysis/specific/passive_hv_turn_on_direct/analyze_3d.py"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 0.2,
+      "dx_background_mm": 0.5,
+      "dx_exterior_mm": 1.0,
+      "spacer_fine_dx_mm": 0.1,
+      "spacer_medium_dx_mm": 0.25,
+      "spacer_fine_halfwidth_mm": 0.2,
+      "spacer_medium_halfwidth_mm": 0.6,
+      "dy_mm": 1.0,
+      "dy_feature_mm": 0.5,
+      "dz_gap_mm": 0.05,
+      "spacer_refinement_mm": 0.05
+    },
+    "newton": {
+      "linear_solver": "base_preconditioned_gmres",
+      "capacitance_solver": "jacobi_cg",
+      "gmres_rtol": 1e-08,
+      "gmres_maxiter": 100,
+      "factorization_cache_size": 2,
+      "capacitance_cg_rtol": 1e-10,
+      "capacitance_cg_maxiter": 2000
+    }
+  },
+  "_extends": "../../../passive_hv_turn_on/setups/computational/direct_electrodes_3d.json",
+  "_variables": {},
+  "geometry_slice_2d": null
+}

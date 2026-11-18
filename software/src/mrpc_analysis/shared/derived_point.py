@@ -1,0 +1,267 @@
+from __future__ import annotations
+
+"""Post-run derivation of field, deposition, and electrical diagnostics.
+
+The simulation store persists the potential and spatial/material inputs. This
+module rebuilds the static EQS model from the point manifest, evaluates the
+saved potential states, and writes analysis products outside the raw point
+store. It never advances the transient solver.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.shared.phase_space import WorldRPCSpec
+from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+    stationary_residual_inf_A,
+)
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+
+
+DERIVED_SCHEMA_VERSION = 1
+DERIVED_STATE_KEYS = frozenset(
+    {
+        "gap_effective_fields_V_m",
+        "gap_current_density_A_cm2",
+        "deposition_current_A",
+        "receiver_current_A",
+        "receiver_area_m2",
+        "receiver_nodes",
+        "element_Ex_V_m",
+        "element_Ey_V_m",
+        "element_Ez_V_m",
+        "element_E_magnitude_V_m",
+    }
+)
+
+
+def _jsonable(value):
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, dict):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    return value
+
+
+def point_analysis_directory(point_directory: str | Path) -> Path:
+    point_directory = Path(point_directory).resolve()
+    run_directory = point_directory.parent.parent
+    return run_directory / "analysis" / "common" / "points" / point_directory.name
+
+
+def _spec_from_manifest(manifest: dict[str, Any]) -> WorldRPCSpec:
+    point = manifest["point"]
+    return WorldRPCSpec(
+        cfg=dict(point["cfg"]),
+        point_id=str(point["point_id"]),
+        label=str(point["label"]),
+        rho_ohm_cm=float(point["rho_ohm_cm"]),
+        rate_hz_cm2=float(point["rate_hz_cm2"]),
+        layout=str(point["layout"]),
+        spacer_shape=str(point["spacer_shape"]),
+        dimension=str(point["dimension"]),
+    )
+
+
+def _electrical_diagnostics(
+    model, potential_V, dimension: str, deposition
+) -> dict[str, float]:
+    V = np.asarray(potential_V, dtype=float)
+    if V.shape != (model.N,) or np.any(~np.isfinite(V)):
+        raise ValueError("stored potential has incompatible shape or non-finite values")
+    residual = stationary_residual_inf_A(model, V)
+    if dimension == "2D":
+        gap_j = np.asarray(deposition.gap_current_density_A_cm2, dtype=float)
+        gap_currents = np.sum(
+            gap_j * 1.0e4 * model.wx[None, :] * model.depth, axis=1
+        )
+        gv = np.asarray(model.G @ V, dtype=float)
+        bottom_nodes = np.asarray([model.node(0, i) for i in range(model.nx)])
+        top_nodes = np.asarray(
+            [model.node(model.nz - 1, i) for i in range(model.nx)]
+        )
+        bottom_A = float(np.sum(gv[bottom_nodes]))
+        top_A = float(np.sum(gv[top_nodes]))
+        gap_scale = max(float(np.max(np.abs(gap_currents))), 1e-30)
+        electrode_scale = max(abs(bottom_A), abs(top_A), 1e-30)
+        mean_gap_abs_A = max(float(np.mean(np.abs(gap_currents))), 1e-30)
+        return {
+            "stationary_residual_inf_A": residual,
+            "stationary_residual_rel_gap_current": residual / gap_scale,
+            "net_deposition_current_A": float(np.sum(deposition.current_A)),
+            "bottom_electrode_current_A_per_m_depth": abs(bottom_A),
+            "top_electrode_current_A_per_m_depth": abs(top_A),
+            "electrode_balance_rel": abs(bottom_A + top_A) / electrode_scale,
+            "gap_current_spread_rel": float(
+                (np.max(gap_currents) - np.min(gap_currents)) / mean_gap_abs_A
+            ),
+        }
+    reaction = np.asarray(model.G @ V, dtype=float)[model.fixed_idx]
+    return {
+        "stationary_residual_inf_A": residual,
+        "net_deposition_current_A": float(np.sum(deposition.current_A)),
+        "absolute_boundary_reaction_current_A": float(np.sum(np.abs(reaction))),
+        "net_boundary_reaction_current_A": float(np.sum(reaction)),
+    }
+
+
+def _evaluate_state(model, potential_V, dimension: str):
+    V = np.asarray(potential_V, dtype=float)
+    deposition = model.deposition_result(V)
+    arrays = {
+        "gap_effective_fields_V_m": np.asarray(
+            model.gap_effective_fields(V), dtype=float
+        ),
+        "gap_current_density_A_cm2": np.asarray(
+            deposition.gap_current_density_A_cm2, dtype=float
+        ),
+        "deposition_current_A": np.asarray(deposition.current_A, dtype=float),
+        "receiver_current_A": np.asarray(deposition.receiver_current_A, dtype=float),
+        "receiver_area_m2": np.asarray(
+            deposition.kernel.receiver_area_m2, dtype=float
+        ),
+        "receiver_nodes": np.asarray(deposition.kernel.receiver_nodes, dtype=int),
+    }
+    fields = model.field_elements(V)
+    if dimension == "2D":
+        ex, ez, emag = fields
+        arrays.update(
+            element_Ex_V_m=np.asarray(ex, dtype=float),
+            element_Ez_V_m=np.asarray(ez, dtype=float),
+            element_E_magnitude_V_m=np.asarray(emag, dtype=float),
+        )
+    else:
+        ex, ey, ez, emag = fields
+        arrays.update(
+            element_Ex_V_m=np.asarray(ex, dtype=float),
+            element_Ey_V_m=np.asarray(ey, dtype=float),
+            element_Ez_V_m=np.asarray(ez, dtype=float),
+            element_E_magnitude_V_m=np.asarray(emag, dtype=float),
+        )
+    return arrays, deposition
+
+
+def derive_point_outputs(point_directory: str | Path) -> Path:
+    """Derive final and requested temporal observables for one raw point."""
+
+    point_directory = Path(point_directory)
+    manifest = json.loads((point_directory / "manifest.json").read_text())
+    if not manifest.get("execution", {}).get("completed"):
+        raise ValueError(f"cannot analyze incomplete point {point_directory}")
+    spec = _spec_from_manifest(manifest)
+    model = build_model(spec)
+    backend = backend_for_dimension(spec.dimension)
+    with np.load(point_directory / "final_state.npz", allow_pickle=False) as source:
+        potential = np.asarray(source["potential_V"], dtype=float)
+        raw_mesh_keys = {
+            "x_nodes_m",
+            "y_nodes_m",
+            "z_nodes_m",
+            "region_elem",
+            "gap_index_elem",
+            "material_conductivity_S_m",
+            "material_permittivity_F_m",
+            "blocked_columns",
+        }
+        stored_mesh = {key: np.asarray(source[key]) for key in source.files if key in raw_mesh_keys}
+    # Refuse to silently derive against a changed mesh/configuration.
+    rebuilt_mesh = backend.primitive_spatial_arrays(model)
+    for name, values in rebuilt_mesh.items():
+        if name not in stored_mesh or not np.array_equal(values, stored_mesh[name]):
+            raise RuntimeError(
+                f"analysis reconstruction differs from the persisted {name} mesh/material array"
+            )
+
+    derived_state, deposition = _evaluate_state(model, potential, spec.dimension)
+    diagnostics = {
+        f"final_{name}": np.asarray(value, dtype=float)
+        for name, value in _electrical_diagnostics(
+            model, potential, spec.dimension, deposition
+        ).items()
+    }
+    derived_history = {}
+    history_path = point_directory / "history.npz"
+    policy = manifest["execution"].get("recording_policy", {})
+    if history_path.is_file():
+        with np.load(history_path, allow_pickle=False) as source:
+            history_V = np.asarray(source["potential_V"], dtype=float)
+            times_s = np.asarray(source["time_s"], dtype=float)
+        if len(history_V) != len(times_s):
+            raise RuntimeError("potential history and time vector have different lengths")
+        if policy.get("record_gap_field_history"):
+            derived_history["gap_effective_fields_V_m"] = np.stack(
+                [model.gap_effective_fields(V) for V in history_V]
+            )
+        if policy.get("record_current_density_history"):
+            derived_history["gap_current_density_A_cm2"] = np.stack(
+                [model.deposition_result(V).gap_current_density_A_cm2 for V in history_V]
+            )
+        if policy.get("record_stationary_residual_history"):
+            diagnostics["stationary_residual_inf_A"] = np.asarray(
+                [stationary_residual_inf_A(model, V) for V in history_V],
+                dtype=float,
+            )
+        if derived_history:
+            derived_history["time_s"] = times_s
+
+    output = point_analysis_directory(point_directory)
+    output.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(output / "derived_state.npz", **derived_state)
+    np.savez_compressed(output / "diagnostics.npz", **diagnostics)
+    history_output = output / "derived_history.npz"
+    if derived_history:
+        np.savez_compressed(history_output, **derived_history)
+    else:
+        history_output.unlink(missing_ok=True)
+    (output / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": DERIVED_SCHEMA_VERSION,
+                "point_id": spec.point_id,
+                "physical_fingerprint": manifest["point"].get(
+                    "physical_fingerprint"
+                ),
+                "deposition": {
+                    "closure_id": str(deposition.closure_id),
+                    "backend_id": str(deposition.kernel.backend_id),
+                    "component_ids": list(deposition.kernel.component_ids),
+                    "receiver_surface_ids": list(
+                        deposition.kernel.receiver_surface_ids
+                    ),
+                    "receiver_kinds": list(deposition.kernel.receiver_kinds),
+                    "receiver_metadata": [
+                        _jsonable(dict(item))
+                        for item in deposition.kernel.receiver_metadata
+                    ],
+                },
+            },
+            indent=2,
+            sort_keys=True,
+        ),
+        encoding="utf-8",
+    )
+    return output
+
+
+def derive_proposal_run_outputs(run_directory: str | Path) -> tuple[Path, ...]:
+    """Build the common derived products for a completed proposal run."""
+
+    run_directory = Path(run_directory)
+    region_manifest = json.loads(
+        (run_directory / "region_manifest.json").read_text(encoding="utf-8")
+    )
+    if region_manifest.get("execution", {}).get("status") != "completed":
+        raise ValueError("common analysis requires a completed proposal run")
+    outputs = []
+    for point_id in region_manifest["point_order"]:
+        point_directory = run_directory / "points" / str(point_id)
+        outputs.append(derive_point_outputs(point_directory))
+    return tuple(outputs)

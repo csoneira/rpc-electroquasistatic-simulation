@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "scans": {
+    "test_physics_fast": {
+      "display_name": "TEST PHYSICS FAST",
+      "description": "Fast one-point physics regression: one 1 mm gas gap, two 2 mm Low-R glass plates, 6 kV, 10 kHz/cm2 and one centered 1 mm fishing line in a 20 mm domain.",
+      "base_config": "../../software/tests/fixtures/configs/validation/physics/test_physics_fast.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1,
+        "glass_thickness_mm": 2,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": [
+          "aligned"
+        ]
+      }
+    },
+    "test_physics_charge_models": {
+      "display_name": "TEST PHYSICS CHARGE MODELS",
+      "description": "250 um one-gap Low-R regression over the ALICE-TOF charge-measurement field range, comparing constant and digitized empirical q_dep(E) closures at six experimental HV setpoints.",
+      "base_config": "../../software/tests/fixtures/configs/validation/physics/test_physics_charge_models.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.35,
+        "fishing_line_diameter_mm": 0.25,
+        "layout": "aligned"
+      },
+      "axes": {
+        "voltage_per_gap_V": [
+          2300,
+          2400,
+          2500,
+          2600,
+          2700,
+          2800
+        ],
+        "deposited_charge_model": [
+          "constant",
+          "alice_250um_empirical"
+        ]
+      },
+      "analysis": {
+        "charge_curve_E_kVcm_min": 88,
+        "charge_curve_E_kVcm_max": 116,
+        "charge_curve_samples": 561,
+        "physics_input_dataset": "akindinov_et_al_2004_nima_532_562/charge_curve.csv",
+        "charge_curve_reference_voltage_per_gap_V": 2400
+      }
+    },
+    "test_electromechanical_two_lines": {
+      "display_name": "TEST ELECTROMECHANICAL TWO LINES",
+      "description": "One-way equilibrium electromechanical test: the FAST one-gap detector with two 1 mm fishing lines at x=5 and 15 mm, followed by Maxwell-traction and beam post-processing.",
+      "base_config": "../../software/tests/fixtures/configs/validation/electromechanical/test_electromechanical_two_lines.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": [
+          "aligned"
+        ]
+      },
+      "analysis": {
+        "near_spacer_margin_mm": 1.0,
+        "far_from_all_spacers_margin_mm": 2.0
+      }
+    },
+    "electromechanical_250um_distance_scan": {
+      "display_name": "ELECTROMECHANICAL 250 UM SPACER-DISTANCE SCAN",
+      "description": "One-gap detector with 250 um glass and gas, two 250 um fishing lines, fixed 100 kV/cm nominal field, and a sweep of the support separation for one-way Maxwell-traction beam analysis.",
+      "base_config": "../../software/tests/fixtures/configs/validation/electromechanical/test_electromechanical_250um_scan.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.25,
+        "voltage_per_gap_V": 2500,
+        "layout": "aligned"
+      },
+      "axes": {
+        "spacer_distance_mm": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ]
+      },
+      "analysis": {
+        "near_spacer_margin_mm": 0.5,
+        "far_from_all_spacers_margin_mm": 1.0
+      }
+    },
+    "timing_rpc_flux_saturation": {
+      "display_name": "TIMING RPC LOCAL-FIELD FLUX SATURATION",
+      "description": "Flux sweep for the 250 um one-gap timing RPC at 100 kV/cm, measuring the equilibrium local field at the gap midplane in a central window far from two fishing-line spacers.",
+      "base_config": "../../software/tests/fixtures/configs/validation/electromechanical/test_electromechanical_250um_scan.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.25,
+        "voltage_per_gap_V": 2500,
+        "layout": "aligned",
+        "spacer_distance_mm": 10
+      },
+      "axes": {
+        "rate_Hz_cm2": [
+          100,
+          300,
+          1000,
+          3000,
+          10000,
+          30000,
+          100000,
+          300000,
+          1000000,
+          3000000,
+          10000000,
+          30000000,
+          100000000,
+          300000000,
+          1000000000
+        ]
+      },
+      "analysis": {
+        "near_spacer_margin_mm": 0.5,
+        "far_from_all_spacers_margin_mm": 1.0,
+        "midgap_measurement_x_mm": 10.0,
+        "midgap_measurement_halfwidth_mm": 0.5
+      }
+    },
+    "test_physics_complete": {
+      "display_name": "TEST PHYSICS COMPLETE",
+      "description": "Complete fishing-line physics regression on the original narrow three-gap RPC: staggered layout, both glass resistivities and both cosmic/high rates.",
+      "base_config": "../../legacy/configs/shared_defaults/default.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "layout": "staggered",
+        "spacer_shape": "fishing_line",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.35,
+        "voltage_per_gap_V": 3000
+      },
+      "axes": {
+        "rate_Hz_cm2": [
+          0.013,
+          10000
+        ],
+        "rho_ohm_cm": [
+          21000000000,
+          1300000000000
+        ]
+      }
+    },
+    "rate_test": {
+      "description": "Rate scan for both reference glass resistivities and both layouts, using disk spacers and the reference geometry/HV.",
+      "base_config": "../../legacy/configs/shared_defaults/default.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "spacer_shape": "disk",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.35,
+        "voltage_per_gap_V": 3000
+      },
+      "axes": {
+        "rate_Hz_cm2": [
+          0.013,
+          0.1,
+          1,
+          10,
+          100,
+          1000,
+          10000
+        ],
+        "rho_ohm_cm": [
+          21000000000,
+          1300000000000
+        ],
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      }
+    },
+    "disk_diameter_high_rate": {
+      "display_name": "HIGH-RATE DISK DIAMETER SCAN",
+      "description": "Future sensitivity scan of disk-spacer diameter at 10 kHz/cm2 for the reference three-gap Low-R chamber, preserving both aligned and staggered layouts.",
+      "base_config": "../../legacy/configs/shared_defaults/default.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "disk",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.35,
+        "voltage_per_gap_V": 3000
+      },
+      "axes": {
+        "disk_spacer_diameter_mm": [
+          0.25,
+          0.5,
+          1.0,
+          1.5,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      }
+    },
+    "width_test_fixed_hv": {
+      "description": "Width scan at fixed 3 kV per gap: nominal field changes as gas-gap width changes.",
+      "base_config": "../../legacy/configs/shared_defaults/default.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "disk",
+        "voltage_per_gap_V": 3000
+      },
+      "axes": {
+        "gap_mm": [
+          0.25,
+          0.5,
+          0.75,
+          1
+        ],
+        "glass_thickness_mm": [
+          0.35,
+          0.7,
+          1.05,
+          1.4
+        ],
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      }
+    },
+    "width_test_fixed_reduced_field": {
+      "description": "Width scan at fixed nominal field of 120 kV/cm (and thus fixed E/N for unchanged gas density): per-gap HV scales with gas-gap width.",
+      "base_config": "../../legacy/configs/shared_defaults/default.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "disk"
+      },
+      "axes": {
+        "glass_thickness_mm": [
+          0.35,
+          0.7,
+          1.05,
+          1.4
+        ],
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      },
+      "coupled_axes": {
+        "gap_mm": [
+          0.25,
+          0.5,
+          0.75,
+          1
+        ],
+        "voltage_per_gap_V": [
+          3000,
+          6000,
+          9000,
+          12000
+        ]
+      }
+    },
+    "minitrasgo_rpc": {
+      "description": "miniTRASGO-like two-gap RPC: two 1 mm gaps, three 2 mm float-glass electrodes, 12 kV total and 1 mm fishing-line spacers at cosmic rate.",
+      "base_config": "studies/minitrasgo/minitrasgo_rpc.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "rate_Hz_cm2": 0.013,
+        "rho_ohm_cm": 1300000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1,
+        "glass_thickness_mm": 2,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      }
+    },
+    "minitrasgo_hv_scan": {
+      "description": "miniTRASGO total-HV scan from 6 to 14.4 kV for the two-gap float-glass RPC with 1 mm fishing-line spacers at cosmic rate.",
+      "base_config": "studies/minitrasgo/minitrasgo_rpc.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "rate_Hz_cm2": 0.013,
+        "rho_ohm_cm": 1300000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1,
+        "glass_thickness_mm": 2
+      },
+      "axes": {
+        "voltage_per_gap_V": [
+          3000,
+          4500,
+          6000,
+          6600,
+          7200
+        ],
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      },
+      "analysis": {
+        "near_spacer_margin_mm": 1,
+        "far_from_all_spacers_margin_mm": 5
+      }
+    },
+    "minitrasgo_noise_scan": {
+      "description": "miniTRASGO dark-count scan from zero through ten times the 0.1 Hz/cm2 reference noise rate, added to the 0.013 Hz/cm2 cosmic baseline.",
+      "base_config": "studies/minitrasgo/minitrasgo_rpc.json",
+      "end_time_s": 50000,
+      "fixed": {
+        "baseline_rate_Hz_cm2": 0.013,
+        "rho_ohm_cm": 1300000000000,
+        "spacer_shape": "fishing_line",
+        "gap_mm": 1,
+        "glass_thickness_mm": 2,
+        "voltage_per_gap_V": 6000
+      },
+      "axes": {
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      },
+      "coupled_axes": {
+        "noise_rate_Hz_cm2": [
+          0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7,
+          0.8,
+          0.9,
+          1
+        ],
+        "rate_Hz_cm2": [
+          0.013,
+          0.113,
+          0.213,
+          0.313,
+          0.413,
+          0.513,
+          0.613,
+          0.713,
+          0.813,
+          0.913,
+          1.013
+        ]
+      }
+    },
+    "hv_scan": {
+      "description": "Per-gap HV scan from half nominal through 20 percent above nominal for the reference Low-R, 10 kHz/cm2 disk-spacer chamber.",
+      "base_config": "../../legacy/configs/shared_defaults/default.json",
+      "end_time_s": 300,
+      "fixed": {
+        "rate_Hz_cm2": 10000,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "disk",
+        "gap_mm": 0.25,
+        "glass_thickness_mm": 0.35
+      },
+      "axes": {
+        "voltage_per_gap_V": [
+          1500,
+          2250,
+          3000,
+          3300,
+          3600
+        ],
+        "layout": [
+          "aligned",
+          "staggered"
+        ]
+      }
+    }
+  }
+}

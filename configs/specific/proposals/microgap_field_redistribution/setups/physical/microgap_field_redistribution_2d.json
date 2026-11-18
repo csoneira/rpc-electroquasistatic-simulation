@@ -1,0 +1,60 @@
+{
+  "geometry": {
+    "n_gaps": 1,
+    "gap_mm": null,
+    "glass_thickness_mm": null,
+    "domain_mm": 1.5,
+    "spacer_width_mm": 0.0,
+    "aligned_offset_mm": 0.0,
+    "stagger_offsets_mm": [
+      0.0
+    ],
+    "fishing_line_contact_side": "lower"
+  },
+  "electrical": {
+    "epsilon_r_glass": 5.0,
+    "sigma_gas_S_m": 0.0,
+    "voltage_per_gap_V": null,
+    "rho_low_ohm_cm": 1000000000000.0
+  },
+  "world": {
+    "world_id": "campaign_06_fishing_line_microgap",
+    "x_min_mm": -0.25,
+    "x_max_mm": 1.75,
+    "z_min_mm": -0.5,
+    "z_max_mm": 1.2,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 0.1,
+    "exterior_dz_mm": 0.05
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  },
+  "_extends": "../../../passive_hv_turn_on/setups/physical/direct_electrodes_base.json",
+  "_variables": {
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "hv_scale": 0.0
+      }
+    ]
+  }
+}

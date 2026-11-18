@@ -16,7 +16,7 @@ from scipy.sparse import lil_matrix
 from scipy.sparse.linalg import cg
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
 
@@ -235,12 +235,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--config",
-        default=REPO_ROOT / "configs/default.json",
+        default=REPO_ROOT / "configs/global/defaults/default.json",
     )
     parser.add_argument(
         "--settings",
         default=REPO_ROOT
-        / "configs/fishing_line_border_refinement.json",
+        / "configs/global/mesh_profiles/fishing_line_border_refinement.json",
     )
     parser.add_argument(
         "--results",

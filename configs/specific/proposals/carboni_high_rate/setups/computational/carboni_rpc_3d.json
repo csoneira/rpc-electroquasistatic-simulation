@@ -1,0 +1,25 @@
+{
+  "temporal3d": {
+    "mesh": {
+      "dx_background_mm": 100.0,
+      "dx_exterior_mm": 100.0,
+      "spacer_fine_dx_mm": 0.2,
+      "spacer_medium_dx_mm": 1.0,
+      "spacer_fine_halfwidth_mm": 0.5,
+      "spacer_medium_halfwidth_mm": 3.0,
+      "dy_mm": 100.0,
+      "dy_feature_mm": 5.0,
+      "dz_gap_mm": 0.5,
+      "dz_solid_mm": 1.0,
+      "dz_exterior_mm": 4.0
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.01,
+      "dt_max_s": 500.0
+    }
+  },
+  "_extends": "carboni_rpc_2d.json",
+  "_variables": {},
+  "geometry_slice_2d": null
+}

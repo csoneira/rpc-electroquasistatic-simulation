@@ -1,0 +1,54 @@
+{
+  "geometry": {
+    "spacer_width_mm": 0.0,
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  },
+  "world": {
+    "world_id": "passive_hv_turn_on_direct_world",
+    "x_min_mm": -15.0,
+    "x_max_mm": 22.0,
+    "z_min_mm": -1.5,
+    "z_max_mm": 6.5,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 0.5,
+    "exterior_dz_mm": 0.1
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  },
+  "_extends": "../../../../../shared/physical/defaults/one_gap_rpc.json",
+  "_variables": {
+    "layout": "@point.layout",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "equilibrium_hv_off": {
+      "window_s": 100.0,
+      "relative_tolerance": 0.005
+    },
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 10000.0,
+        "hv_scale": 0.0
+      }
+    ]
+  },
+  "electrical": {
+    "voltage_per_gap_V": null
+  }
+}

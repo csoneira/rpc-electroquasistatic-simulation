@@ -1,0 +1,29 @@
+{
+  "classification": "digitized_source",
+  "citation": "C. Lippmann and W. Riegler, Space charge effects in Resistive Plate Chambers, Nuclear Instruments and Methods A 517 (2004) 54-76",
+  "doi": "10.1016/j.nima.2003.08.174",
+  "figure": "Fig. 11a",
+  "digitization_method": "Manual digitization; tool and version are not documented in the repository",
+  "role": "Original digitized source curves used to prepare the configured lippmann_riegler_qEg_lut table",
+  "prepared_table": {
+    "file": "configs/shared/charge_closures/lippmann_riegler_qEg_lut.csv",
+    "schema": ["gap_mm", "pressure_mbar", "field_kV_cm", "q_pC_per_gap"],
+    "preparation_script": "data/simulations/lippmann_riegler_2004_nima_517_54/prepare_charge_closure_table.py",
+    "preparation_plot": "data/simulations/lippmann_riegler_2004_nima_517_54/charge_closure_preparation.png",
+    "low_field_turnoff": "A 10 kV/cm C-infinity smooth turnoff is evaluated during table preparation and stored in q values; runtime does not reapply it.",
+    "field_sampling_kV_cm": {"minimum": 0, "maximum": 200, "step": 0.25, "digitized_knots_also_included": true},
+    "pressure_mapping": "The 970 mbar source curves are also tabulated at 1013 mbar by scaling E in proportion to pressure at fixed q, corresponding to equal reduced field.",
+    "runtime_interpolation": "Shared piecewise-linear interpolation in E, pressure and gap; pressure and gap clamp outside the tabulated range."
+  },
+  "datasets": {
+    "source_curves": {
+      "file": "source_curves.csv",
+      "description": "Mean total signal charge versus absolute field for 0.1, 0.2, and 0.3 mm gas gaps",
+      "columns": {
+        "gap_mm": {"quantity": "gas-gap width", "unit": "mm"},
+        "field_kV_per_mm": {"quantity": "gas electric field", "unit": "kV/mm"},
+        "mean_total_signal_charge_pC": {"quantity": "mean total signal charge", "unit": "pC"}
+      }
+    }
+  }
+}

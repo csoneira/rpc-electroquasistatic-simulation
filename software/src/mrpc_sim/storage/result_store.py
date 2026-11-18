@@ -1,0 +1,294 @@
+from __future__ import annotations
+
+"""Persistence of primitive simulation outputs, separate from scientific analysis.
+
+A completed point is written immediately in a stable raw layout so large
+phase-space proposals do not need to retain every model/result in memory. This
+module does not compute study metrics or plots.
+"""
+
+from dataclasses import asdict
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.backends.serialization import jsonable
+from mrpc_sim.storage.fingerprint import world_point_physical_fingerprint
+from mrpc_sim.shared.phase_space import WorldRPCSpec
+from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.results import SimulationResult
+from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
+
+SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
+
+
+def _spec_manifest(spec) -> dict[str, Any]:
+    return backend_for_dimension(spec.dimension).point_manifest(spec)
+
+
+def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
+    """Persist one completed/incomplete point without introducing analysis choices.
+
+    Numerical payloads are written before ``manifest.json``. The manifest is the
+    point-store commit marker: downstream reuse/analysis never treats a partially
+    written new payload as a completed point merely because a new manifest was
+    published too early.
+    """
+
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    history_path = directory / "history.npz"
+    snapshots_path = directory / "snapshots.npz"
+    checkpoint_path = directory / "checkpoint.json"
+
+    # A point directory must describe exactly this execution. Remove optional
+    # payloads from an older, richer run before writing the new result so a
+    # final-only rerun cannot expose stale temporal data downstream.
+    history_path.unlink(missing_ok=True)
+    snapshots_path.unlink(missing_ok=True)
+    checkpoint_path.unlink(missing_ok=True)
+
+    backend = backend_for_dimension(result.spec.dimension)
+    spatial_arrays = backend.primitive_spatial_arrays(result.model)
+
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "point": _spec_manifest(result.spec),
+        "execution": {
+            "completed": bool(result.completed),
+            "stop_reason": result.stop_reason,
+            "end_time_s": float(result.end_time_s),
+            "supersteps": int(result.supersteps),
+            "step3_status": result.step3_status,
+            "initial_state_source": result.initial_state_source,
+            "recording_policy": jsonable(asdict(result.recording_policy)),
+            "operation_schedule": (
+                result.operation_schedule.as_dict()
+                if result.operation_schedule is not None
+                else None
+            ),
+            "applied_operation_events": jsonable(
+                list(result.applied_operation_events)
+            ),
+            "resume_checkpoint": jsonable(result.resume_checkpoint),
+        },
+    }
+
+    final_state = {"potential_V": np.asarray(result.V, dtype=float)}
+    final_state.update(spatial_arrays)
+    np.savez_compressed(directory / "final_state.npz", **final_state)
+
+    diagnostics = {
+        "time_s": np.asarray(result.times_s, dtype=float),
+        "accepted_dt_s": np.asarray(result.accepted_dt_s, dtype=float),
+        "max_gap_field_change_fraction": np.asarray(
+            result.max_gap_field_change_fraction, dtype=float
+        ),
+    }
+    np.savez_compressed(directory / "diagnostics.npz", **diagnostics)
+
+    history = {}
+    if result.potential_history_V is not None:
+        history["potential_V"] = np.asarray(result.potential_history_V, dtype=float)
+    if history:
+        history["time_s"] = np.asarray(result.times_s, dtype=float)
+        np.savez_compressed(history_path, **history)
+
+    if result.snapshots:
+        snapshot_times = np.asarray(sorted(result.snapshots), dtype=float)
+        snapshot_V = np.stack(
+            [np.asarray(result.snapshots[t], dtype=float) for t in snapshot_times],
+            axis=0,
+        )
+        np.savez_compressed(
+            snapshots_path,
+            time_s=snapshot_times,
+            potential_V=snapshot_V,
+        )
+
+    if result.resume_checkpoint is not None:
+        checkpoint_path.write_text(
+            json.dumps(jsonable(result.resume_checkpoint), indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+
+    # Publish the manifest last: it is the commit marker for this point store.
+    (directory / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    return directory
+
+
+def load_manifest(directory: str | Path) -> dict[str, Any]:
+    """Load point provenance/status without loading large numerical arrays."""
+
+    directory = Path(directory)
+    return json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+
+
+def stored_world_point_is_reusable(
+    directory: str | Path,
+    point: WorldRPCSpec,
+    recording_policy: RecordingPolicy,
+    operation_schedule=None,
+) -> bool:
+    """Return whether a stored WorldRPC point safely satisfies a new request.
+
+    This is intentionally only the point-level part of resume validation. The
+    proposal run must separately require matching implementation revision,
+    numerical policy and stop policy before reusing any point.
+    """
+
+    if not isinstance(point, WorldRPCSpec):
+        return False
+
+    directory = Path(directory)
+    manifest_path = directory / "manifest.json"
+    final_path = directory / "final_state.npz"
+    diagnostics_path = directory / "diagnostics.npz"
+    history_path = directory / "history.npz"
+    snapshots_path = directory / "snapshots.npz"
+    if not manifest_path.exists() or not final_path.exists() or not diagnostics_path.exists():
+        return False
+
+    try:
+        manifest = load_manifest(directory)
+        point_manifest = manifest["point"]
+        execution = manifest["execution"]
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return False
+
+    if manifest.get("schema_version") != SCHEMA_VERSION:
+        return False
+    if point_manifest.get("type") != "WorldRPCSpec":
+        return False
+    if not bool(execution.get("completed")):
+        return False
+    if execution.get("initial_state_source") != "model_default":
+        return False
+    if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
+        return False
+    if execution.get("recording_policy") != jsonable(asdict(recording_policy)):
+        return False
+    expected_operations = (
+        operation_schedule.as_dict() if operation_schedule is not None else None
+    )
+    if execution.get("operation_schedule") != expected_operations:
+        return False
+
+    history_keys: set[str] = set()
+    if history_path.exists():
+        try:
+            with np.load(history_path, allow_pickle=False) as history:
+                history_keys = set(history.files)
+        except (OSError, ValueError):
+            return False
+
+    requires_potential_history = any(
+        (
+            recording_policy.record_potential_history,
+            recording_policy.record_gap_field_history,
+            recording_policy.record_current_density_history,
+            recording_policy.record_stationary_residual_history,
+        )
+    )
+    required_history = {"potential_V"} if requires_potential_history else set()
+    if not required_history <= history_keys:
+        return False
+
+    try:
+        with np.load(diagnostics_path, allow_pickle=False) as diagnostics:
+            diagnostic_keys = set(diagnostics.files)
+    except (OSError, ValueError):
+        return False
+    if not {"time_s", "accepted_dt_s", "max_gap_field_change_fraction"} <= diagnostic_keys:
+        return False
+
+    if recording_policy.snapshot_times_s:
+        if not snapshots_path.exists():
+            return False
+        try:
+            with np.load(snapshots_path, allow_pickle=False) as snapshots:
+                stored_times = np.asarray(snapshots["time_s"], dtype=float)
+        except (OSError, ValueError, KeyError):
+            return False
+        for requested in recording_policy.snapshot_times_s:
+            if not np.any(np.isclose(stored_times, requested, rtol=0.0, atol=1e-12)):
+                return False
+
+    return True
+
+
+def load_wall_clock_resume_state(
+    directory: str | Path,
+    point: WorldRPCSpec,
+    recording_policy: RecordingPolicy,
+    operation_schedule=None,
+) -> dict[str, Any] | None:
+    """Load a compatible incomplete wall-clock checkpoint for continuation."""
+
+    if not isinstance(point, WorldRPCSpec):
+        return None
+    directory = Path(directory)
+    manifest_path = directory / "manifest.json"
+    checkpoint_path = directory / "checkpoint.json"
+    final_path = directory / "final_state.npz"
+    diagnostics_path = directory / "diagnostics.npz"
+    if not all(path.is_file() for path in (manifest_path, checkpoint_path, final_path, diagnostics_path)):
+        return None
+    try:
+        manifest = load_manifest(directory)
+        execution = manifest["execution"]
+        point_manifest = manifest["point"]
+        controller = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if manifest.get("schema_version") != SCHEMA_VERSION:
+            return None
+        if execution.get("completed") or execution.get("stop_reason") != "wall_clock_limit_reached":
+            return None
+        if controller.get("version") != 1:
+            return None
+        if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
+            return None
+        if execution.get("recording_policy") != jsonable(asdict(recording_policy)):
+            return None
+        expected_operations = operation_schedule.as_dict() if operation_schedule else None
+        if execution.get("operation_schedule") != expected_operations:
+            return None
+        with np.load(final_path, allow_pickle=False) as stored:
+            potential = np.asarray(stored["potential_V"], dtype=float)
+        with np.load(diagnostics_path, allow_pickle=False) as stored:
+            diagnostics = {key: np.asarray(stored[key]).copy() for key in stored.files}
+        history_path = directory / "history.npz"
+        if history_path.is_file():
+            with np.load(history_path, allow_pickle=False) as stored:
+                history = {key: np.asarray(stored[key]).copy() for key in stored.files}
+            potential_history = history.get("potential_V")
+        else:
+            potential_history = None
+        snapshots_path = directory / "snapshots.npz"
+        snapshots: dict[float, np.ndarray] = {}
+        if snapshots_path.is_file():
+            with np.load(snapshots_path, allow_pickle=False) as stored:
+                snapshot_times = np.asarray(stored["time_s"], dtype=float)
+                snapshot_values = np.asarray(stored["potential_V"], dtype=float)
+            snapshots = {
+                float(time_s): snapshot_values[index].copy()
+                for index, time_s in enumerate(snapshot_times)
+            }
+        return {
+            "controller": controller,
+            "potential_V": potential,
+            "times_s": diagnostics["time_s"],
+            "accepted_dt_s": diagnostics["accepted_dt_s"],
+            "max_gap_field_change_fraction": diagnostics[
+                "max_gap_field_change_fraction"
+            ],
+            "potential_history_V": potential_history,
+            "snapshots": snapshots,
+        }
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None

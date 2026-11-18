@@ -1,0 +1,7 @@
+{
+  "provenance": {
+    "proposal": "DFH five-gap aligned/staggered high-rate comparison",
+    "status": "proposal inputs assembled; see parent material/source assumptions."
+  },
+  "_extends": "mariana_dfh_disk_study.json"
+}

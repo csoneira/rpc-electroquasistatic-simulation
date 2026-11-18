@@ -1,0 +1,85 @@
+{
+  "geometry": {
+    "domain_mm": 500.0,
+    "spacer_center_offsets_mm_by_gap": [
+      [
+        -125.0,
+        125.0
+      ]
+    ],
+    "aligned_offset_mm": 250.0,
+    "stagger_offsets_mm": [
+      250.0
+    ],
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  },
+  "world": {
+    "world_id": "campaign_03_carboni_3d_full_chamber",
+    "x_min_mm": -15.0,
+    "x_max_mm": 515.0,
+    "z_min_mm": -1.5,
+    "z_max_mm": 7.5,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 25.0,
+    "exterior_dz_mm": 0.5
+  },
+  "world3d": {
+    "y_min_mm": -250.0,
+    "y_max_mm": 250.0
+  },
+  "geometry3d": {
+    "spacer_length_mm": 500.0
+  },
+  "hv_feed": {
+    "depth_mm": 5.0,
+    "housing_depth_mm": 12.0,
+    "detector_tap_x_mm": 25.0,
+    "source_route_x_mm": -10.0,
+    "top_terminal_z_mm": 6.35,
+    "return_terminal_z_mm": -0.35
+  },
+  "_extends": "carboni_rpc_2d.json",
+  "electrical": {
+    "voltage_per_gap_V": null,
+    "epsilon_r_glass": null
+  },
+  "_variables": {
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "epsilon_r_glass": "electrical.epsilon_r_glass",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "flux_scale": 1.0
+      },
+      {
+        "time_s": 1000.0,
+        "flux_scale": 0.0
+      },
+      {
+        "time_s": 10000.0,
+        "hv_scale": 0.0
+      }
+    ]
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  }
+}

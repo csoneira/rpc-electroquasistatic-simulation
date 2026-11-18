@@ -1,0 +1,306 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from time import perf_counter
+
+import numpy as np
+
+from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
+from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
+    evaluate_gap_column_deposition,
+    validate_deposition_geometry_compatibility,
+)
+from mrpc_sim.stage0_setup.geometry2d import spacer_centers_by_gap_mm
+from mrpc_sim.stage1_run.step_1_deposition.spacer_idep import assemble_spacer_idep_to_eqs
+from mrpc_sim.stage0_setup.world import RPC_OBJECT_ID, World2D, WorldDefinitionError
+from mrpc_sim.stage0_setup.world_mesh import EQSMaterial2D
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_geometry import RPC2DGeometryMixin
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_geometry import (
+    REGION_GAS, REGION_GLASS, REGION_OTHER, REGION_SPACER,
+)
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_network import RPC2DNetworkMixin
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_linear_solver import RPC2DLinearSolverMixin
+
+class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolverMixin):
+    """Full-WORLD x-z electroquasistatic nodal finite-volume model.
+
+    The entire WORLD supplied to the model is meshed and enters the passive EQS
+    matrices. The RPC is one object embedded inside WORLD. For the historical
+    zoomed configuration, RPC and WORLD bounds coincide and the numerical model
+    is unchanged. For an enlarged WORLD, surrounding material participates in C
+    and G while detector electrodes remain explicit internal Dirichlet surfaces.
+
+    Microscopic/rate-loading physics is delegated to Step 1. The compatibility
+    backend remains the local zero-spread K model recovering
+
+        j(x) = Phi(x) * q_dep(E_eff(x)).
+
+    Finite-spread K backends may also deposit charge on spacer gas-facing
+    surfaces. Those physical receivers are conservatively split onto the
+    corresponding spacer-boundary EQS nodes before Step 2 consumes I_dep.
+
+    The legacy integer region masks are retained for analysis scripts, but they
+    are derived from WORLD region roles rather than used to construct physics.
+    """
+
+    def __init__(
+        self,
+        x_nodes_m,
+        z_nodes_m,
+        layout,
+        spacer_shape,
+        rho_ohm_m,
+        flux_Hz_cm2,
+        cfg,
+        world: World2D,
+        materials: Mapping[str, EQSMaterial2D],
+    ):
+        validate_deposition_geometry_compatibility(
+            cfg, spacer_shape=spacer_shape
+        )
+        self.cfg = cfg
+        self.x = np.asarray(x_nodes_m, float)
+        self.z = np.asarray(z_nodes_m, float)
+        self.nx = len(self.x)
+        self.nz = len(self.z)
+        self.N = self.nx * self.nz
+        self.dx = np.diff(self.x)
+        self.dz = np.diff(self.z)
+        self.layout = layout
+        self.spacer_shape = spacer_shape
+        self.rho = float(rho_ohm_m)
+        self._flux_Hz_cm2 = float(flux_Hz_cm2)
+        if not np.isfinite(self._flux_Hz_cm2) or self._flux_Hz_cm2 < 0.0:
+            raise ValueError("incident flux must be finite and non-negative")
+        self.depth = 1.0
+
+        g = cfg["geometry"]
+        e = cfg["electrical"]
+        self.n_gaps = int(g["n_gaps"])
+        self.n_plates = self.n_gaps + 1
+        self.gap = float(g["gap_mm"]) * 1e-3
+        self.glass_t = float(g["glass_thickness_mm"]) * 1e-3
+        self.spacer_width = float(g["spacer_width_mm"]) * 1e-3
+        t2 = cfg["temporal2d"]
+        self.fishing_line_diameter = float(
+            t2.get("fishing_line_diameter_mm", g["gap_mm"])
+        ) * 1e-3
+        self.domain = float(g["domain_mm"]) * 1e-3
+        self.epsr_glass = float(e["epsilon_r_glass"])
+        self.epsr_gas = float(e["epsilon_r_gas"])
+        self.epsr_spacer = float(e["epsilon_r_spacer"])
+        self.sigma_gas = float(e.get("sigma_gas_S_m", 0.0))
+        self.sigma_spacer = float(e.get("sigma_spacer_S_m", 0.0))
+        if (
+            not np.isfinite(self.sigma_gas)
+            or not np.isfinite(self.sigma_spacer)
+            or self.sigma_gas < 0.0
+            or self.sigma_spacer < 0.0
+        ):
+            raise ValueError(
+                "gas/spacer bulk conductivities must be finite and non-negative"
+            )
+        self.V_per_gap = float(e["voltage_per_gap_V"])
+        self.V_HV = self.n_gaps * self.V_per_gap
+        self.E0 = self.V_per_gap / self.gap
+
+        self.world = world
+        self.materials = dict(materials)
+        try:
+            self.detector_object = self.world.object(RPC_OBJECT_ID)
+        except KeyError as exc:
+            raise WorldDefinitionError(
+                f"WORLD must contain detector object {RPC_OBJECT_ID!r}"
+            ) from exc
+
+        detector_meta = self.detector_object.metadata
+        self.detector_origin_x_m = float(detector_meta["origin_x_m"])
+        self.detector_origin_z_m = float(detector_meta["origin_z_m"])
+        self.detector_x_min_m = self.detector_origin_x_m
+        self.detector_x_max_m = self.detector_origin_x_m + float(
+            detector_meta["width_m"]
+        )
+        self.gap_bounds_z_m = tuple(
+            (float(lo), float(hi))
+            for lo, hi in detector_meta["gap_bounds_z_m"]
+        )
+        if len(self.gap_bounds_z_m) != self.n_gaps:
+            raise WorldDefinitionError(
+                "RPC WORLD object gap metadata does not match configuration"
+            )
+
+        self.spacer_centers_by_gap = [
+            self.detector_origin_x_m + centers_mm * 1e-3
+            for centers_mm in spacer_centers_by_gap_mm(cfg, layout)
+        ]
+        if all(len(centers) == 1 for centers in self.spacer_centers_by_gap):
+            self.spacer_centers = np.asarray(
+                [centers[0] for centers in self.spacer_centers_by_gap]
+            )
+
+        self._build_elements()
+        self._identify_interface_rows()
+        self._build_dual_widths()
+        self._build_deposition_geometry()
+        self._refresh_irradiation_profile()
+        self.C, self.G = self._build_matrices()
+        self._setup_fixed()
+        self._step_factorization_dt = None
+        self._step_factorization = None
+        self._last_step_timing = {}
+
+    @property
+    def flux_Hz_cm2(self) -> float:
+        """Scalar reference incident flux used to scale the spatial profile."""
+
+        return self._flux_Hz_cm2
+
+    @flux_Hz_cm2.setter
+    def flux_Hz_cm2(self, value: float) -> None:
+        value = float(value)
+        if not np.isfinite(value) or value < 0.0:
+            raise ValueError("incident flux must be finite and non-negative")
+        self._flux_Hz_cm2 = value
+        if hasattr(self, "deposition_wx"):
+            self._refresh_irradiation_profile()
+
+
+    def node(self, j, i):
+        return j * self.nx + i
+
+
+
+
+
+
+
+
+
+    def initial_state(self):
+        vf = self._factorized_capacitance.solve(-self.Cfb @ self.fixed_V)
+        return self.full_from_free(vf)
+
+    def apply_operations(
+        self,
+        *,
+        hv_scale: float,
+        flux_scale: float,
+        potential_V=None,
+    ):
+        """Apply setpoints and the capacitive jump from an ideal HV step."""
+
+        hv_scale = float(hv_scale)
+        flux_scale = float(flux_scale)
+        if not np.isfinite(hv_scale) or hv_scale < 0.0:
+            raise ValueError("hv_scale must be finite and non-negative")
+        if not np.isfinite(flux_scale) or flux_scale < 0.0:
+            raise ValueError("flux_scale must be finite and non-negative")
+        previous_fixed_V = self.fixed_V.copy()
+        self.fixed_V = self._nominal_fixed_V * hv_scale
+        self.flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * flux_scale
+        if potential_V is None:
+            return None
+        V = np.asarray(potential_V, dtype=float).copy()
+        if V.shape != (self.N,):
+            raise ValueError("potential_V has incompatible shape for operation update")
+        fixed_delta = self.fixed_V - previous_fixed_V
+        if np.any(fixed_delta):
+            V[self.free_idx] += self._factorized_capacitance.solve(
+                -(self.Cfb @ fixed_delta)
+            )
+        V[self.fixed_idx] = self.fixed_V
+        return V
+
+    def potential_grid(self, V):
+        return np.asarray(V).reshape(
+            self.nz,
+            self.nx,
+        )
+
+    def gap_effective_fields(self, V):
+        grid = self.potential_grid(V)
+        out = np.empty(
+            (self.n_gaps, self.nx)
+        )
+        for g, (lo, hi) in enumerate(
+            zip(
+                self.lower_interface_rows,
+                self.upper_interface_rows,
+            )
+        ):
+            out[g] = (
+                grid[hi] - grid[lo]
+            ) / self.gap
+        return out
+
+    def deposition_result(self, V):
+        """Run Step 1 and assemble all physical receivers into EQS I_dep."""
+
+        result = evaluate_gap_column_deposition(
+            E_V_m=self.gap_effective_fields(V),
+            E0_V_m=self.E0,
+            local_flux_Hz_cm2=self.local_flux_Hz_cm2,
+            geometry=self.deposition_geometry,
+            cfg=self.cfg,
+        )
+        return assemble_spacer_idep_to_eqs(
+            result,
+            local_flux_Hz_cm2=self.local_flux_Hz_cm2,
+            x_m=self.x,
+            z_m=self.z,
+            nx=self.nx,
+            gap_bounds_z_m=self.gap_bounds_z_m,
+            spacer_shape=self.spacer_shape,
+            depth_m=self.depth,
+        )
+
+    def source_vector(self, V):
+        """Compatibility wrapper returning (I_dep, local gap j)."""
+
+        deposition = self.deposition_result(V)
+        return deposition.current_A, deposition.gap_current_density_A_cm2
+
+    def _source_jac(self, V, deposition=None):
+        if deposition is None:
+            deposition = self.deposition_result(V)
+        return local_gap_column_residual_jacobian(
+            result=deposition,
+            geometry=self.deposition_geometry,
+            E0_V_m=self.E0,
+            gap_m=self.gap,
+            global_to_free=self.global_to_free,
+        )
+
+
+    def field_elements(self, V):
+        grid = self.potential_grid(V)
+        Ex = -0.5 * (
+            (
+                grid[:-1, 1:]
+                - grid[:-1, :-1]
+            )
+            / self.dx[None, :]
+            + (
+                grid[1:, 1:]
+                - grid[1:, :-1]
+            )
+            / self.dx[None, :]
+        )
+        Ez = -0.5 * (
+            (
+                grid[1:, :-1]
+                - grid[:-1, :-1]
+            )
+            / self.dz[:, None]
+            + (
+                grid[1:, 1:]
+                - grid[:-1, 1:]
+            )
+            / self.dz[:, None]
+        )
+        return Ex, Ez, np.hypot(Ex, Ez)
+
+    def gas_field_values(self, V):
+        return self.field_elements(V)[2][
+            self.gas_elem
+        ]

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "proposal_id": "glass_resistivity_transients",
+  "display_name": "Float-glass resistivity and transient response",
+  "description": "Study how glass resistivity, applied voltage, and irradiation affect field loss, charging time, and discharge in a one-gap RPC, in 2D and 3D.",
+  "end_time_s": 11000.0,
+  "fixed": {
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 0.25,
+    "glass_thickness_mm": 0.35,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut"
+  },
+  "axes": {
+    "rho_ohm_cm": [
+      10000000000.0,
+      100000000000.0,
+      1300000000000.0,
+      13000000000000.0
+    ],
+    "voltage_per_gap_V": [
+      2300.0,
+      2500.0,
+      2800.0
+    ],
+    "rate_Hz_cm2": [
+      100.0,
+      1000.0,
+      10000.0
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      10.0,
+      100.0,
+      999.0,
+      1000.0,
+      1001.0,
+      9999.0,
+      10000.0,
+      10001.0,
+      11000.0
+    ]
+  },
+  "abstract_experiments": {
+    "reference_geometry_2d": {
+      "display_name": "Fixed reference geometry (2D)",
+      "physical_setup": "setups/physical/glass_resistivity_transients_3d.json",
+      "computational_setup": "setups/computational/glass_resistivity_transients_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "reference_geometry"
+    },
+    "reference_geometry_3d": {
+      "display_name": "Fixed reference geometry (3D)",
+      "physical_setup": "setups/physical/glass_resistivity_transients_3d.json",
+      "computational_setup": "setups/computational/glass_resistivity_transients_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "reference_geometry"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "3D": 180.0
+    }
+  }
+}

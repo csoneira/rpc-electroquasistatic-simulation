@@ -10,7 +10,7 @@ import pandas as pd
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
 from mrpc_sim.progress import ProgressBar
@@ -232,9 +232,9 @@ def promote_staged_figures(outdir, staging):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default=REPO_ROOT / "configs/default.json")
+    p.add_argument("--config", default=REPO_ROOT / "configs/global/defaults/default.json")
     p.add_argument(
-        "--selection", default=REPO_ROOT / "configs/figure_selection.json"
+        "--selection", default=REPO_ROOT / "legacy/configs/postprocessing/figure_selection.json"
     )
     p.add_argument("--results", default=REPO_ROOT / "results/generated")
     p.add_argument(
@@ -290,7 +290,7 @@ def main():
             r / "time_snapshots_local_field_per_gap.csv", cfg
         )
 
-    from mrpc_analysis.legacy_plotting import (
+    from mrpc_analysis.general.legacy_plotting import (
         plot_combined_local_field_maps,
         plot_cosmic_stationarity,
         plot_efficiency_suite,

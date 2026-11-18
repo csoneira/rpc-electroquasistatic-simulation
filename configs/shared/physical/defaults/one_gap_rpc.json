@@ -1,0 +1,22 @@
+{
+  "geometry": {
+    "n_gaps": 1,
+    "gap_mm": 1.0,
+    "glass_thickness_mm": 2.0,
+    "domain_mm": 20.0,
+    "stagger_offsets_mm": [
+      0.0
+    ],
+    "aligned_offset_mm": 0.0
+  },
+  "electrical": {
+    "voltage_per_gap_V": 6000
+  },
+  "rate_loading": {
+    "deposited_charge_model": "constant",
+    "reference_charge": {
+      "source": "toy_avalanche"
+    }
+  },
+  "_extends": "default.json"
+}

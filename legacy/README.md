@@ -4,16 +4,17 @@ This directory contains workflows that predate the canonical phase-space/result-
 
 They are preserved for scientific provenance and reproducibility, but they are **not part of the public execution API and must not be used as templates for new physics work**.
 
-The canonical workflow is:
+The canonical workflow uses these two command-line entry points:
 
 ```text
-01 phase-space selection / point resolution
-    -> 02 mrpc_sim.simulation
-    -> 03 persisted PointResult / result_store
-    -> 04 mrpc_analysis
+software/orchestration/run_phase_space_region.py
+    -> simulation and persistence through mrpc_sim
+software/orchestration/analyze_phase_space_region.py
+    -> common and proposal-specific analysis
 ```
 
-Use `scripts/01_phase_space/run_phase_space_region.py` and `scripts/04_analysis/analyze_phase_space_region.py` for new work.
+`make scan` invokes these commands in order. Use the campaign runner alone only
+when simulation/persistence should finish without analysis.
 
 Examples retained here include:
 
@@ -23,6 +24,9 @@ Examples retained here include:
 - older electromechanical and flux-saturation orchestration;
 - Mariana/DFH presentation-generation workflows;
 - local microgap and refinement utilities tied to historical result formats.
+- the former detector/case/material registry and its archived configurations;
+- exploratory breakdown and stationary Townsend-feedback models, outside the
+  current EQS simulator scope.
 
 The files were moved out of the top-level `scripts/` directory on **2026-10-16** so that the repository's normal user surface exposes one unambiguous execution path.
 
