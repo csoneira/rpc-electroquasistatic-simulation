@@ -1,0 +1,20 @@
+{
+  "_extends": "../../../passive_hv_turn_on/setups/computational/external_feed_disk_spacers_2d.json",
+  "_variables": {},
+  "analysis": {
+    "mesh_scaling_scan": {
+      "description": "Uniformly scale all listed 2D mesh spacings; physical dimensions and WORLD remain fixed.",
+      "spacing_factors": [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25],
+      "mesh_spacing_paths": [
+        "temporal2d.mesh.x_fine_dx_mm",
+        "temporal2d.mesh.x_medium_dx_mm",
+        "temporal2d.mesh.x_coarse_dx_mm",
+        "temporal2d.mesh.z_gap_dz_mm",
+        "temporal2d.mesh.z_glass_dz_mm"
+      ],
+      "dt_s": 0.002,
+      "iterative_rtol": 1e-12,
+      "max_iterative_unknowns": 200000
+    }
+  }
+}

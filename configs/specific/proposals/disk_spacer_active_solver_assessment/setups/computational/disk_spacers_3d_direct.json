@@ -1,0 +1,31 @@
+{
+  "_extends": "../../../passive_hv_turn_on/setups/computational/external_feed_disk_spacers_3d.json",
+  "_variables": {},
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 1.0,
+      "dx_background_mm": 2.0,
+      "dx_exterior_mm": 4.0,
+      "spacer_fine_dx_mm": 0.25,
+      "spacer_medium_dx_mm": 0.5,
+      "spacer_fine_halfwidth_mm": 0.5,
+      "spacer_medium_halfwidth_mm": 1.5,
+      "dy_mm": 4.0,
+      "dy_feature_mm": 0.75,
+      "dz_mm": 0.5,
+      "dz_gap_mm": 0.05,
+      "dz_solid_mm": 0.75,
+      "dz_exterior_mm": 2.0,
+      "spacer_refinement_mm": 0.5
+    },
+    "newton": {
+      "linear_solver": "direct",
+      "max_iter": 20,
+      "tol_V": 1e-7
+    }
+  },
+  "stopping": {
+    "after_hv_off_equilibrium": null
+  },
+  "geometry_slice_2d": null
+}

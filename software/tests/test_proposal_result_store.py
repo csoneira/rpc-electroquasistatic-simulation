@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import json
 from pathlib import Path
+import zipfile
 
 import numpy as np
 import pytest
@@ -147,6 +149,38 @@ def test_proposal_persists_final_experiment_then_hands_off_to_analysis(tmp_path)
     for name in expected_final_diagnostics:
         assert np.isfinite(stored.diagnostics[name]).all()
     assert abs(float(stored.diagnostics["final_net_deposition_current_A"])) < 1e-18
+
+
+def test_uncompressed_history_is_configurable_and_npz_compatible(tmp_path):
+    plan = _tiny_plan()
+    point = plan.region.points[0]
+    cfg = deepcopy(point.cfg)
+    cfg["storage"] = {"history_compressed": False}
+    point = replace(point, cfg=cfg)
+    plan = replace(
+        plan,
+        region=replace(plan.region, points=(point,)),
+        recording_policy=RecordingPolicy.full_state_history(),
+    )
+
+    run = execute_proposal_to_store(
+        plan,
+        tmp_path,
+        recording_policy=RecordingPolicy.full_state_history(),
+    )
+    point_dir = run.fixed_experiment_directories[0]
+    history_path = point_dir / "history.npz"
+
+    with zipfile.ZipFile(history_path) as archive:
+        assert all(
+            item.compress_type == zipfile.ZIP_STORED
+            for item in archive.infolist()
+        )
+    manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["execution"]["history_compressed"] is False
+    stored = load_stored_region(tmp_path).points[0]
+    assert stored.history is not None
+    assert "potential_V" in stored.history
 
 
 def test_rerun_with_lighter_recording_removes_stale_optional_outputs(tmp_path):

@@ -1,0 +1,41 @@
+{
+  "_extends": "../../../passive_hv_turn_on/setups/computational/external_feed_disk_spacers_3d.json",
+  "_variables": {},
+  "analysis": {
+    "mesh_scaling_scan": {
+      "description": "Uniformly scale all listed 3D mesh spacings; physical dimensions and WORLD remain fixed.",
+      "spacing_factors": [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25],
+      "mesh_spacing_paths": [
+        "temporal3d.mesh.dx_mm",
+        "temporal3d.mesh.dx_background_mm",
+        "temporal3d.mesh.dx_exterior_mm",
+        "temporal3d.mesh.spacer_fine_dx_mm",
+        "temporal3d.mesh.spacer_medium_dx_mm",
+        "temporal3d.mesh.dy_mm",
+        "temporal3d.mesh.dy_feature_mm",
+        "temporal3d.mesh.dz_mm",
+        "temporal3d.mesh.dz_gap_mm",
+        "temporal3d.mesh.dz_solid_mm",
+        "temporal3d.mesh.dz_exterior_mm",
+        "temporal3d.mesh.spacer_refinement_mm",
+        "geometry3d.disk_spacer_refinement_mm"
+      ],
+      "dt_s": 0.002,
+      "iterative_rtol": 1e-12,
+      "max_iterative_unknowns": 90000,
+      "direct_solver_max_spacing_factor": 0.75,
+      "direct_address_space_limit_mib": 1536,
+      "solver_preconditioner_assessment": {
+        "spacing_factors": [1.0, 0.5],
+        "methods": ["direct", "cg_jacobi", "gmres_jacobi", "gmres_ilu"],
+        "direct_reference_spacing_factors": [1.0],
+        "iterative_rtol": 1e-12,
+        "gmres_restart": 20,
+        "gmres_max_cycles": 6,
+        "worker_timeout_s": 60,
+        "address_space_limit_mib": 1536,
+        "maximum_unknowns": 90000
+      }
+    }
+  }
+}

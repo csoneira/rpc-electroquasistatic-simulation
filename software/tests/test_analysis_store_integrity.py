@@ -5,7 +5,11 @@ import json
 import numpy as np
 import pytest
 
-from mrpc_analysis.shared.store import load_stored_region
+from mrpc_analysis.shared.store import (
+    iter_stored_region_points,
+    load_stored_point,
+    load_stored_region,
+)
 
 
 def _write_point(root, point_id: str, *, completed: bool = True) -> None:
@@ -70,3 +74,77 @@ def test_partial_region_can_be_loaded_explicitly_for_debugging(tmp_path):
     stored = load_stored_region(tmp_path, require_complete=False)
 
     assert [point.point_id for point in stored.points] == ["p0"]
+
+
+def test_point_reader_can_skip_history_and_snapshots_and_select_final_fields(tmp_path):
+    point_dir = tmp_path / "point"
+    point_dir.mkdir()
+    (point_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "point": {"point_id": "p0"},
+                "execution": {"completed": True, "stop_reason": "complete"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    np.savez_compressed(
+        point_dir / "final_state.npz",
+        potential_V=np.array([1.0, 2.0]),
+        x_nodes_m=np.array([0.0, 1.0]),
+    )
+    np.savez_compressed(point_dir / "diagnostics.npz", time_s=np.array([0.0]))
+    np.savez_compressed(
+        point_dir / "history.npz",
+        time_s=np.array([0.0, 1.0]),
+        potential_V=np.array([[1.0, 2.0], [2.0, 3.0]]),
+    )
+    np.savez_compressed(
+        point_dir / "snapshots.npz",
+        time_s=np.array([1.0]),
+        potential_V=np.array([[2.0, 3.0]]),
+    )
+
+    stored = load_stored_point(
+        point_dir,
+        final_state_fields={"potential_V"},
+        load_history=False,
+        load_snapshots=False,
+    )
+
+    assert set(stored.final_state) == {"potential_V"}
+    assert stored.history is None
+    assert stored.snapshots is None
+
+
+def test_region_reader_can_select_points_and_iterate_with_history_fields(tmp_path):
+    _write_region(tmp_path, ["p0", "p1"])
+    for point_id in ("p0", "p1"):
+        _write_point(tmp_path, point_id)
+        point_dir = tmp_path / "points" / point_id
+        np.savez_compressed(
+            point_dir / "history.npz",
+            time_s=np.array([0.0, 1.0]),
+            potential_V=np.array([[0.0], [1.0]]),
+        )
+
+    stored = load_stored_region(
+        tmp_path,
+        point_ids={"p1"},
+        load_history=False,
+        load_snapshots=False,
+    )
+    streamed = list(
+        iter_stored_region_points(
+            tmp_path,
+            point_ids={"p1"},
+            history_fields={"time_s"},
+            load_snapshots=False,
+        )
+    )
+
+    assert [point.point_id for point in stored.points] == ["p1"]
+    assert stored.points[0].history is None
+    assert [point.point_id for point in streamed] == ["p1"]
+    assert set(streamed[0].history) == {"time_s"}

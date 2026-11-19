@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "proposal_id": "disk_spacer_active_solver_assessment",
+  "display_name": "Active 3x3 disk-spacer solver assessment",
+  "description": "Exercise Step-1 avalanche deposition and the nonlinear EQS solver with the Lippmann–Riegler q(E,P,g) LUT on the compact 3x3 disk-spacer RPC with insulated side HV feed. Compare a 2D y=0 cut and two 3D solver configurations.",
+  "end_time_s": 11000.0,
+  "fixed": {
+    "rate_Hz_cm2": 1000.0,
+    "rho_ohm_cm": 21000000000.0,
+    "spacer_shape": "disk",
+    "gap_mm": 0.2,
+    "glass_thickness_mm": 1.0,
+    "voltage_per_gap_V": 2000.0,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut"
+  },
+  "axes": {
+    "layout": ["aligned"]
+  },
+  "outputs": {
+    "potential_history": false,
+    "snapshot_times_s": [0.0, 10.0, 99.0, 100.0, 101.0, 500.0, 999.0, 1000.0, 1001.0, 9999.0, 10000.0, 10001.0, 11000.0]
+  },
+  "abstract_experiments": {
+    "disk_spacers_2d_direct": {
+      "display_name": "Active 3x3 disk spacers, x-z cut at y=0 (2D)",
+      "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
+      "computational_setup": "setups/computational/disk_spacers_2d_direct.json",
+      "computational_dimension": "2D",
+      "setup_label": "disk_spacers_active_2d_direct"
+    },
+    "disk_spacers_3d_direct": {
+      "display_name": "Active 3x3 disk spacers, direct Newton solve (3D)",
+      "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
+      "computational_setup": "setups/computational/disk_spacers_3d_direct.json",
+      "computational_dimension": "3D",
+      "setup_label": "disk_spacers_active_3d_direct"
+    },
+    "disk_spacers_3d_base_preconditioned_gmres": {
+      "display_name": "Active 3x3 disk spacers, base-preconditioned GMRES (3D)",
+      "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
+      "computational_setup": "setups/computational/disk_spacers_3d_base_preconditioned_gmres.json",
+      "computational_dimension": "3D",
+      "setup_label": "disk_spacers_active_3d_base_preconditioned_gmres"
+    }
+  },
+  "post_analysis": {
+    "ALL": {
+      "script": "software/src/mrpc_analysis/specific/disk_spacer_active_solver_assessment/analyze.py"
+    }
+  },
+  "runtime": {
+    "wall_clock_limit_s_by_dimension": {
+      "2D": 180.0,
+      "3D": 180.0
+    }
+  }
+}

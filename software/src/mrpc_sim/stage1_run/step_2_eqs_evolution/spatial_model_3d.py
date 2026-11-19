@@ -8,7 +8,7 @@ from time import perf_counter
 
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import LinearOperator, cg, gmres, splu
+from scipy.sparse.linalg import LinearOperator, cg, splu
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     ZERO_SPREAD_BACKEND,
@@ -22,6 +22,7 @@ from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_network import RPC3DNetworkMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_linear_solver import RPC3DLinearSolverMixin
+from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
 
 
 class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolverMixin):
@@ -229,6 +230,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         nonlinear_krylov_solve_s = 0.0
         nonlinear_krylov_iterations = 0
         nonlinear_direct_fallbacks = 0
+        nonlinear_linear_relative_residual = 0.0
         deposition_evaluation_s = 0.0
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
@@ -287,43 +289,25 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     matvec=factor.solve,
                     dtype=np.float64,
                 )
-                iteration_count = [0]
-
-                def count_iteration(_):
-                    iteration_count[0] += 1
-
-                solve_started = perf_counter()
-                delta, gmres_info = gmres(
+                solve_report = solve_sparse_system(
                     jacobian,
                     -residual,
-                    M=preconditioner,
+                    method="gmres",
+                    preconditioner_operator=preconditioner,
                     rtol=gmres_rtol,
-                    atol=0.0,
                     maxiter=gmres_maxiter,
-                    callback=count_iteration,
-                    callback_type="pr_norm",
+                    fallback_to_direct=True,
                 )
-                krylov_elapsed = perf_counter() - solve_started
+                delta = solve_report.solution
+                iteration_count = solve_report.iterations
+                krylov_elapsed = solve_report.iterative_s
                 nonlinear_krylov_solve_s += krylov_elapsed
-                nonlinear_krylov_iterations += iteration_count[0]
-                nonlinear_solve_s += krylov_elapsed
-                if gmres_info != 0:
-                    # Keep the iterative mode safe for difficult points: an
-                    # unconverged Krylov solve falls back to the exact sparse
-                    # Newton solve, and the timing record exposes that event.
-                    factorization_started = perf_counter()
-                    newton_factor = splu(
-                        jacobian,
-                        permc_spec="MMD_AT_PLUS_A",
-                    )
-                    factor_elapsed = perf_counter() - factorization_started
-                    solve_started = perf_counter()
-                    delta = newton_factor.solve(-residual)
-                    triangular_solve_elapsed = perf_counter() - solve_started
-                    nonlinear_factorization_s += factor_elapsed
-                    nonlinear_triangular_solve_s += triangular_solve_elapsed
-                    nonlinear_solve_s += factor_elapsed + triangular_solve_elapsed
-                    nonlinear_direct_fallbacks += 1
+                nonlinear_krylov_iterations += iteration_count
+                nonlinear_solve_s += solve_report.solve_s
+                nonlinear_factorization_s += solve_report.factorization_s
+                nonlinear_triangular_solve_s += max(0.0, solve_report.solve_s - krylov_elapsed)
+                nonlinear_direct_fallbacks += int(solve_report.fallback_used)
+                nonlinear_linear_relative_residual = solve_report.relative_residual
             else:
                 factorization_started = perf_counter()
                 newton_factor = splu(jacobian, permc_spec="MMD_AT_PLUS_A")
@@ -344,6 +328,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
                     "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
                     "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
+                    "nonlinear_linear_relative_residual": nonlinear_linear_relative_residual,
                     "preconditioner_factorization_s": preconditioner_factorization_s,
                     "linear_solver": linear_solver,
                     "line_search_s": line_search_s,
@@ -407,6 +392,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
                     "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
                     "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
+                    "nonlinear_linear_relative_residual": nonlinear_linear_relative_residual,
                     "preconditioner_factorization_s": preconditioner_factorization_s,
                     "linear_solver": linear_solver,
                     "line_search_s": line_search_s,

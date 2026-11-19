@@ -41,6 +41,11 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     history_path = directory / "history.npz"
+    history_compressed = bool(
+        getattr(result.spec, "cfg", {}).get("storage", {}).get(
+            "history_compressed", True
+        )
+    )
     snapshots_path = directory / "snapshots.npz"
     checkpoint_path = directory / "checkpoint.json"
 
@@ -65,6 +70,7 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
             "step3_status": result.step3_status,
             "initial_state_source": result.initial_state_source,
             "recording_policy": jsonable(asdict(result.recording_policy)),
+            "history_compressed": history_compressed,
             "operation_schedule": (
                 result.operation_schedule.as_dict()
                 if result.operation_schedule is not None
@@ -95,7 +101,8 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
         history["potential_V"] = np.asarray(result.potential_history_V, dtype=float)
     if history:
         history["time_s"] = np.asarray(result.times_s, dtype=float)
-        np.savez_compressed(history_path, **history)
+        save_history = np.savez_compressed if history_compressed else np.savez
+        save_history(history_path, **history)
 
     if result.snapshots:
         snapshot_times = np.asarray(sorted(result.snapshots), dtype=float)

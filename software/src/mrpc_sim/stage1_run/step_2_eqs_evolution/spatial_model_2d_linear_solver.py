@@ -5,7 +5,11 @@ from __future__ import annotations
 from time import perf_counter
 
 import numpy as np
-from scipy.sparse.linalg import splu, spsolve
+from scipy.sparse.linalg import splu
+
+from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
+    solve_sparse_system,
+)
 
 
 class RPC2DLinearSolverMixin:
@@ -14,10 +18,66 @@ class RPC2DLinearSolverMixin:
     def _factorize_capacitance(self):
         """Factor the fixed capacitance block used by HV-boundary updates."""
 
-        self._factorized_capacitance = splu(
-            self.Cff,
-            permc_spec="MMD_AT_PLUS_A",
-        )
+        newton_cfg = self.cfg.get("temporal2d", {}).get("newton", {})
+        method = str(newton_cfg.get("capacitance_solver", "direct")).lower()
+        if method not in {"direct", "jacobi_cg"}:
+            raise ValueError(
+                "temporal2d.newton.capacitance_solver must be 'direct' or 'jacobi_cg'"
+            )
+        self._capacitance_solver = method
+        self._last_capacitance_solver_timing = {}
+        if method == "jacobi_cg":
+            # Avoid building a direct factorization that the configured solver
+            # will not use. The capacitance matrix is symmetric positive
+            # definite after fixed-node elimination.
+            self._factorized_capacitance = None
+            return
+        self._factorized_capacitance = splu(self.Cff, permc_spec="MMD_AT_PLUS_A")
+
+    def _solve_capacitance(self, rhs):
+        """Solve the fixed capacitance system and retain solver telemetry."""
+
+        if self._capacitance_solver == "jacobi_cg":
+            if self._factorized_capacitance is not None:
+                solve_started = perf_counter()
+                result = self._factorized_capacitance.solve(rhs)
+                self._last_capacitance_solver_timing = {
+                    "capacitance_solver": "direct_fallback_cached",
+                    "capacitance_direct_fallback": True,
+                    "capacitance_solve_s": perf_counter() - solve_started,
+                }
+                return result
+            cfg = self.cfg.get("temporal2d", {}).get("newton", {})
+            report = solve_sparse_system(
+                self.Cff,
+                rhs,
+                method="cg",
+                preconditioner="jacobi",
+                rtol=float(cfg.get("capacitance_cg_rtol", 1e-10)),
+                maxiter=int(cfg.get("capacitance_cg_maxiter", 2000)),
+                assume_spd=True,
+                fallback_to_direct=True,
+            )
+            self._last_capacitance_solver_timing = {
+                "capacitance_solver": "jacobi_cg",
+                "capacitance_cg_iterations": report.iterations,
+                "capacitance_direct_fallback": report.fallback_used,
+                "capacitance_factorization_s": report.factorization_s,
+                "capacitance_solve_s": report.solve_s,
+                "capacitance_relative_residual": report.relative_residual,
+            }
+            if report.fallback_used:
+                self._factorized_capacitance = report.direct_factorization
+            return report.solution
+
+        solve_started = perf_counter()
+        result = self._factorized_capacitance.solve(rhs)
+        self._last_capacitance_solver_timing = {
+            "capacitance_solver": "direct",
+            "capacitance_solve_s": perf_counter() - solve_started,
+            "capacitance_direct_fallback": False,
+        }
+        return result
 
     def implicit_step(
         self,
@@ -63,27 +123,72 @@ class RPC2DLinearSolverMixin:
             return V
 
         nonlinear_solve_s = 0.0
+        nonlinear_factorization_s = 0.0
+        nonlinear_preconditioner_setup_s = 0.0
+        nonlinear_iterations = 0
+        nonlinear_linear_iterations = 0
+        nonlinear_direct_fallbacks = 0
+        nonlinear_residual = 0.0
+        deposition_evaluation_s = 0.0
+        jacobian_assembly_s = 0.0
+        line_search_s = 0.0
+        solver_cfg = (
+            self.cfg.get("temporal2d", {}).get("newton", {})
+            if isinstance(self.cfg, dict)
+            else {}
+        )
+        linear_method = str(solver_cfg.get("linear_solver", "direct")).lower()
+        linear_preconditioner = str(
+            solver_cfg.get("linear_preconditioner", "jacobi")
+        ).lower()
+        linear_rtol = float(solver_cfg.get("linear_rtol", 1e-8))
+        linear_maxiter = solver_cfg.get("linear_maxiter")
+        if linear_maxiter is not None:
+            linear_maxiter = int(linear_maxiter)
+        linear_restart = int(solver_cfg.get("linear_restart", 40))
         for _ in range(max_iter):
+            nonlinear_iterations += 1
             vf = V[self.free_idx]
+            phase_started = perf_counter()
             deposition = self.deposition_result(V)
+            deposition_evaluation_s += perf_counter() - phase_started
             I = deposition.current_A
             F = (
                 base @ vf
                 - rhs_const
                 - I[self.free_idx]
             )
+            phase_started = perf_counter()
             J = (
                 base
                 + self._source_jac(V, deposition)
             )
-            solve_started = perf_counter()
-            delta = spsolve(J, -F)
-            nonlinear_solve_s += perf_counter() - solve_started
+            jacobian_assembly_s += perf_counter() - phase_started
+            solve_report = solve_sparse_system(
+                J,
+                -F,
+                method=linear_method,
+                preconditioner=linear_preconditioner,
+                rtol=linear_rtol,
+                maxiter=linear_maxiter,
+                restart=linear_restart,
+                # Deposition Jacobians may be nonsymmetric or indefinite.
+                assume_spd=False,
+                fallback_to_direct=True,
+            )
+            delta = solve_report.solution
+            nonlinear_solve_s += solve_report.solve_s
+            nonlinear_factorization_s += solve_report.factorization_s
+            nonlinear_preconditioner_setup_s += solve_report.preconditioner_setup_s
+            nonlinear_linear_iterations += solve_report.iterations
+            nonlinear_direct_fallbacks += int(solve_report.fallback_used)
+            nonlinear_residual = solve_report.relative_residual
             old = float(
                 np.max(np.abs(F))
             )
             lam = 1.0
 
+            phase_started = perf_counter()
             for _ in range(8):
                 trial = V.copy()
                 trial[self.free_idx] = (
@@ -109,6 +214,7 @@ class RPC2DLinearSolverMixin:
                     V = trial
                     break
                 lam *= 0.5
+            line_search_s += perf_counter() - phase_started
 
             if (
                 np.max(
@@ -116,10 +222,36 @@ class RPC2DLinearSolverMixin:
                 )
                 < tol
             ):
-                self._last_step_timing["nonlinear_linear_solve_s"] = nonlinear_solve_s
+                self._last_step_timing.update({
+                    "nonlinear_linear_solve_s": nonlinear_solve_s,
+                    "nonlinear_factorization_s": nonlinear_factorization_s,
+                    "nonlinear_preconditioner_setup_s": nonlinear_preconditioner_setup_s,
+                    "nonlinear_iterations": nonlinear_iterations,
+                    "nonlinear_linear_iterations": nonlinear_linear_iterations,
+                    "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
+                    "nonlinear_linear_relative_residual": nonlinear_residual,
+                    "deposition_evaluation_s": deposition_evaluation_s,
+                    "jacobian_assembly_s": jacobian_assembly_s,
+                    "line_search_s": line_search_s,
+                    "linear_solver": linear_method,
+                    "linear_preconditioner": linear_preconditioner,
+                })
                 return V
 
-        self._last_step_timing["nonlinear_linear_solve_s"] = nonlinear_solve_s
+        self._last_step_timing.update({
+            "nonlinear_linear_solve_s": nonlinear_solve_s,
+            "nonlinear_factorization_s": nonlinear_factorization_s,
+            "nonlinear_preconditioner_setup_s": nonlinear_preconditioner_setup_s,
+            "nonlinear_iterations": nonlinear_iterations,
+            "nonlinear_linear_iterations": nonlinear_linear_iterations,
+            "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
+            "nonlinear_linear_relative_residual": nonlinear_residual,
+            "deposition_evaluation_s": deposition_evaluation_s,
+            "jacobian_assembly_s": jacobian_assembly_s,
+            "line_search_s": line_search_s,
+            "linear_solver": linear_method,
+            "linear_preconditioner": linear_preconditioner,
+        })
         raise RuntimeError(
             "nodal 2D Newton did not converge"
         )

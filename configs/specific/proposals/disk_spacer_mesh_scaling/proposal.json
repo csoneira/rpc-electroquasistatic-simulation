@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "proposal_id": "disk_spacer_mesh_scaling",
+  "display_name": "3x3 disk-spacer mesh and solver scaling",
+  "description": "Computational scaling experiment for the compact passive RPC with a 3x3 disk-spacer array and insulated side HV feed. Runs the same physical setup in its configured 2D slice and full 3D geometry, then benchmarks progressively denser meshes.",
+  "end_time_s": 20000.0,
+  "fixed": {
+    "rate_Hz_cm2": 0.0,
+    "rho_ohm_cm": 21000000000,
+    "spacer_shape": "disk",
+    "gap_mm": 1.0,
+    "glass_thickness_mm": 2.0,
+    "voltage_per_gap_V": 6000.0,
+    "deposited_charge_model": "zero"
+  },
+  "axes": {
+    "layout": ["aligned"]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [0.0]
+  },
+  "abstract_experiments": {
+    "disk_spacers_2d": {
+      "display_name": "3x3 disk spacers, configured x-z slice (2D)",
+      "physical_setup": "../passive_hv_turn_on/setups/physical/external_feed_disk_spacers_3d.json",
+      "computational_setup": "setups/computational/disk_spacers_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "disk_spacer_mesh_scaling"
+    },
+    "disk_spacers_3d": {
+      "display_name": "3x3 disk spacers and insulated side feed (3D)",
+      "physical_setup": "../passive_hv_turn_on/setups/physical/external_feed_disk_spacers_3d.json",
+      "computational_setup": "setups/computational/disk_spacers_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "disk_spacer_mesh_scaling"
+    }
+  },
+  "post_analysis": {
+    "ALL": {
+      "script": "software/src/mrpc_analysis/specific/disk_spacer_mesh_scaling/analyze.py"
+    }
+  }
+}

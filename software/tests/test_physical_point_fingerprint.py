@@ -27,6 +27,7 @@ def test_physical_fingerprint_ignores_numerics_and_redundant_catalog_metadata():
     nonphysical["temporal2d"]["mesh"]["x_coarse_dx_mm"] *= 2.0
     nonphysical["temporal2d"]["adaptive_time"]["dt_max_s"] *= 3.0
     nonphysical["temporal2d"]["newton"]["max_iter"] += 5
+    nonphysical["storage"]["history_compressed"] = False
     nonphysical["temporal2d"]["spacer_shapes"] = ["disk"]
     nonphysical["plotting"]["equal_aspect"] = not nonphysical["plotting"]["equal_aspect"]
     nonphysical["avalanche"]["rate_high_Hz_cm2"] *= 7.0

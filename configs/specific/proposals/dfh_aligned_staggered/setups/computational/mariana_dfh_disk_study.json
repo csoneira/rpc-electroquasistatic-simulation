@@ -33,13 +33,13 @@
     ],
     "fishing_line_diameter_mm": 0.17,
     "mesh": {
-      "x_fine_dx_mm": 0.035,
-      "x_medium_dx_mm": 0.15,
-      "x_coarse_dx_mm": 0.75,
+      "x_fine_dx_mm": 0.28,
+      "x_medium_dx_mm": 1.2,
+      "x_coarse_dx_mm": 6.0,
       "x_fine_halfwidth_mm": 0.75,
       "x_medium_halfwidth_mm": 2.5,
-      "z_gap_dz_mm": 0.012,
-      "z_glass_dz_mm": 0.045
+      "z_gap_dz_mm": 0.048,
+      "z_glass_dz_mm": 0.18
     },
     "newton": {
       "tol_V": 1e-07,
