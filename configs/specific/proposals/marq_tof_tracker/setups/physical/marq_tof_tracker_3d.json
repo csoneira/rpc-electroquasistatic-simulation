@@ -1,10 +1,10 @@
 {
   "world3d": {
-    "y_min_mm": -250.0,
-    "y_max_mm": 250.0
+    "y_min_mm": -500.0,
+    "y_max_mm": 500.0
   },
   "geometry3d": {
-    "spacer_length_mm": 500.0
+    "spacer_length_mm": 1000.0
   },
   "world": {
     "world_id": "campaign_09_3d_external_hv",

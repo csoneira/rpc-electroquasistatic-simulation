@@ -1,15 +1,23 @@
 {
   "temporal3d": {
     "mesh": {
-      "dx_mm": 2.0,
-      "dx_background_mm": 5.0,
-      "dx_exterior_mm": 10.0,
-      "dy_mm": 5.0,
-      "dy_feature_mm": 1.0,
-      "dz_mm": 0.25,
-      "dz_gap_mm": 0.1,
-      "dz_solid_mm": 0.25,
-      "dz_exterior_mm": 1.0
+      "dx_mm": 48.0,
+      "dx_background_mm": 48.0,
+      "dx_exterior_mm": 72.0,
+      "spacer_fine_dx_mm": 14.4,
+      "spacer_medium_dx_mm": 28.8,
+      "spacer_fine_halfwidth_mm": 7.2,
+      "spacer_medium_halfwidth_mm": 14.4,
+      "dy_mm": 48.0,
+      "dy_feature_mm": 24.0,
+      "dz_mm": 6.0,
+      "dz_gap_mm": 0.75,
+      "dz_solid_mm": 6.0,
+      "dz_exterior_mm": 48.0,
+      "spacer_refinement_mm": 14.4,
+      "electrode_refinement_mm": 28.8,
+      "disk_spacer_refinement_mm": 14.4,
+      "refine_local_features": false
     },
     "adaptive_time": {
       "dt_min_s": 0.002,

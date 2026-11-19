@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "software" / "src"))
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
 from mrpc_sim.stage0_setup.rpc_world import RUNTIME_SPACER_ID, build_rpc_world_mesh, build_rpc_world_setup
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world_slice import slice_rpc_world_setup
 from mrpc_sim.proposal.expansion import load_proposal_catalog
 from mrpc_sim.proposal.plan import build_proposal_plan
@@ -137,14 +138,19 @@ def _plot_2d(spec, setup, axes, output, cfg=None):
     cfg = cfg or spec.cfg
     x, _, z = axes
     section = cfg.get("geometry_slice_2d", {}) or {}
-    plane = str(section.get("plane", "xz")).lower()
-    xlabel = "y" if plane == "yz" else "x"
+    if "theta_deg" in section or "b_mm" in section:
+        xlabel = "u"
+        slice_label = f"θ={float(section['theta_deg']):g}°, b={float(section['b_mm']):g} mm"
+    else:
+        plane = str(section.get("plane", "xz")).lower()
+        coordinate = float(section.get("coordinate_mm", 0.0))
+        xlabel = "y" if plane == "yz" else "x"
+        slice_label = f"{plane}={coordinate:g} mm"
     fig, (geom, mesh) = plt.subplots(1, 2, figsize=(13, 6), constrained_layout=True)
     _draw_xz(geom, setup.world, setup.materials, x, z, xlabel=xlabel)
     _plot_mesh(mesh, x, z, xlabel=f"{xlabel} [mm]")
-    coordinate = float(section.get("coordinate_mm", 0.0))
     fig.suptitle(
-        f"{spec.label} — 2D {plane}={coordinate:g} mm geometry and mesh",
+        f"{spec.label} — 2D {slice_label} geometry and mesh",
         fontsize=13,
     )
     fig.savefig(output, dpi=170, bbox_inches="tight")
@@ -176,7 +182,7 @@ def _region_y_halfwidth(region, cfg, y_bounds):
         return 0.5*float(feed.get("housing_depth_mm", feed.get("depth_mm", 2.0)))*1e-3
     if role == "spacer":
         length = float(cfg.get("geometry3d", {}).get("spacer_length_mm", (y_bounds[1]-y_bounds[0])*1e3))*1e-3
-        return 0.5*min(length, y_bounds[1]-y_bounds[0])
+        return 0.5*min(length, y_bounds[1]-y_bounds[0], detector_domain_y_mm(cfg)*1e-3)
     return 0.5*(y_bounds[1]-y_bounds[0])
 
 
@@ -244,9 +250,10 @@ def _electrode_solids(spec):
     block = cfg.get("geometry3d", {}).get("electrode_model")
     if not block:
         return []
-    side = float(cfg["geometry"]["domain_mm"])*1e-3
+    width_x = float(cfg["geometry"]["domain_mm"])*1e-3
+    width_y = detector_domain_y_mm(cfg)*1e-3
     x0 = float(cfg.get("world", {}).get("detector_origin_x_mm", 0.0))*1e-3
-    y0 = -0.5*side
+    y0 = -0.5*width_y
     z0 = float(cfg.get("world", {}).get("detector_origin_z_mm", 0.0))*1e-3
     n_gaps = int(cfg["geometry"]["n_gaps"])
     gap = float(cfg["geometry"]["gap_mm"])*1e-3
@@ -254,7 +261,7 @@ def _electrode_solids(spec):
     z1 = z0 + (n_gaps + 1)*glass + n_gaps*gap
     film = float(block["layer_thickness_mm"])*1e-3
     base_name = "copper electrode" if block["base_material"] == "copper" else "resistive-paint electrode"
-    base_box = (x0, x0+side, y0, y0+side)
+    base_box = (x0, x0+width_x, y0, y0+width_y)
     geometry = [
         (base_box, base_name, 0.34, z0-film, z0),
         (base_box, base_name, 0.34, z1, z1+film),
@@ -265,8 +272,8 @@ def _electrode_solids(spec):
 
     width = float(block["silver_width_mm"])*1e-3
     inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm")))*1e-3
-    x_left, x_right = x0+inset, x0+side-inset
-    y_low, y_high = y0+inset, y0+side-inset
+    x_left, x_right = x0+inset, x0+width_x-inset
+    y_low, y_high = y0+inset, y0+width_y-inset
     strips = [
         (x_left-0.5*width, x_left+0.5*width, y_low, y_high),
         (x_right-0.5*width, x_right+0.5*width, y_low, y_high),
@@ -274,11 +281,11 @@ def _electrode_solids(spec):
         (x_left, x_right, y_high-0.5*width, y_high+0.5*width),
     ]
     if pattern == "frame_cross":
-        center_x, center_y = x0+0.5*side, y0+0.5*side
+        center_x, center_y = x0+0.5*width_x, y0+0.5*width_y
         inner = inset+0.5*width
         strips.extend((
-            (x0+inner, x0+side-inner, center_y-0.5*width, center_y+0.5*width),
-            (center_x-0.5*width, center_x+0.5*width, y0+inner, y0+side-inner),
+            (x0+inner, x0+width_x-inner, center_y-0.5*width, center_y+0.5*width),
+            (center_x-0.5*width, center_x+0.5*width, y0+inner, y0+width_y-inner),
         ))
     silver_thickness = float(block["silver_thickness_mm"])*1e-3
     for box in strips:
@@ -297,13 +304,14 @@ def _draw_silver_pattern_overlay(ax, spec, azimuth, elevation):
         return
     from matplotlib.collections import PolyCollection
 
-    side = float(spec.cfg["geometry"]["domain_mm"])*1e-3
+    width_x = float(spec.cfg["geometry"]["domain_mm"])*1e-3
+    width_y = detector_domain_y_mm(spec.cfg)*1e-3
     origin_x = float(spec.cfg.get("world", {}).get("detector_origin_x_mm", 0.0))*1e-3
-    origin_y = -0.5*side
+    origin_y = -0.5*width_y
     inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm")))*1e-3
     half_width = 0.5*float(block["silver_width_mm"])*1e-3
-    x_left, x_right = origin_x+inset, origin_x+side-inset
-    y_low, y_high = origin_y+inset, origin_y+side-inset
+    x_left, x_right = origin_x+inset, origin_x+width_x-inset
+    y_low, y_high = origin_y+inset, origin_y+width_y-inset
     rectangles = [
         (x_left-half_width, x_left+half_width, y_low, y_high),
         (x_right-half_width, x_right+half_width, y_low, y_high),
@@ -311,13 +319,13 @@ def _draw_silver_pattern_overlay(ax, spec, azimuth, elevation):
         (x_left, x_right, y_high-half_width, y_high+half_width),
     ]
     if pattern == "frame_cross":
-        center_x, center_y = origin_x+0.5*side, origin_y+0.5*side
+        center_x, center_y = origin_x+0.5*width_x, origin_y+0.5*width_y
         inner = inset+half_width
         rectangles.extend((
-            (origin_x+inner, origin_x+side-inner,
+            (origin_x+inner, origin_x+width_x-inner,
              center_y-half_width, center_y+half_width),
             (center_x-half_width, center_x+half_width,
-             origin_y+inner, origin_y+side-inner),
+             origin_y+inner, origin_y+width_y-inner),
         ))
     z = (
         float(spec.cfg.get("world", {}).get("detector_origin_z_mm", 0.0))*1e-3
@@ -392,14 +400,15 @@ def _mesh_features(setup, spec, axis_name):
     electrode=spec.cfg.get("geometry3d",{}).get("electrode_model",{})
     pattern=str(electrode.get("silver_pattern","none"))
     if axis_name in {"x","y"} and pattern != "none":
-        side=float(spec.cfg["geometry"]["domain_mm"])*1e-3
-        origin=float(spec.cfg.get("world",{}).get("detector_origin_x_mm",0.0))*1e-3 if axis_name=="x" else -0.5*side
+        length=(float(spec.cfg["geometry"]["domain_mm"])*1e-3
+                if axis_name=="x" else detector_domain_y_mm(spec.cfg)*1e-3)
+        origin=float(spec.cfg.get("world",{}).get("detector_origin_x_mm",0.0))*1e-3 if axis_name=="x" else -0.5*length
         inset=float(electrode.get("frame_centerline_inset_mm",electrode.get("frame_inset_mm")))*1e-3
         half_width=0.5*float(electrode["silver_width_mm"])*1e-3
         features.extend((origin+inset-half_width,origin+inset+half_width,
-                         origin+side-inset-half_width,origin+side-inset+half_width))
+                         origin+length-inset-half_width,origin+length-inset+half_width))
         if pattern=="frame_cross":
-            center=origin+0.5*side
+            center=origin+0.5*length
             features.extend((center-half_width,center+half_width))
     return features
 
@@ -500,7 +509,7 @@ def make_plot(spec, output):
 
 def plot_proposal_geometry_mesh(proposal_id, output_dir):
     """Render fixed-experiment WORLD geometry and mesh preflight views."""
-    plan = build_proposal_plan(CATALOG, proposal_id)
+    plan = build_proposal_plan(PROPOSALS, proposal_id)
     outdir = Path(output_dir)
     outdir.mkdir(parents=True, exist_ok=True)
     seen = {}

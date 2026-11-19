@@ -3,6 +3,7 @@
     "n_gaps": 5,
     "gap_mm": 0.26,
     "glass_thickness_mm": 0.4,
+    "domain_y_mm": 1000.0,
     "spacer_width_mm": 0.0,
     "domain_mm": 500.0,
     "stagger_offsets_mm": [
@@ -63,7 +64,12 @@
       ],
       "charge_closure": "lippmann_riegler_qEg_lut",
       "charge_closure_note": "The 0.26 mm gap lies inside the native 0.2-0.3 mm LUT range, but the LUT gas/source physics is not a MARQ-specific measurement.",
-      "spacer_geometry_note": "The rate study is a planar central-slice study. Published fishing-line/tape spacer positions are not encoded because their full layout was not recovered; local spacer-field perturbations are therefore outside this study."
+      "spacer_geometry_note": "The rate study is a planar central-slice study. Published fishing-line/tape spacer positions are not encoded because their full layout was not recovered; local spacer-field perturbations are therefore outside this study.",
+      "modeled_xy_footprint_mm2": [
+        500.0,
+        1000.0
+      ],
+      "footprint_note": "The 3D detector footprint uses the documented 500 mm x-width and 1000 mm y-width. The 2D case remains its x-z central slice."
     }
   },
   "_extends": "../../../../../shared/physical/defaults/default.json"

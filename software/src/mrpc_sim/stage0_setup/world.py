@@ -120,6 +120,44 @@ class WorldRegion2D:
         if not self.bounds.contains_point(x_m, z_m, atol_m=atol_m):
             return False
         geometry_type = str(self.geometry.get("type", "box"))
+        if geometry_type == "oblique_slice":
+            theta = float(self.geometry["theta_rad"])
+            offset = float(self.geometry["b_m"])
+            u = float(x_m)
+            x_m = u * np.cos(theta) + offset * np.sin(theta)
+            y_m = offset * np.cos(theta) - u * np.sin(theta)
+            if not (
+                float(self.geometry["y_min_m"]) - atol_m
+                <= y_m
+                <= float(self.geometry["y_max_m"]) + atol_m
+            ):
+                return False
+            if not (
+                float(self.geometry["source_x_min_m"]) - atol_m
+                <= x_m
+                <= float(self.geometry["source_x_max_m"]) + atol_m
+            ):
+                return False
+            source_geometry = self.geometry.get("source_geometry", {})
+            geometry_type = str(source_geometry.get("type", "box"))
+            if geometry_type == "circle":
+                cx = float(source_geometry["center_x_m"])
+                cz = float(source_geometry["center_z_m"])
+                radius = float(source_geometry["radius_m"])
+                return bool((x_m - cx) ** 2 + (z_m - cz) ** 2 <= radius**2 + atol_m**2)
+            if geometry_type == "convex_polygon":
+                vertices = np.asarray(source_geometry.get("vertices_m"), dtype=float)
+                if vertices.ndim != 2 or vertices.shape[0] < 3 or vertices.shape[1] != 2:
+                    raise WorldDefinitionError(
+                        f"convex polygon region {self.region_id!r} requires finite Nx2 vertices_m"
+                    )
+                edges = np.roll(vertices, -1, axis=0) - vertices
+                relative = np.asarray([x_m, z_m]) - vertices
+                cross = edges[:, 0] * relative[:, 1] - edges[:, 1] * relative[:, 0]
+                edge_scale = max(float(np.max(np.linalg.norm(edges, axis=1))), 1e-30)
+                tol = float(atol_m) * edge_scale
+                return bool(np.all(cross >= -tol) or np.all(cross <= tol))
+            return True
         if geometry_type in {"box", "rectangle"}:
             return True
         if geometry_type == "circle":

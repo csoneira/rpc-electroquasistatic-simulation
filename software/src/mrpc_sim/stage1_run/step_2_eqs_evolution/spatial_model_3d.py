@@ -17,6 +17,7 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     validate_deposition_geometry_compatibility,
 )
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_charge_closure
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_network import RPC3DNetworkMixin
@@ -58,6 +59,14 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         self.y_max_m = float(world3d["y_max_mm"]) * 1e-3
         if not self.y_max_m > self.y_min_m:
             raise WorldDefinitionError("3D WORLD requires y_max_mm > y_min_mm")
+        detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
+        if (
+            self.y_min_m > -detector_y_half + 1e-12
+            or self.y_max_m < detector_y_half - 1e-12
+        ):
+            raise WorldDefinitionError(
+                "3D WORLD y bounds must contain the configured detector footprint"
+            )
 
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
         phase_started = perf_counter()

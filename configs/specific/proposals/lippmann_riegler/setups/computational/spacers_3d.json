@@ -1,5 +1,26 @@
 {
   "_extends": "planar_3d.json",
   "_variables": {},
-  "geometry_slice_2d": null
+  "geometry_slice_2d": null,
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 90.0,
+      "dx_background_mm": 90.0,
+      "dx_exterior_mm": 135.0,
+      "spacer_fine_dx_mm": 27.0,
+      "spacer_medium_dx_mm": 54.0,
+      "spacer_fine_halfwidth_mm": 13.5,
+      "spacer_medium_halfwidth_mm": 27.0,
+      "dy_mm": 90.0,
+      "dy_feature_mm": 45.0,
+      "dz_mm": 9.0,
+      "dz_gap_mm": 0.15,
+      "dz_solid_mm": 9.0,
+      "dz_exterior_mm": 90.0,
+      "spacer_refinement_mm": 27.0,
+      "electrode_refinement_mm": 54.0,
+      "disk_spacer_refinement_mm": 27.0,
+      "refine_local_features": false
+    }
+  }
 }

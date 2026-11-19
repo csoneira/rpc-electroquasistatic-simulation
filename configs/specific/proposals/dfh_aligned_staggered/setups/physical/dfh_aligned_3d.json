@@ -11,7 +11,6 @@
   "geometry3d": {
     "spacer_geometry": "disk",
     "disk_spacer_diameter_mm": 2.0,
-    "disk_spacer_refinement_mm": 0.5,
     "disk_spacer_centers_xy_mm_by_gap": [
       [
         [
@@ -272,5 +271,8 @@
   },
   "rate_loading": {
     "deposited_charge_model": null
+  },
+  "provenance": {
+    "modeled_footprint": "The 3D comparison uses a 100 mm × 20 mm central strip (x detector domain 100 mm; y world -10 to +10 mm) to compare local spacer-field interactions. It is not a full detector-area model."
   }
 }

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "proposal_id": "active_rate_hv_turn_on",
-  "display_name": "Lippmann–Riegler active HV turn-on",
+  "display_name": "Example active HV turn-on",
   "description": "Use the passive HV turn-on geometry with Lippmann–Riegler charge closure and a 1 kHz/cm² flux top hat that begins after HV turn-on.",
   "end_time_s": 11000.0,
   "fixed": {

@@ -1,4 +1,25 @@
 {
   "_extends": "rpc_base.json",
-  "_variables": {}
+  "_variables": {},
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 102.0,
+      "dx_background_mm": 102.0,
+      "dx_exterior_mm": 153.0,
+      "spacer_fine_dx_mm": 30.6,
+      "spacer_medium_dx_mm": 61.2,
+      "spacer_fine_halfwidth_mm": 15.3,
+      "spacer_medium_halfwidth_mm": 30.6,
+      "dy_mm": 102.0,
+      "dy_feature_mm": 51.0,
+      "dz_mm": 9.0,
+      "dz_gap_mm": 0.15,
+      "dz_solid_mm": 9.0,
+      "dz_exterior_mm": 102.0,
+      "spacer_refinement_mm": 30.6,
+      "electrode_refinement_mm": 61.2,
+      "disk_spacer_refinement_mm": 30.6,
+      "refine_local_features": false
+    }
+  }
 }

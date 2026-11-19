@@ -6,6 +6,7 @@ import numpy as np
 
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world_mesh import EQSMaterial2D
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import LocalGapColumnGeometry
 
@@ -59,7 +60,10 @@ class RPC3DGeometryMixin:
             inset_m = float(block.get(
                 "frame_centerline_inset_mm", block.get("frame_inset_mm")
             )) * 1e-3
-            detector_side_m = float(self.cfg["geometry"]["domain_mm"])*1e-3
+            detector_side_m = min(
+                float(self.cfg["geometry"]["domain_mm"]),
+                detector_domain_y_mm(self.cfg),
+            ) * 1e-3
             if min(width_m, thickness_m, inset_m) <= 0.0:
                 raise WorldDefinitionError("silver width, thickness and frame inset must be positive")
             if inset_m <= 0.5*width_m or inset_m+0.5*width_m >= detector_side_m/2.0:
@@ -84,24 +88,25 @@ class RPC3DGeometryMixin:
         if not block or str(block.get("silver_pattern", "none")) == "none":
             return []
         origin_x = float(self.cfg.get("world", {}).get("detector_origin_x_mm", 0.0)) * 1e-3
-        side = float(self.cfg["geometry"]["domain_mm"]) * 1e-3
+        lengths = {
+            "x": float(self.cfg["geometry"]["domain_mm"]) * 1e-3,
+            "y": detector_domain_y_mm(self.cfg) * 1e-3,
+        }
+        length = lengths[axis]
         inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm"))) * 1e-3
         width = float(block["silver_width_mm"]) * 1e-3
         values = [
-            (origin_x + value if axis == "x" else value)
+            (origin_x + value if axis == "x" else value - 0.5 * length)
             for value in (inset-0.5*width, inset+0.5*width,
-                          side-inset-0.5*width, side-inset+0.5*width)
+                          length-inset-0.5*width, length-inset+0.5*width)
         ]
         if block.get("silver_pattern") == "frame_cross":
             values.extend(
-                (origin_x + 0.5*side + offset if axis == "x" else 0.5*side + offset)
+                (origin_x + 0.5*length + offset if axis == "x" else offset)
                 for offset in (-0.5*width, 0.5*width)
             )
-        if axis == "y":
-            # The y-coordinate is centred on the 300 mm detector footprint.
-            values = [value - 0.5*side for value in values]
-        elif axis == "x":
-            values.extend((origin_x, origin_x + side))
+        if axis == "x":
+            values.extend((origin_x, origin_x + length))
         return values
 
     def _electrode_z_interfaces_m(self) -> list[float]:
@@ -126,33 +131,37 @@ class RPC3DGeometryMixin:
     def _electrode_lateral_mask(self, X, Y, *, silver_only=False):
         block = self.electrode_cfg
         origin_x = float(self.cfg.get("world", {}).get("detector_origin_x_mm", 0.0))*1e-3
-        side = float(self.cfg["geometry"]["domain_mm"])*1e-3
+        width_x = float(self.cfg["geometry"]["domain_mm"])*1e-3
+        width_y = detector_domain_y_mm(self.cfg)*1e-3
         x_local = X-origin_x
-        y_local = Y+0.5*side
-        inside = (x_local >= 0.0) & (x_local <= side) & (y_local >= 0.0) & (y_local <= side)
+        y_local = Y+0.5*width_y
+        inside = (x_local >= 0.0) & (x_local <= width_x) & (y_local >= 0.0) & (y_local <= width_y)
         pattern = str(block.get("silver_pattern", "none")).lower()
         if not silver_only or pattern == "none":
             return inside
         width = float(block["silver_width_mm"])*1e-3
         inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm")))*1e-3
         left_lo, left_hi = inset-0.5*width, inset+0.5*width
-        right_lo, right_hi = side-inset-0.5*width, side-inset+0.5*width
-        inner_x = (x_local >= inset) & (x_local <= side-inset)
-        inner_y = (y_local >= inset) & (y_local <= side-inset)
+        right_lo, right_hi = width_x-inset-0.5*width, width_x-inset+0.5*width
+        low_lo, low_hi = inset-0.5*width, inset+0.5*width
+        high_lo, high_hi = width_y-inset-0.5*width, width_y-inset+0.5*width
+        inner_x = (x_local >= inset) & (x_local <= width_x-inset)
+        inner_y = (y_local >= inset) & (y_local <= width_y-inset)
         frame = (
             ((((x_local >= left_lo) & (x_local <= left_hi))
               | ((x_local >= right_lo) & (x_local <= right_hi))) & inner_y)
-            | ((((y_local >= left_lo) & (y_local <= left_hi))
-                | ((y_local >= right_lo) & (y_local <= right_hi))) & inner_x)
+            | ((((y_local >= low_lo) & (y_local <= low_hi))
+                | ((y_local >= high_lo) & (y_local <= high_hi))) & inner_x)
         )
         if pattern == "frame_cross":
-            center = 0.5*side
-            inner_start, inner_end = inset+0.5*width, side-inset-0.5*width
+            center_x, center_y = 0.5*width_x, 0.5*width_y
+            inner_x_start, inner_x_end = inset+0.5*width, width_x-inset-0.5*width
+            inner_y_start, inner_y_end = inset+0.5*width, width_y-inset-0.5*width
             cross = (
-                ((x_local >= inner_start) & (x_local <= inner_end)
-                 & (np.abs(y_local-center) <= 0.5*width))
-                | ((y_local >= inner_start) & (y_local <= inner_end)
-                   & (np.abs(x_local-center) <= 0.5*width))
+                ((x_local >= inner_x_start) & (x_local <= inner_x_end)
+                 & (np.abs(y_local-center_y) <= 0.5*width))
+                | ((y_local >= inner_y_start) & (y_local <= inner_y_end)
+                   & (np.abs(x_local-center_x) <= 0.5*width))
             )
             frame |= cross
         return inside & frame
@@ -216,6 +225,17 @@ class RPC3DGeometryMixin:
         diameter = float(geometry3d.get("disk_spacer_diameter_mm", 0.0))
         if not np.isfinite(diameter) or diameter <= 0.0:
             raise WorldDefinitionError("3D disk spacers require positive disk_spacer_diameter_mm")
+        radius_mm = 0.5 * diameter
+        domain_x_mm = float(self.cfg["geometry"]["domain_mm"])
+        domain_y_mm = detector_domain_y_mm(self.cfg)
+        if (
+            np.any(centers[:, 0] < radius_mm)
+            or np.any(centers[:, 0] > domain_x_mm - radius_mm)
+            or np.any(np.abs(centers[:, 1]) > 0.5 * domain_y_mm - radius_mm)
+        ):
+            raise WorldDefinitionError(
+                "3D disk spacers must fit inside the configured detector x-y footprint"
+            )
         x_origin = float(self.cfg.get("world", {}).get("detector_origin_x_mm", 0.0))
         # x is local to the detector's left edge; y is relative to the RPC centre.
         return [(x_origin * 1e-3 + x * 1e-3, y * 1e-3) for x, y in centers]
@@ -225,18 +245,22 @@ class RPC3DGeometryMixin:
         if geometry3d.get("spacer_geometry") != "disk":
             return self._spacer_refinement_mm()
         diameter_mm = float(geometry3d["disk_spacer_diameter_mm"])
-        requested_mm = float(geometry3d.get("disk_spacer_refinement_mm", diameter_mm / 4.0))
+        mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
+        requested_mm = float(mesh_cfg.get(
+            "disk_spacer_refinement_mm",
+            mesh_cfg.get("spacer_refinement_mm", diameter_mm / 4.0),
+        ))
         if not np.isfinite(requested_mm) or requested_mm <= 0.0:
-            raise WorldDefinitionError("geometry3d.disk_spacer_refinement_mm must be positive")
-        # Keep at least four cells across a disk diameter, but avoid inheriting
-        # the much finer fishing-line spacing into a tensor-product 3D mesh.
-        return max(requested_mm, diameter_mm / 4.0) * 1e-3
+            raise WorldDefinitionError("temporal3d.mesh disk-spacer refinement must be positive")
+        # Disk refinement is a computational choice. The mesh may deliberately
+        # under-resolve spacers for setup checks and coarse preflight runs.
+        return requested_mm * 1e-3
 
     def _build_deposition_geometry(self):
         """Create a local avalanche source patch for each x-y cell and gap."""
         detector_x0 = float(self.cfg.get("world", {}).get("detector_origin_x_mm", 0.0)) * 1e-3
         detector_x1 = detector_x0 + float(self.cfg["geometry"]["domain_mm"]) * 1e-3
-        detector_y_half = 0.5 * float(self.cfg["geometry"]["domain_mm"]) * 1e-3
+        detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         X, Y = np.meshgrid(self.x, self.y, indexing="xy")
         def clipped_dual_widths(nodes, lower, upper):
             edges = np.empty(len(nodes) + 1, dtype=float)
@@ -347,6 +371,11 @@ class RPC3DGeometryMixin:
         return spacing_mm * 1e-3
 
     @staticmethod
+    def _refine_local_features(mesh_cfg):
+        """Whether the mesh should anchor/refine around small geometry details."""
+        return bool(mesh_cfg.get("refine_local_features", True))
+
+    @staticmethod
     def _refined_interval(lower, upper, spacing):
         if spacing <= 0.0 or upper <= lower:
             return []
@@ -355,24 +384,23 @@ class RPC3DGeometryMixin:
 
     def _critical_x(self):
         points = [self.world.bounds.x_min_m, self.world.bounds.x_max_m]
-        points.extend(self._electrode_feature_edges_m("x"))
-        for region in self.world.regions:
-            points.extend((region.bounds.x_min_m, region.bounds.x_max_m))
-            geometry = region.geometry
-            if region.role == "spacer" and geometry.get("type") == "circle":
-                center_x = float(geometry["center_x_m"])
-                radius = float(geometry["radius_m"])
-                points.extend((center_x - radius, center_x, center_x + radius))
-                fine = float(self.cfg.get("temporal3d", {}).get("mesh", {}).get(
-                    "spacer_fine_halfwidth_mm", 0.5
-                )) * 1e-3
-                medium = float(self.cfg.get("temporal3d", {}).get("mesh", {}).get(
-                    "spacer_medium_halfwidth_mm", 1.5
-                )) * 1e-3
-                for edge in (center_x - radius, center_x, center_x + radius):
-                    points.extend((edge - medium, edge - fine, edge + fine, edge + medium))
+        mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
+        refine_features = self._refine_local_features(mesh_cfg)
+        if refine_features:
+            points.extend(self._electrode_feature_edges_m("x"))
+            for region in self.world.regions:
+                points.extend((region.bounds.x_min_m, region.bounds.x_max_m))
+                geometry = region.geometry
+                if region.role == "spacer" and geometry.get("type") == "circle":
+                    center_x = float(geometry["center_x_m"])
+                    radius = float(geometry["radius_m"])
+                    points.extend((center_x - radius, center_x, center_x + radius))
+                    fine = float(mesh_cfg.get("spacer_fine_halfwidth_mm", 0.5)) * 1e-3
+                    medium = float(mesh_cfg.get("spacer_medium_halfwidth_mm", 1.5)) * 1e-3
+                    for edge in (center_x - radius, center_x, center_x + radius):
+                        points.extend((edge - medium, edge - fine, edge + fine, edge + medium))
         disk_cfg = self.cfg.get("geometry3d", {})
-        if disk_cfg.get("spacer_geometry") == "disk":
+        if refine_features and disk_cfg.get("spacer_geometry") == "disk":
             radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
             near = self._disk_spacer_refinement_m() * 2.0
             for center, _ in self._disk_spacer_centers_m():
@@ -398,16 +426,17 @@ class RPC3DGeometryMixin:
         fine_half = float(mesh_cfg.get("spacer_fine_halfwidth_mm", 0.5)) * 1e-3
         medium_half = float(mesh_cfg.get("spacer_medium_halfwidth_mm", 1.5)) * 1e-3
         spacer_spacing = self._spacer_refinement_mm()
+        refine_features = self._refine_local_features(mesh_cfg)
         feature_x = []
         spacer_intervals = []
         disk_centers_x = []
-        electrode_edges = self._electrode_feature_edges_m("x")
+        electrode_edges = self._electrode_feature_edges_m("x") if refine_features else []
         electrode_step = float(mesh_cfg.get(
             "electrode_refinement_mm",
             self.electrode_cfg.get("silver_width_mm", 5.0) / 2.0
             if self.electrode_cfg else 2.5,
         )) * 1e-3
-        for region in self.world.regions:
+        for region in self.world.regions if refine_features else ():
             if region.role != "spacer" or region.geometry.get("type") != "circle":
                 continue
             cx = float(region.geometry["center_x_m"])
@@ -415,7 +444,7 @@ class RPC3DGeometryMixin:
             feature_x.extend((cx - radius, cx, cx + radius))
             spacer_intervals.append((cx - radius, cx + radius))
         disk_cfg = self.cfg.get("geometry3d", {})
-        if disk_cfg.get("spacer_geometry") == "disk":
+        if refine_features and disk_cfg.get("spacer_geometry") == "disk":
             disk_centers_x = [cx for cx, _ in self._disk_spacer_centers_m()]
             disk_radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
             disk_spacing = self._disk_spacer_refinement_m()
@@ -446,17 +475,23 @@ class RPC3DGeometryMixin:
     def _critical_z(self):
         points = [self.world.bounds.z_min_m, self.world.bounds.z_max_m]
         points.extend(self._electrode_z_interfaces_m())
+        gap_bounds = self.world.object("rpc_detector_0").metadata["gap_bounds_z_m"]
+        for lower, upper in gap_bounds:
+            points.extend((lower, upper))
+        mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
+        refine_features = self._refine_local_features(mesh_cfg)
         spacer_spacing = self._spacer_refinement_mm()
-        for region in self.world.regions:
-            points.extend((region.bounds.z_min_m, region.bounds.z_max_m))
-            if region.geometry.get("type") == "circle":
-                cz = float(region.geometry["center_z_m"])
-                radius = float(region.geometry["radius_m"])
-                points.extend((cz - radius, cz, cz + radius))
-                if spacer_spacing and region.role == "spacer":
-                    points.extend(self._refined_interval(
-                        cz - radius, cz + radius, spacer_spacing
-                    ))
+        if refine_features:
+            for region in self.world.regions:
+                points.extend((region.bounds.z_min_m, region.bounds.z_max_m))
+                if region.geometry.get("type") == "circle":
+                    cz = float(region.geometry["center_z_m"])
+                    radius = float(region.geometry["radius_m"])
+                    points.extend((cz - radius, cz, cz + radius))
+                    if spacer_spacing and region.role == "spacer":
+                        points.extend(self._refined_interval(
+                            cz - radius, cz + radius, spacer_spacing
+                        ))
         for surface in self.world.surfaces:
             if surface.orientation == "horizontal":
                 points.append(surface.coordinate_m)
@@ -477,9 +512,10 @@ class RPC3DGeometryMixin:
         solid_step = float(mesh_cfg.get("dz_solid_mm", mesh_cfg.get("dz_mm", 0.25))) * 1e-3
         exterior = float(mesh_cfg.get("dz_exterior_mm", 4.0 * solid_step * 1e3)) * 1e-3
         spacer_step = self._spacer_refinement_mm()
+        refine_features = self._refine_local_features(mesh_cfg)
         spacer_bands = []
         gap_bounds = self.world.object("rpc_detector_0").metadata["gap_bounds_z_m"]
-        for region in self.world.regions:
+        for region in self.world.regions if refine_features else ():
             if region.role == "spacer" and region.geometry.get("type") == "circle":
                 cz = float(region.geometry["center_z_m"])
                 radius = float(region.geometry["radius_m"])
@@ -493,7 +529,7 @@ class RPC3DGeometryMixin:
                 step = gap_step
             else:
                 step = solid_step
-            if spacer_step and any(a <= z <= b for a, b in spacer_bands):
+            if refine_features and spacer_step and any(a <= z <= b for a, b in spacer_bands):
                 step = min(step, spacer_step)
             return step
 
@@ -502,11 +538,14 @@ class RPC3DGeometryMixin:
     def _build_y_axis(self, mesh_cfg):
         step = float(mesh_cfg.get("dy_mm", 2.0)) * 1e-3
         feature_step = float(mesh_cfg.get("dy_feature_mm", step * 1e3)) * 1e-3
-        critical = [self.y_min_m, self.y_max_m, 0.0]
+        refine_features = self._refine_local_features(mesh_cfg)
+        detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
+        critical = [self.y_min_m, self.y_max_m, -detector_y_half, 0.0, detector_y_half]
         geometry3d = self.cfg.get("geometry3d", {})
         spacer_length = float(geometry3d.get("spacer_length_mm", (self.y_max_m - self.y_min_m) * 1e3)) * 1e-3
         spacer_length = min(spacer_length, self.y_max_m - self.y_min_m)
-        critical.extend((-0.5 * spacer_length, 0.5 * spacer_length))
+        if refine_features:
+            critical.extend((-0.5 * spacer_length, 0.5 * spacer_length))
         feed = self.cfg.get("hv_feed", {})
         feed_center = float(feed.get("detector_tap_y_mm", 0.0)) * 1e-3
         feed_depth = float(feed.get("depth_mm", mesh_cfg.get("dy_mm", 2.0))) * 1e-3
@@ -514,30 +553,31 @@ class RPC3DGeometryMixin:
             "housing_depth_mm", feed.get("depth_mm", mesh_cfg.get("dy_mm", 2.0))
         )) * 1e-3
         insulation_depth = feed_depth + 2.0 * float(feed.get("insulation_thickness_mm", 0.0)) * 1e-3
-        for depth in (feed_depth, housing_depth, insulation_depth):
-            critical.extend((feed_center - 0.5 * depth, feed_center + 0.5 * depth))
-        for region in self.world.regions:
-            half_width = self._region_y_half_width(region)
-            center = self._region_y_center(region)
-            critical.extend((center - half_width, center + half_width))
+        if refine_features:
+            for depth in (feed_depth, housing_depth, insulation_depth):
+                critical.extend((feed_center - 0.5 * depth, feed_center + 0.5 * depth))
+            for region in self.world.regions:
+                half_width = self._region_y_half_width(region)
+                center = self._region_y_center(region)
+                critical.extend((center - half_width, center + half_width))
         disk_cfg = self.cfg.get("geometry3d", {})
         disk_radius = 0.0
         disk_spacing = self._disk_spacer_refinement_m()
-        if disk_cfg.get("spacer_geometry") == "disk":
+        if refine_features and disk_cfg.get("spacer_geometry") == "disk":
             disk_radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
             for _, center_y in self._disk_spacer_centers_m():
                 near = 2.0 * disk_spacing
                 critical.extend((center_y - disk_radius - near, center_y - disk_radius,
                                  center_y, center_y + disk_radius,
                                  center_y + disk_radius + near))
-        electrode_edges = self._electrode_feature_edges_m("y")
+        electrode_edges = self._electrode_feature_edges_m("y") if refine_features else []
         critical.extend(electrode_edges)
         electrode_step = float(mesh_cfg.get(
             "dy_electrode_refinement_mm",
             self.electrode_cfg.get("silver_width_mm", 5.0) / 2.0
             if self.electrode_cfg else 2.5,
         )) * 1e-3
-        feature_half_width = max(0.5 * housing_depth, 0.5 * insulation_depth)
+        feature_half_width = max(0.5 * housing_depth, 0.5 * insulation_depth) if refine_features else 0.0
         return self._subdivide_axis(
             self.y_min_m, self.y_max_m, critical,
             lambda y: (
@@ -570,7 +610,8 @@ class RPC3DGeometryMixin:
             length = float(self.cfg.get("geometry3d", {}).get(
                 "spacer_length_mm", (self.y_max_m - self.y_min_m) * 1e3
             )) * 1e-3
-            return 0.5 * min(length, self.y_max_m - self.y_min_m)
+            detector_length = detector_domain_y_mm(self.cfg) * 1e-3
+            return 0.5 * min(length, self.y_max_m - self.y_min_m, detector_length)
         return 0.5 * (self.y_max_m - self.y_min_m)
 
     def _rasterize_materials(self):

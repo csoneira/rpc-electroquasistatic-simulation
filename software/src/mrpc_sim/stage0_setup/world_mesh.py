@@ -118,6 +118,54 @@ def merged_material_catalog(
 
 def _region_mask(region: WorldRegion2D, X: np.ndarray, Z: np.ndarray) -> np.ndarray:
     geometry_type = str(region.geometry.get("type", "box"))
+    if geometry_type == "oblique_slice":
+        theta = float(region.geometry["theta_rad"])
+        offset = float(region.geometry["b_m"])
+        U = X
+        source_x = U * np.cos(theta) + offset * np.sin(theta)
+        source_y = offset * np.cos(theta) - U * np.sin(theta)
+        source_geometry = region.geometry.get("source_geometry", {})
+        geometry_type = str(source_geometry.get("type", "box"))
+        region_bounds = region.bounds
+        mask = (
+            (U >= region_bounds.x_min_m)
+            & (U <= region_bounds.x_max_m)
+            & (Z >= region_bounds.z_min_m)
+            & (Z <= region_bounds.z_max_m)
+            &
+            (source_y >= float(region.geometry["y_min_m"]))
+            & (source_y <= float(region.geometry["y_max_m"]))
+            & (source_x >= float(region.geometry["source_x_min_m"]))
+            & (source_x <= float(region.geometry["source_x_max_m"]))
+        )
+        X = source_x
+        if geometry_type in {"box", "rectangle"}:
+            return mask
+        if geometry_type == "circle":
+            cx = float(source_geometry["center_x_m"])
+            cz = float(source_geometry["center_z_m"])
+            radius = float(source_geometry["radius_m"])
+            if not np.isfinite(radius) or radius <= 0.0:
+                raise WorldDefinitionError(
+                    f"circle region {region.region_id!r} requires positive radius_m"
+                )
+            return mask & ((X - cx) ** 2 + (Z - cz) ** 2 <= radius**2)
+        if geometry_type == "convex_polygon":
+            vertices = np.asarray(source_geometry.get("vertices_m"), dtype=float)
+            if vertices.ndim != 2 or vertices.shape[0] < 3 or vertices.shape[1] != 2:
+                raise WorldDefinitionError(
+                    f"convex polygon region {region.region_id!r} requires finite Nx2 vertices_m"
+                )
+            edges = np.roll(vertices, -1, axis=0) - vertices
+            cross = (
+                edges[:, 0, None, None] * (Z[None, :, :] - vertices[:, 1, None, None])
+                - edges[:, 1, None, None] * (X[None, :, :] - vertices[:, 0, None, None])
+            )
+            return mask & (np.all(cross >= -1e-15, axis=0) | np.all(cross <= 1e-15, axis=0))
+        raise WorldDefinitionError(
+            f"unsupported WORLD geometry type {geometry_type!r} "
+            f"for region {region.region_id!r}"
+        )
     if geometry_type in {"box", "rectangle"}:
         b = region.bounds
         return (

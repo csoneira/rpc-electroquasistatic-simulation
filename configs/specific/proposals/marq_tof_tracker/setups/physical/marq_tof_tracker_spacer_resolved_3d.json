@@ -1,0 +1,14 @@
+{
+  "_extends": "marq_tof_tracker_3d.json",
+  "geometry": {
+    "spacer_width_mm": 0.26
+  },
+  "geometry3d": {
+    "spacer_length_mm": 1000.0
+  },
+  "provenance": {
+    "purpose": "Representative spacer-resolved MARQ TOF-tracker model, separate from the planar rate-study baseline.",
+    "spacer_basis": "The source configuration reports 260 um fishing-line spacers in the 2025 prototype. The exact full array and registration were not recovered.",
+    "geometry_assumption": "One centered fishing-line cross-section per gas gap, aligned through the five-gap stack and extended across the documented 1000 mm y-span. This is a representative line model, not a claim that it reproduces the complete tracker spacer array or registration."
+  }
+}

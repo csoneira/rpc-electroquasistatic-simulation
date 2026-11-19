@@ -2,7 +2,7 @@
   "version": 1,
   "proposal_id": "lippmann_riegler",
   "display_name": "Lippmann–Riegler comparison",
-  "description": "Compare zero-deposition and Lippmann–Riegler charge-closure predictions for planar and spacer-containing RPC geometries in 2D and 3D.",
+  "description": "Compare zero-deposition and Lippmann–Riegler charge-closure predictions on the 30 mm × 30 mm benchmark footprint, with planar and two full-length spacer-bar cases in 2D and 3D.",
   "stop": {
     "mode": "equilibrium",
     "residual_inf_A": 1e-09,
@@ -48,7 +48,7 @@
       "setup_label": "planar"
     },
     "finite_spacers_2d": {
-      "display_name": "Finite geometry with two spacers (2D)",
+      "display_name": "Two full-width spacer bars (2D)",
       "physical_setup": "setups/physical/spacers_3d.json",
       "computational_setup": "setups/computational/spacers_2d.json",
       "computational_dimension": "2D",
@@ -65,7 +65,7 @@
       "setup_label": "planar"
     },
     "finite_spacers_3d": {
-      "display_name": "Finite-y geometry with two spacers (3D)",
+      "display_name": "Two full-length bars across 30 mm (3D)",
       "physical_setup": "setups/physical/spacers_3d.json",
       "computational_setup": "setups/computational/spacers_3d.json",
       "computational_dimension": "3D",

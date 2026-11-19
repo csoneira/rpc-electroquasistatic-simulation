@@ -2,7 +2,7 @@
   "version": 1,
   "proposal_id": "marq_tof_tracker",
   "display_name": "MARQ TOF tracker application",
-  "description": "Apply the simulator to the fixed five-gap MARQ TOF tracker geometry across selected voltage and flux operating points, in 2D and 3D.",
+  "description": "Apply the simulator to the five-gap MARQ TOF tracker reference model, with separate planar and representative fishing-line spacer cases; scan voltage and irradiation in 2D and 3D.",
   "end_time_s": 11000.0,
   "fixed": {
     "rho_ohm_cm": 1300000000000.0,
@@ -54,6 +54,26 @@
       "computational_setup": "setups/computational/marq_tof_tracker_3d.json",
       "computational_dimension": "3D",
       "setup_label": "reference_geometry"
+    },
+    "spacer_resolved_2d": {
+      "display_name": "Representative fishing-line spacers (2D)",
+      "fixed": {
+        "spacer_shape": "fishing_line"
+      },
+      "physical_setup": "setups/physical/marq_tof_tracker_spacer_resolved_3d.json",
+      "computational_setup": "setups/computational/marq_tof_tracker_spacers_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "spacer_resolved"
+    },
+    "spacer_resolved_3d": {
+      "display_name": "Representative fishing-line spacers (3D)",
+      "fixed": {
+        "spacer_shape": "fishing_line"
+      },
+      "physical_setup": "setups/physical/marq_tof_tracker_spacer_resolved_3d.json",
+      "computational_setup": "setups/computational/marq_tof_tracker_spacers_3d.json",
+      "computational_dimension": "3D",
+      "setup_label": "spacer_resolved"
     }
   },
   "runtime": {

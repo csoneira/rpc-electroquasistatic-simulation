@@ -178,8 +178,13 @@ def _gap_voltage_map(
         if y is None:
             raise ValueError("3D stored point has no y mesh")
         grid = potential.reshape(len(z), len(y), len(x))
-        voltage_map = np.abs(grid[upper_index][:, x_mask] - grid[lower_index][:, x_mask])
-        detector_y = y
+        y_half = 0.5 * float(geometry.get("domain_y_mm", geometry["domain_mm"])) * 1e-3
+        y_mask = (y >= -y_half - 1e-12) & (y <= y_half + 1e-12)
+        voltage_map = np.abs(
+            grid[upper_index][y_mask][:, x_mask]
+            - grid[lower_index][y_mask][:, x_mask]
+        )
+        detector_y = y[y_mask]
     else:
         raise ValueError(f"unsupported computational dimension {dimension!r}")
     return x[x_mask], detector_y, voltage_map, float(geometry["gap_mm"]) * 1e-3, 0.5 * (x0 + x1)

@@ -7,7 +7,6 @@
   "geometry3d": {
     "spacer_geometry": "disk",
     "disk_spacer_diameter_mm": 2.0,
-    "disk_spacer_refinement_mm": 0.5,
     "disk_spacer_centers_xy_mm": [
       [
         5.0,

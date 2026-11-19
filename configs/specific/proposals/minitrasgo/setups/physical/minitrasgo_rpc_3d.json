@@ -1,15 +1,15 @@
 {
   "world3d": {
-    "y_min_mm": -25.0,
-    "y_max_mm": 25.0
+    "y_min_mm": -150.0,
+    "y_max_mm": 150.0
   },
   "geometry3d": {
-    "spacer_length_mm": 50.0
+    "spacer_length_mm": 300.0
   },
   "world": {
     "world_id": "campaign_08_3d_external_hv",
     "x_min_mm": -15.0,
-    "x_max_mm": 95.0,
+    "x_max_mm": 315.0,
     "z_min_mm": -2.0,
     "z_max_mm": 11.0,
     "detector_origin_x_mm": 0.0,
@@ -36,9 +36,25 @@
     "housing_depth_mm": 3.0
   },
   "geometry": {
-    "domain_mm": 80.0,
+    "domain_mm": 300.0,
     "gap_mm": null,
-    "glass_thickness_mm": null
+    "glass_thickness_mm": null,
+    "spacer_center_offsets_mm_by_gap": [
+      [
+        -120.0,
+        -60.0,
+        0.0,
+        60.0,
+        120.0
+      ],
+      [
+        -135.0,
+        -75.0,
+        -15.0,
+        45.0,
+        105.0
+      ]
+    ]
   },
   "_extends": "minitrasgo_rpc_2d.json",
   "electrical": {
@@ -78,5 +94,10 @@
   },
   "rate_loading": {
     "deposited_charge_model": null
+  },
+  "provenance": {
+    "purpose": "Two-gap 300 mm by 300 mm miniTRASGO reference model.",
+    "footprint_basis": "The 300 mm square active footprint is the requested study geometry.",
+    "spacer_layout_assumption": "Five parallel 1 mm fishing lines per gap, each spanning the 300 mm y-width. The staggered rows use 60 mm pitch and a 15 mm inter-gap shift. The source material reviewed for this proposal did not establish surveyed line positions; these coordinates are an explicit evenly spaced study layout."
   }
 }

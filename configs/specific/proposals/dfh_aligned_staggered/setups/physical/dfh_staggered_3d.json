@@ -11,7 +11,6 @@
   "geometry3d": {
     "spacer_geometry": "disk",
     "disk_spacer_diameter_mm": 2.0,
-    "disk_spacer_refinement_mm": 0.5,
     "disk_spacer_centers_xy_mm_by_gap": [
       [
         [
@@ -54,153 +53,153 @@
       [
         [
           12.5,
-          -5.0
+          -2.5
         ],
         [
           37.5,
-          -5.0
+          -2.5
         ],
         [
           62.5,
-          -5.0
+          -2.5
         ],
         [
           12.5,
-          0.0
+          2.5
         ],
         [
           37.5,
-          0.0
+          2.5
         ],
         [
           62.5,
-          0.0
+          2.5
         ],
         [
           12.5,
-          5.0
+          7.5
         ],
         [
           37.5,
-          5.0
+          7.5
         ],
         [
           62.5,
-          5.0
+          7.5
         ]
       ],
       [
         [
-          37.5,
-          -5.0
+          42.5,
+          -7.5
         ],
         [
-          62.5,
-          -5.0
+          67.5,
+          -7.5
         ],
         [
-          87.5,
-          -5.0
+          92.5,
+          -7.5
         ],
         [
-          37.5,
-          0.0
+          42.5,
+          -2.5
         ],
         [
-          62.5,
-          0.0
+          67.5,
+          -2.5
         ],
         [
-          87.5,
-          0.0
+          92.5,
+          -2.5
         ],
         [
-          37.5,
-          5.0
+          42.5,
+          2.5
         ],
         [
-          62.5,
-          5.0
+          67.5,
+          2.5
         ],
         [
-          87.5,
-          5.0
+          92.5,
+          2.5
         ]
       ],
       [
         [
-          12.5,
-          -5.0
+          17.5,
+          -3.75
         ],
         [
-          37.5,
-          -5.0
+          42.5,
+          -3.75
         ],
         [
-          62.5,
-          -5.0
+          67.5,
+          -3.75
         ],
         [
-          12.5,
-          0.0
+          17.5,
+          1.25
         ],
         [
-          37.5,
-          0.0
+          42.5,
+          1.25
         ],
         [
-          62.5,
-          0.0
+          67.5,
+          1.25
         ],
         [
-          12.5,
-          5.0
+          17.5,
+          6.25
         ],
         [
-          37.5,
-          5.0
+          42.5,
+          6.25
         ],
         [
-          62.5,
-          5.0
+          67.5,
+          6.25
         ]
       ],
       [
         [
-          37.5,
-          -5.0
+          32.5,
+          -6.25
         ],
         [
-          62.5,
-          -5.0
+          57.5,
+          -6.25
         ],
         [
-          87.5,
-          -5.0
+          82.5,
+          -6.25
         ],
         [
-          37.5,
-          0.0
+          32.5,
+          -1.25
         ],
         [
-          62.5,
-          0.0
+          57.5,
+          -1.25
         ],
         [
-          87.5,
-          0.0
+          82.5,
+          -1.25
         ],
         [
-          37.5,
-          5.0
+          32.5,
+          3.75
         ],
         [
-          62.5,
-          5.0
+          57.5,
+          3.75
         ],
         [
-          87.5,
-          5.0
+          82.5,
+          3.75
         ]
       ]
     ]
@@ -272,5 +271,9 @@
   },
   "rate_loading": {
     "deposited_charge_model": null
+  },
+  "provenance": {
+    "stagger_pattern_3d_assumption": "The five 3D spacer arrays use distinct in-plane x-y offsets by gap so no disk center is repeated between gaps. This is a controlled comparison pattern, not a claim about measured placement in a particular built DFH chamber.",
+    "modeled_footprint": "The 3D comparison uses a 100 mm × 20 mm central strip (x detector domain 100 mm; y world -10 to +10 mm) to compare local spacer-field interactions. It is not a full detector-area model."
   }
 }

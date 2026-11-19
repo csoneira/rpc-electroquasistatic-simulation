@@ -6,6 +6,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 
 from mrpc_sim.shared.physics import EPS0
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 
 
@@ -81,6 +82,8 @@ class RPC3DNetworkMixin:
 
     def _setup_fixed_values(self):
         fixed = {}
+        detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
+        detector_j = np.flatnonzero(np.abs(self.y) <= detector_y_half + 1e-12)
         for surface in self.world.surfaces:
             bc = surface.boundary_condition
             if bc.get("type") != "dirichlet":
@@ -89,13 +92,13 @@ class RPC3DNetworkMixin:
             if surface.orientation == "horizontal":
                 k = int(np.argmin(abs(self.z - surface.coordinate_m)))
                 ii = np.flatnonzero((self.x >= surface.span_min_m - 1e-12) & (self.x <= surface.span_max_m + 1e-12))
-                for j in range(self.ny):
+                for j in detector_j:
                     for i in ii:
                         fixed[self.node(k, j, int(i))] = value
             else:
                 i = int(np.argmin(abs(self.x - surface.coordinate_m)))
                 kk = np.flatnonzero((self.z >= surface.span_min_m - 1e-12) & (self.z <= surface.span_max_m + 1e-12))
-                for j in range(self.ny):
+                for j in detector_j:
                     for k in kk:
                         fixed[self.node(int(k), j, i)] = value
         point_y = float(self.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.0)) * 1e-3

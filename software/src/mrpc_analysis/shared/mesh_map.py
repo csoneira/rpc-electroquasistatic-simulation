@@ -115,11 +115,16 @@ def write_region_mesh_maps(region, output_dir: str | Path) -> list[Path]:
         if path is None:
             path = output_dir / f"mesh_{key}.png"
             dim = "3D" if "y_nodes_m" in state else "2D"
-            xlabel = "y" if str(section.get("plane", "xz")).lower() == "yz" else "x"
-            suffix = (
-                f" — {section.get('plane')} at {section.get('coordinate_mm')} mm"
-                if section else ""
-            )
+            if "theta_deg" in section or "b_mm" in section:
+                xlabel = "u"
+                suffix = f" — θ={section.get('theta_deg')}°, b={section.get('b_mm')} mm"
+            else:
+                plane = str(section.get("plane", "xz")).lower()
+                xlabel = "y" if plane == "yz" else "x"
+                suffix = (
+                    f" — {plane} at {section.get('coordinate_mm')} mm"
+                    if section else ""
+                )
             _plot_mesh(
                 state,
                 path,

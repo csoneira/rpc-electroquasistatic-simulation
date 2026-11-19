@@ -356,6 +356,16 @@ def execute_proposal_to_store(
                     "status": type(error).__name__,
                     "details": {"error": str(error)},
                 })
+                region_manifest["execution"] = {
+                    "status": "failed",
+                    "completed_point_ids": list(completed_point_ids),
+                    "completed_points": len(completed_point_ids),
+                    "total_points": total,
+                    "failed_point_id": point.point_id,
+                    "failure_type": type(error).__name__,
+                    "failure_message": str(error),
+                }
+                _write_region_manifest(root, region_manifest)
                 raise
         fixed_experiment_directories.append(point_dir)
         point_completed = bool(result.completed)

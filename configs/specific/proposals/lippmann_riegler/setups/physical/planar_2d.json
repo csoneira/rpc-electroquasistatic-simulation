@@ -6,9 +6,9 @@
     "domain_mm": 30.0,
     "spacer_width_mm": 0.0,
     "stagger_offsets_mm": [
-      15.0
+      0.0
     ],
-    "aligned_offset_mm": 15.0
+    "aligned_offset_mm": 0.0
   },
   "electrical": {
     "epsilon_r_glass": null,

@@ -8,5 +8,26 @@
       "min_time_s": 100.0
     }
   },
-  "geometry_slice_2d": null
+  "geometry_slice_2d": null,
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 11.1,
+      "dx_background_mm": 11.1,
+      "dx_exterior_mm": 16.65,
+      "spacer_fine_dx_mm": 3.33,
+      "spacer_medium_dx_mm": 6.66,
+      "spacer_fine_halfwidth_mm": 1.665,
+      "spacer_medium_halfwidth_mm": 3.33,
+      "dy_mm": 11.1,
+      "dy_feature_mm": 5.55,
+      "dz_mm": 6.0,
+      "dz_gap_mm": 0.5,
+      "dz_solid_mm": 6.0,
+      "dz_exterior_mm": 12.0,
+      "spacer_refinement_mm": 3.33,
+      "electrode_refinement_mm": 6.66,
+      "disk_spacer_refinement_mm": 3.33,
+      "refine_local_features": false
+    }
+  }
 }

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-"""Axis-aligned 2D cross-sections of the configured 3D RPC WORLD."""
+"""Axis-aligned and arbitrary-plane 2D sections of a configured 3D RPC WORLD."""
 
 from dataclasses import replace
 from math import sqrt
@@ -9,11 +9,14 @@ from typing import Mapping
 import numpy as np
 
 from mrpc_sim.stage0_setup.rpc_world import RPCWorldSetup, RUNTIME_SPACER_ID
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import (
     World2D,
     WorldBounds2D,
     WorldDefinitionError,
+    WorldPoint2D,
     WorldRegion2D,
+    WorldSurface2D,
 )
 from mrpc_sim.stage0_setup.world_mesh import EQSMaterial2D
 
@@ -70,12 +73,16 @@ def _y_extent_for_region(region: WorldRegion2D, cfg: Mapping[str, object]):
     role = region.role
     feed = cfg.get("hv_feed", {}) or {}
     geometry3d = cfg.get("geometry3d", {}) or {}
-    domain = float(cfg["geometry"]["domain_mm"]) * 1e-3
+    domain = detector_domain_y_mm(cfg) * 1e-3
     if role in {"resistive_plate", "gas_gap", "side_closure"}:
         return -0.5 * domain, 0.5 * domain
     if role == "spacer":
         length = float(geometry3d.get("spacer_length_mm", domain * 1e3)) * 1e-3
-        length = min(length, float(cfg["world3d"]["y_max_mm"] - cfg["world3d"]["y_min_mm"]) * 1e-3)
+        length = min(
+            length,
+            float(cfg["world3d"]["y_max_mm"] - cfg["world3d"]["y_min_mm"]) * 1e-3,
+            domain,
+        )
         return -0.5 * length, 0.5 * length
     center = float(feed.get("detector_tap_y_mm", 0.0)) * 1e-3
     if role in {"conductive_lead", "connector_insulation"}:
@@ -165,6 +172,9 @@ def _add_electrode_slice_materials(setup, cfg, plane, coordinate, bounds, detect
     thickness = float(block.get("layer_thickness_mm", 0.0)) * 1e-3
     if not np.isfinite(thickness) or thickness <= 0.0:
         raise WorldDefinitionError("3D electrode layer thickness must be positive")
+    width_x = float(cfg["geometry"]["domain_mm"]) * 1e-3
+    width_y = detector_domain_y_mm(cfg) * 1e-3
+    detector_x0 = float(setup.detector.metadata["origin_x_m"])
     base_id = "__runtime_rpc_copper_electrode__" if block.get("base_material") == "copper" else "__runtime_rpc_paint_electrode__"
     if base_id not in materials:
         if base == "copper":
@@ -175,12 +185,10 @@ def _add_electrode_slice_materials(setup, cfg, plane, coordinate, bounds, detect
             kind = "resistive_paint_electrode"
         materials[base_id] = EQSMaterial2D(base_id, float(block.get("epsilon_r", 1.0)), sigma, kind)
     transverse_min, transverse_max = detector_bounds.x_min_m, detector_bounds.x_max_m
-    side = float(cfg["geometry"]["domain_mm"]) * 1e-3
     in_detector = (
-        -0.5 * side <= coordinate <= 0.5 * side
+        -0.5 * width_y <= coordinate <= 0.5 * width_y
         if plane == "xz"
-        else float(setup.detector.metadata["origin_x_m"]) <= coordinate
-        <= float(setup.detector.metadata["origin_x_m"]) + side
+        else detector_x0 <= coordinate <= detector_x0 + width_x
     )
     if not in_detector:
         return
@@ -211,51 +219,46 @@ def _add_electrode_slice_materials(setup, cfg, plane, coordinate, bounds, detect
     )
     width = float(block["silver_width_mm"]) * 1e-3
     inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm"))) * 1e-3
-    x_local = coordinate - float(setup.detector.metadata["origin_x_m"])
-    y_local = coordinate + 0.5 * side
+    x_local = coordinate - detector_x0
+    y_local = coordinate + 0.5 * width_y
     fixed, varying = (y_local, "x") if plane == "xz" else (x_local, "y")
+    varying_width = width_x if varying == "x" else width_y
+    fixed_width = width_y if varying == "x" else width_x
     intervals = []
 
     def add_interval(lo, hi):
-        lo, hi = max(inset - 0.5 * width, lo), min(side - inset + 0.5 * width, hi)
+        lo, hi = max(inset - 0.5 * width, lo), min(varying_width - inset + 0.5 * width, hi)
         if hi > lo:
             intervals.append((lo, hi))
 
-    inner_lo, inner_hi = inset + 0.5 * width, side - inset - 0.5 * width
+    inner_lo, inner_hi = inset + 0.5 * width, varying_width - inset - 0.5 * width
     bands = ((inset - 0.5 * width, inset + 0.5 * width),
-             (side - inset - 0.5 * width, side - inset + 0.5 * width))
-    if varying == "x":
-        if inner_lo <= fixed <= inner_hi:
-            for lo, hi in bands:
-                add_interval(lo, hi)
-        if any(lo <= fixed <= hi for lo, hi in bands):
+             (varying_width - inset - 0.5 * width, varying_width - inset + 0.5 * width))
+    fixed_inner_lo = inset + 0.5 * width
+    fixed_inner_hi = fixed_width - inset - 0.5 * width
+    fixed_bands = (
+        (inset - 0.5 * width, inset + 0.5 * width),
+        (fixed_width - inset - 0.5 * width, fixed_width - inset + 0.5 * width),
+    )
+    if fixed_inner_lo <= fixed <= fixed_inner_hi:
+        for lo, hi in bands:
+            add_interval(lo, hi)
+    if any(lo <= fixed <= hi for lo, hi in fixed_bands):
+        add_interval(inner_lo, inner_hi)
+    if pattern == "frame_cross":
+        center_lo = 0.5 * fixed_width - 0.5 * width
+        center_hi = 0.5 * fixed_width + 0.5 * width
+        if center_lo <= fixed <= center_hi:
             add_interval(inner_lo, inner_hi)
-        if pattern == "frame_cross":
-            center_lo, center_hi = 0.5 * side - 0.5 * width, 0.5 * side + 0.5 * width
-            if center_lo <= fixed <= center_hi:
-                add_interval(inner_lo, inner_hi)
-            if inner_lo <= fixed <= inner_hi:
-                add_interval(center_lo, center_hi)
-    else:
-        if inner_lo <= fixed <= inner_hi:
-            for lo, hi in bands:
-                add_interval(lo, hi)
-        if any(lo <= fixed <= hi for lo, hi in bands):
-            add_interval(inner_lo, inner_hi)
-        if pattern == "frame_cross":
-            center_lo, center_hi = 0.5 * side - 0.5 * width, 0.5 * side + 0.5 * width
-            if center_lo <= fixed <= center_hi:
-                add_interval(inner_lo, inner_hi)
-            if inner_lo <= fixed <= inner_hi:
-                add_interval(center_lo, center_hi)
+        if fixed_inner_lo <= fixed <= fixed_inner_hi:
+            add_interval(0.5 * varying_width - 0.5 * width,
+                         0.5 * varying_width + 0.5 * width)
 
     if not intervals:
         return
     for index, (lo_local, hi_local) in enumerate(intervals):
-        lo = (float(setup.detector.metadata["origin_x_m"]) + lo_local
-              if plane == "xz" else -0.5 * side + lo_local)
-        hi = (float(setup.detector.metadata["origin_x_m"]) + hi_local
-              if plane == "xz" else -0.5 * side + hi_local)
+        lo = detector_x0 + lo_local if plane == "xz" else -0.5 * width_y + lo_local
+        hi = detector_x0 + hi_local if plane == "xz" else -0.5 * width_y + hi_local
         lo, hi = max(lo, bounds.x_min_m), min(hi, bounds.x_max_m)
         if hi <= lo:
             continue
@@ -278,9 +281,360 @@ def _add_electrode_slice_materials(setup, cfg, plane, coordinate, bounds, detect
             ))
 
 
+def _plane_theta_b(raw: Mapping[str, object]) -> tuple[float, float]:
+    try:
+        theta_deg = float(raw["theta_deg"])
+        offset_m = float(raw["b_mm"]) * 1e-3
+    except (KeyError, TypeError, ValueError) as exc:
+        raise WorldDefinitionError(
+            "geometry_slice_2d requires finite theta_deg and b_mm values"
+        ) from exc
+    if not np.isfinite(theta_deg) or not np.isfinite(offset_m):
+        raise WorldDefinitionError("geometry_slice_2d theta_deg and b_mm must be finite")
+    return float(np.deg2rad(theta_deg)), offset_m
+
+
+def _line_rectangle_u_interval(x_min, x_max, y_min, y_max, theta, offset_m):
+    """Return the full u interval where n·(x,y)=b crosses an XY rectangle."""
+    sin_theta, cos_theta = np.sin(theta), np.cos(theta)
+    corners = ((x_min, y_min), (x_max, y_min), (x_max, y_max), (x_min, y_max))
+    points = []
+    tolerance = 1e-12
+    for first, second in zip(corners, corners[1:] + corners[:1]):
+        f_first = sin_theta * first[0] + cos_theta * first[1] - offset_m
+        f_second = sin_theta * second[0] + cos_theta * second[1] - offset_m
+        if abs(f_first) <= tolerance:
+            points.append(first)
+        if abs(f_second) <= tolerance:
+            points.append(second)
+        elif (f_first < -tolerance and f_second > tolerance) or (
+            f_first > tolerance and f_second < -tolerance
+        ):
+            fraction = f_first / (f_first - f_second)
+            points.append((
+                first[0] + fraction * (second[0] - first[0]),
+                first[1] + fraction * (second[1] - first[1]),
+            ))
+    unique = []
+    for point in points:
+        if not any(np.linalg.norm(np.asarray(point) - other) <= tolerance for other in unique):
+            unique.append(np.asarray(point, dtype=float))
+    if len(unique) < 2:
+        return None
+    u_values = [cos_theta * point[0] - sin_theta * point[1] for point in unique]
+    return min(u_values), max(u_values)
+
+
+def _clip_u_by_affine(interval, coefficient, constant, lower, upper):
+    if interval is None:
+        return None
+    if abs(coefficient) <= 1e-14:
+        return interval if lower - 1e-12 <= constant <= upper + 1e-12 else None
+    first = (lower - constant) / coefficient
+    second = (upper - constant) / coefficient
+    lo = max(interval[0], min(first, second))
+    hi = min(interval[1], max(first, second))
+    return (lo, hi) if hi > lo + 1e-15 else None
+
+
+def _oblique_region_u_interval(region, y_interval, theta, offset_m, bounds):
+    sin_theta, cos_theta = np.sin(theta), np.cos(theta)
+    interval = (bounds.x_min_m, bounds.x_max_m)
+    interval = _clip_u_by_affine(
+        interval, cos_theta, offset_m * sin_theta,
+        region.bounds.x_min_m, region.bounds.x_max_m,
+    )
+    interval = _clip_u_by_affine(
+        interval, -sin_theta, offset_m * cos_theta,
+        y_interval[0], y_interval[1],
+    )
+    return interval
+
+
+def _disk_spacer_regions_oblique(setup, cfg, theta, offset_m, bounds):
+    geometry3d = cfg.get("geometry3d", {}) or {}
+    if geometry3d.get("spacer_geometry") != "disk":
+        return []
+    radius = 0.5 * float(geometry3d.get("disk_spacer_diameter_mm", 0.0)) * 1e-3
+    if not np.isfinite(radius) or radius <= 0.0:
+        raise WorldDefinitionError("3D disk spacers require positive disk_spacer_diameter_mm")
+    centers_by_gap = geometry3d.get("disk_spacer_centers_xy_mm_by_gap")
+    if centers_by_gap is None:
+        centers = geometry3d.get("disk_spacer_centers_xy_mm", [])
+        centers_by_gap = [centers] * int(cfg["geometry"]["n_gaps"])
+    gaps = setup.detector.metadata["gap_bounds_z_m"]
+    if len(centers_by_gap) != len(gaps):
+        raise WorldDefinitionError("3D disk spacer centers must be specified for every gas gap")
+    sin_theta, cos_theta = np.sin(theta), np.cos(theta)
+    origin_x = float(setup.detector.metadata["origin_x_m"])
+    regions = []
+    for gap_index, (centers, (zlo, zhi)) in enumerate(zip(centers_by_gap, gaps)):
+        for spacer_index, pair in enumerate(centers):
+            if len(pair) != 2:
+                raise WorldDefinitionError("disk spacer centers must be [x_mm, y_mm] pairs")
+            cx = origin_x + float(pair[0]) * 1e-3
+            cy = float(pair[1]) * 1e-3
+            normal_distance = sin_theta * cx + cos_theta * cy
+            delta = offset_m - normal_distance
+            if abs(delta) >= radius:
+                continue
+            half_span = sqrt(max(0.0, radius * radius - delta * delta))
+            center_u = cos_theta * cx - sin_theta * cy
+            lo = max(bounds.x_min_m, center_u - half_span)
+            hi = min(bounds.x_max_m, center_u + half_span)
+            if hi <= lo:
+                continue
+            regions.append(WorldRegion2D(
+                region_id=f"slice_disk_g{gap_index}_{spacer_index}",
+                material_id=RUNTIME_SPACER_ID,
+                object_id=setup.detector_object_id,
+                bounds=WorldBounds2D(lo, hi, float(zlo), float(zhi)),
+                role="spacer",
+                geometry={"type": "box"},
+                metadata={"gap_index": gap_index, "spacer_index": spacer_index,
+                          "source_geometry": "3d_disk"},
+                priority=110,
+            ))
+    return regions
+
+
+def _add_oblique_electrode_slice_materials(
+    setup, cfg, theta, offset_m, bounds, detector_bounds, regions, materials
+):
+    block = (cfg.get("geometry3d", {}) or {}).get("electrode_model")
+    if not isinstance(block, Mapping):
+        return
+    base = str(block.get("base_material", "")).lower()
+    if base not in {"copper", "resistive_paint"}:
+        raise WorldDefinitionError("3D electrode_model.base_material must be copper or resistive_paint")
+    thickness = float(block.get("layer_thickness_mm", 0.0)) * 1e-3
+    if not np.isfinite(thickness) or thickness <= 0.0:
+        raise WorldDefinitionError("3D electrode layer thickness must be positive")
+    width_x = float(cfg["geometry"]["domain_mm"]) * 1e-3
+    width_y = detector_domain_y_mm(cfg) * 1e-3
+    x0 = float(setup.detector.metadata["origin_x_m"])
+    y0 = -0.5 * width_y
+    base_id = "__runtime_rpc_copper_electrode__" if base == "copper" else "__runtime_rpc_paint_electrode__"
+    if base_id not in materials:
+        if base == "copper":
+            sigma, kind = float(block.get("conductivity_S_m", 5.8e7)), "copper_electrode"
+        else:
+            sigma = 1.0 / (float(block["surface_resistivity_ohm_square"]) * thickness)
+            kind = "resistive_paint_electrode"
+        materials[base_id] = EQSMaterial2D(base_id, float(block.get("epsilon_r", 1.0)), sigma, kind)
+
+    z0 = float(setup.detector.metadata["origin_z_m"])
+    z1 = z0 + float(setup.detector.metadata["height_m"])
+    for label, lo, hi in (("bottom", z0 - thickness, z0), ("top", z1, z1 + thickness)):
+        lo, hi = max(lo, bounds.z_min_m), min(hi, bounds.z_max_m)
+        if hi > lo:
+            regions.append(WorldRegion2D(
+                region_id=f"slice_{label}_electrode_coating",
+                material_id=base_id, object_id=setup.detector_object_id,
+                bounds=WorldBounds2D(detector_bounds.x_min_m, detector_bounds.x_max_m, lo, hi),
+                role="electrode_coating", priority=120,
+            ))
+
+    pattern = str(block.get("silver_pattern", "none")).lower()
+    if pattern == "none":
+        return
+    if pattern not in {"frame", "frame_cross"}:
+        raise WorldDefinitionError("3D electrode_model.silver_pattern must be none, frame, or frame_cross")
+    silver_id = "__runtime_rpc_silver_electrode__"
+    silver_sigma = float(block.get("silver_conductivity_S_m", 6.3e7))
+    materials[silver_id] = EQSMaterial2D(
+        silver_id, float(block.get("silver_epsilon_r", 1.0)), silver_sigma, "silver_electrode"
+    )
+    width = float(block["silver_width_mm"]) * 1e-3
+    inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm"))) * 1e-3
+    x1, y1 = x0 + width_x, y0 + width_y
+    bands = [
+        (x0 + inset - width / 2, x0 + inset + width / 2, y0 + inset, y1 - inset),
+        (x1 - inset - width / 2, x1 - inset + width / 2, y0 + inset, y1 - inset),
+        (x0 + inset, x1 - inset, y0 + inset - width / 2, y0 + inset + width / 2),
+        (x0 + inset, x1 - inset, y1 - inset - width / 2, y1 - inset + width / 2),
+    ]
+    if pattern == "frame_cross":
+        center_x, center_y = x0 + width_x / 2, y0 + width_y / 2
+        bands.extend((
+            (center_x - width / 2, center_x + width / 2, y0 + inset, y1 - inset),
+            (x0 + inset, x1 - inset, center_y - width / 2, center_y + width / 2),
+        ))
+    for index, rectangle in enumerate(bands):
+        interval = _line_rectangle_u_interval(*rectangle, theta, offset_m)
+        if interval is None:
+            continue
+        lo = max(interval[0], detector_bounds.x_min_m, bounds.x_min_m)
+        hi = min(interval[1], detector_bounds.x_max_m, bounds.x_max_m)
+        if hi <= lo:
+            continue
+        for label, zlo, zhi in (
+            ("bottom", z0 - thickness - float(block.get("silver_thickness_mm", 0.0)) * 1e-3,
+             z0 - thickness),
+            ("top", z1 + thickness,
+             z1 + thickness + float(block.get("silver_thickness_mm", 0.0)) * 1e-3),
+        ):
+            zlo, zhi = max(zlo, bounds.z_min_m), min(zhi, bounds.z_max_m)
+            if zhi > zlo:
+                regions.append(WorldRegion2D(
+                    region_id=f"slice_{label}_silver_trace_{index}",
+                    material_id=silver_id, object_id=setup.detector_object_id,
+                    bounds=WorldBounds2D(lo, hi, zlo, zhi),
+                    role="electrode_trace", priority=130,
+                ))
+
+
+def _slice_rpc_world_setup_oblique(setup, cfg, theta, offset_m):
+    original = setup.world
+    world3d = cfg.get("world3d")
+    if not isinstance(world3d, Mapping) or not {"y_min_mm", "y_max_mm"} <= set(world3d):
+        raise WorldDefinitionError("a 2D slice of 3D geometry requires world3d y bounds")
+    y_min = float(world3d["y_min_mm"]) * 1e-3
+    y_max = float(world3d["y_max_mm"]) * 1e-3
+    world_interval = _line_rectangle_u_interval(
+        original.bounds.x_min_m, original.bounds.x_max_m, y_min, y_max, theta, offset_m
+    )
+    if world_interval is None:
+        raise WorldDefinitionError("geometry_slice_2d plane does not intersect the 3D WORLD")
+    bounds = WorldBounds2D(*world_interval, original.bounds.z_min_m, original.bounds.z_max_m)
+
+    detector_x0 = float(setup.detector.metadata["origin_x_m"])
+    detector_x1 = detector_x0 + float(setup.detector.metadata["width_m"])
+    detector_y_half = 0.5 * detector_domain_y_mm(cfg) * 1e-3
+    detector_interval = _line_rectangle_u_interval(
+        detector_x0, detector_x1, -detector_y_half, detector_y_half, theta, offset_m
+    )
+    if detector_interval is None:
+        raise WorldDefinitionError("geometry_slice_2d plane must intersect the RPC detector")
+    detector_z0 = float(setup.detector.metadata["origin_z_m"])
+    detector_z1 = detector_z0 + float(setup.detector.metadata["height_m"])
+    detector_bounds = WorldBounds2D(*detector_interval, detector_z0, detector_z1)
+
+    regions = []
+    disk_mode = (cfg.get("geometry3d", {}) or {}).get("spacer_geometry") == "disk"
+    for region in original.regions:
+        if disk_mode and region.role == "spacer":
+            continue
+        y_interval = _y_extent_for_region(region, cfg)
+        u_interval = _oblique_region_u_interval(region, y_interval, theta, offset_m, bounds)
+        if u_interval is None:
+            continue
+        lo, hi = max(bounds.x_min_m, u_interval[0]), min(bounds.x_max_m, u_interval[1])
+        zlo, zhi = max(bounds.z_min_m, region.bounds.z_min_m), min(bounds.z_max_m, region.bounds.z_max_m)
+        if hi <= lo + 1e-15 or zhi <= zlo + 1e-15:
+            continue
+        geometry = {
+            "type": "oblique_slice",
+            "theta_rad": float(theta),
+            "b_m": float(offset_m),
+            "y_min_m": float(y_interval[0]),
+            "y_max_m": float(y_interval[1]),
+            "source_x_min_m": float(region.bounds.x_min_m),
+            "source_x_max_m": float(region.bounds.x_max_m),
+            "source_geometry": dict(region.geometry),
+        }
+        regions.append(replace(
+            region,
+            region_id=f"oblique_{region.region_id}",
+            bounds=WorldBounds2D(lo, hi, zlo, zhi),
+            geometry=geometry,
+            metadata={**dict(region.metadata), "source_region_id": region.region_id},
+        ))
+    regions.extend(_disk_spacer_regions_oblique(setup, cfg, theta, offset_m, bounds))
+
+    surfaces = []
+    for surface in original.surfaces:
+        if surface.orientation == "horizontal":
+            surfaces.append(replace(
+                surface, span_min_m=detector_bounds.x_min_m,
+                span_max_m=detector_bounds.x_max_m,
+            ))
+        elif abs(np.cos(theta)) > 1e-12:
+            y_at_surface = (offset_m - np.sin(theta) * surface.coordinate_m) / np.cos(theta)
+            if y_min - 1e-12 <= y_at_surface <= y_max + 1e-12:
+                u_at_surface = np.cos(theta) * surface.coordinate_m - np.sin(theta) * y_at_surface
+                surfaces.append(WorldSurface2D(
+                    surface_id=surface.surface_id, orientation="vertical",
+                    coordinate_m=float(u_at_surface), span_min_m=surface.span_min_m,
+                    span_max_m=surface.span_max_m, object_id=surface.object_id,
+                    role=surface.role, boundary_condition=surface.boundary_condition,
+                    metadata={**dict(surface.metadata), "source_surface_id": surface.surface_id},
+                ))
+
+    points = []
+    feed = cfg.get("hv_feed", {}) or {}
+    terminal_y = float(feed.get("detector_tap_y_mm", 0.0)) * 1e-3
+    sin_theta, cos_theta = np.sin(theta), np.cos(theta)
+    for point in original.points:
+        if abs(sin_theta * point.x_m + cos_theta * terminal_y - offset_m) > 1e-10:
+            continue
+        u = cos_theta * point.x_m - sin_theta * terminal_y
+        if bounds.contains_point(u, point.z_m):
+            points.append(replace(point, x_m=float(u)))
+    required_terminals = [
+        point for point in original.points
+        if point.boundary_condition.get("type") == "dirichlet"
+    ]
+    retained_ids = {point.point_id for point in points}
+    if any(point.point_id not in retained_ids for point in required_terminals):
+        raise WorldDefinitionError(
+            "the selected 2D plane misses a finite-HV-feed terminal; "
+            "choose theta and b so the section contains the feed contacts"
+        )
+
+    materials = dict(setup.materials)
+    _add_oblique_electrode_slice_materials(
+        setup, cfg, theta, offset_m, bounds, detector_bounds, regions, materials
+    )
+    new_detector = replace(
+        setup.detector,
+        region_ids=tuple(region.region_id for region in regions if region.object_id == setup.detector_object_id),
+        surface_ids=tuple(surface.surface_id for surface in surfaces if surface.object_id == setup.detector_object_id),
+        point_ids=tuple(point.point_id for point in points if point.object_id == setup.detector_object_id),
+        metadata={
+            **dict(setup.detector.metadata), "bounds": detector_bounds,
+            "origin_x_m": detector_interval[0],
+            "width_m": detector_interval[1] - detector_interval[0],
+            "cross_section_plane": {"theta_deg": float(np.rad2deg(theta)), "b_mm": offset_m * 1e3},
+        },
+    )
+    known_regions = {region.region_id for region in regions}
+    known_surfaces = {surface.surface_id for surface in surfaces}
+    known_points = {point.point_id for point in points}
+    objects = []
+    for obj in original.objects:
+        if obj.object_id == setup.detector_object_id:
+            objects.append(new_detector)
+        else:
+            objects.append(replace(
+                obj,
+                region_ids=tuple(item for item in obj.region_ids if item in known_regions),
+                surface_ids=tuple(item for item in obj.surface_ids if item in known_surfaces),
+                point_ids=tuple(item for item in obj.point_ids if item in known_points),
+            ))
+    cross_section = {"type": "theta_b", "theta_deg": float(np.rad2deg(theta)), "b_mm": offset_m * 1e3}
+    sliced_world = World2D(
+        world_id=f"{original.world_id}_theta{np.rad2deg(theta):g}_b{offset_m * 1e3:g}mm",
+        bounds=bounds, fill_material_id=original.fill_material_id,
+        regions=tuple(regions), surfaces=tuple(surfaces), points=tuple(points),
+        objects=tuple(objects), outer_boundary=original.outer_boundary,
+        metadata={**dict(original.metadata), "source_3d_world": original.world_id,
+                  "cross_section": cross_section},
+    )
+    return replace(setup, world=sliced_world, materials=materials)
+
+
 def slice_rpc_world_setup(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
-    """Project the physical 3D setup onto the configured x-z or y-z plane."""
+    """Build a 2D WORLD section from an axis-aligned or arbitrary 3D plane."""
+    raw_section = cfg.get("geometry_slice_2d", {})
+    if isinstance(raw_section, Mapping) and (
+        "theta_deg" in raw_section or "b_mm" in raw_section
+    ):
+        theta, offset_m = _plane_theta_b(raw_section)
+        return _slice_rpc_world_setup_oblique(setup, cfg, theta, offset_m)
     plane, coordinate = _plane_config(cfg)
+    detector_y_half = 0.5 * detector_domain_y_mm(cfg) * 1e-3
+    detector_width_y = 2.0 * detector_y_half
     world3d = cfg.get("world3d")
     if not isinstance(world3d, Mapping) or not {"y_min_mm", "y_max_mm"} <= set(world3d):
         raise WorldDefinitionError("a 2D slice of 3D geometry requires world3d y bounds")
@@ -297,11 +651,10 @@ def slice_rpc_world_setup(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
             original.bounds.z_min_m,
             original.bounds.z_max_m,
         )
-        side = float(cfg["geometry"]["domain_mm"]) * 1e-3
-        origin_u = -0.5 * side
-        detector_span = side
+        origin_u = -detector_y_half
+        detector_span = detector_width_y
         detector_bounds = WorldBounds2D(
-            origin_u, origin_u + side,
+            origin_u, origin_u + detector_width_y,
             float(setup.detector.metadata["origin_z_m"]),
             float(setup.detector.metadata["origin_z_m"]) + float(setup.detector.metadata["height_m"]),
         )
@@ -312,8 +665,7 @@ def slice_rpc_world_setup(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
             continue
         if plane == "xz":
             if region.role in {"resistive_plate", "gas_gap", "side_closure"}:
-                half_detector_y = 0.5 * float(cfg["geometry"]["domain_mm"]) * 1e-3
-                if abs(coordinate) > half_detector_y + 1e-12:
+                if abs(coordinate) > detector_y_half + 1e-12:
                     continue
             if region.role in {"spacer", "conductive_lead", "connector_insulation", "hv_source_enclosure"}:
                 ylo, yhi = _y_extent_for_region(region, cfg)
@@ -335,9 +687,8 @@ def slice_rpc_world_setup(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
     # electrode surfaces to appear.
     detector_x0 = float(setup.detector.metadata["origin_x_m"])
     detector_x1 = detector_x0 + float(setup.detector.metadata["width_m"])
-    half_y = 0.5 * float(cfg["geometry"]["domain_mm"]) * 1e-3
     intersects_detector = (
-        -half_y - 1e-12 <= coordinate <= half_y + 1e-12
+        -detector_y_half - 1e-12 <= coordinate <= detector_y_half + 1e-12
         if plane == "xz" else detector_x0 - 1e-12 <= coordinate <= detector_x1 + 1e-12
     )
     surfaces = []

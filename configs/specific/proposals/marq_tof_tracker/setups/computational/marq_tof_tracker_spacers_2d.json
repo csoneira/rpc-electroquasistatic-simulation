@@ -1,0 +1,9 @@
+{
+  "_extends": "marq_tof_tracker_2d.json",
+  "temporal2d": {
+    "spacer_shapes": [
+      "fishing_line"
+    ],
+    "fishing_line_diameter_mm": 0.26
+  }
+}

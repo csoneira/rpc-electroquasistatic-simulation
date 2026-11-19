@@ -1,0 +1,24 @@
+{
+  "_extends": "minitrasgo_rpc_3d.json",
+  "geometry": {
+    "spacer_center_offsets_mm_by_gap": [
+      [
+        -120.0,
+        -60.0,
+        0.0,
+        60.0,
+        120.0
+      ],
+      [
+        -120.0,
+        -60.0,
+        0.0,
+        60.0,
+        120.0
+      ]
+    ]
+  },
+  "provenance": {
+    "spacer_layout_assumption": "Five parallel 1 mm fishing lines per gap, each spanning the 300 mm y-width. The same x positions are used in both gaps as the aligned comparison. The evenly spaced coordinates are an explicit study assumption, not a surveyed production drawing."
+  }
+}

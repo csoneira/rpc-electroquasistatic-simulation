@@ -11,12 +11,14 @@ from pathlib import Path
 import queue
 import random
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
 import threading
 import tkinter as tk
 import warnings
+import zipfile
 from tkinter import filedialog, messagebox, ttk
 
 # The interactive 3D view is rendered on a Tk canvas; Matplotlib's optional
@@ -36,7 +38,7 @@ PROPOSAL_ROOT = CONFIG_ROOT / "specific" / "proposals"
 RESULTS_ROOT = ROOT / "results"
 RUNNER = ROOT / "software" / "orchestration" / "run_proposal.py"
 ANALYZER = ROOT / "software" / "orchestration" / "analyze_proposal.py"
-GUI_PREVIEWS = ROOT / "software" / "gui" / "previews"
+GUI_FIGURES = ROOT / "software" / "gui" / "figures"
 
 
 FRIENDLY_NAMES = {
@@ -97,10 +99,10 @@ def _walk_leaves(node, prefix=""):
             if key.startswith("_"):
                 continue
             yield from _walk_leaves(value, f"{prefix}.{key}" if prefix else key)
-    elif isinstance(node, list):
-        for index, value in enumerate(node):
-            yield from _walk_leaves(value, f"{prefix}.{index}")
     else:
+        # Keep arrays (notably 3D spacer coordinates) as one editable JSON
+        # value. Expanding every element into a widget makes proposal changes
+        # create hundreds of controls and can freeze the Tk event loop.
         yield prefix, node
 
 
@@ -225,13 +227,23 @@ class ScrollFrame(ttk.Frame):
         self.body = ttk.Frame(self.canvas)
         self.window = self.canvas.create_window((0, 0), window=self.body, anchor="nw")
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
+        self._scrollregion_job = None
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.scrollbar.grid(row=0, column=1, sticky="ns")
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
-        self.body.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.body.bind("<Configure>", self._schedule_scrollregion_update)
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.window, width=e.width))
         self.canvas.bind_all("<MouseWheel>", self._wheel)
+
+    def _schedule_scrollregion_update(self, _event=None):
+        if self._scrollregion_job is None:
+            self._scrollregion_job = self.after_idle(self._update_scrollregion)
+
+    def _update_scrollregion(self):
+        self._scrollregion_job = None
+        if self.winfo_exists():
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
     def _wheel(self, event):
         if self.winfo_ismapped():
@@ -271,12 +283,22 @@ class ParameterField:
         self.scan_check.grid(row=0, column=2, sticky="w")
 
         self.axis_frame = ttk.Frame(self.frame)
+        self.axis_controls_built = False
+        self.initial_axis = list(state.get("axis", []))
+        self.initial_value = state.get("value")
+        if self.scan_var.get():
+            self._build_axis_controls()
+            self.axis_frame.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(5, 1))
+
+    def _build_axis_controls(self):
+        if self.axis_controls_built:
+            return
         ttk.Label(self.axis_frame, text="From").grid(row=0, column=0, sticky="w")
         ttk.Label(self.axis_frame, text="To").grid(row=0, column=2, sticky="w", padx=(8, 0))
         ttk.Label(self.axis_frame, text="Points").grid(row=0, column=4, sticky="w", padx=(8, 0))
-        axis = list(state.get("axis", []))
+        axis = self.initial_axis
         numeric_axis = bool(axis) and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in axis)
-        fixed_value = state.get("value")
+        fixed_value = self.initial_value
         default_min = min(axis) if numeric_axis else fixed_value if isinstance(fixed_value, (int, float)) and not isinstance(fixed_value, bool) else ""
         default_max = max(axis) if numeric_axis else default_min
         self.minimum = tk.StringVar(value=str(default_min) if default_min != "" else "")
@@ -291,8 +313,7 @@ class ParameterField:
         ttk.Label(self.axis_frame, text="Choices (optional; comma-separated, e.g. aligned, staggered)").grid(row=1, column=0, columnspan=6, sticky="w", pady=(4, 0))
         ttk.Entry(self.axis_frame, textvariable=self.choices_var).grid(row=2, column=0, columnspan=6, sticky="ew", pady=(2, 1))
         self.axis_frame.columnconfigure(5, weight=1)
-        if self.scan_var.get():
-            self.axis_frame.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(5, 1))
+        self.axis_controls_built = True
 
     @staticmethod
     def _format(value):
@@ -312,6 +333,7 @@ class ParameterField:
 
     def _toggle_scan(self):
         if self.scan_var.get():
+            self._build_axis_controls()
             self.axis_frame.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(5, 1))
         else:
             self.axis_frame.grid_remove()
@@ -482,17 +504,24 @@ class ParameterPane(ttk.Frame):
         self.fields: dict[str, ParameterField] = {}
         self.sections: dict[str, ttk.LabelFrame] = {}
         self.section_rows: dict[str, int] = {}
+        self.pending_fields: list[tuple] = []
+        self.field_build_job = None
         self.container = ScrollFrame(self)
+        self.loaded_setup_key = None
+        self.loaded_form_key = None
         self.container.grid(row=0, column=0, sticky="nsew")
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
 
     def clear(self, message: str) -> None:
+        self._cancel_field_build()
+        self.pending_fields.clear()
         for child in self.container.body.winfo_children():
             child.destroy()
         self.fields.clear()
         self.candidates.clear()
         self.setup_path = None
+        self.loaded_form_key = None
         ttk.Label(self.container.body, text=message, wraplength=650).grid(row=0, column=0, sticky="w", padx=10, pady=10)
 
     def load_setup(self, proposal: dict, proposal_dir: Path, experiment: dict) -> None:
@@ -515,6 +544,7 @@ class ParameterPane(ttk.Frame):
             messagebox.showerror("Could not load setup", str(exc))
 
     def _build_fields(self, proposal: dict, experiment: dict) -> None:
+        self._cancel_field_build()
         for child in self.container.body.winfo_children():
             child.destroy()
         self.fields.clear()
@@ -554,6 +584,7 @@ class ParameterPane(ttk.Frame):
                 continue
             self.candidates[alias] = self._candidate(alias, target, alias in variables or alias in CONFIG_PARAMETER_PATHS)
 
+        self.pending_fields = []
         for alias, candidate in sorted(self.candidates.items(), key=lambda row: (row[1]["group"], row[1]["label"].lower())):
             axis_values = axes.get(alias)
             if axis_values is not None:
@@ -563,12 +594,37 @@ class ParameterPane(ttk.Frame):
             else:
                 selected_value = candidate.get("default")
             candidate["default"] = selected_value if alias in fixed or axis_values is not None else candidate.get("default")
-            self._add_field(alias, candidate, selected_value, axis_values is not None)
+            self.pending_fields.append((alias, candidate, selected_value, axis_values is not None, axis_values or []))
 
+        self._build_field_batch()
+
+    def _build_field_batch(self, schedule_next: bool = True) -> None:
+        self.field_build_job = None
+        for _ in range(12):
+            if not self.pending_fields:
+                break
+            self._add_field(*self.pending_fields.pop(0))
+        if self.pending_fields:
+            if schedule_next:
+                self.field_build_job = self.after_idle(self._build_field_batch)
+            return
         if self.domain == "physical":
             self._add_operation_schedule()
         if not self.fields and self.domain != "physical":
             ttk.Label(self.container.body, text="No scalar setup values were found.").grid(row=0, column=0, sticky="w", padx=8, pady=8)
+
+    def _cancel_field_build(self) -> None:
+        if self.field_build_job is not None:
+            try:
+                self.after_cancel(self.field_build_job)
+            except tk.TclError:
+                pass
+            self.field_build_job = None
+
+    def finish_pending_build(self) -> None:
+        self._cancel_field_build()
+        while self.pending_fields:
+            self._build_field_batch(schedule_next=False)
 
     def _candidate(self, alias: str, path: str, declared: bool) -> dict:
         default = None
@@ -589,18 +645,12 @@ class ParameterPane(ttk.Frame):
             self.section_rows[name] = 0
         return self.sections[name]
 
-    def _add_field(self, alias: str, candidate: dict, value, is_variable: bool):
+    def _add_field(self, alias: str, candidate: dict, value, is_variable: bool, axis_values: list):
         section = self._section(candidate["group"])
-        field = ParameterField(section, self, alias, candidate, {"value": value, "axis": self._axis_for(alias), "mode": "variable" if is_variable else "fixed"})
+        field = ParameterField(section, self, alias, candidate, {"value": value, "axis": axis_values, "mode": "variable" if is_variable else "fixed"})
         field.frame.grid(row=self.section_rows[candidate["group"]], column=0, sticky="ew")
         self.section_rows[candidate["group"]] += 1
         self.fields[alias] = field
-
-    def _axis_for(self, alias):
-        selected = self.app._selected_experiment()
-        if not selected:
-            return []
-        return _effective_settings(selected[1], selected[4])[1].get(alias, [])
 
     def _add_operation_schedule(self):
         physical = self.resolved
@@ -694,7 +744,31 @@ class MRPCGui(tk.Tk):
         self.proposal_label_to_id: dict[str, str] = {}
         self.experiment_label_to_id: dict[str, str] = {}
         self.proposal_dirty = False
-        self.tk_preview = None
+        self.current_setup_key = None
+        self._last_realized_parameters = None
+        self._last_realized_experiment_id = None
+        self.current_realization_dimension = None
+        self._last_preview_key = None
+        self._last_preview_result = None
+        self.analysis_point_paths: dict[str, Path] = {}
+        self.analysis_proposal_label_to_id: dict[str, str] = {}
+        self.analysis_result_paths: dict[str, Path] = {}
+        self.analysis_result_proposals: dict[str, str] = {}
+        self.analysis_result_manifests: dict[str, dict] = {}
+        self.analysis_abstract_label_to_id: dict[str, str] = {}
+        self.analysis_points_by_abstract: dict[str, list[tuple[str, Path]]] = {}
+        self.analysis_fixed_summaries: dict[str, str] = {}
+        self.analysis_timeline = None
+        self.analysis_playing = False
+        self.analysis_play_job = None
+        self.analysis_mpl_canvas = None
+        self.analysis_figure = None
+        self.analysis_axes = None
+        self.analysis_mesh = None
+        self.analysis_colorbar = None
+        self.analysis_title = None
+        self.analysis_time_var = None
+        self._setting_analysis_time = False
         self._discover_proposals()
         self._build_ui()
         self._refresh_results()
@@ -733,11 +807,19 @@ class MRPCGui(tk.Tk):
 
     def _build_proposal_tab(self):
         tab = self.proposal_tab
-        tab.columnconfigure(0, weight=3)
-        tab.columnconfigure(1, weight=2)
-        tab.rowconfigure(2, weight=1)
-        selector = ttk.LabelFrame(tab, text="Open proposal", padding=7)
-        selector.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 7))
+        tab.columnconfigure(0, weight=1)
+        tab.rowconfigure(0, weight=1)
+        self.proposal_work_tabs = ttk.Notebook(tab)
+        self.proposal_work_tabs.grid(row=0, column=0, sticky="nsew")
+        setup_tab = ttk.Frame(self.proposal_work_tabs, padding=7)
+        realization_tab = ttk.Frame(self.proposal_work_tabs, padding=7)
+        self.proposal_work_tabs.add(setup_tab, text="SETUP")
+        self.proposal_work_tabs.add(realization_tab, text="REALIZATION / VISUALIZATION")
+
+        setup_tab.columnconfigure(0, weight=1)
+        setup_tab.rowconfigure(2, weight=1)
+        selector = ttk.LabelFrame(setup_tab, text="Open proposal", padding=7)
+        selector.grid(row=0, column=0, sticky="ew", pady=(0, 7))
         selector.columnconfigure(1, weight=1)
         ttk.Label(selector, text="Proposal").grid(row=0, column=0, sticky="w", padx=(0, 7))
         self.proposal_var = tk.StringVar()
@@ -749,24 +831,19 @@ class MRPCGui(tk.Tk):
         self.proposal_description = ttk.Label(selector, text="Select a proposal.", wraplength=1150, justify="left")
         self.proposal_description.grid(row=1, column=0, columnspan=4, sticky="w", pady=(5, 0))
 
-        experiment_frame = ttk.LabelFrame(tab, text="Abstract experiment", padding=7)
-        experiment_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 7))
+        experiment_frame = ttk.LabelFrame(setup_tab, text="Abstract experiment setup", padding=7)
+        experiment_frame.grid(row=1, column=0, sticky="ew", pady=(0, 7))
         experiment_frame.columnconfigure(1, weight=1)
         ttk.Label(experiment_frame, text="Select").grid(row=0, column=0, sticky="w", padx=(0, 6))
         self.experiment_var = tk.StringVar()
         self.experiment_box = ttk.Combobox(experiment_frame, textvariable=self.experiment_var, state="readonly")
         self.experiment_box.grid(row=0, column=1, sticky="ew")
         self.experiment_box.bind("<<ComboboxSelected>>", self._experiment_selected)
-        ttk.Label(experiment_frame, text="Preview realization").grid(row=0, column=2, sticky="w", padx=(10, 5))
-        self.realization_mode = tk.StringVar(value="middle")
-        ttk.Combobox(experiment_frame, textvariable=self.realization_mode, values=("middle", "random"), state="readonly", width=10).grid(row=0, column=3, sticky="w")
-        ttk.Label(experiment_frame, text="Seed").grid(row=0, column=4, sticky="w", padx=(9, 5))
-        self.seed_var = tk.StringVar(value="1")
-        ttk.Entry(experiment_frame, textvariable=self.seed_var, width=8).grid(row=0, column=5, sticky="w")
+        ttk.Button(experiment_frame, text="Save setup", command=self._save_proposal).grid(row=0, column=2, padx=(8, 0))
         self.experiment_info = ttk.Label(experiment_frame, text="", wraplength=1150)
-        self.experiment_info.grid(row=1, column=0, columnspan=6, sticky="w", pady=(5, 0))
+        self.experiment_info.grid(row=1, column=0, columnspan=3, sticky="w", pady=(5, 0))
 
-        editor_panel = ttk.Frame(tab)
+        editor_panel = ttk.Frame(setup_tab)
         editor_panel.grid(row=2, column=0, sticky="nsew")
         editor_panel.columnconfigure(0, weight=1)
         editor_panel.rowconfigure(0, weight=1)
@@ -776,40 +853,124 @@ class MRPCGui(tk.Tk):
         self.computational_pane = ParameterPane(self.setup_tabs, "computational", self)
         self.setup_tabs.add(self.physical_pane, text="PHYSICAL SETUP")
         self.setup_tabs.add(self.computational_pane, text="COMPUTATIONAL SETUP")
+        self.setup_tabs.bind("<<NotebookTabChanged>>", self._setup_tab_changed)
 
-        preview = ttk.LabelFrame(tab, text="Selected realization: geometry and mesh", padding=7)
-        preview.grid(row=2, column=1, sticky="nsew", padx=(8, 0))
+        realization_tab.columnconfigure(0, weight=1)
+        realization_tab.rowconfigure(1, weight=1)
+        realization_controls = ttk.LabelFrame(realization_tab, text="Choose a fixed experiment realization", padding=7)
+        realization_controls.grid(row=0, column=0, sticky="ew", pady=(0, 7))
+        realization_controls.columnconfigure(1, weight=1)
+        ttk.Label(realization_controls, text="Abstract experiment").grid(row=0, column=0, sticky="w", padx=(0, 7))
+        self.realization_experiment_box = ttk.Combobox(
+            realization_controls, textvariable=self.experiment_var, state="readonly"
+        )
+        self.realization_experiment_box.grid(row=0, column=1, sticky="ew")
+        self.realization_experiment_box.bind("<<ComboboxSelected>>", self._experiment_selected)
+        ttk.Label(realization_controls, text="Realization").grid(row=0, column=2, sticky="w", padx=(12, 5))
+        self.realization_mode = tk.StringVar(value="middle")
+        self.realization_mode_box = ttk.Combobox(
+            realization_controls, textvariable=self.realization_mode,
+            values=("middle", "random"), state="readonly", width=10,
+        )
+        self.realization_mode_box.grid(row=0, column=3, sticky="w")
+        self.realization_mode_box.bind("<<ComboboxSelected>>", self._realization_mode_changed)
+        ttk.Button(realization_controls, text="Generate realization", command=self._preview).grid(
+            row=0, column=4, padx=(8, 0)
+        )
+        self.seed_display_var = tk.StringVar(value="Middle realization: no random seed used.")
+        ttk.Label(realization_controls, textvariable=self.seed_display_var).grid(
+            row=1, column=0, columnspan=5, sticky="w", pady=(5, 0)
+        )
+
+        preview = ttk.LabelFrame(realization_tab, text="Geometry visualization", padding=7)
+        preview.grid(row=1, column=0, sticky="nsew")
         preview.columnconfigure(0, weight=1)
-        preview.rowconfigure(1, weight=1)
-        toolbar = ttk.Frame(preview)
-        toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 5))
-        ttk.Button(toolbar, text="Save proposal setup", command=self._save_proposal).pack(side="left")
-        ttk.Button(toolbar, text="Preview in GUI", command=self._preview).pack(side="left", padx=6)
-        self.visualization_tabs = ttk.Notebook(preview)
-        self.visualization_tabs.grid(row=1, column=0, sticky="nsew")
-        self.png_view = ttk.Frame(self.visualization_tabs)
-        self.interactive_view = ttk.Frame(self.visualization_tabs)
-        self.visualization_tabs.add(self.png_view, text="PNG preview")
-        self.visualization_tabs.add(self.interactive_view, text="Interactive 3D")
-        self.slice_view = ttk.Frame(self.visualization_tabs)
-        self.slice_view.rowconfigure(0, weight=1)
-        self.slice_view.columnconfigure(0, weight=1)
-        self.slice_cut_image = ttk.Label(self.slice_view, text="A 2D slice view is available when the selected setup is a slice of 3D geometry.", anchor="center", justify="center")
-        self.slice_cut_image.grid(row=0, column=0, sticky="nsew")
-        self.slice_tab_added = False
-        self.slice_photo = None
-        self.png_view.rowconfigure(0, weight=1)
-        self.png_view.columnconfigure(0, weight=1)
-        self.preview_image = ttk.Label(self.png_view, text="Choose an abstract experiment and preview its middle or a random realization.", anchor="center", justify="center", wraplength=580)
-        self.preview_image.grid(row=0, column=0, sticky="nsew")
+        preview.rowconfigure(0, weight=1)
+        self.interactive_view = ttk.Frame(preview)
+        self.interactive_view.grid(row=0, column=0, sticky="nsew")
         self.interactive_view.rowconfigure(0, weight=0)
         self.interactive_view.columnconfigure(0, weight=1)
         self.show_mesh_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(self.interactive_view, text="Show mesh overlay", variable=self.show_mesh_var,
-                        command=self._draw_interactive_preview).grid(row=0, column=0, sticky="w", padx=7, pady=4)
-        self.interactive_view.rowconfigure(1, weight=1)
-        self.interactive_canvas = tk.Canvas(self.interactive_view, background="white", highlightthickness=0)
-        self.interactive_canvas.grid(row=1, column=0, sticky="nsew")
+        self.inspection_plane_var = tk.BooleanVar(value=False)
+        self.inspection_theta_var = tk.DoubleVar(value=0.0)
+        self.inspection_b_var = tk.DoubleVar(value=0.0)
+        self.inspection_theta_text = tk.StringVar(value="0.0°")
+        self.inspection_b_text = tk.StringVar(value="0.0 mm")
+        self.inspection_b_entry_var = tk.StringVar(value="0.0")
+        interactive_toolbar = ttk.Frame(self.interactive_view)
+        interactive_toolbar.grid(row=0, column=0, sticky="w", padx=7, pady=4)
+        ttk.Button(interactive_toolbar, text="Save 3D screenshot", command=self._save_3d_screenshot).pack(side="left", padx=(0, 8))
+        ttk.Checkbutton(interactive_toolbar, text="Show mesh overlay", variable=self.show_mesh_var,
+                        command=self._draw_interactive_preview).pack(side="left")
+        self.make_2d_var = tk.BooleanVar(value=False)
+        self.make_2d_check = ttk.Checkbutton(
+            interactive_toolbar, text="Save realization as 2D experiment",
+            variable=self.make_2d_var, command=self._save_as_2d_experiment,
+            state="disabled",
+        )
+        self.make_2d_check.pack(side="left", padx=(12, 0))
+        self.inspection_plane_check = ttk.Checkbutton(
+            interactive_toolbar, text="Show 2D cross-section", variable=self.inspection_plane_var,
+            command=self._toggle_inspection_section,
+        )
+        self.inspection_plane_check.pack(side="left", padx=(12, 0))
+
+        self.inspection_controls = ttk.Frame(self.interactive_view)
+        self.inspection_controls.grid(row=1, column=0, sticky="ew", padx=7, pady=(0, 4))
+        ttk.Label(
+            self.inspection_controls,
+            text="Plane: sin(θ)x + cos(θ)y = b (mm)",
+        ).grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 10))
+        ttk.Label(self.inspection_controls, text="θ").grid(row=0, column=1, sticky="e", padx=(0, 3))
+        self.inspection_theta_scale = tk.Scale(
+            self.inspection_controls, variable=self.inspection_theta_var,
+            from_=0.0, to=180.0, resolution=0.1, orient="horizontal",
+            showvalue=False, length=130, command=self._inspection_plane_changed,
+            highlightthickness=0,
+        )
+        self.inspection_theta_scale.grid(row=0, column=2, sticky="ew")
+        ttk.Label(self.inspection_controls, textvariable=self.inspection_theta_text, width=6).grid(
+            row=0, column=3, sticky="w", padx=(2, 8)
+        )
+        ttk.Label(self.inspection_controls, text="b").grid(row=1, column=1, sticky="e", padx=(0, 3))
+        self.inspection_b_scale = tk.Scale(
+            self.inspection_controls, variable=self.inspection_b_var,
+            from_=-100.0, to=100.0, resolution=0.1, orient="horizontal",
+            showvalue=False, length=130, command=self._inspection_plane_changed,
+            highlightthickness=0,
+        )
+        self.inspection_b_scale.grid(row=1, column=2, sticky="ew")
+        self.inspection_b_entry = ttk.Entry(
+            self.inspection_controls, textvariable=self.inspection_b_entry_var, width=12
+        )
+        self.inspection_b_entry.grid(row=1, column=3, sticky="w", padx=(2, 6))
+        self.inspection_b_entry.bind("<Return>", self._commit_inspection_b_entry)
+        self.inspection_b_entry.bind("<FocusOut>", self._commit_inspection_b_entry)
+        self.inspection_controls.columnconfigure(2, weight=1)
+        for widget in (self.inspection_plane_check, self.inspection_theta_scale,
+                       self.inspection_b_scale, self.inspection_b_entry):
+            widget.configure(state="disabled")
+
+        self.interactive_view.rowconfigure(2, weight=1)
+        self.interactive_content = ttk.Frame(self.interactive_view)
+        self.interactive_content.grid(row=2, column=0, sticky="nsew")
+        self.interactive_content.rowconfigure(0, weight=1)
+        self.interactive_content.columnconfigure(0, weight=1)
+        self.interactive_canvas = tk.Canvas(self.interactive_content, background="white", highlightthickness=0)
+        self.interactive_canvas.grid(row=0, column=0, sticky="nsew")
+        self.inspection_cut_frame = ttk.LabelFrame(
+            self.interactive_content, text="Visual-only cross-section"
+        )
+        self.inspection_cut_frame.rowconfigure(0, weight=1)
+        self.inspection_cut_frame.columnconfigure(0, weight=1)
+        self.inspection_cut_canvas = tk.Canvas(
+            self.inspection_cut_frame, background="white", highlightthickness=0
+        )
+        self.inspection_cut_canvas.grid(row=0, column=0, sticky="nsew")
+        self.inspection_cut_canvas.bind(
+            "<Configure>", lambda _event: self._draw_inspection_cut()
+        )
+        self.inspection_cut_polygons = None
         self.interactive_canvas.bind("<Configure>", lambda _event: self._draw_interactive_preview())
         self.interactive_canvas.bind("<ButtonPress-1>", self._rotation_start)
         self.interactive_canvas.bind("<B1-Motion>", self._rotation_drag)
@@ -820,6 +981,8 @@ class MRPCGui(tk.Tk):
         self.interactive_azimuth = -48.0
         self.interactive_elevation = 52.0
         self.interactive_zoom = 1.0
+        self._interactive_redraw_job = None
+        self._inspection_cut_redraw_job = None
 
     def _build_simulation_tab(self):
         tab = self.simulation_tab
@@ -838,25 +1001,116 @@ class MRPCGui(tk.Tk):
         buttons.grid(row=3, column=1, sticky="w", pady=12)
         ttk.Button(buttons, text="Resolve fixed experiments", command=self._plan_proposal).pack(side="left", padx=(0, 7))
         ttk.Button(buttons, text="Simulate proposal", command=self._simulate_proposal).pack(side="left")
+        ttk.Button(buttons, text="Open results in ANALYZE", command=self._open_analysis_results).pack(side="left", padx=7)
         self.simulation_progress = ttk.Progressbar(tab, orient="horizontal", mode="determinate", maximum=100)
         self.simulation_progress.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(12, 2))
         self.simulation_progress_status = ttk.Label(tab, text="Simulation progress appears here.")
         self.simulation_progress_status.grid(row=5, column=0, columnspan=2, sticky="w", pady=(0, 6))
         ttk.Label(tab, text=("Progress is estimated from simulated time across the proposal's fixed experiments. "
-                             "Geometry previews in PROPOSAL / SETUP do not run the solver."),
+                             "Geometry previews in the REALIZATION / VISUALIZATION subtab do not run the solver."),
                   wraplength=900, justify="left").grid(row=6, column=1, sticky="w", pady=10)
 
     def _build_analysis_tab(self):
         tab = self.analysis_tab
         tab.columnconfigure(1, weight=1)
-        ttk.Label(tab, text="Saved result directory").grid(row=0, column=0, sticky="w", padx=(0, 8), pady=5)
+        tab.rowconfigure(8, weight=1)
+        ttk.Label(tab, text="Proposal").grid(row=0, column=0, sticky="w", padx=(0, 8), pady=5)
+        self.analysis_proposal_var = tk.StringVar()
+        self.analysis_proposal_box = ttk.Combobox(
+            tab, textvariable=self.analysis_proposal_var, state="readonly"
+        )
+        self.analysis_proposal_box.grid(row=0, column=1, sticky="ew", pady=5)
+        self.analysis_proposal_box.bind(
+            "<<ComboboxSelected>>", self._analysis_proposal_selected
+        )
+
+        ttk.Label(tab, text="Results run").grid(row=1, column=0, sticky="w", padx=(0, 8), pady=5)
         self.result_dir_var = tk.StringVar()
-        self.result_box = ttk.Combobox(tab, textvariable=self.result_dir_var, state="normal")
-        self.result_box.grid(row=0, column=1, sticky="ew", pady=5)
-        ttk.Button(tab, text="Browse…", command=self._browse_result).grid(row=0, column=2, padx=(6, 0))
-        ttk.Button(tab, text="Refresh results", command=self._refresh_results).grid(row=1, column=1, sticky="w", pady=5)
-        ttk.Button(tab, text="Analyze saved result", command=self._analyze_result).grid(row=2, column=1, sticky="w", pady=12)
-        ttk.Label(tab, text="Analysis reads persisted fixed-experiment results and does not advance the solver.", wraplength=900).grid(row=3, column=1, sticky="w", pady=8)
+        self.result_box = ttk.Combobox(
+            tab, textvariable=self.result_dir_var, state="readonly"
+        )
+        self.result_box.grid(row=1, column=1, sticky="ew", pady=5)
+        self.result_box.bind("<<ComboboxSelected>>", self._analysis_result_selected)
+        ttk.Button(tab, text="Browse…", command=self._browse_result).grid(row=1, column=2, padx=(6, 0))
+
+        ttk.Label(tab, text="Abstract experiment").grid(row=2, column=0, sticky="w", padx=(0, 8), pady=5)
+        self.analysis_abstract_var = tk.StringVar()
+        self.analysis_abstract_box = ttk.Combobox(
+            tab, textvariable=self.analysis_abstract_var, state="readonly"
+        )
+        self.analysis_abstract_box.grid(row=2, column=1, sticky="ew", pady=5)
+        self.analysis_abstract_box.bind(
+            "<<ComboboxSelected>>", self._analysis_abstract_selected
+        )
+
+        ttk.Label(tab, text="Fixed experiment").grid(row=3, column=0, sticky="w", padx=(0, 8), pady=5)
+        self.analysis_point_var = tk.StringVar()
+        self.analysis_point_box = ttk.Combobox(
+            tab, textvariable=self.analysis_point_var, state="readonly"
+        )
+        self.analysis_point_box.grid(row=3, column=1, sticky="ew", pady=5)
+        self.analysis_point_box.bind(
+            "<<ComboboxSelected>>", lambda _event: self._load_analysis_points()
+        )
+
+        self.analysis_fixed_summary_var = tk.StringVar(
+            value="Select a fixed experiment to see its physical parameters."
+        )
+        ttk.Label(
+            tab, textvariable=self.analysis_fixed_summary_var,
+            anchor="w", justify="left", wraplength=1100,
+        ).grid(row=4, column=0, columnspan=3, sticky="ew", pady=(0, 4))
+
+        actions = ttk.Frame(tab)
+        actions.grid(row=5, column=1, sticky="w", pady=5)
+        ttk.Button(actions, text="Refresh results", command=self._refresh_results).pack(side="left", padx=(0, 6))
+        ttk.Button(actions, text="Run full analysis", command=self._analyze_result).pack(side="left")
+
+        controls = ttk.LabelFrame(tab, text="Common result viewer", padding=6)
+        controls.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(4, 6))
+        ttk.Label(controls, text="Quantity").grid(row=0, column=0, sticky="w", padx=(0, 5))
+        self.analysis_quantity_var = tk.StringVar(value="Potential V")
+        self.analysis_quantity_box = ttk.Combobox(
+            controls, textvariable=self.analysis_quantity_var,
+            values=("Potential V", "In-plane field |E|"), state="readonly", width=21,
+        )
+        self.analysis_quantity_box.grid(row=0, column=1, sticky="w", padx=(0, 9))
+        self.analysis_quantity_box.bind("<<ComboboxSelected>>", lambda _event: self._draw_analysis_quantity())
+        ttk.Label(controls, text="Timeline").grid(row=0, column=2, sticky="w", padx=(0, 5))
+        self.analysis_timeline_source_var = tk.StringVar(value="Saved snapshots")
+        self.analysis_timeline_source_box = ttk.Combobox(
+            controls, textvariable=self.analysis_timeline_source_var,
+            values=("Saved snapshots", "Every accepted step (larger)"), state="readonly", width=27,
+        )
+        self.analysis_timeline_source_box.grid(row=0, column=3, sticky="w")
+        self.analysis_timeline_source_box.bind("<<ComboboxSelected>>", lambda _event: self._load_analysis_timeline())
+
+        timeline = ttk.Frame(tab)
+        timeline.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(0, 5))
+        timeline.columnconfigure(2, weight=1)
+        self.analysis_play_button = ttk.Button(timeline, text="Play", command=self._toggle_analysis_playback, state="disabled")
+        self.analysis_play_button.grid(row=0, column=0, padx=(0, 6))
+        self.analysis_time_var = tk.DoubleVar(value=0.0)
+        self.analysis_time_scale = tk.Scale(
+            timeline, variable=self.analysis_time_var, from_=0, to=0, resolution=-1,
+            orient="horizontal", showvalue=False, command=self._analysis_time_changed,
+            state="disabled", highlightthickness=0,
+        )
+        self.analysis_time_scale.grid(row=0, column=1, columnspan=2, sticky="ew")
+        self.analysis_time_label = ttk.Label(timeline, text="No timeline loaded", width=28, anchor="e")
+        self.analysis_time_label.grid(row=0, column=3, sticky="e", padx=(8, 0))
+
+        self.analysis_status = ttk.Label(tab, text="Load a saved result to browse its recorded fields and time points.", anchor="w")
+        self.analysis_status.grid(row=9, column=0, columnspan=3, sticky="ew", pady=(2, 0))
+        self.analysis_plot_frame = ttk.Frame(tab)
+        self.analysis_plot_frame.grid(row=8, column=0, columnspan=3, sticky="nsew")
+        self.analysis_plot_frame.columnconfigure(0, weight=1)
+        self.analysis_plot_frame.rowconfigure(0, weight=1)
+        ttk.Label(
+            self.analysis_plot_frame,
+            text="Potential and in-plane electric field are available for recorded 2D cases and central x–z cuts of 3D cases.",
+            anchor="center", justify="center", wraplength=900,
+        ).grid(row=0, column=0, sticky="nsew")
 
     def _build_console(self):
         box = ttk.LabelFrame(self, text="Activity", padding=6)
@@ -869,8 +1123,13 @@ class MRPCGui(tk.Tk):
         self.console.configure(yscrollcommand=scroll.set)
 
     def _log(self, text):
+        self._log_lines([str(text).rstrip()])
+
+    def _log_lines(self, lines):
+        if not lines:
+            return
         self.console.configure(state="normal")
-        self.console.insert("end", str(text).rstrip() + "\n")
+        self.console.insert("end", "\n".join(lines) + "\n")
         self.console.see("end")
         self.console.configure(state="disabled")
 
@@ -915,12 +1174,18 @@ class MRPCGui(tk.Tk):
         labels = [f"{exp.get('display_name', exp_id)} [{exp_id}]" for exp_id, exp in exps.items()]
         self.experiment_label_to_id = {label: exp_id for label, exp_id in zip(labels, exps)}
         self.experiment_box.configure(values=labels)
+        self.realization_experiment_box.configure(values=labels)
         if labels:
             self.experiment_box.current(0)
             self._load_selected_experiment()
         else:
+            self.experiment_var.set("")
+            self.current_setup_key = None
+            self.experiment_info.configure(text="")
             self.physical_pane.clear("This proposal has no abstract experiments.")
             self.computational_pane.clear("This proposal has no abstract experiments.")
+            self.physical_pane.loaded_setup_key = None
+            self.computational_pane.loaded_setup_key = None
 
     def _selected_experiment(self):
         selected = self._selected_proposal()
@@ -929,6 +1194,12 @@ class MRPCGui(tk.Tk):
             return None
         key, proposal, path = selected
         return key, proposal, path, exp_id, proposal.get("abstract_experiments", {}).get(exp_id, {})
+
+    def _realization_mode_changed(self, _event=None):
+        self._last_realized_parameters = None
+        self._last_realized_experiment_id = None
+        self.make_2d_var.set(False)
+        self.make_2d_check.configure(state="disabled")
 
     def _experiment_selected(self, _event=None):
         if self.proposal_dirty and not messagebox.askyesno("Discard unsaved form values?", "Discard the current form changes?"):
@@ -941,15 +1212,65 @@ class MRPCGui(tk.Tk):
         if not selected:
             return
         key, proposal, proposal_path, exp_id, experiment = selected
+        self._last_realized_parameters = None
+        self._last_realized_experiment_id = None
+        self.make_2d_var.set(False)
+        self.make_2d_check.configure(state="disabled")
         fixed, axes, _ = _effective_settings(proposal, experiment)
         count = 1
         for values in axes.values():
             count *= max(1, len(values))
         self.experiment_info.configure(text=(f"{exp_id} · {experiment.get('computational_dimension', 'dimension unspecified')} · "
                                               f"{count} fixed experiment(s) from the current independent axes"))
-        self.physical_pane.load_setup(proposal, proposal_path.parent, experiment)
-        self.computational_pane.load_setup(proposal, proposal_path.parent, experiment)
+        self.current_setup_key = (key, exp_id, experiment.get("physical_setup"), experiment.get("computational_setup"))
+        active_pane = self.physical_pane if self.setup_tabs.index("current") == 0 else self.computational_pane
+        inactive_pane = self.computational_pane if active_pane is self.physical_pane else self.physical_pane
+        active_pane.loaded_setup_key = None
+        inactive_pane.clear("Select this tab to load its setup fields.")
+        inactive_pane.loaded_setup_key = None
+        self._load_active_setup_pane()
         self.proposal_dirty = False
+
+    def _setup_tab_changed(self, _event=None):
+        self._load_active_setup_pane()
+
+    def _load_setup_pane(self, pane):
+        selected = self._selected_experiment()
+        if not selected or self.current_setup_key is None:
+            return
+        if pane.loaded_setup_key == self.current_setup_key:
+            return
+        _, proposal, proposal_path, _, experiment = selected
+        render_key = self._setup_form_key(pane, proposal, proposal_path.parent, experiment)
+        if render_key is not None and pane.loaded_form_key == render_key:
+            pane.loaded_setup_key = self.current_setup_key
+            return
+        pane.load_setup(proposal, proposal_path.parent, experiment)
+        pane.loaded_setup_key = self.current_setup_key
+        pane.loaded_form_key = render_key if pane.setup_path is not None else None
+
+    def _setup_form_key(self, pane, proposal, proposal_dir, experiment):
+        ref = experiment.get(f"{pane.domain}_setup")
+        if not isinstance(ref, str) or not ref:
+            return None
+        path = (proposal_dir / ref).resolve()
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        fixed, axes, coupled = _effective_settings(proposal, experiment)
+        settings = {
+            "fixed": fixed,
+            "axes": axes,
+            "coupled_axes": coupled,
+            "physical_program": experiment.get("physical_program", {}),
+        }
+        return (str(path), stat.st_mtime_ns, stat.st_size,
+                json.dumps(settings, sort_keys=True, separators=(",", ":"), default=str))
+
+    def _load_active_setup_pane(self):
+        pane = self.physical_pane if self.setup_tabs.index("current") == 0 else self.computational_pane
+        self._load_setup_pane(pane)
 
     def _open_proposal(self):
         path = filedialog.askopenfilename(initialdir=str(PROPOSAL_ROOT), filetypes=(("Proposal files", "proposal.json"),))
@@ -977,6 +1298,10 @@ class MRPCGui(tk.Tk):
 
     def _mark_proposal_dirty(self):
         self.proposal_dirty = True
+        self._last_realized_parameters = None
+        self._last_realized_experiment_id = None
+        if hasattr(self, "make_2d_check"):
+            self.make_2d_check.configure(state="disabled")
 
     def _preserve_sibling_default(self, proposal, selected_experiment_id, domain, setup_path, alias, value):
         if setup_path is None:
@@ -1004,6 +1329,10 @@ class MRPCGui(tk.Tk):
         updated = json.loads(json.dumps(proposal))
         experiment = updated["abstract_experiments"][exp_id]
         try:
+            self._load_setup_pane(self.physical_pane)
+            self._load_setup_pane(self.computational_pane)
+            self.physical_pane.finish_pending_build()
+            self.computational_pane.finish_pending_build()
             physical_raw = self.physical_pane.updated_setup_raw(updated, experiment, exp_id)[0]
             computational_raw = self.computational_pane.updated_setup_raw(updated, experiment, exp_id)[0]
             _write_json(self.physical_pane.setup_path, physical_raw)
@@ -1057,14 +1386,23 @@ class MRPCGui(tk.Tk):
         if not selected:
             messagebox.showwarning("No abstract experiment", "Select an abstract experiment first.")
             return
+        self.physical_pane.finish_pending_build()
+        self.computational_pane.finish_pending_build()
+        mode = self.realization_mode.get()
+        seed = secrets.randbits(64) if mode == "random" else 0
+        if mode == "random":
+            self.seed_display_var.set(f"Random seed used: {seed}")
+        else:
+            self.seed_display_var.set("Middle realization: no random seed used.")
         try:
-            seed = int(self.seed_var.get())
-            parameters = self._realization_values(selected[1], selected[4], self.realization_mode.get(), seed)
+            parameters = self._realization_values(selected[1], selected[4], mode, seed)
             physical_values = self.physical_pane.current_values()
             computational_values = self.computational_pane.current_values()
         except Exception as exc:
             messagebox.showerror("Cannot resolve realization", str(exc))
             return
+        self._last_realized_parameters = dict(parameters)
+        self._last_realized_experiment_id = selected[3]
         key, proposal, proposal_path, exp_id, experiment = selected
         try:
             physical_path = (proposal_path.parent / experiment["physical_setup"]).resolve()
@@ -1075,11 +1413,189 @@ class MRPCGui(tk.Tk):
         info = {"proposal_id": key, "experiment_id": exp_id, "experiment": experiment,
                 "physical_path": physical_path, "computational_path": computational_path,
                 "parameters": parameters, "variables": {**physical_values, **computational_values}}
-        self.preview_image.configure(text="Building this realization's geometry and mesh…", image="")
+        cache_key = self._preview_cache_key(info)
+        if cache_key is not None and cache_key == self._last_preview_key:
+            self._show_preview(self._last_preview_result)
+            self._log("Reused the most recent geometry preview.")
+            return
+        # Keep only one scene in memory; the old entry cannot help with this
+        # different realization and could otherwise double peak 3D memory.
+        self._last_preview_key = None
+        self._last_preview_result = None
+        info["cache_key"] = cache_key
         self.interactive_scene = None
+        self.current_realization_dimension = None
+        self.make_2d_check.configure(state="disabled")
+        self._configure_inspection_plane(None)
         self._draw_interactive_preview()
-        self.tk_preview = None
         self._start_task("Geometry preview", lambda: self._render_preview(info), self._show_preview)
+
+    def _two_d_mesh_template(self, proposal, selected_experiment, proposal_dir):
+        current_mesh = self.computational_pane.resolved.get("temporal2d")
+        if isinstance(current_mesh, dict) and isinstance(current_mesh.get("mesh"), dict):
+            return json.loads(json.dumps(current_mesh))
+
+        source_physical = selected_experiment.get("physical_setup")
+        for candidate in proposal.get("abstract_experiments", {}).values():
+            if str(candidate.get("computational_dimension", "")).upper() != "2D":
+                continue
+            if candidate.get("physical_setup") != source_physical:
+                continue
+            reference = candidate.get("computational_setup")
+            if not isinstance(reference, str):
+                continue
+            try:
+                from mrpc_sim.shared.config import load_config
+                candidate_cfg = load_config((proposal_dir / reference).resolve())
+            except Exception:
+                continue
+            temporal = candidate_cfg.get("temporal2d")
+            if isinstance(temporal, dict) and isinstance(temporal.get("mesh"), dict):
+                return json.loads(json.dumps(temporal))
+
+        from mrpc_sim.shared.config import load_config
+        default_path = CONFIG_ROOT / "shared" / "computational" / "defaults" / "default.json"
+        default_temporal = load_config(default_path).get("temporal2d")
+        if not isinstance(default_temporal, dict) or not isinstance(default_temporal.get("mesh"), dict):
+            raise ValueError("Could not find a usable temporal2d mesh configuration.")
+        return json.loads(json.dumps(default_temporal))
+
+    def _save_as_2d_experiment(self):
+        if not self.make_2d_var.get():
+            # This checkbox creates a durable experiment entry. Selecting the
+            # original 3D experiment again is how the user returns to 3D mode.
+            self.make_2d_var.set(True)
+            return
+        selected = self._selected_experiment()
+        if not selected:
+            self.make_2d_var.set(False)
+            return
+        proposal_id, proposal, proposal_path, experiment_id, experiment = selected
+        if (
+            self.current_realization_dimension != "3D"
+            or self._last_realized_parameters is None
+            or self._last_realized_experiment_id != experiment_id
+        ):
+            self.make_2d_var.set(False)
+            messagebox.showwarning(
+                "Generate a 3D realization first",
+                "Generate the selected realization before saving its plane as a 2D experiment.",
+            )
+            return
+
+        theta = float(self.inspection_theta_var.get())
+        offset = float(self.inspection_b_var.get())
+        try:
+            detector_points = [
+                point
+                for surface in (self.interactive_scene or {}).get("surfaces", [])
+                if surface.get("role") == "gas_gap"
+                for face in surface["faces"]
+                for point in face
+            ]
+            if not detector_points:
+                raise ValueError("Could not locate the RPC gas gaps in the 3D realization.")
+            sin_theta = math.sin(math.radians(theta))
+            cos_theta = math.cos(math.radians(theta))
+            detector_offsets = [
+                (sin_theta * point[0] + cos_theta * point[1]) * 1e3
+                for point in detector_points
+            ]
+            if not min(detector_offsets) < offset < max(detector_offsets):
+                raise ValueError("The selected plane must pass through the RPC detector.")
+
+            self._load_setup_pane(self.physical_pane)
+            self.physical_pane.finish_pending_build()
+            physical_cfg = self.physical_pane.resolved or {}
+            feed_cfg = physical_cfg.get("hv_feed")
+            if isinstance(feed_cfg, dict):
+                terminal_x_mm = float(feed_cfg["source_route_x_mm"]) + 0.5 * float(feed_cfg["width_mm"])
+                terminal_y_mm = float(feed_cfg.get("detector_tap_y_mm", 0.0))
+                terminal_offset_mm = (
+                    math.sin(math.radians(theta)) * terminal_x_mm
+                    + math.cos(math.radians(theta)) * terminal_y_mm
+                )
+                if abs(offset - terminal_offset_mm) > 1e-7:
+                    raise ValueError(
+                        "This setup has finite HV-feed terminals, so the 2D plane must "
+                        "contain them. For the selected θ, set b to "
+                        f"{terminal_offset_mm:.9f} mm in the b field, then save again."
+                    )
+
+            self._load_setup_pane(self.computational_pane)
+            self.computational_pane.finish_pending_build()
+            source_comp_path = self.computational_pane.setup_path
+            if source_comp_path is None:
+                raise ValueError("The selected experiment has no computational setup file.")
+
+            proposal_copy = json.loads(json.dumps(proposal))
+            source_experiment_copy = json.loads(json.dumps(experiment))
+            computational_raw = self.computational_pane.updated_setup_raw(
+                proposal_copy, source_experiment_copy, experiment_id
+            )[0]
+            temporal2d = self._two_d_mesh_template(
+                proposal, experiment, proposal_path.parent
+            )
+            computational_raw["temporal2d"] = temporal2d
+            computational_raw["geometry_slice_2d"] = {
+                "theta_deg": theta,
+                "b_mm": offset,
+            }
+
+            slug = re.sub(r"[^A-Za-z0-9]+", "_", f"theta_{theta:.1f}_b_{offset:.1f}").strip("_")
+            base_id = f"{experiment_id}_2d_{slug}"
+            new_id = base_id
+            suffix = 2
+            while new_id in proposal_copy["abstract_experiments"]:
+                new_id = f"{base_id}_{suffix}"
+                suffix += 1
+            comp_name = f"{source_comp_path.stem}_{slug}.json"
+            new_comp_path = source_comp_path.with_name(comp_name)
+            suffix = 2
+            while new_comp_path.exists():
+                new_comp_path = source_comp_path.with_name(f"{source_comp_path.stem}_{slug}_{suffix}.json")
+                suffix += 1
+
+            new_experiment = json.loads(json.dumps(experiment))
+            new_experiment["display_name"] = (
+                f"{experiment.get('display_name', experiment_id)} · 2D θ={theta:.1f}°, b={offset:.1f} mm"
+            )
+            new_experiment["computational_setup"] = new_comp_path.relative_to(proposal_path.parent).as_posix()
+            new_experiment["computational_dimension"] = "2D"
+            new_experiment["fixed"] = json.loads(json.dumps(self._last_realized_parameters))
+            new_experiment["axes"] = {}
+            new_experiment.pop("coupled_axes", None)
+            new_experiment["setup_label"] = new_id
+            proposal_copy["abstract_experiments"][new_id] = new_experiment
+
+            _write_json(new_comp_path, computational_raw)
+            _write_json(proposal_path, proposal_copy)
+        except Exception as exc:
+            self.make_2d_var.set(False)
+            self.make_2d_check.configure(state="normal")
+            messagebox.showerror("Could not save 2D experiment", str(exc))
+            return
+
+        self.proposals[proposal_id] = proposal_copy
+        labels = [
+            f"{item.get('display_name', item_id)} [{item_id}]"
+            for item_id, item in proposal_copy["abstract_experiments"].items()
+        ]
+        self.experiment_label_to_id = {
+            label: item_id for label, item_id in zip(labels, proposal_copy["abstract_experiments"])
+        }
+        self.experiment_box.configure(values=labels)
+        self.realization_experiment_box.configure(values=labels)
+        new_label = next(label for label, item_id in self.experiment_label_to_id.items() if item_id == new_id)
+        self.experiment_var.set(new_label)
+        self.experiment_box.set(new_label)
+        self.realization_experiment_box.set(new_label)
+        self.proposal_dirty = False
+        self._load_selected_experiment()
+        self.realization_mode.set("middle")
+        self.make_2d_var.set(True)
+        self._log(f"Saved 2D realization config: {new_id}")
+        self._preview()
 
     @staticmethod
     def _render_preview(info):
@@ -1115,112 +1631,129 @@ class MRPCGui(tk.Tk):
             and bool(slice_section)
             and isinstance(cfg.get("world3d"), dict)
         )
-        GUI_PREVIEWS.mkdir(parents=True, exist_ok=True)
-        digest = re.sub(r"[^A-Za-z0-9]+", "_", json.dumps(info["parameters"], sort_keys=True, default=str))[:54]
-        output = GUI_PREVIEWS / f"{info['proposal_id']}_{info['experiment_id']}_{digest}.png"
-        slice_output = None
         if is_3d_slice:
-            slice_output = output.with_name(f"{output.stem}_2d_cut.png")
-            MRPCGui._plot_slice_cut_png(gm, spec, setup, axes, slice_output, slice_section)
             spec_3d = replace(spec, dimension="3D")
             setup_3d, cfg_3d = gm._setup(spec_3d)
             axes_3d = gm._mesh(spec_3d, setup_3d, cfg_3d)
             interactive_scene = MRPCGui._interactive_scene(gm, spec_3d, setup_3d, axes_3d)
             plane_points = MRPCGui._slice_plane_points(spec_3d, setup_3d, slice_section)
             interactive_scene["slice_plane"] = [[float(v) for v in point] for point in plane_points]
-            plane = str(slice_section.get("plane", "xz")).lower()
-            coordinate = float(slice_section.get("coordinate_mm", 0.0))
-            interactive_scene["slice_plane_label"] = f"{plane} plane at {coordinate:g} mm"
-            output = slice_output
+            if "theta_deg" in slice_section or "b_mm" in slice_section:
+                theta = float(slice_section["theta_deg"])
+                offset = float(slice_section["b_mm"])
+                label = f"θ={theta:g}°, b={offset:g} mm"
+            else:
+                plane = str(slice_section.get("plane", "xz")).lower().replace("-", "")
+                offset = float(slice_section.get("coordinate_mm", 0.0))
+                theta = 90.0 if plane == "yz" else 0.0
+                label = f"{plane} plane at {offset:g} mm"
+            interactive_scene["slice_plane_label"] = label
+            interactive_scene["inspection_plane_defaults"] = {
+                "theta_deg": theta,
+                "b_mm": offset,
+            }
         elif dimension == "2D":
-            gm._plot_2d(spec, setup, axes, output)
             interactive_scene = None
         elif dimension == "3D":
-            MRPCGui._plot_3d_png(gm, spec, setup, axes, output)
             interactive_scene = MRPCGui._interactive_scene(gm, spec, setup, axes)
         else:
             raise ValueError(f"Unsupported computational dimension: {dimension}")
-        return {"path": output, "parameters": info["parameters"], "dimension": dimension,
+        return {"parameters": info["parameters"], "dimension": dimension,
                 "nodes": tuple(len(axis) if axis is not None else None for axis in axes),
                 "interactive_scene": interactive_scene, "is_3d_slice": is_3d_slice,
-                "slice_path": slice_output}
+                "cache_key": info.get("cache_key")}
+
+    @staticmethod
+    def _preview_cache_key(info):
+        setup_signatures = []
+        for path in (info["physical_path"], info["computational_path"]):
+            current = path.resolve()
+            visited = set()
+            while current not in visited:
+                visited.add(current)
+                try:
+                    stat = current.stat()
+                    with current.open(encoding="utf-8") as stream:
+                        raw = json.load(stream)
+                except (OSError, json.JSONDecodeError):
+                    return None
+                setup_signatures.append((str(current), stat.st_mtime_ns, stat.st_size))
+                parent = raw.get("_extends") if isinstance(raw, dict) else None
+                if not isinstance(parent, str) or not parent:
+                    break
+                current = (current.parent / parent).resolve()
+        payload = {
+            "proposal_id": info["proposal_id"],
+            "experiment_id": info["experiment_id"],
+            "dimension": info["experiment"].get("computational_dimension", "2D"),
+            "setups": setup_signatures,
+            "parameters": info["parameters"],
+            "variables": info["variables"],
+        }
+        return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
 
     @staticmethod
     def _slice_plane_points(spec, setup, section):
         world_bounds = setup.world.bounds
         y_min = float(spec.cfg["world3d"]["y_min_mm"]) * 1e-3
         y_max = float(spec.cfg["world3d"]["y_max_mm"]) * 1e-3
-        coordinate = float(section.get("coordinate_mm", 0.0)) * 1e-3
-        plane = str(section.get("plane", "xz")).lower().replace("-", "")
-        if plane == "xz":
-            return [
-                (world_bounds.x_min_m, coordinate, world_bounds.z_min_m),
-                (world_bounds.x_max_m, coordinate, world_bounds.z_min_m),
-                (world_bounds.x_max_m, coordinate, world_bounds.z_max_m),
-                (world_bounds.x_min_m, coordinate, world_bounds.z_max_m),
-            ]
-        if plane == "yz":
-            return [
-                (coordinate, y_min, world_bounds.z_min_m),
-                (coordinate, y_max, world_bounds.z_min_m),
-                (coordinate, y_max, world_bounds.z_max_m),
-                (coordinate, y_min, world_bounds.z_max_m),
-            ]
-        raise ValueError(f"Unsupported 2D slice plane: {plane}")
-
-    @staticmethod
-    def _plot_slice_cut_png(gm, spec, setup, axes, output, section):
-        x, _, z = axes
-        plane = str(section.get("plane", "xz")).lower()
-        coordinate = float(section.get("coordinate_mm", 0.0))
-        xlabel = "y" if plane == "yz" else "x"
-        fig, ax = gm.plt.subplots(figsize=(8, 7), constrained_layout=True)
-        gm._draw_xz(ax, setup.world, setup.materials, x, z,
-                    title=f"2D cut: {plane}={coordinate:g} mm", xlabel=xlabel)
-        # Keep the true equal x/z scale, but pin the shallow detector profile
-        # near the title instead of vertically centering it in the axes box.
-        ax.set_anchor("N")
-        fig.suptitle(f"{spec.label} — geometry and materials in the 2D cut", fontsize=12)
-        fig.savefig(output, dpi=170, bbox_inches="tight")
-        gm.plt.close(fig)
-
-    @staticmethod
-    def _plot_3d_png(gm, spec, setup, axes, output, slice_section=None):
-        original_renderer = gm._render_projected_solids
-        spacer_material = gm.RUNTIME_SPACER_ID
-        material_ids = {setup.world.fill_material_id, *(r.material_id for r in setup.world.regions)}
-        if spec.cfg.get("geometry3d", {}).get("spacer_geometry") == "disk":
-            material_ids.add(spacer_material)
-        electrode_cfg = spec.cfg.get("geometry3d", {}).get("electrode_model")
-        if electrode_cfg:
-            material_ids.add("copper electrode" if electrode_cfg["base_material"] == "copper" else "resistive-paint electrode")
-            if electrode_cfg.get("silver_pattern", "none") != "none":
-                material_ids.add("silver electrode")
-        spacer_color = gm._material_colors(sorted(material_ids)).get(spacer_material)
-        plane = MRPCGui._slice_plane_points(spec, setup, slice_section) if slice_section else None
-
-        def render_layered(ax, solids, azimuth, elevation, bounds, title):
-            spacer_solids, other_solids = [], []
-            for solid in solids:
-                if spacer_color is not None and tuple(solid[1]) == tuple(spacer_color):
-                    spacer_solids.append(solid)
-                else:
-                    other_solids.append(solid)
-            if spacer_solids and other_solids:
-                original_renderer(ax, spacer_solids, azimuth, elevation, bounds, title)
-                original_renderer(ax, other_solids, azimuth, elevation, bounds, title)
+        if "theta_deg" in section or "b_mm" in section:
+            theta = math.radians(float(section["theta_deg"]))
+            offset = float(section["b_mm"]) * 1e-3
+        else:
+            plane = str(section.get("plane", "xz")).lower().replace("-", "")
+            coordinate = float(section.get("coordinate_mm", 0.0)) * 1e-3
+            if plane == "xz":
+                theta, offset = 0.0, coordinate
+            elif plane == "yz":
+                theta, offset = math.pi / 2.0, coordinate
             else:
-                original_renderer(ax, solids, azimuth, elevation, bounds, title)
-            world_solids = [solid for solid in other_solids if len(solid) == 2]
-            if plane and world_solids:
-                original_renderer(ax, [([plane], (1.0, 0.55, 0.0, 1.0), 0.38)],
-                                  azimuth, elevation, bounds, title)
+                raise ValueError(f"Unsupported 2D slice plane: {plane}")
 
-        gm._render_projected_solids = render_layered
-        try:
-            gm._plot_3d(spec, setup, axes, output)
-        finally:
-            gm._render_projected_solids = original_renderer
+        sin_theta, cos_theta = math.sin(theta), math.cos(theta)
+        corners = (
+            (world_bounds.x_min_m, y_min), (world_bounds.x_max_m, y_min),
+            (world_bounds.x_max_m, y_max), (world_bounds.x_min_m, y_max),
+        )
+        intersections = []
+        tolerance = 1e-12
+        for first, second in zip(corners, corners[1:] + corners[:1]):
+            f_first = sin_theta * first[0] + cos_theta * first[1] - offset
+            f_second = sin_theta * second[0] + cos_theta * second[1] - offset
+            if abs(f_first) <= tolerance:
+                intersections.append(first)
+            if abs(f_second) <= tolerance:
+                intersections.append(second)
+            elif (f_first < -tolerance and f_second > tolerance) or (
+                f_first > tolerance and f_second < -tolerance
+            ):
+                fraction = f_first / (f_first - f_second)
+                intersections.append((
+                    first[0] + fraction * (second[0] - first[0]),
+                    first[1] + fraction * (second[1] - first[1]),
+                ))
+        unique = []
+        for point in intersections:
+            if not any(math.dist(point, other) <= tolerance for other in unique):
+                unique.append(point)
+        if len(unique) < 2:
+            raise ValueError("The selected 2D slice plane does not cross the 3D WORLD.")
+        unique.sort(key=lambda point: cos_theta * point[0] - sin_theta * point[1])
+        start, end = unique[0], unique[-1]
+        u_start = cos_theta * start[0] - sin_theta * start[1]
+        u_end = cos_theta * end[0] - sin_theta * end[1]
+        xy = (
+            (u_start * cos_theta + offset * sin_theta,
+             offset * cos_theta - u_start * sin_theta),
+            (u_end * cos_theta + offset * sin_theta,
+             offset * cos_theta - u_end * sin_theta),
+        )
+        return [
+            (xy[0][0], xy[0][1], world_bounds.z_min_m),
+            (xy[1][0], xy[1][1], world_bounds.z_min_m),
+            (xy[1][0], xy[1][1], world_bounds.z_max_m),
+            (xy[0][0], xy[0][1], world_bounds.z_max_m),
+        ]
 
     @staticmethod
     def _interactive_scene(gm, spec, setup, axes):
@@ -1248,13 +1781,13 @@ class MRPCGui(tk.Tk):
                 continue
             faces = gm._solid_faces(region, cfg, y_bounds)
             if faces:
-                surfaces.append((faces, colors[region.material_id], 0.55))
+                surfaces.append((faces, colors[region.material_id], 0.55, str(region.role)))
         if disk_mode:
             gap_bounds = setup.detector.metadata["gap_bounds_z_m"]
             x_origin = float(cfg.get("world", {}).get("detector_origin_x_mm", 0.0)) * 1e-3
             disk_faces = gm._disk_faces(cfg, gap_bounds, y_bounds, x_origin)
             if disk_faces:
-                surfaces.append((disk_faces, colors[gm.RUNTIME_SPACER_ID], 0.92))
+                surfaces.append((disk_faces, colors[gm.RUNTIME_SPACER_ID], 0.92, "spacer"))
         electrode_colors = {
             "copper electrode": "#b87333",
             "resistive-paint electrode": "#218c83",
@@ -1265,7 +1798,7 @@ class MRPCGui(tk.Tk):
             faces = [[vertices[index] for index in face] for face in face_indices]
             color = electrode_colors[material]
             material_ids.add(material)
-            surfaces.append((faces, color, opacity))
+            surfaces.append((faces, color, opacity, "electrode"))
 
         x_axis, y_axis, z_axis = axes
         selections = {
@@ -1273,31 +1806,398 @@ class MRPCGui(tk.Tk):
             "y": gm._mesh_index_selection(y_axis, gm._mesh_features(setup, spec, "y")),
             "z": gm._mesh_index_selection(z_axis, gm._mesh_features(setup, spec, "z")),
         }
-        mesh_lines = []
-        for yy in selections["y"]:
-            for zz in selections["z"]:
-                mesh_lines.append(((x_axis[0], yy, zz), (x_axis[-1], yy, zz)))
-        for xx in selections["x"]:
-            for zz in selections["z"]:
-                mesh_lines.append(((xx, y_axis[0], zz), (xx, y_axis[-1], zz)))
-        for xx in selections["x"]:
-            for yy in selections["y"]:
-                mesh_lines.append(((xx, yy, z_axis[0]), (xx, yy, z_axis[-1])))
         bounds = world.bounds
         return {
             "surfaces": [
                 {"faces": [[[float(v) for v in point] for point in face] for face in faces],
                  "color": color if isinstance(color, str) else "#%02x%02x%02x" % tuple(round(255 * c) for c in color[:3]),
-                 "alpha": float(alpha)}
-                for faces, color, alpha in surfaces
+                 "alpha": float(alpha), "role": role}
+                for faces, color, alpha, role in surfaces
             ],
-            "mesh_lines": [[[float(v) for v in point] for point in line] for line in mesh_lines],
+            "mesh_axes": {
+                "x": [float(value) for value in selections["x"]],
+                "y": [float(value) for value in selections["y"]],
+                "z": [float(value) for value in selections["z"]],
+            },
+            "mesh_limits": [float(x_axis[0]), float(x_axis[-1]),
+                            float(y_axis[0]), float(y_axis[-1]),
+                            float(z_axis[0]), float(z_axis[-1])],
             "bounds": [bounds.x_min_m, bounds.x_max_m, y_axis[0], y_axis[-1], bounds.z_min_m, bounds.z_max_m],
             "cells": [len(x_axis) - 1, len(y_axis) - 1, len(z_axis) - 1],
         }
 
     def _rotation_start(self, event):
         self._rotation_anchor = (event.x, event.y)
+
+    def _configure_inspection_plane(self, scene):
+        self._cancel_inspection_cut_redraw()
+        self.inspection_cut_polygons = None
+        self.inspection_cut_canvas.delete("all")
+        if self.inspection_cut_frame.winfo_manager() == "grid":
+            self.inspection_cut_frame.grid_remove()
+        self.interactive_content.columnconfigure(0, weight=1)
+        self.interactive_content.columnconfigure(1, weight=0)
+        if scene is None:
+            self.inspection_plane_var.set(False)
+            self.inspection_plane_check.configure(state="disabled")
+            self.inspection_theta_scale.configure(state="disabled")
+            self.inspection_b_scale.configure(state="disabled")
+            self.inspection_b_entry.configure(state="disabled")
+            return
+
+        has_model_slice = bool(scene.get("slice_plane"))
+        self.inspection_plane_var.set(has_model_slice)
+        for widget in (
+            self.inspection_plane_check,
+            self.inspection_theta_scale,
+            self.inspection_b_scale,
+            self.inspection_b_entry,
+        ):
+            widget.configure(state="normal")
+        defaults = scene.get("inspection_plane_defaults", {})
+        theta = float(defaults.get("theta_deg", 0.0))
+        self.inspection_theta_var.set(theta)
+        self._update_inspection_b_range()
+        low, high = self._inspection_b_limits_mm(theta)
+        requested_b = float(defaults.get("b_mm", 0.5 * (low + high)))
+        self.inspection_b_var.set(min(high, max(low, requested_b)))
+        self._inspection_plane_changed()
+        if has_model_slice:
+            self.inspection_theta_scale.configure(state="disabled")
+            self.inspection_b_scale.configure(state="disabled")
+            self.inspection_b_entry.configure(state="disabled")
+
+    def _inspection_b_limits_mm(self, theta_deg):
+        if self.interactive_scene is None:
+            return -100.0, 100.0
+        x0, x1, y0, y1, _, _ = self.interactive_scene["bounds"]
+        theta = math.radians(float(theta_deg))
+        sin_theta, cos_theta = math.sin(theta), math.cos(theta)
+        projected = [
+            (sin_theta * x + cos_theta * y) * 1e3
+            for x in (x0, x1) for y in (y0, y1)
+        ]
+        return min(projected), max(projected)
+
+    def _update_inspection_b_range(self):
+        if self.interactive_scene is None:
+            return
+        low, high = self._inspection_b_limits_mm(self.inspection_theta_var.get())
+        current = min(high, max(low, self.inspection_b_var.get()))
+        self.inspection_b_scale.configure(from_=low, to=high)
+        self.inspection_b_var.set(current)
+
+    def _inspection_plane_changed(self, _value=None):
+        if self.interactive_scene is None:
+            return
+        self._update_inspection_b_range()
+        self.inspection_theta_text.set(f"{self.inspection_theta_var.get():.1f}°")
+        self.inspection_b_text.set(f"{self.inspection_b_var.get():.1f} mm")
+        if self.focus_get() is not self.inspection_b_entry:
+            self.inspection_b_entry_var.set(f"{self.inspection_b_var.get():.9f}")
+        self._draw_interactive_preview()
+        if self.inspection_plane_var.get():
+            self._schedule_inspection_cut_redraw()
+
+    def _commit_inspection_b_entry(self, _event=None):
+        try:
+            value = float(self.inspection_b_entry_var.get())
+        except ValueError:
+            self.inspection_b_entry_var.set(f"{self.inspection_b_var.get():.9f}")
+            return "break"
+        low, high = self._inspection_b_limits_mm(self.inspection_theta_var.get())
+        if not low <= value <= high:
+            messagebox.showwarning(
+                "Plane offset outside the world",
+                f"For the current θ, b must be between {low:.6f} and {high:.6f} mm.",
+            )
+            self.inspection_b_entry_var.set(f"{self.inspection_b_var.get():.9f}")
+            return "break"
+        self.inspection_b_var.set(value)
+        self._inspection_plane_changed()
+        return "break"
+
+    def _schedule_inspection_cut_redraw(self):
+        # Coalesce rapid Scale callbacks while keeping the cut live during drag.
+        if self._inspection_cut_redraw_job is None:
+            self._inspection_cut_redraw_job = self.after(
+                30, self._draw_scheduled_inspection_cut
+            )
+
+    def _draw_scheduled_inspection_cut(self):
+        self._inspection_cut_redraw_job = None
+        if self.inspection_plane_var.get() and self.interactive_scene is not None:
+            self._render_inspection_cut()
+
+    def _cancel_inspection_cut_redraw(self):
+        if self._inspection_cut_redraw_job is not None:
+            try:
+                self.after_cancel(self._inspection_cut_redraw_job)
+            except tk.TclError:
+                pass
+            self._inspection_cut_redraw_job = None
+
+    def _toggle_inspection_section(self):
+        if self.interactive_scene is None:
+            self.inspection_plane_var.set(False)
+            return
+        if self.inspection_plane_var.get():
+            self._render_inspection_cut()
+        else:
+            self._cancel_inspection_cut_redraw()
+            self.inspection_cut_polygons = None
+            self.inspection_cut_canvas.delete("all")
+            self.inspection_cut_frame.grid_remove()
+            self.interactive_content.columnconfigure(0, weight=1)
+            self.interactive_content.columnconfigure(1, weight=0)
+        self._draw_interactive_preview()
+
+    @staticmethod
+    def _inspection_plane_corners(scene, theta_deg, b_mm):
+        x0, x1, y0, y1, z0, z1 = scene["bounds"]
+        theta = math.radians(float(theta_deg))
+        sin_theta, cos_theta = math.sin(theta), math.cos(theta)
+        offset_m = float(b_mm) * 1e-3
+        rectangle = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+        intersections = []
+        tolerance = 1e-10
+        for first, second in zip(rectangle, rectangle[1:] + rectangle[:1]):
+            f_first = sin_theta * first[0] + cos_theta * first[1] - offset_m
+            f_second = sin_theta * second[0] + cos_theta * second[1] - offset_m
+            if abs(f_first) <= tolerance:
+                intersections.append(first)
+            if (f_first < -tolerance and f_second > tolerance) or (
+                f_first > tolerance and f_second < -tolerance
+            ):
+                fraction = f_first / (f_first - f_second)
+                intersections.append((
+                    first[0] + fraction * (second[0] - first[0]),
+                    first[1] + fraction * (second[1] - first[1]),
+                ))
+
+        unique = []
+        for point in intersections:
+            if not any(
+                (point[0] - other[0]) ** 2 + (point[1] - other[1]) ** 2 <= tolerance ** 2
+                for other in unique
+            ):
+                unique.append(point)
+        if len(unique) < 2:
+            return []
+        unique.sort(key=lambda point: cos_theta * point[0] - sin_theta * point[1])
+        start, end = unique[0], unique[-1]
+        return [
+            (start[0], start[1], z0),
+            (end[0], end[1], z0),
+            (end[0], end[1], z1),
+            (start[0], start[1], z1),
+        ]
+
+    @staticmethod
+    def _inspection_cross_section_polygons(scene, theta_deg, b_mm):
+        """Intersect scene solids with a vertical plane, keeping disjoint cuts separate."""
+        theta = math.radians(float(theta_deg))
+        sin_theta, cos_theta = math.sin(theta), math.cos(theta)
+        offset_m = float(b_mm) * 1e-3
+        tolerance = 1e-10
+        polygons = []
+
+        for surface in scene["surfaces"]:
+            segments = []
+            for face in surface["faces"]:
+                if len(face) < 2:
+                    continue
+                intersections = []
+                for first, second in zip(face, face[1:] + face[:1]):
+                    f_first = sin_theta * first[0] + cos_theta * first[1] - offset_m
+                    f_second = sin_theta * second[0] + cos_theta * second[1] - offset_m
+                    if abs(f_first) <= tolerance:
+                        intersections.append(first)
+                    if abs(f_second) <= tolerance:
+                        intersections.append(second)
+                    elif (f_first < -tolerance and f_second > tolerance) or (
+                        f_first > tolerance and f_second < -tolerance
+                    ):
+                        fraction = f_first / (f_first - f_second)
+                        intersections.append(tuple(
+                            float(a + fraction * (b - a))
+                            for a, b in zip(first, second)
+                        ))
+                unique = {}
+                for point in intersections:
+                    unique[tuple(round(float(value), 10) for value in point)] = point
+                points = list(unique.values())
+                if len(points) == 2:
+                    segments.append((points[0], points[1]))
+                elif len(points) > 2 and all(
+                    abs(sin_theta * point[0] + cos_theta * point[1] - offset_m) <= tolerance
+                    for point in points
+                ):
+                    # Preserve a face that lies exactly in the cut plane.
+                    for first, second in zip(face, face[1:] + face[:1]):
+                        if (
+                            abs(sin_theta * first[0] + cos_theta * first[1] - offset_m) <= tolerance
+                            and abs(sin_theta * second[0] + cos_theta * second[1] - offset_m) <= tolerance
+                        ):
+                            segments.append((first, second))
+
+            # A scene surface may contain multiple disconnected solids, such
+            # as all of the disk spacers. Reconstruct each cut loop separately.
+            point_by_key = {}
+            adjacency = {}
+            for first, second in segments:
+                first_key = tuple(round(float(value), 10) for value in first)
+                second_key = tuple(round(float(value), 10) for value in second)
+                if first_key == second_key:
+                    continue
+                point_by_key.setdefault(first_key, first)
+                point_by_key.setdefault(second_key, second)
+                adjacency.setdefault(first_key, set()).add(second_key)
+                adjacency.setdefault(second_key, set()).add(first_key)
+
+            remaining = set(adjacency)
+            while remaining:
+                start = remaining.pop()
+                component = {start}
+                pending = [start]
+                while pending:
+                    current = pending.pop()
+                    for neighbor in adjacency[current]:
+                        if neighbor in remaining:
+                            remaining.remove(neighbor)
+                            component.add(neighbor)
+                            pending.append(neighbor)
+                if len(component) < 3:
+                    continue
+                section_points = [
+                    (cos_theta * point_by_key[key][0] - sin_theta * point_by_key[key][1],
+                     point_by_key[key][2])
+                    for key in component
+                ]
+                center_u = sum(point[0] for point in section_points) / len(section_points)
+                center_z = sum(point[1] for point in section_points) / len(section_points)
+                section_points.sort(
+                    key=lambda point: math.atan2(point[1] - center_z, point[0] - center_u)
+                )
+                polygons.append({
+                    "points": section_points,
+                    "color": surface["color"],
+                    "alpha": surface["alpha"],
+                    "z_center": center_z,
+                    "is_spacer": surface.get("role") == "spacer",
+                })
+        return sorted(polygons, key=lambda polygon: (polygon["is_spacer"], polygon["z_center"]))
+
+    def _render_inspection_cut(self):
+        if self.interactive_scene is None:
+            return
+        theta = float(self.inspection_theta_var.get())
+        offset = float(self.inspection_b_var.get())
+        self.inspection_cut_polygons = self._inspection_cross_section_polygons(
+            self.interactive_scene, theta, offset
+        )
+        self.inspection_cut_title = f"θ={theta:.1f}° · b={offset:.1f} mm"
+        self.interactive_content.columnconfigure(0, weight=3)
+        self.interactive_content.columnconfigure(1, weight=2)
+        self.inspection_cut_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        self._draw_inspection_cut()
+
+    def _draw_inspection_cut(self):
+        canvas = getattr(self, "inspection_cut_canvas", None)
+        polygons = self.inspection_cut_polygons
+        if canvas is None or polygons is None or not canvas.winfo_exists():
+            return
+        canvas.delete("all")
+        width = max(canvas.winfo_width(), 2)
+        height = max(canvas.winfo_height(), 2)
+        canvas.create_text(
+            width / 2, 12,
+            text=f"{self.inspection_cut_title} · full section (equal scale)",
+            fill="#374151", anchor="center",
+        )
+        if not polygons:
+            canvas.create_text(
+                width / 2, height / 2,
+                text="The selected plane does not intersect the displayed geometry.",
+                fill="#4b5563", justify="center", width=max(120, width - 24),
+            )
+            return
+
+        all_points = [point for polygon in polygons for point in polygon["points"]]
+        min_u = min(point[0] for point in all_points)
+        max_u = max(point[0] for point in all_points)
+        min_z = min(point[1] for point in all_points)
+        max_z = max(point[1] for point in all_points)
+        span_u = max(max_u - min_u, 1e-12)
+        span_z = max(max_z - min_z, 1e-12)
+        plot_left, plot_right = 24.0, width - 24.0
+        plot_top, plot_bottom = 30.0, height - 32.0
+        plot_width = max(plot_right - plot_left, 1.0)
+        plot_height = max(plot_bottom - plot_top, 1.0)
+        scale = min(plot_width / span_u, plot_height / span_z)
+        drawn_width = span_u * scale
+        drawn_height = span_z * scale
+        left = plot_left + (plot_width - drawn_width) / 2
+        bottom = plot_top + (plot_height + drawn_height) / 2
+
+        def screen(point):
+            u, z = point
+            return (
+                left + (u - min_u) * scale,
+                bottom - (z - min_z) * scale,
+            )
+
+        for polygon in polygons:
+            coords = [screen(point) for point in polygon["points"]]
+            stipple = "" if polygon["alpha"] >= 0.8 else "gray50"
+            canvas.create_polygon(
+                *[value for point in coords for value in point],
+                fill=polygon["color"], outline="#526174", width=1,
+                stipple=stipple,
+            )
+        canvas.create_text(
+            width / 2, height - 10,
+            text="u = cos(θ)x − sin(θ)y [mm]     z [mm]",
+            fill="#374151", anchor="center",
+        )
+
+    def _save_3d_screenshot(self):
+        if self.interactive_scene is None:
+            messagebox.showwarning("No 3D view", "Build a 3D realization before saving a screenshot.")
+            return
+        selected = self._selected_experiment()
+        if not selected:
+            messagebox.showwarning("No abstract experiment", "Select an abstract experiment first.")
+            return
+        _, proposal, _, exp_id, experiment = selected
+        proposal_label = str(proposal.get("display_name", selected[0]))
+        experiment_label = str(experiment.get("display_name", exp_id))
+
+        def filename_part(value):
+            return re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._-") or "unnamed"
+
+        zoom = self.interactive_zoom
+        azimuth = self.interactive_azimuth
+        elevation = self.interactive_elevation
+        filename = (
+            f"{filename_part(proposal_label)}__{filename_part(experiment_label)}"
+            f"__zoom-{zoom:.2f}x__azimuth-{azimuth:.1f}deg"
+            f"__elevation-{elevation:.1f}deg.eps"
+        )
+        GUI_FIGURES.mkdir(parents=True, exist_ok=True)
+        output = GUI_FIGURES / filename
+        suffix = 2
+        while output.exists():
+            output = GUI_FIGURES / f"{Path(filename).stem}__{suffix}.eps"
+            suffix += 1
+        self._draw_interactive_preview()
+        try:
+            self.interactive_canvas.postscript(file=str(output), colormode="color")
+        except tk.TclError as exc:
+            messagebox.showerror("Could not save screenshot", str(exc))
+            return
+        self._log(f"Saved 3D screenshot: {output.relative_to(ROOT)}")
+        messagebox.showinfo("3D screenshot saved", f"Saved current view to:\n{output.relative_to(ROOT)}")
 
     def _rotation_drag(self, event):
         if self.interactive_scene is None:
@@ -1306,6 +2206,11 @@ class MRPCGui(tk.Tk):
         self.interactive_azimuth += (event.x - old_x) * 0.7
         self.interactive_elevation = max(-85.0, min(85.0, self.interactive_elevation - (event.y - old_y) * 0.55))
         self._rotation_anchor = (event.x, event.y)
+        if self._interactive_redraw_job is None:
+            self._interactive_redraw_job = self.after(16, self._draw_scheduled_interactive_preview)
+
+    def _draw_scheduled_interactive_preview(self):
+        self._interactive_redraw_job = None
         self._draw_interactive_preview()
 
     def _zoom_interactive_preview(self, event):
@@ -1318,6 +2223,12 @@ class MRPCGui(tk.Tk):
         return "break"
 
     def _draw_interactive_preview(self):
+        if self._interactive_redraw_job is not None:
+            try:
+                self.after_cancel(self._interactive_redraw_job)
+            except tk.TclError:
+                pass
+            self._interactive_redraw_job = None
         canvas = getattr(self, "interactive_canvas", None)
         if canvas is None or not canvas.winfo_exists():
             return
@@ -1326,7 +2237,7 @@ class MRPCGui(tk.Tk):
         width, height = max(canvas.winfo_width(), 2), max(canvas.winfo_height(), 2)
         if not scene:
             canvas.create_text(width / 2, height / 2,
-                               text="Interactive rotation is available for 3D previews.\nBuild a 3D realization to view it here.",
+                               text="This setup has no 3D geometry to display.\nChoose a 3D setup or a 2D slice of 3D geometry.",
                                fill="#4b5563", justify="center")
             return
 
@@ -1356,9 +2267,17 @@ class MRPCGui(tk.Tk):
         offset_x = (width - scale * (max_x - min_x)) / 2 - scale * min_x
         offset_y = (height + scale * (max_y - min_y)) / 2 + scale * min_y
 
+        projected_points = {}
+
         def screen(point):
+            key = tuple(point)
+            cached = projected_points.get(key)
+            if cached is not None:
+                return cached
             horizontal, vertical, depth = project(point)
-            return offset_x + scale * horizontal, offset_y - scale * vertical, depth
+            projected = (offset_x + scale * horizontal, offset_y - scale * vertical, depth)
+            projected_points[key] = projected
+            return projected
 
         polygons = []
         for surface in scene["surfaces"]:
@@ -1371,83 +2290,86 @@ class MRPCGui(tk.Tk):
             canvas.create_polygon(*[coord for point in points for coord in point[:2]],
                                   fill=color, outline="#485465", width=1, stipple=stipple)
         if self.show_mesh_var.get():
-            for line in scene["mesh_lines"]:
+            mesh_lines = scene.get("mesh_lines")
+            if mesh_lines is None:
+                x_values = scene["mesh_axes"]["x"]
+                y_values = scene["mesh_axes"]["y"]
+                z_values = scene["mesh_axes"]["z"]
+                x_min, x_max, y_min, y_max, z_min, z_max = scene["mesh_limits"]
+                mesh_lines = []
+                for yy in y_values:
+                    for zz in z_values:
+                        mesh_lines.append(((x_min, yy, zz), (x_max, yy, zz)))
+                for xx in x_values:
+                    for zz in z_values:
+                        mesh_lines.append(((xx, y_min, zz), (xx, y_max, zz)))
+                for xx in x_values:
+                    for yy in y_values:
+                        mesh_lines.append(((xx, yy, z_min), (xx, yy, z_max)))
+                scene["mesh_lines"] = mesh_lines
+            for line in mesh_lines:
                 points = [screen(point) for point in line]
                 canvas.create_line(points[0][0], points[0][1], points[1][0], points[1][1],
                                    fill="#53657b", width=1)
         if scene.get("slice_plane"):
             plane_points = [screen(point) for point in scene["slice_plane"]]
             canvas.create_polygon(*[coord for point in plane_points for coord in point[:2]],
-                                  fill="#f59e0b", outline="#c2410c", width=2,
-                                  stipple="gray25")
+                                  fill="#ef4444", outline="#b91c1c", width=2,
+                                  stipple="gray50")
+        inspection_label = ""
+        if self.inspection_plane_var.get():
+            if not scene.get("slice_plane"):
+                plane = self._inspection_plane_corners(
+                    scene, self.inspection_theta_var.get(), self.inspection_b_var.get()
+                )
+                if plane:
+                    plane_points = [screen(point) for point in plane]
+                    canvas.create_polygon(
+                        *[coord for point in plane_points for coord in point[:2]],
+                        fill="#9ca3af", outline="#4b5563", width=2,
+                        stipple="gray25",
+                    )
+            inspection_label = (
+                f" · inspection θ={self.inspection_theta_var.get():.1f}°"
+                f", b={self.inspection_b_var.get():.1f} mm"
+            )
         nx, ny, nz = scene["cells"]
         plane_label = scene.get("slice_plane_label")
         view_action = f" · {plane_label}" if plane_label else ""
         canvas.create_text(width / 2, 13,
-                           text=f"Drag to rotate · wheel to zoom ({self.interactive_zoom:.1f}×) · azimuth {self.interactive_azimuth:.0f}° · elevation {self.interactive_elevation:.0f}° · {nx} × {ny} × {nz} cells{view_action}",
+                           text=f"Drag to rotate · wheel to zoom ({self.interactive_zoom:.1f}×) · azimuth {self.interactive_azimuth:.0f}° · elevation {self.interactive_elevation:.0f}° · {nx} × {ny} × {nz} cells{view_action}{inspection_label}",
                            fill="#263445", anchor="center")
 
-    def _load_preview_png(self, path, description):
-        try:
-            image = tk.PhotoImage(file=str(path))
-            factor = max(1, (image.width() + 879) // 880, (image.height() + 579) // 580)
-            if factor > 1:
-                image = image.subsample(factor, factor)
-            self.tk_preview = image
-            self.preview_image.configure(image=image, text="")
-        except tk.TclError as exc:
-            self.preview_image.configure(image="", text=f"{description} saved to {path}; Tk could not display it: {exc}")
-
     def _show_preview(self, result):
-        is_slice = bool(result.get("is_3d_slice"))
-        is_3d = str(result.get("dimension", "")).upper() == "3D"
-        path = result["path"]
-        if is_slice:
-            if str(self.png_view) in self.visualization_tabs.tabs():
-                self.visualization_tabs.forget(self.png_view)
-            self.visualization_tabs.insert(0, self.interactive_view, text="Interactive 3D + slice")
-            if self.slice_tab_added:
-                self.visualization_tabs.insert(1, self.slice_view, text="2D cut PNG")
-            else:
-                self.visualization_tabs.add(self.slice_view, text="2D cut PNG")
-                self.slice_tab_added = True
-            try:
-                cut_image = tk.PhotoImage(file=str(result["slice_path"]))
-                factor = max(1, (cut_image.width() + 879) // 880, (cut_image.height() + 579) // 580)
-                if factor > 1:
-                    cut_image = cut_image.subsample(factor, factor)
-                self.slice_photo = cut_image
-                self.slice_cut_image.configure(image=cut_image, text="")
-            except tk.TclError as exc:
-                self.slice_cut_image.configure(image="", text=f"2D cut saved to {result['slice_path']}; Tk could not display it: {exc}")
-            self.visualization_tabs.select(self.interactive_view)
-        elif is_3d:
-            if self.slice_tab_added:
-                self.visualization_tabs.forget(self.slice_view)
-                self.slice_tab_added = False
-            self.visualization_tabs.insert(0, self.interactive_view, text="Interactive 3D")
-            if str(self.png_view) in self.visualization_tabs.tabs():
-                self.visualization_tabs.insert(1, self.png_view, text="PNG views")
-            else:
-                self.visualization_tabs.add(self.png_view, text="PNG views")
-            self.visualization_tabs.select(self.interactive_view)
-            self._load_preview_png(path, "PNG views")
-        else:
-            if self.slice_tab_added:
-                self.visualization_tabs.forget(self.slice_view)
-                self.slice_tab_added = False
-            if str(self.png_view) not in self.visualization_tabs.tabs():
-                self.visualization_tabs.insert(0, self.png_view, text="PNG preview")
-            else:
-                self.visualization_tabs.tab(self.png_view, text="PNG preview")
-            self.visualization_tabs.insert(1, self.interactive_view, text="Interactive 3D")
-            self.visualization_tabs.select(self.png_view)
-            self._load_preview_png(path, "Preview")
+        if result.get("cache_key") is not None:
+            self._last_preview_key = result["cache_key"]
+            self._last_preview_result = result
         self.interactive_scene = result.get("interactive_scene")
+        self.current_realization_dimension = str(result.get("dimension", "")).upper()
         self.interactive_azimuth, self.interactive_elevation = -48.0, 52.0
         self.interactive_zoom = 1.0
+        self._configure_inspection_plane(self.interactive_scene)
+        selected = self._selected_experiment()
+        if (
+            self.current_realization_dimension == "3D"
+            and selected
+            and self._last_realized_experiment_id == selected[3]
+            and self._last_realized_parameters is not None
+        ):
+            self.make_2d_var.set(False)
+            self.make_2d_check.configure(state="normal")
+        elif self.interactive_scene and self.interactive_scene.get("slice_plane"):
+            self.make_2d_var.set(True)
+            self.make_2d_check.configure(state="disabled")
+        else:
+            self.make_2d_var.set(False)
+            self.make_2d_check.configure(state="disabled")
         self._draw_interactive_preview()
-        self._log(f"Built preview: {Path(path).relative_to(ROOT)}")
+        dimensions = " × ".join(
+            str(value) for value in result.get("nodes", ()) if value is not None
+        )
+        detail = f" ({dimensions} mesh nodes)" if dimensions else ""
+        self._log(f"Built interactive {result.get('dimension', 'geometry')} preview{detail}.")
 
     def _plan_proposal(self):
         proposal_id = self.proposal_label_to_id.get(self.sim_proposal_var.get())
@@ -1484,30 +2406,595 @@ class MRPCGui(tk.Tk):
             self.simulation_progress_active = True
             self.simulation_progress.configure(value=0)
             self.simulation_progress_status.configure(text="Starting proposal simulation…")
-            self._start_command("Proposal simulation", cmd, self._refresh_results)
+            self._start_command("Proposal simulation", cmd, self._simulation_finished)
 
     def _refresh_results(self):
         if not hasattr(self, "result_box"):
             return
-        manifests = sorted(RESULTS_ROOT.glob("*/*/region_manifest.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        values = list(dict.fromkeys(str(p.parent) for p in manifests))
-        self.result_box.configure(values=values)
-        if values and not self.result_dir_var.get():
-            self.result_dir_var.set(values[0])
+        selected_proposal = self.analysis_proposal_label_to_id.get(
+            self.analysis_proposal_var.get()
+        )
+        selected_path = self.analysis_result_paths.get(self.result_dir_var.get())
+        runs_by_proposal = {}
+        self.analysis_result_paths = {}
+        self.analysis_result_proposals = {}
+        self.analysis_result_manifests = {}
+        for manifest_path in RESULTS_ROOT.glob("*/*/region_manifest.json"):
+            try:
+                proposal_id = manifest_path.parent.parent.name
+                modified = manifest_path.stat().st_mtime
+            except OSError:
+                continue
+            runs_by_proposal.setdefault(proposal_id, []).append(
+                (modified, manifest_path.parent)
+            )
+
+        proposal_ids = sorted(
+            runs_by_proposal,
+            key=lambda proposal_id: max(
+                modified for modified, _ in runs_by_proposal[proposal_id]
+            ),
+            reverse=True,
+        )
+        self.analysis_proposal_label_to_id = {}
+        proposal_labels = []
+        for proposal_id in proposal_ids:
+            proposal = self.proposals.get(proposal_id, {})
+            display_name = proposal.get("display_name", proposal_id)
+            label = f"{display_name} [{proposal_id}]"
+            self.analysis_proposal_label_to_id[label] = proposal_id
+            proposal_labels.append(label)
+            runs = sorted(
+                runs_by_proposal[proposal_id], key=lambda item: item[0], reverse=True
+            )
+            for _, run_path in runs:
+                run_label = run_path.name
+                if run_label in self.analysis_result_paths:
+                    run_label = f"{run_label} [{proposal_id}]"
+                self.analysis_result_paths[run_label] = run_path
+                self.analysis_result_proposals[run_label] = proposal_id
+
+        self.analysis_proposal_box.configure(values=proposal_labels)
+        if selected_proposal not in proposal_ids:
+            selected_proposal = proposal_ids[0] if proposal_ids else None
+        selected_label = next(
+            (label for label, proposal_id in self.analysis_proposal_label_to_id.items()
+             if proposal_id == selected_proposal),
+            "",
+        )
+        self.analysis_proposal_var.set(selected_label)
+        self._populate_analysis_run_choices(selected_proposal, selected_path)
+
+    def _populate_analysis_run_choices(self, proposal_id, selected_path=None):
+        labels = [
+            label for label, result_proposal_id in self.analysis_result_proposals.items()
+            if result_proposal_id == proposal_id
+        ] if proposal_id else []
+        self.result_box.configure(values=labels, state="readonly" if labels else "disabled")
+        selected_label = next(
+            (label for label in labels if self.analysis_result_paths[label] == selected_path),
+            labels[0] if labels else "",
+        )
+        self.result_dir_var.set(selected_label)
+        if selected_label:
+            self._load_analysis_run()
+        else:
+            self.analysis_abstract_label_to_id = {}
+            self.analysis_points_by_abstract = {}
+            self.analysis_abstract_var.set("")
+            self.analysis_abstract_box.configure(values=(), state="disabled")
+            self._clear_analysis_selection("No saved result runs are available for this proposal.")
+
+    def _analysis_proposal_selected(self, _event=None):
+        proposal_id = self.analysis_proposal_label_to_id.get(self.analysis_proposal_var.get())
+        self._populate_analysis_run_choices(proposal_id)
+
+    def _analysis_result_selected(self, _event=None):
+        self._load_analysis_run()
+
+    def _load_analysis_run(self):
+        label = self.result_dir_var.get()
+        result_path = self.analysis_result_paths.get(label)
+        manifest = self.analysis_result_manifests.get(label)
+        if result_path is None:
+            self._clear_analysis_selection("Choose a proposal and a saved result run.")
+            return
+        if manifest is None:
+            try:
+                manifest = json.loads(
+                    (result_path / "region_manifest.json").read_text(encoding="utf-8")
+                )
+            except (OSError, json.JSONDecodeError, TypeError):
+                self._clear_analysis_selection(
+                    "Could not read this run's region manifest. Refresh the results list and try again."
+                )
+                return
+            self.analysis_result_manifests[label] = manifest
+
+        proposal_id = str(manifest.get("proposal_id") or result_path.parent.parent.name)
+        abstract_metadata = manifest.get("abstract_experiments") or {}
+        fixed_metadata = manifest.get("fixed_experiments") or {}
+        parameter_metadata = manifest.get("fixed_experiment_parameters") or {}
+        legacy_parameter_metadata = manifest.get("physical_coordinates_by_point") or {}
+        point_order = manifest.get("point_order") or []
+        point_directories = {
+            point_path.parent.name: point_path.parent
+            for point_path in result_path.glob("points/*/manifest.json")
+        }
+        ordered_ids = [point_id for point_id in point_order if point_id in point_directories]
+        ordered_ids.extend(sorted(set(point_directories) - set(ordered_ids)))
+
+        abstract_names = {}
+        points_by_abstract = {}
+        self.analysis_fixed_summaries = {}
+        for point_id in ordered_ids:
+            point_dir = point_directories[point_id]
+            fixed_info = fixed_metadata.get(point_id, {})
+            abstract_id = fixed_info.get("abstract_experiment_id")
+            if not abstract_id:
+                abstract_id = point_id.split("__p", 1)[0]
+            abstract_id = str(abstract_id)
+            abstract_info = abstract_metadata.get(abstract_id, {})
+            if not abstract_info:
+                abstract_info = self.proposals.get(proposal_id, {}).get(
+                    "abstract_experiments", {}
+                ).get(abstract_id, {})
+            abstract_names[abstract_id] = abstract_info.get("display_name", abstract_id)
+
+            values = (
+                parameter_metadata.get(point_id)
+                or legacy_parameter_metadata.get(point_id)
+                or fixed_info.get("physical_variables")
+                or {}
+            )
+            summaries = []
+            summary_fields = (
+                ("rate_Hz_cm2", "rate", "Hz/cm²"),
+                ("voltage_per_gap_V", "voltage", "V/gap"),
+                ("gap_mm", "gap", "mm"),
+                ("glass_thickness_mm", "glass", "mm"),
+                ("rho_ohm_cm", "resistivity", "Ω·cm"),
+                ("domain_mm", "x width", "mm"),
+                ("domain_y_mm", "y width", "mm"),
+                ("deposited_charge_model", "charge closure", ""),
+                ("spacer_shape", "spacers", ""),
+                ("layout", "layout", ""),
+            )
+            for key, title, unit in summary_fields:
+                if key in values:
+                    try:
+                        value = f"{float(values[key]):g}"
+                    except (TypeError, ValueError):
+                        value = str(values[key])
+                    suffix = f" {unit}" if unit else ""
+                    summaries.append(f"{title}: {value}{suffix}")
+            self.analysis_fixed_summaries[point_id] = " · ".join(summaries)
+            summary = f" ({', '.join(summaries[:2])})" if summaries else ""
+            fixed_label = f"{point_id}{summary}"
+            points_by_abstract.setdefault(abstract_id, []).append((fixed_label, point_dir))
+
+        self.analysis_abstract_label_to_id = {
+            f"{name} [{abstract_id}]": abstract_id
+            for abstract_id, name in abstract_names.items()
+        }
+        abstract_labels = list(self.analysis_abstract_label_to_id)
+        self.analysis_abstract_box.configure(
+            values=abstract_labels, state="readonly" if abstract_labels else "disabled"
+        )
+        self.analysis_points_by_abstract = points_by_abstract
+        if abstract_labels:
+            self.analysis_abstract_var.set(abstract_labels[0])
+            self._populate_analysis_fixed_experiments()
+        else:
+            self.analysis_abstract_var.set("")
+            self.analysis_point_paths = {}
+            self.analysis_point_box.configure(values=(), state="disabled")
+            self.analysis_point_var.set("")
+            self._clear_analysis_selection("No fixed experiments with saved point manifests were found in this run.")
+
+    def _analysis_abstract_selected(self, _event=None):
+        self._populate_analysis_fixed_experiments()
+
+    def _populate_analysis_fixed_experiments(self):
+        abstract_id = self.analysis_abstract_label_to_id.get(self.analysis_abstract_var.get())
+        fixed_experiments = self.analysis_points_by_abstract.get(abstract_id, [])
+        self.analysis_point_paths = dict(fixed_experiments)
+        labels = list(self.analysis_point_paths)
+        self.analysis_point_box.configure(values=labels, state="readonly" if labels else "disabled")
+        if labels:
+            self.analysis_point_var.set(labels[0])
+            self._load_analysis_points()
+        else:
+            self.analysis_point_var.set("")
+            self._clear_analysis_selection("No saved fixed experiments are available for this abstract experiment.")
+
+    def _clear_analysis_selection(self, message):
+        self.analysis_point_paths = {}
+        self.analysis_point_var.set("")
+        self.analysis_fixed_summary_var.set(
+            "Select a fixed experiment to see its physical parameters."
+        )
+        self.analysis_point_box.configure(values=(), state="disabled")
+        self._stop_analysis_playback()
+        self.analysis_timeline = None
+        self.analysis_mesh = None
+        self.analysis_colorbar = None
+        self.analysis_mpl_canvas = None
+        self.analysis_figure = None
+        self.analysis_axes = None
+        self._clear_analysis_plot(message)
+        self.analysis_time_scale.configure(state="disabled", from_=0, to=0)
+        self.analysis_play_button.configure(state="disabled", text="Play")
+        self.analysis_time_label.configure(text="No timeline loaded")
+        self.analysis_status.configure(text=message)
+
+    def _load_analysis_points(self):
+        fixed_label = self.analysis_point_var.get()
+        point_dir = self.analysis_point_paths.get(fixed_label)
+        if point_dir is None:
+            self._clear_analysis_selection("Choose a saved fixed experiment to load its recorded fields.")
+            return
+        point_id = point_dir.name
+        summary = self.analysis_fixed_summaries.get(point_id, "")
+        self.analysis_fixed_summary_var.set(
+            f"Parameters: {summary}" if summary else "No physical parameter summary is recorded for this fixed experiment."
+        )
+        self._stop_analysis_playback()
+        self.analysis_timeline = None
+        self.analysis_mesh = None
+        self.analysis_colorbar = None
+        self.analysis_mpl_canvas = None
+        self.analysis_figure = None
+        self.analysis_axes = None
+        self._clear_analysis_plot("Loading fixed experiment…")
+        self.analysis_time_scale.configure(state="disabled", from_=0, to=0)
+        self.analysis_play_button.configure(state="disabled", text="Play")
+        self.analysis_time_label.configure(text="No timeline loaded")
+        self.analysis_status.configure(text=f"Loading {fixed_label}…")
+        self._load_analysis_timeline()
+
+    def _load_analysis_timeline(self):
+        label = self.analysis_point_var.get()
+        point_dir = self.analysis_point_paths.get(label)
+        if point_dir is None:
+            return
+        if self.worker_active:
+            self.analysis_status.configure(text="Wait for the current simulation or analysis task to finish before loading result data.")
+            return
+        self._stop_analysis_playback()
+        source = self.analysis_timeline_source_var.get()
+        history_path = point_dir / "history.npz"
+        snapshot_path = point_dir / "snapshots.npz"
+        will_load_history = history_path.is_file() and (
+            source == "Every accepted step (larger)" or not snapshot_path.is_file()
+        )
+        if will_load_history:
+            compressed_mb = history_path.stat().st_size / (1024 * 1024)
+            try:
+                with zipfile.ZipFile(history_path) as archive:
+                    expanded_mb = sum(item.file_size for item in archive.infolist()) / (1024 * 1024)
+            except (OSError, zipfile.BadZipFile):
+                expanded_mb = compressed_mb
+            if (compressed_mb >= 100 or expanded_mb >= 512) and not messagebox.askyesno(
+                "Load full time history?",
+                f"This history is {compressed_mb:.0f} MB compressed and about {expanded_mb:.0f} MB when expanded in memory. Continue?",
+            ):
+                if snapshot_path.is_file():
+                    self.analysis_timeline_source_var.set("Saved snapshots")
+                    self.analysis_status.configure(text="Full history load canceled; saved snapshots are available.")
+                else:
+                    self.analysis_status.configure(text="Full history load canceled; no saved snapshots are available.")
+                return
+        self.analysis_timeline = None
+        self.analysis_time_scale.configure(state="disabled", from_=0, to=0)
+        self.analysis_play_button.configure(state="disabled")
+        self._clear_analysis_plot(f"Loading {source.lower()} for {label}…")
+        self.analysis_status.configure(text=f"Loading {source.lower()} for {label}…")
+        task = lambda: self._read_analysis_timeline(point_dir, source)
+        self._start_task("Load analysis timeline", task, self._show_analysis_timeline)
+
+    @staticmethod
+    def _read_analysis_timeline(point_dir: Path, requested_source: str):
+        import numpy as np
+
+        manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+        point = manifest.get("point", {})
+        dimension = str(point.get("dimension", "2D")).upper()
+        with np.load(point_dir / "final_state.npz") as state:
+            x_nodes = np.asarray(state["x_nodes_m"], dtype=float)
+            z_nodes = np.asarray(state["z_nodes_m"], dtype=float)
+            y_nodes = np.asarray(state["y_nodes_m"], dtype=float) if "y_nodes_m" in state.files else None
+
+        if requested_source == "Every accepted step (larger)":
+            timeline_path = point_dir / "history.npz"
+            actual_source = "Every accepted step"
+            if not timeline_path.is_file():
+                timeline_path = point_dir / "snapshots.npz"
+                actual_source = "Saved snapshots (history not recorded)"
+        else:
+            timeline_path = point_dir / "snapshots.npz"
+            actual_source = "Saved snapshots"
+            if not timeline_path.is_file():
+                timeline_path = point_dir / "history.npz"
+                actual_source = "Every accepted step (snapshots not recorded)"
+
+        if timeline_path.is_file():
+            with np.load(timeline_path) as archive:
+                times = np.asarray(archive["time_s"], dtype=float)
+                potentials = np.asarray(archive["potential_V"], dtype=float)
+        else:
+            times = np.asarray([float(manifest.get("execution", {}).get("end_time_s", 0.0))])
+            with np.load(point_dir / "final_state.npz") as state:
+                potentials = np.asarray(state["potential_V"], dtype=float).reshape(1, -1)
+            actual_source = "Final state only"
+        if potentials.ndim == 1:
+            potentials = potentials.reshape(1, -1)
+        if len(times) == 0 or len(times) != potentials.shape[0]:
+            raise ValueError("The stored time and potential arrays do not contain matching frames.")
+        if len(times) > 1 and np.any(np.diff(times) < 0):
+            raise ValueError("Stored frame times must be in increasing order.")
+        expected_nodes = len(x_nodes) * len(z_nodes)
+        if dimension == "3D":
+            if y_nodes is None:
+                raise ValueError("The 3D result has no y coordinates for an x–z slice.")
+            expected_nodes *= len(y_nodes)
+        if potentials.shape[1] != expected_nodes:
+            raise ValueError(
+                f"Stored potential has {potentials.shape[1]} nodes, but the mesh coordinates require {expected_nodes}."
+            )
+        central_slice_y_m = None
+        if dimension == "3D":
+            iy = int(np.argmin(np.abs(y_nodes)))
+            volume_history = potentials.reshape(
+                len(times), len(z_nodes), len(y_nodes), len(x_nodes)
+            )
+            potentials = np.ascontiguousarray(volume_history[:, :, iy, :])
+            central_slice_y_m = float(y_nodes[iy])
+            y_nodes = None
+        potential_limits = (
+            float(np.nanmin(potentials)),
+            float(np.nanmax(potentials)),
+        )
+        return {
+            "times_s": times,
+            "potential_V": potentials,
+            "potential_limits": potential_limits,
+            "x_nodes_m": x_nodes,
+            "y_nodes_m": y_nodes,
+            "central_slice_y_m": central_slice_y_m,
+            "z_nodes_m": z_nodes,
+            "dimension": dimension,
+            "point_id": str(point.get("point_id", point_dir.name)),
+            "label": str(point.get("label", point.get("point_id", point_dir.name))),
+            "source": actual_source,
+        }
+
+    def _show_analysis_timeline(self, data):
+        self.analysis_timeline = data
+        self.analysis_mesh = None
+        frame_count = len(data["times_s"])
+        self.analysis_time_scale.configure(
+            from_=float(data["times_s"][0]), to=float(data["times_s"][-1]),
+            state="normal" if frame_count > 1 else "disabled",
+        )
+        self.analysis_time_scale.set(float(data["times_s"][0]))
+        self.analysis_play_button.configure(state="normal" if frame_count > 1 else "disabled", text="Play")
+        view = "central x–z slice" if data["dimension"] == "3D" else "x–z map"
+        self.analysis_status.configure(
+            text=f"{data['label']} · {data['dimension']} {view} · {frame_count} frame(s) · {data['source']}"
+        )
+        self._draw_analysis_quantity()
+
+    def _analysis_values_for_frame(self, frame_index):
+        import numpy as np
+
+        data = self.analysis_timeline
+        potential = data["potential_V"][frame_index]
+        nx, nz = len(data["x_nodes_m"]), len(data["z_nodes_m"])
+        if data["dimension"] == "3D":
+            values = potential.reshape(nz, nx)
+            slice_text = f" · y={data['central_slice_y_m'] * 1e3:.3g} mm"
+        else:
+            values = potential.reshape(nz, nx)
+            slice_text = ""
+        if self.analysis_quantity_var.get() == "In-plane field |E|":
+            grad_z, grad_x = np.gradient(values, data["z_nodes_m"], data["x_nodes_m"], edge_order=1)
+            values = np.hypot(grad_x, grad_z)
+            quantity_label = "In-plane |E| [V/m]"
+        else:
+            quantity_label = "Potential [V]"
+        return values, quantity_label, slice_text
+
+    def _clear_analysis_plot(self, message):
+        for child in self.analysis_plot_frame.winfo_children():
+            child.destroy()
+        ttk.Label(self.analysis_plot_frame, text=message, anchor="center", justify="center").grid(
+            row=0, column=0, sticky="nsew"
+        )
+        self.analysis_mpl_canvas = None
+        self.analysis_figure = None
+        self.analysis_axes = None
+        self.analysis_mesh = None
+        self.analysis_colorbar = None
+
+    def _draw_analysis_quantity(self):
+        if self.analysis_timeline is None:
+            return
+        import numpy as np
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+        from matplotlib.figure import Figure
+
+        index = self._analysis_index_at_time(self.analysis_time_var.get())
+        values, quantity_label, slice_text = self._analysis_values_for_frame(index)
+        for child in self.analysis_plot_frame.winfo_children():
+            child.destroy()
+        self.analysis_figure = Figure(figsize=(8, 5), dpi=90, constrained_layout=True)
+        self.analysis_axes = self.analysis_figure.add_subplot(111)
+        x_mm = self.analysis_timeline["x_nodes_m"] * 1e3
+        z_mm = self.analysis_timeline["z_nodes_m"] * 1e3
+        if quantity_label == "Potential [V]":
+            low, high = self.analysis_timeline["potential_limits"]
+            if high == low:
+                high = low + 1.0
+            cmap = "coolwarm"
+        else:
+            low, high = 0.0, float(np.nanmax(values))
+            if high <= low:
+                high = 1.0
+            cmap = "viridis"
+        self.analysis_mesh = self.analysis_axes.pcolormesh(
+            x_mm, z_mm, values, shading="auto", cmap=cmap, vmin=low, vmax=high
+        )
+        self.analysis_axes.set_xlabel("x [mm]")
+        self.analysis_axes.set_ylabel("z [mm]")
+        self.analysis_axes.set_aspect("equal", adjustable="box")
+        self.analysis_title = self.analysis_axes.set_title("")
+        self.analysis_colorbar = self.analysis_figure.colorbar(self.analysis_mesh, ax=self.analysis_axes)
+        self.analysis_colorbar.set_label(quantity_label)
+        self.analysis_mpl_canvas = FigureCanvasTkAgg(self.analysis_figure, master=self.analysis_plot_frame)
+        self.analysis_mpl_canvas.get_tk_widget().grid(row=0, column=0, sticky="nsew")
+        self._render_analysis_frame(index)
+
+    def _render_analysis_frame(self, index):
+        if self.analysis_timeline is None or self.analysis_mesh is None:
+            return
+        import numpy as np
+
+        values, quantity_label, slice_text = self._analysis_values_for_frame(index)
+        self.analysis_mesh.set_array(values.ravel())
+        if quantity_label != "Potential [V]":
+            high = float(np.nanmax(values))
+            self.analysis_mesh.set_clim(0.0, high if high > 0 else 1.0)
+        time_s = float(self.analysis_timeline["times_s"][index])
+        self.analysis_title.set_text(f"{quantity_label}{slice_text} · t = {time_s:g} s")
+        self.analysis_time_label.configure(text=f"t = {time_s:g} s  ·  frame {index + 1}/{len(self.analysis_timeline['times_s'])}")
+        self.analysis_mpl_canvas.draw_idle()
+
+    def _analysis_time_changed(self, value):
+        if self.analysis_timeline is not None and not self._setting_analysis_time:
+            self._render_analysis_frame(self._analysis_index_at_time(float(value)))
+
+    def _analysis_index_at_time(self, time_s):
+        import numpy as np
+
+        times = self.analysis_timeline["times_s"]
+        right = int(np.searchsorted(times, time_s, side="left"))
+        if right <= 0:
+            return 0
+        if right >= len(times):
+            return len(times) - 1
+        left = right - 1
+        return left if time_s - times[left] <= times[right] - time_s else right
+
+    def _toggle_analysis_playback(self):
+        if self.analysis_timeline is None or len(self.analysis_timeline["times_s"]) < 2:
+            return
+        if self.analysis_playing:
+            self._stop_analysis_playback()
+            return
+        self.analysis_playing = True
+        self.analysis_play_button.configure(text="Pause")
+        self.analysis_play_job = self.after(250, self._advance_analysis_frame)
+
+    def _advance_analysis_frame(self):
+        self.analysis_play_job = None
+        if not self.analysis_playing or self.analysis_timeline is None:
+            return
+        count = len(self.analysis_timeline["times_s"])
+        current_index = self._analysis_index_at_time(self.analysis_time_var.get())
+        next_index = (current_index + 1) % count
+        self._setting_analysis_time = True
+        try:
+            self.analysis_time_scale.set(float(self.analysis_timeline["times_s"][next_index]))
+        finally:
+            self._setting_analysis_time = False
+        self._render_analysis_frame(next_index)
+        self.analysis_play_job = self.after(250, self._advance_analysis_frame)
+
+    def _stop_analysis_playback(self):
+        self.analysis_playing = False
+        if self.analysis_play_job is not None:
+            try:
+                self.after_cancel(self.analysis_play_job)
+            except tk.TclError:
+                pass
+            self.analysis_play_job = None
+        if hasattr(self, "analysis_play_button"):
+            self.analysis_play_button.configure(text="Play")
+
+    def _open_analysis_results(self):
+        self.tabs.select(self.analysis_tab)
+        proposal_id = self.proposal_label_to_id.get(self.sim_proposal_var.get())
+        self._select_analysis_proposal(proposal_id)
+
+    def _simulation_finished(self):
+        self._refresh_results()
+        proposal_id = self.proposal_label_to_id.get(self.sim_proposal_var.get())
+        self._select_analysis_proposal(proposal_id)
+
+    def _analysis_complete(self):
+        self._refresh_results()
 
     def _browse_result(self):
-        value = filedialog.askdirectory(initialdir=str(RESULTS_ROOT), title="Select saved proposal results")
-        if value:
-            self.result_dir_var.set(value)
+        proposal_id = self.analysis_proposal_label_to_id.get(self.analysis_proposal_var.get())
+        initial_dir = RESULTS_ROOT / proposal_id if proposal_id else RESULTS_ROOT
+        if not initial_dir.is_dir():
+            initial_dir = RESULTS_ROOT
+        value = filedialog.askdirectory(
+            initialdir=str(initial_dir), title="Select saved proposal results"
+        )
+        if not value:
+            return
+        result_path = Path(value).expanduser().resolve()
+        manifest_path = result_path / "region_manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            messagebox.showerror(
+                "Invalid result directory",
+                "Choose a saved result directory containing region_manifest.json.",
+            )
+            return
+        proposal_id = str(manifest.get("proposal_id") or result_path.parent.name)
+        self._select_analysis_proposal(proposal_id)
+        run_label = next(
+            (label for label, path in self.analysis_result_paths.items() if path == result_path),
+            f"{result_path.name} (selected folder)",
+        )
+        if run_label in self.analysis_result_paths and self.analysis_result_paths[run_label] != result_path:
+            run_label = f"{run_label} [{proposal_id}]"
+        if run_label not in self.analysis_result_paths:
+            self.analysis_result_paths[run_label] = result_path
+            self.analysis_result_proposals[run_label] = proposal_id
+            current = list(self.result_box.cget("values"))
+            self.result_box.configure(values=[*current, run_label], state="readonly")
+        self.analysis_result_manifests[run_label] = manifest
+        self.result_dir_var.set(run_label)
+        self._load_analysis_run()
+
+    def _select_analysis_proposal(self, proposal_id):
+        if proposal_id is None:
+            return
+        label = next(
+            (label for label, value in self.analysis_proposal_label_to_id.items()
+             if value == proposal_id),
+            None,
+        )
+        if label is None:
+            label = str(proposal_id)
+            self.analysis_proposal_label_to_id[label] = str(proposal_id)
+            values = list(self.analysis_proposal_box.cget("values"))
+            values.append(label)
+            self.analysis_proposal_box.configure(values=values)
+        self.analysis_proposal_var.set(label)
+        self._populate_analysis_run_choices(str(proposal_id))
 
     def _analyze_result(self):
-        path = Path(self.result_dir_var.get().strip()).expanduser()
-        if not path.is_absolute():
-            path = (ROOT / path).resolve()
-        if not path.is_dir():
+        path = self.analysis_result_paths.get(self.result_dir_var.get())
+        if path is None or not path.is_dir():
             messagebox.showerror("Invalid result directory", "Select an existing saved result directory.")
             return
-        self._start_command("Analyze results", [sys.executable, str(ANALYZER), str(path)], self._refresh_results)
+        self._start_command("Analyze results", [sys.executable, str(ANALYZER), str(path)], self._analysis_complete)
 
     def _start_command(self, title, command, callback=None):
         self._start_task(title, None, callback, command=command)
@@ -1540,48 +3027,60 @@ class MRPCGui(tk.Tk):
         threading.Thread(target=work, daemon=True).start()
 
     def _poll_events(self):
-        try:
-            while True:
+        pending_lines = []
+        latest_progress = None
+        for _ in range(100):
+            try:
                 kind, payload = self.events.get_nowait()
-                if kind == "line":
-                    self._log(payload)
-                    if self.simulation_progress_active:
-                        match = re.match(r"^\[\s*(\d{1,3})%\]\s+(.+)$", payload)
-                        if match:
-                            percent = max(0, min(100, int(match.group(1))))
-                            self.simulation_progress.configure(value=percent)
-                            self.simulation_progress_status.configure(text=f"{percent}% · {match.group(2)}")
-                elif kind == "error":
-                    self.worker_active = False
-                    self._log(f"[{payload[0]}] {payload[1]}")
-                    if payload[0] == "Proposal simulation":
-                        self.simulation_progress_active = False
-                        self.simulation_progress_status.configure(text="Simulation failed. See Activity for details.")
-                    messagebox.showerror("Task failed", f"{payload[0]}: {payload[1]}")
-                elif kind == "done":
-                    title, code, callback = payload
-                    self.worker_active = False
-                    self._log(f"[{title}] exit code {code}")
-                    if title == "Proposal simulation":
-                        self.simulation_progress_active = False
-                        if code == 0:
-                            self.simulation_progress.configure(value=100)
-                            self.simulation_progress_status.configure(text="100% · Simulation complete")
-                        else:
-                            self.simulation_progress_status.configure(text="Simulation stopped before completion. See Activity.")
-                    if code:
-                        messagebox.showerror("Command failed", f"{title} exited with code {code}. See Activity.")
-                    elif callback:
-                        callback()
-                elif kind == "task_done":
-                    title, result, callback = payload
-                    self.worker_active = False
-                    self._log(f"[{title}] complete")
-                    if callback:
-                        callback(result)
-        except queue.Empty:
-            pass
-        self.after(100, self._poll_events)
+            except queue.Empty:
+                break
+            if kind == "line":
+                pending_lines.append(payload)
+                if self.simulation_progress_active:
+                    match = re.match(r"^\[\s*(\d{1,3})%\]\s+(.+)$", payload)
+                    if match:
+                        latest_progress = (max(0, min(100, int(match.group(1)))), match.group(2))
+                continue
+
+            self._log_lines(pending_lines)
+            pending_lines.clear()
+            if kind == "error":
+                self.worker_active = False
+                self._log(f"[{payload[0]}] {payload[1]}")
+                if payload[0] == "Proposal simulation":
+                    self.simulation_progress_active = False
+                    self.simulation_progress_status.configure(text="Simulation failed. See Activity for details.")
+                elif payload[0] == "Load analysis timeline":
+                    self.analysis_status.configure(text="Could not load the selected result timeline. See Activity for details.")
+                messagebox.showerror("Task failed", f"{payload[0]}: {payload[1]}")
+            elif kind == "done":
+                title, code, callback = payload
+                self.worker_active = False
+                self._log(f"[{title}] exit code {code}")
+                if title == "Proposal simulation":
+                    self.simulation_progress_active = False
+                    if code == 0:
+                        self.simulation_progress.configure(value=100)
+                        self.simulation_progress_status.configure(text="100% · Simulation complete")
+                    else:
+                        self.simulation_progress_status.configure(text="Simulation stopped before completion. See Activity.")
+                if code:
+                    messagebox.showerror("Command failed", f"{title} exited with code {code}. See Activity.")
+                elif callback:
+                    callback()
+            elif kind == "task_done":
+                title, result, callback = payload
+                self.worker_active = False
+                self._log(f"[{title}] complete")
+                if callback:
+                    callback(result)
+
+        self._log_lines(pending_lines)
+        if latest_progress is not None and self.simulation_progress_active:
+            percent, description = latest_progress
+            self.simulation_progress.configure(value=percent)
+            self.simulation_progress_status.configure(text=f"{percent}% · {description}")
+        self.after(10 if not self.events.empty() else 100, self._poll_events)
 
     def _close(self):
         if self.proposal_dirty and not messagebox.askyesno("Unsaved values", "Close without saving the current form values?"):

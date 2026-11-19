@@ -14,6 +14,7 @@ from typing import Mapping
 import numpy as np
 
 from mrpc_sim.stage0_setup.geometry2d import spacer_centers_by_gap_mm
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.mesh2d import build_temporal_2d_x_mesh, build_temporal_2d_z_mesh
 from mrpc_sim.stage0_setup.world import (
     RPC_OBJECT_ID,
@@ -190,6 +191,7 @@ def build_rpc_world_setup(
     gap_m = float(g["gap_mm"]) * 1e-3
     glass_m = float(g["glass_thickness_mm"]) * 1e-3
     detector_width_m = float(g["domain_mm"]) * 1e-3
+    detector_depth_m = detector_domain_y_mm(cfg) * 1e-3
     if rho_ohm_m <= 0.0 or not np.isfinite(rho_ohm_m):
         raise WorldDefinitionError("RPC glass resistivity must be finite and positive")
 
@@ -520,6 +522,7 @@ def build_rpc_world_setup(
             "origin_x_m": origin_x,
             "origin_z_m": origin_z,
             "width_m": detector_width_m,
+            "depth_m": detector_depth_m,
             "height_m": detector_height_m,
             "gap_bounds_z_m": tuple(gap_bounds),
             "layout": layout,
@@ -602,7 +605,13 @@ def build_rpc_world_mesh(
     detector = setup.detector
     origin_x = float(detector.metadata["origin_x_m"])
     origin_z = float(detector.metadata["origin_z_m"])
-    detector_x = local_x + origin_x
+    cross_section = setup.world.metadata.get("cross_section", {})
+    if cross_section.get("type") == "theta_b":
+        local_span = float(local_x[-1] - local_x[0])
+        detector_span = float(detector.metadata["width_m"])
+        detector_x = origin_x + (local_x - local_x[0]) * (detector_span / local_span)
+    else:
+        detector_x = local_x + origin_x
     detector_z = local_z + origin_z
 
     mesh_cfg = cfg["temporal2d"]["mesh"]
@@ -648,6 +657,33 @@ def build_rpc_world_mesh(
             surface_z.extend(
                 [region_bounds.z_min_m, region_bounds.z_max_m]
             )
+    if cross_section.get("type") == "theta_b":
+        mesh = dict(cfg["temporal2d"]["mesh"])
+        shape_overrides = cfg["temporal2d"].get("mesh_by_shape", {}).get(spacer_shape, {})
+        mesh.update(shape_overrides)
+        fine_step = float(mesh["x_fine_dx_mm"]) * 1e-3
+        medium_step = float(mesh["x_medium_dx_mm"]) * 1e-3
+        fine_hw = float(mesh["x_fine_halfwidth_mm"]) * 1e-3
+        medium_hw = float(mesh["x_medium_halfwidth_mm"]) * 1e-3
+
+        def add_interval_nodes(lo, hi, step):
+            lo, hi = max(lo, b.x_min_m), min(hi, b.x_max_m)
+            if hi <= lo or step <= 0.0:
+                return []
+            count = max(1, int(np.ceil((hi - lo) / step)))
+            return np.linspace(lo, hi, count + 1).tolist()
+
+        for region in setup.world.regions:
+            if region.role != "spacer":
+                continue
+            lo, hi = region.bounds.x_min_m, region.bounds.x_max_m
+            center = 0.5 * (lo + hi)
+            half = 0.5 * (hi - lo)
+            fine_lo, fine_hi = center - half - fine_hw, center + half + fine_hw
+            medium_lo, medium_hi = center - half - medium_hw, center + half + medium_hw
+            surface_x.extend(add_interval_nodes(medium_lo, fine_lo, medium_step))
+            surface_x.extend(add_interval_nodes(fine_lo, fine_hi, fine_step))
+            surface_x.extend(add_interval_nodes(fine_hi, medium_hi, medium_step))
     return (
         _insert_mesh_coordinates(x, surface_x),
         _insert_mesh_coordinates(z, surface_z),
