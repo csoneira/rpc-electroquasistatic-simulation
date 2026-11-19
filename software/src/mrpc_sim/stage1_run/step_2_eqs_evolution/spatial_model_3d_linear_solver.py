@@ -90,15 +90,41 @@ class RPC3DLinearSolverMixin:
         )
         return solution, cg_elapsed_s + solve_elapsed
 
-    def _step_factor_for_dt(self, matrix, dt, cache_size):
-        """Return an exact timestep factor from a small least-recently-used cache."""
+    def _step_factor_for_dt(
+        self, matrix, dt, cache_size, *, preconditioner_max_dt_ratio=1.0
+    ):
+        """Return an exact solve factor or a bounded stale GMRES preconditioner.
+
+        A stale factor is only used as a preconditioner for GMRES operating on
+        the current matrix. It never replaces the current matrix or its
+        residual, so a converged solve still targets the exact current system.
+        Passive direct solves leave the ratio at one and therefore stay exact.
+        """
         key = float(dt)
+        ratio_limit = float(preconditioner_max_dt_ratio)
+        if not np.isfinite(ratio_limit) or ratio_limit < 1.0:
+            raise ValueError("preconditioner_max_dt_ratio must be finite and at least 1")
         factor = self._step_factorizations.pop(key, None)
         if factor is not None:
             self._step_factorizations[key] = factor
             self._step_factorization_dt = key
             self._step_factorization = factor
-            return factor, 0.0, False
+            return factor, 0.0, False, key
+
+        reusable = [
+            cached_dt for cached_dt in self._step_factorizations
+            if max(key / cached_dt, cached_dt / key) <= ratio_limit
+        ]
+        if reusable:
+            cached_dt = min(
+                reusable,
+                key=lambda value: abs(np.log(key / value)),
+            )
+            factor = self._step_factorizations.pop(cached_dt)
+            self._step_factorizations[cached_dt] = factor
+            self._step_factorization_dt = cached_dt
+            self._step_factorization = factor
+            return factor, 0.0, False, cached_dt
 
         started = perf_counter()
         factor = splu(matrix, permc_spec="MMD_AT_PLUS_A")
@@ -108,4 +134,4 @@ class RPC3DLinearSolverMixin:
             self._step_factorizations.popitem(last=False)
         self._step_factorization_dt = key
         self._step_factorization = factor
-        return factor, elapsed, True
+        return factor, elapsed, True, key

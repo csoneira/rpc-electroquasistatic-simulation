@@ -41,6 +41,13 @@
       "computational_setup": "setups/computational/disk_spacers_3d_base_preconditioned_gmres.json",
       "computational_dimension": "3D",
       "setup_label": "disk_spacers_active_3d_base_preconditioned_gmres"
+    },
+    "disk_spacers_3d_gmres_dt_reuse": {
+      "display_name": "Active 3x3 disk spacers, GMRES with bounded dt-preconditioner reuse (3D)",
+      "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
+      "computational_setup": "setups/computational/disk_spacers_3d_gmres_dt_reuse.json",
+      "computational_dimension": "3D",
+      "setup_label": "disk_spacers_active_3d_gmres_dt_reuse"
     }
   },
   "post_analysis": {

@@ -209,13 +209,15 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 raise ValueError(
                     "temporal3d.newton.factorization_cache_size must be between 1 and 4"
                 )
-            factor, factorization_s, factorization_rebuilt = self._step_factor_for_dt(
+            factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
                 base, key, cache_size
             )
             self._last_step_timing = {
                 "factorization_rebuilt": factorization_rebuilt,
                 "factorization_s": factorization_s,
-                "factorization_cache_hit": not factorization_rebuilt,
+                "factorization_cache_hit": not factorization_rebuilt and factor_dt == key,
+                "preconditioner_reused_across_dt": factor_dt != key,
+                "preconditioner_factor_dt_s": factor_dt,
                 "factorization_cache_size": len(self._step_factorizations),
             }
             solve_started = perf_counter()
@@ -235,6 +237,9 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
         nonlinear_iterations = 0
+        preconditioner_builds = 0
+        preconditioner_exact_cache_hits = 0
+        preconditioner_stale_reuses = 0
         # Build the passive matrix factor only when needed: use it directly for
         # zero flux, or as a reusable preconditioner for the active Newton solves.
         self._last_step_timing = {
@@ -251,6 +256,9 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         gmres_rtol = float(newton_cfg.get("gmres_rtol", 1e-8))
         gmres_maxiter = int(newton_cfg.get("gmres_maxiter", 100))
         factorization_cache_size = int(newton_cfg.get("factorization_cache_size", 1))
+        preconditioner_max_dt_ratio = float(
+            newton_cfg.get("preconditioner_max_dt_ratio", 1.0)
+        )
         if not np.isfinite(gmres_rtol) or gmres_rtol <= 0.0:
             raise ValueError("temporal3d.newton.gmres_rtol must be finite and positive")
         if gmres_maxiter <= 0:
@@ -258,6 +266,10 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         if factorization_cache_size < 1 or factorization_cache_size > 4:
             raise ValueError(
                 "temporal3d.newton.factorization_cache_size must be between 1 and 4"
+            )
+        if not np.isfinite(preconditioner_max_dt_ratio) or preconditioner_max_dt_ratio < 1.0:
+            raise ValueError(
+                "temporal3d.newton.preconditioner_max_dt_ratio must be finite and at least 1"
             )
         preconditioner_factorization_s = 0.0
         for _ in range(max_iter):
@@ -271,17 +283,28 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             jacobian = base + self._local_source_jacobian(terms[2])
             jacobian_assembly_s += perf_counter() - jacobian_started
             if linear_solver == "base_preconditioned_gmres":
-                factor, factorization_s, factorization_rebuilt = self._step_factor_for_dt(
-                    base, key, factorization_cache_size
+                factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
+                    base,
+                    key,
+                    factorization_cache_size,
+                    preconditioner_max_dt_ratio=preconditioner_max_dt_ratio,
                 )
                 preconditioner_factorization_s += factorization_s
                 if factorization_rebuilt:
-                    self._last_step_timing.update({
-                        "factorization_rebuilt": True,
-                        "factorization_s": preconditioner_factorization_s,
-                    })
+                    preconditioner_builds += 1
+                elif factor_dt == key:
+                    preconditioner_exact_cache_hits += 1
+                else:
+                    preconditioner_stale_reuses += 1
                 self._last_step_timing.update({
-                    "factorization_cache_hit": not factorization_rebuilt,
+                    "factorization_rebuilt": preconditioner_builds > 0,
+                    "factorization_s": preconditioner_factorization_s,
+                    "factorization_cache_hit": preconditioner_exact_cache_hits > 0,
+                    "preconditioner_reused_across_dt": preconditioner_stale_reuses > 0,
+                    "preconditioner_builds_this_step": preconditioner_builds,
+                    "preconditioner_exact_cache_hits": preconditioner_exact_cache_hits,
+                    "preconditioner_stale_reuses": preconditioner_stale_reuses,
+                    "preconditioner_factor_dt_s": factor_dt,
                     "factorization_cache_size": len(self._step_factorizations),
                 })
                 preconditioner = LinearOperator(

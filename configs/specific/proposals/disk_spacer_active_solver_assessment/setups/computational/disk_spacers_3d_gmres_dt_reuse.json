@@ -1,0 +1,9 @@
+{
+  "_extends": "disk_spacers_3d_base_preconditioned_gmres.json",
+  "_variables": {},
+  "temporal3d": {
+    "newton": {
+      "preconditioner_max_dt_ratio": 4.0
+    }
+  }
+}
