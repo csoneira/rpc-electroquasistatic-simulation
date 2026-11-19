@@ -7,9 +7,13 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
+import resource
 import tempfile
 from typing import Mapping
+
+import numpy as np
 
 
 TIMING_FIELDS = (
@@ -27,10 +31,39 @@ TIMING_FIELDS = (
     "dt_s",
     "elapsed_s",
     "node_count",
+    "free_unknown_count",
     "elapsed_s_per_node",
+    "elapsed_s_per_1000_free_unknowns",
+    "rss_baseline_mib",
+    "peak_rss_mib",
+    "peak_rss_delta_mib",
+    "accepted_steps",
+    "rejected_attempts",
+    "newton_iterations",
+    "krylov_iterations",
+    "direct_fallbacks",
+    "max_linear_relative_residual",
+    "median_step_s",
+    "p95_step_s",
+    "median_s_per_1000_free_unknowns",
+    "p95_s_per_1000_free_unknowns",
     "status",
     "details_json",
 )
+
+
+def _process_peak_rss_mib() -> float:
+    # On Linux, ru_maxrss can inherit a high-water value from the long-lived
+    # runner that forked this process. VmHWM reports this process's own peak.
+    try:
+        for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmHWM:"):
+                return float(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # macOS reports bytes; other supported Unix systems report KiB.
+    return float(value / (1024**2 if platform.system() == "Darwin" else 1024))
 
 
 class ExecutionTimingLog:
@@ -43,6 +76,15 @@ class ExecutionTimingLog:
         self._writer = None
         self._rows_since_flush = 0
         self._node_count = None
+        self._free_unknown_count = None
+        self._step_elapsed_s: list[float] = []
+        self._accepted_steps = 0
+        self._rejected_attempts = 0
+        self._newton_iterations = 0
+        self._krylov_iterations = 0
+        self._direct_fallbacks = 0
+        self._linear_residuals: list[float] = []
+        self._rss_baseline_mib = None
 
     def __enter__(self) -> "ExecutionTimingLog":
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -53,6 +95,7 @@ class ExecutionTimingLog:
         if needs_header:
             self._writer.writeheader()
             self._handle.flush()
+        self._rss_baseline_mib = _process_peak_rss_mib()
         return self
 
     def write(self, event: Mapping[str, object]) -> None:
@@ -62,18 +105,55 @@ class ExecutionTimingLog:
         row.update({key: event[key] for key in TIMING_FIELDS if key in event})
         row["timestamp_utc"] = datetime.now(timezone.utc).isoformat()
         details = event.get("details", {})
-        if "node_count" in event:
+        if event.get("node_count") not in (None, ""):
             self._node_count = int(event["node_count"])
         elif isinstance(details, Mapping) and details.get("unknowns") is not None:
             self._node_count = int(details["unknowns"])
+        if event.get("free_unknown_count") not in (None, ""):
+            self._free_unknown_count = int(event["free_unknown_count"])
+        elif isinstance(details, Mapping) and details.get("free_unknowns") is not None:
+            self._free_unknown_count = int(details["free_unknowns"])
         row["node_count"] = self._node_count or ""
+        row["free_unknown_count"] = self._free_unknown_count or ""
         elapsed_s = event.get("elapsed_s")
         row["elapsed_s_per_node"] = (
             float(elapsed_s) / self._node_count
             if elapsed_s is not None and self._node_count
             else ""
         )
+        row["elapsed_s_per_1000_free_unknowns"] = (
+            float(elapsed_s) * 1000.0 / self._free_unknown_count
+            if elapsed_s is not None and self._free_unknown_count
+            else ""
+        )
+        peak_rss_mib = _process_peak_rss_mib()
+        row["rss_baseline_mib"] = self._rss_baseline_mib or ""
+        row["peak_rss_mib"] = peak_rss_mib
+        row["peak_rss_delta_mib"] = (
+            max(0.0, peak_rss_mib - self._rss_baseline_mib)
+            if self._rss_baseline_mib is not None else ""
+        )
         row["details_json"] = json.dumps(details, sort_keys=True, separators=(",", ":"))
+
+        if event.get("event") == "solver_attempt":
+            if event.get("status") == "accepted":
+                self._accepted_steps += 1
+                if elapsed_s is not None:
+                    self._step_elapsed_s.append(float(elapsed_s))
+            else:
+                self._rejected_attempts += 1
+            if isinstance(details, Mapping):
+                self._newton_iterations += int(details.get("nonlinear_iterations", 0) or 0)
+                self._krylov_iterations += int(details.get("nonlinear_krylov_iterations", 0) or 0)
+                self._direct_fallbacks += int(details.get("nonlinear_direct_fallbacks", 0) or 0)
+                residual = details.get("nonlinear_linear_relative_residual")
+                solver = str(details.get("linear_solver", "direct")).lower()
+                # The direct path currently reports a placeholder zero rather
+                # than computing a residual, so retain residuals for iterative
+                # solves only; zero must not look like measured perfect accuracy.
+                if residual is not None and solver != "direct":
+                    self._linear_residuals.append(float(residual))
+
         self._writer.writerow(row)
         self._rows_since_flush += 1
         if self._rows_since_flush >= 64:
@@ -82,12 +162,59 @@ class ExecutionTimingLog:
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         if self._handle is not None:
+            if self._writer is not None:
+                peak_rss_mib = _process_peak_rss_mib()
+                step_times = self._step_elapsed_s
+                summary = {
+                    "event": "point_profile_summary",
+                    "elapsed_s": sum(step_times),
+                    "node_count": self._node_count or "",
+                    "free_unknown_count": self._free_unknown_count or "",
+                    "peak_rss_mib": peak_rss_mib,
+                    "accepted_steps": self._accepted_steps,
+                    "rejected_attempts": self._rejected_attempts,
+                    "newton_iterations": self._newton_iterations,
+                    "krylov_iterations": self._krylov_iterations,
+                    "direct_fallbacks": self._direct_fallbacks,
+                    "max_linear_relative_residual": (
+                        max(self._linear_residuals) if self._linear_residuals else ""
+                    ),
+                    "median_step_s": (
+                        float(np.median(step_times)) if step_times else ""
+                    ),
+                    "p95_step_s": (
+                        float(np.percentile(step_times, 95))
+                        if step_times else ""
+                    ),
+                    "median_s_per_1000_free_unknowns": (
+                        float(np.median(step_times)) * 1000.0 / self._free_unknown_count
+                        if step_times and self._free_unknown_count else ""
+                    ),
+                    "p95_s_per_1000_free_unknowns": (
+                        float(np.percentile(step_times, 95)) * 1000.0 / self._free_unknown_count
+                        if step_times and self._free_unknown_count else ""
+                    ),
+                    "status": "exception" if exc_type is not None else "complete",
+                    "details": {
+                        "rss_measurement": "process high-water mark; run each comparison in a separate process",
+                    },
+                }
+                self.write(summary)
             self._handle.flush()
             self._handle.close()
         self._handle = None
         self._writer = None
         self._rows_since_flush = 0
         self._node_count = None
+        self._free_unknown_count = None
+        self._step_elapsed_s = []
+        self._accepted_steps = 0
+        self._rejected_attempts = 0
+        self._newton_iterations = 0
+        self._krylov_iterations = 0
+        self._direct_fallbacks = 0
+        self._linear_residuals = []
+        self._rss_baseline_mib = None
 
     def _upgrade_existing_schema(self) -> None:
         """Add new columns once when appending to a CSV from an older schema."""

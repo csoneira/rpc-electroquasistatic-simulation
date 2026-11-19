@@ -6,7 +6,9 @@ from collections import OrderedDict
 from time import perf_counter
 
 import numpy as np
-from scipy.sparse.linalg import LinearOperator, cg, splu
+from scipy.sparse.linalg import splu
+
+from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
 
 
 class RPC3DLinearSolverMixin:
@@ -20,12 +22,18 @@ class RPC3DLinearSolverMixin:
             raise ValueError(
                 "temporal3d.newton.capacitance_solver must be 'direct' or 'jacobi_cg'"
             )
-        if solver == "jacobi_cg":
+        if solver == "jacobi_cg" and self._factorized_capacitance is not None:
+            started = perf_counter()
+            solution = self._factorized_capacitance.solve(rhs)
+            solve_elapsed = perf_counter() - started
+            self._capacitance_factorization_s = 0.0
             self._last_capacitance_solver_timing = {
-                "capacitance_solver": "jacobi_cg",
+                "capacitance_solver": "direct_fallback_cached",
                 "capacitance_cg_iterations": 0,
-                "capacitance_direct_fallback": False,
+                "capacitance_direct_fallback": True,
             }
+            return solution, solve_elapsed
+        if solver == "jacobi_cg":
             rtol = float(newton_cfg.get("capacitance_cg_rtol", 1e-10))
             maxiter = int(newton_cfg.get("capacitance_cg_maxiter", 2000))
             if not np.isfinite(rtol) or rtol <= 0.0:
@@ -34,40 +42,28 @@ class RPC3DLinearSolverMixin:
                 )
             if maxiter <= 0:
                 raise ValueError("temporal3d.newton.capacitance_cg_maxiter must be positive")
-            diagonal = np.asarray(self.Cff.diagonal(), dtype=float)
-            if np.any(~np.isfinite(diagonal)) or np.any(diagonal <= 0.0):
-                raise RuntimeError("capacitance matrix has a non-positive Jacobi diagonal")
-            preconditioner = LinearOperator(
-                self.Cff.shape,
-                matvec=lambda value: value / diagonal,
-                dtype=np.float64,
-            )
-            iteration_count = [0]
-
-            def count_iteration(_):
-                iteration_count[0] += 1
-
-            started = perf_counter()
-            solution, info = cg(
+            report = solve_sparse_system(
                 self.Cff,
                 rhs,
-                M=preconditioner,
+                method="cg",
+                preconditioner="jacobi",
                 rtol=rtol,
                 atol=0.0,
                 maxiter=maxiter,
-                callback=count_iteration,
+                assume_spd=True,
+                fallback_to_direct=True,
             )
-            solve_elapsed = perf_counter() - started
-            cg_elapsed_s = solve_elapsed
-            self._last_capacitance_solver_timing[
-                "capacitance_cg_iterations"
-            ] = iteration_count[0]
-            if info == 0:
-                self._capacitance_factorization_s = 0.0
-                return solution, solve_elapsed
-
-            # Preserve correctness if CG does not converge for a future WORLD:
-            # fall back to the cached direct factorization.
+            solution = report.solution
+            self._last_capacitance_solver_timing = {
+                "capacitance_solver": "jacobi_cg",
+                "capacitance_cg_iterations": report.iterations,
+                "capacitance_direct_fallback": report.fallback_used,
+                "capacitance_linear_residual": report.relative_residual,
+            }
+            self._capacitance_factorization_s = report.factorization_s
+            if report.fallback_used:
+                self._factorized_capacitance = report.direct_factorization
+            return solution, report.solve_s
         else:
             self._last_capacitance_solver_timing = {
                 "capacitance_solver": "direct",

@@ -75,12 +75,31 @@ def fixed_experiment_ids_for_dimension(
     )
 
 
-def _load_npz(path: Path) -> dict[str, np.ndarray]:
+def _load_npz(
+    path: Path, keys: set[str] | frozenset[str] | None = None
+) -> dict[str, np.ndarray]:
     with np.load(path, allow_pickle=False) as source:
-        return {key: np.asarray(source[key]) for key in source.files}
+        selected = source.files if keys is None else sorted(keys)
+        missing = set(selected) - set(source.files)
+        if missing:
+            raise KeyError(f"{path.name} does not contain requested array(s): {sorted(missing)}")
+        return {key: np.asarray(source[key]) for key in selected}
 
 
-def load_stored_point(directory: str | Path) -> StoredPointResult:
+def load_stored_point(
+    directory: str | Path,
+    *,
+    final_state_fields: set[str] | frozenset[str] | None = None,
+    history_fields: set[str] | frozenset[str] | None = None,
+    load_history: bool = True,
+    load_snapshots: bool = True,
+) -> StoredPointResult:
+    """Load one point, optionally reading only selected potentially large arrays.
+
+    Defaults preserve the original full-load behavior. For compressed NPZ,
+    selected members are decompressed independently, avoiding allocations for
+    unrelated arrays in the same archive.
+    """
     directory = Path(directory)
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     schema_version = manifest.get("schema_version")
@@ -89,7 +108,7 @@ def load_stored_point(directory: str | Path) -> StoredPointResult:
             f"unsupported point-store schema {schema_version!r}; "
             f"supported point schemas are {sorted(POINT_STORE_SCHEMA_VERSIONS)}"
         )
-    final_state = _load_npz(directory / "final_state.npz")
+    final_state = _load_npz(directory / "final_state.npz", final_state_fields)
     raw_diagnostics = _load_npz(directory / "diagnostics.npz")
     analysis_directory = (
         directory.parent.parent / "analysis" / "common" / "points" / directory.name
@@ -138,9 +157,15 @@ def load_stored_point(directory: str | Path) -> StoredPointResult:
     snapshots_path = directory / "snapshots.npz"
     derived_history_path = analysis_directory / "derived_history.npz"
     derived_history = (
-        _load_npz(derived_history_path) if derived_history_path.is_file() else None
+        _load_npz(derived_history_path)
+        if load_history and derived_history_path.is_file()
+        else None
     )
-    history = _load_npz(history_path) if history_path.exists() else None
+    history = (
+        _load_npz(history_path, history_fields)
+        if load_history and history_path.exists()
+        else None
+    )
     if schema_version == 1 and history is not None:
         derived_names = {"gap_effective_fields_V_m", "gap_current_density_A_cm2"}
         legacy_derived_history = {
@@ -157,7 +182,11 @@ def load_stored_point(directory: str | Path) -> StoredPointResult:
         diagnostics=diagnostics,
         history=history,
         derived_history=derived_history,
-        snapshots=_load_npz(snapshots_path) if snapshots_path.exists() else None,
+        snapshots=(
+            _load_npz(snapshots_path)
+            if load_snapshots and snapshots_path.exists()
+            else None
+        ),
     )
 
 
@@ -165,6 +194,11 @@ def load_stored_region(
     directory: str | Path,
     *,
     require_complete: bool = True,
+    point_ids: set[str] | frozenset[str] | None = None,
+    final_state_fields: set[str] | frozenset[str] | None = None,
+    history_fields: set[str] | frozenset[str] | None = None,
+    load_history: bool = True,
+    load_snapshots: bool = True,
 ) -> StoredRegionResult:
     """Load one persisted phase-space region for downstream analysis.
 
@@ -201,15 +235,30 @@ def load_stored_region(
             "analysis requires a completed proposal run"
         )
 
+    selected_ids = point_order if point_ids is None else tuple(
+        point_id for point_id in point_order if point_id in set(point_ids)
+    )
+    unknown_ids = set(point_ids or ()) - set(point_order)
+    if unknown_ids:
+        raise KeyError(f"unknown fixed-experiment point IDs: {sorted(unknown_ids)}")
+    if not selected_ids:
+        raise ValueError("point_ids selected no fixed experiments")
+
     points: list[StoredPointResult] = []
     missing: list[str] = []
     incomplete: list[str] = []
-    for point_id in point_order:
+    for point_id in selected_ids:
         point_dir = directory / "points" / point_id
         if not (point_dir / "manifest.json").exists():
             missing.append(point_id)
             continue
-        point = load_stored_point(point_dir)
+        point = load_stored_point(
+            point_dir,
+            final_state_fields=final_state_fields,
+            history_fields=history_fields,
+            load_history=load_history,
+            load_snapshots=load_snapshots,
+        )
         if point.point_id != point_id:
             raise RuntimeError(
                 f"point-store ID mismatch for {point_id!r}: manifest reports "
@@ -247,3 +296,60 @@ def load_stored_region(
         manifest=manifest,
         points=tuple(points),
     )
+
+
+def iter_stored_region_points(
+    directory: str | Path,
+    *,
+    require_complete: bool = True,
+    point_ids: set[str] | frozenset[str] | None = None,
+    final_state_fields: set[str] | frozenset[str] | None = None,
+    history_fields: set[str] | frozenset[str] | None = None,
+    load_history: bool = True,
+    load_snapshots: bool = True,
+):
+    """Yield stored points one at a time to bound campaign-analysis memory."""
+
+    directory = Path(directory)
+    manifest = json.loads((directory / "region_manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != STORE_SCHEMA_VERSION:
+        raise RuntimeError("unsupported region-store schema")
+    order = tuple(str(value) for value in manifest.get("point_order", ()))
+    if not order or len(set(order)) != len(order):
+        raise RuntimeError("region manifest has invalid point_order")
+    selected_ids = order if point_ids is None else tuple(
+        point_id for point_id in order if point_id in set(point_ids)
+    )
+    unknown_ids = set(point_ids or ()) - set(order)
+    if unknown_ids:
+        raise KeyError(f"unknown fixed-experiment point IDs: {sorted(unknown_ids)}")
+    if not selected_ids:
+        raise ValueError("point_ids selected no fixed experiments")
+    status = str(manifest.get("execution", {}).get("status", "unknown"))
+    if require_complete and status != "completed":
+        raise RuntimeError(f"phase-space region is not complete (status={status!r})")
+    execution = manifest.get("execution", {})
+    completed_count = execution.get("completed_points")
+    if require_complete and completed_count is not None and int(completed_count) != len(order):
+        raise RuntimeError("completed region manifest has inconsistent completed_points")
+    completed_ids = execution.get("completed_point_ids")
+    if require_complete and completed_ids is not None and [str(x) for x in completed_ids] != list(order):
+        raise RuntimeError("completed region manifest completed_point_ids does not match point_order")
+    for point_id in selected_ids:
+        point_dir = directory / "points" / point_id
+        if not (point_dir / "manifest.json").is_file():
+            if require_complete:
+                raise RuntimeError(f"completed region is missing point {point_id!r}")
+            continue
+        point = load_stored_point(
+            point_dir,
+            final_state_fields=final_state_fields,
+            history_fields=history_fields,
+            load_history=load_history,
+            load_snapshots=load_snapshots,
+        )
+        if point.point_id != point_id:
+            raise RuntimeError(f"point ID mismatch: expected {point_id!r}, got {point.point_id!r}")
+        if require_complete and not point.completed:
+            raise RuntimeError(f"completed region contains incomplete point {point_id!r}")
+        yield point

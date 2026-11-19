@@ -410,6 +410,10 @@ def test_nonlocal_gaussian_jacobian_matches_finite_difference():
         )
 
     assert np.allclose(J, numeric, rtol=2e-5, atol=1e-16)
+    relative_asymmetry = np.linalg.norm(J - J.T) / np.linalg.norm(J)
+    symmetric_part_eigenvalues = np.linalg.eigvalsh(0.5 * (J + J.T))
+    assert relative_asymmetry > 0.4
+    assert np.count_nonzero(symmetric_part_eigenvalues < 0.0) >= 1
 
 
 def test_lightweight_mc_jacobian_matches_finite_difference_with_fixed_seed():

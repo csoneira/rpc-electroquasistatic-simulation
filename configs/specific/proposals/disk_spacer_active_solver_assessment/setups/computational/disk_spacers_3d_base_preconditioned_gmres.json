@@ -1,0 +1,15 @@
+{
+  "_extends": "disk_spacers_3d_direct.json",
+  "_variables": {},
+  "temporal3d": {
+    "newton": {
+      "linear_solver": "base_preconditioned_gmres",
+      "gmres_rtol": 1e-8,
+      "gmres_maxiter": 100,
+      "factorization_cache_size": 1,
+      "capacitance_solver": "jacobi_cg",
+      "capacitance_cg_rtol": 1e-10,
+      "capacitance_cg_maxiter": 2000
+    }
+  }
+}

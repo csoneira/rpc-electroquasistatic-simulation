@@ -11,7 +11,8 @@ Step-1 physics contract.
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.sparse.linalg import spsolve
+
+from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,11 @@ class StationaryEQSResult:
     potential_V: np.ndarray
     iterations: int
     residual_inf_A: float
+    linear_iterations: int = 0
+    linear_direct_fallbacks: int = 0
+    linear_factorization_s: float = 0.0
+    linear_solve_s: float = 0.0
+    linear_relative_residual: float = 0.0
 
 
 def stationary_residual_inf_A(model, potential_V) -> float:
@@ -76,8 +82,36 @@ def solve_stationary_eqs(
     if max_line_search_steps <= 0:
         raise ValueError("max_line_search_steps must be positive")
 
+    cfg = getattr(model, "cfg", {})
+    temporal_key = "temporal3d" if "temporal3d" in cfg else "temporal2d"
+    solver_cfg = cfg.get(temporal_key, {}).get("newton", {})
+    linear_method = str(solver_cfg.get("linear_solver", "direct")).lower()
+    if linear_method == "base_preconditioned_gmres":
+        linear_method = "gmres"
+    linear_preconditioner = str(
+        solver_cfg.get("linear_preconditioner", "jacobi")
+    ).lower()
+    linear_rtol = float(solver_cfg.get("linear_rtol", solver_cfg.get("gmres_rtol", 1e-8)))
+    linear_maxiter = solver_cfg.get("linear_maxiter", solver_cfg.get("gmres_maxiter"))
+    if linear_maxiter is not None:
+        linear_maxiter = int(linear_maxiter)
+    linear_iterations = 0
+    linear_fallbacks = 0
+    linear_factorization_s = 0.0
+    linear_solve_s = 0.0
+    linear_relative_residual = 0.0
+
     if initial_potential_V is None:
-        vf0 = spsolve(model.Gff, -model.Gfb @ model.fixed_V)
+        initial_report = solve_sparse_system(
+            model.Gff,
+            -model.Gfb @ model.fixed_V,
+            method="direct",
+            fallback_to_direct=True,
+        )
+        vf0 = initial_report.solution
+        linear_factorization_s += initial_report.factorization_s
+        linear_solve_s += initial_report.solve_s
+        linear_relative_residual = initial_report.relative_residual
         V = model.full_from_free(vf0)
     else:
         V = np.asarray(initial_potential_V, dtype=float).copy()
@@ -96,12 +130,34 @@ def solve_stationary_eqs(
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
         J = model.Gff + model._source_jac(V, deposition)
-        delta = spsolve(J, -F)
+        linear_report = solve_sparse_system(
+            J,
+            -F,
+            method=linear_method,
+            preconditioner=linear_preconditioner,
+            rtol=linear_rtol,
+            maxiter=linear_maxiter,
+            restart=int(solver_cfg.get("linear_restart", 40)),
+            # A deposition Jacobian can be nonlocal, nonsymmetric, and
+            # indefinite; never classify this Newton system as CG-safe.
+            assume_spd=False,
+            fallback_to_direct=True,
+        )
+        delta = linear_report.solution
+        linear_iterations += linear_report.iterations
+        linear_fallbacks += int(linear_report.fallback_used)
+        linear_factorization_s += linear_report.factorization_s
+        linear_solve_s += linear_report.solve_s
+        linear_relative_residual = linear_report.relative_residual
         if np.any(~np.isfinite(delta)):
             raise RuntimeError("stationary EQS Newton step is non-finite")
 
         if delta.size == 0 or float(np.max(np.abs(delta))) < tol_V:
-            return StationaryEQSResult(V.copy(), iteration, last_residual)
+            return StationaryEQSResult(
+                V.copy(), iteration, last_residual, linear_iterations,
+                linear_fallbacks, linear_factorization_s, linear_solve_s,
+                linear_relative_residual,
+            )
 
         old = last_residual
         lam = 1.0
@@ -127,7 +183,11 @@ def solve_stationary_eqs(
         if not accepted:
             raise RuntimeError("stationary EQS Newton line search failed")
         if float(np.max(np.abs(lam * delta))) < tol_V:
-            return StationaryEQSResult(V.copy(), iteration, last_residual)
+            return StationaryEQSResult(
+                V.copy(), iteration, last_residual, linear_iterations,
+                linear_fallbacks, linear_factorization_s, linear_solve_s,
+                linear_relative_residual,
+            )
 
     raise RuntimeError(
         f"stationary EQS Newton did not converge after {max_iter} iterations; "

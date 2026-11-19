@@ -1,4 +1,7 @@
 {
+  "storage": {
+    "history_compressed": true
+  },
   "mesh": {
     "fine_dx_mm": 0.1,
     "medium_dx_mm": 0.25,
@@ -70,7 +73,15 @@
     },
     "newton": {
       "tol_V": 1e-07,
-      "max_iter": 20
+      "max_iter": 20,
+      "capacitance_solver": "direct",
+      "capacitance_cg_rtol": 1e-10,
+      "capacitance_cg_maxiter": 2000,
+      "linear_solver": "direct",
+      "linear_preconditioner": "jacobi",
+      "linear_rtol": 1e-08,
+      "linear_maxiter": 300,
+      "linear_restart": 40
     },
     "adaptive_time": {
       "dt_min_s": 0.002,

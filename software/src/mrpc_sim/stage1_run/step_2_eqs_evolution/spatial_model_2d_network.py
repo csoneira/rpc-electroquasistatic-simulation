@@ -3,7 +3,7 @@ from __future__ import annotations
 """2D finite-volume conductance/capacitance networks and electrode boundaries."""
 
 import numpy as np
-from scipy.sparse import lil_matrix, csc_matrix
+from scipy.sparse import coo_matrix, csc_matrix
 
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
@@ -12,102 +12,68 @@ from mrpc_sim.stage0_setup.world import WorldDefinitionError
 class RPC2DNetworkMixin:
     """Assemble passive EQS matrices and reduce fixed-potential nodes."""
 
-    @staticmethod
-    def _add(matrix, a, b, value):
-        if value == 0:
-            return
-        matrix[a, a] += value
-        matrix[b, b] += value
-        matrix[a, b] -= value
-        matrix[b, a] -= value
-
     def _build_matrices(self):
-        C = lil_matrix(
-            (self.N, self.N),
-            dtype=float,
+        """Assemble the passive networks from vectorized edge triplets.
+
+        The previous scalar LIL insertion loop dominated 2D model-build time.
+        Each finite-volume edge contributes the same four Laplacian entries;
+        COO sums shared-node diagonal contributions when converted to CSC.
+        """
+
+        nx, nz = self.nx, self.nz
+        xz_cells = np.asarray(self.epsr_elem, dtype=float)
+        sigma_cells = np.asarray(self.sigma_elem, dtype=float)
+
+        h_eps = np.zeros((nz, nx - 1), dtype=float)
+        h_sigma = np.zeros_like(h_eps)
+        half_dz = 0.5 * self.dz[:, None]
+        h_eps[:-1, :] += xz_cells * half_dz
+        h_eps[1:, :] += xz_cells * half_dz
+        h_sigma[:-1, :] += sigma_cells * half_dz
+        h_sigma[1:, :] += sigma_cells * half_dz
+        h_eps *= EPS0
+        h_capacitance = h_eps * self.depth / self.dx[None, :]
+        h_conductance = h_sigma * self.depth / self.dx[None, :]
+
+        v_eps = np.zeros((nz - 1, nx), dtype=float)
+        v_sigma = np.zeros_like(v_eps)
+        half_dx = 0.5 * self.dx[None, :]
+        v_eps[:, :-1] += xz_cells * half_dx
+        v_eps[:, 1:] += xz_cells * half_dx
+        v_sigma[:, :-1] += sigma_cells * half_dx
+        v_sigma[:, 1:] += sigma_cells * half_dx
+        v_eps *= EPS0
+        v_capacitance = v_eps * self.depth / self.dz[:, None]
+        v_conductance = v_sigma * self.depth / self.dz[:, None]
+
+        horizontal_a = (
+            np.arange(nz, dtype=np.int64)[:, None] * nx
+            + np.arange(nx - 1, dtype=np.int64)[None, :]
+        ).reshape(-1)
+        horizontal_b = horizontal_a + 1
+        vertical_a = (
+            np.arange(nz - 1, dtype=np.int64)[:, None] * nx
+            + np.arange(nx, dtype=np.int64)[None, :]
+        ).reshape(-1)
+        vertical_b = vertical_a + nx
+        edge_a = np.concatenate((horizontal_a, vertical_a))
+        edge_b = np.concatenate((horizontal_b, vertical_b))
+        capacitance_weights = np.concatenate(
+            (h_capacitance.reshape(-1), v_capacitance.reshape(-1))
         )
-        G = lil_matrix(
-            (self.N, self.N),
-            dtype=float,
+        conductance_weights = np.concatenate(
+            (h_conductance.reshape(-1), v_conductance.reshape(-1))
         )
 
-        for j in range(self.nz):
-            adjacent = []
-            if j > 0:
-                adjacent.append(
-                    (j - 1, 0.5 * self.dz[j - 1])
-                )
-            if j < self.nz - 1:
-                adjacent.append(
-                    (j, 0.5 * self.dz[j])
-                )
-            for i in range(self.nx - 1):
-                c_int = 0.0
-                g_int = 0.0
-                for je, height in adjacent:
-                    c_int += (
-                        EPS0
-                        * self.epsr_elem[je, i]
-                        * height
-                    )
-                    g_int += (
-                        self.sigma_elem[je, i]
-                        * height
-                    )
-                a = self.node(j, i)
-                b = self.node(j, i + 1)
-                self._add(
-                    C,
-                    a,
-                    b,
-                    c_int * self.depth / self.dx[i],
-                )
-                self._add(
-                    G,
-                    a,
-                    b,
-                    g_int * self.depth / self.dx[i],
-                )
+        def from_edge_weights(weights):
+            keep = weights != 0.0
+            a, b, values = edge_a[keep], edge_b[keep], weights[keep]
+            rows = np.concatenate((a, b, a, b))
+            columns = np.concatenate((a, b, b, a))
+            data = np.concatenate((values, values, -values, -values))
+            return coo_matrix((data, (rows, columns)), shape=(self.N, self.N)).tocsc()
 
-        for j in range(self.nz - 1):
-            for i in range(self.nx):
-                adjacent = []
-                if i > 0:
-                    adjacent.append(
-                        (i - 1, 0.5 * self.dx[i - 1])
-                    )
-                if i < self.nx - 1:
-                    adjacent.append(
-                        (i, 0.5 * self.dx[i])
-                    )
-                c_int = 0.0
-                g_int = 0.0
-                for ie, width in adjacent:
-                    c_int += (
-                        EPS0
-                        * self.epsr_elem[j, ie]
-                        * width
-                    )
-                    g_int += (
-                        self.sigma_elem[j, ie]
-                        * width
-                    )
-                a = self.node(j, i)
-                b = self.node(j + 1, i)
-                self._add(
-                    C,
-                    a,
-                    b,
-                    c_int * self.depth / self.dz[j],
-                )
-                self._add(
-                    G,
-                    a,
-                    b,
-                    g_int * self.depth / self.dz[j],
-                )
-
-        return csc_matrix(C), csc_matrix(G)
+        return from_edge_weights(capacitance_weights), from_edge_weights(conductance_weights)
 
     def _setup_fixed(self):
         fixed: dict[int, float] = {}

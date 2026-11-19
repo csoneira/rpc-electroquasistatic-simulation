@@ -34,6 +34,7 @@ COMPUTATIONAL_CONFIG_KEYS = frozenset(
         "plotting",
         "analysis",
         "stopping",
+        "storage",
     }
 )
 

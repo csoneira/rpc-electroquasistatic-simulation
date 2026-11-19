@@ -21,6 +21,7 @@ class TwoDBackend:
 
         projected = deepcopy(cfg)
         projected.pop("electrostatics2d", None)
+        projected.pop("storage", None)
         temporal = projected.get("temporal2d")
         if isinstance(temporal, dict):
             for key in ("mesh", "newton", "adaptive_time", "spacer_shapes"):

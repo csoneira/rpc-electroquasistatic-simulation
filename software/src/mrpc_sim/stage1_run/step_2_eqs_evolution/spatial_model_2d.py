@@ -55,6 +55,8 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         world: World2D,
         materials: Mapping[str, EQSMaterial2D],
     ):
+        constructor_started = perf_counter()
+        self._build_timing = {}
         validate_deposition_geometry_compatibility(
             cfg, spacer_shape=spacer_shape
         )
@@ -138,16 +140,25 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
                 [centers[0] for centers in self.spacer_centers_by_gap]
             )
 
+        phase_started = perf_counter()
         self._build_elements()
         self._identify_interface_rows()
         self._build_dual_widths()
+        self._build_timing["material_and_geometry_setup_s"] = perf_counter() - phase_started
+        phase_started = perf_counter()
         self._build_deposition_geometry()
         self._refresh_irradiation_profile()
+        self._build_timing["deposition_geometry_setup_s"] = perf_counter() - phase_started
+        phase_started = perf_counter()
         self.C, self.G = self._build_matrices()
+        self._build_timing["matrix_assembly_s"] = perf_counter() - phase_started
+        phase_started = perf_counter()
         self._setup_fixed()
+        self._build_timing["boundary_reduction_and_capacitance_s"] = perf_counter() - phase_started
         self._step_factorization_dt = None
         self._step_factorization = None
         self._last_step_timing = {}
+        self._build_timing["model_constructor_total_s"] = perf_counter() - constructor_started
 
     @property
     def flux_Hz_cm2(self) -> float:
@@ -177,7 +188,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
 
     def initial_state(self):
-        vf = self._factorized_capacitance.solve(-self.Cfb @ self.fixed_V)
+        vf = self._solve_capacitance(-self.Cfb @ self.fixed_V)
         return self.full_from_free(vf)
 
     def apply_operations(
@@ -205,7 +216,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             raise ValueError("potential_V has incompatible shape for operation update")
         fixed_delta = self.fixed_V - previous_fixed_V
         if np.any(fixed_delta):
-            V[self.free_idx] += self._factorized_capacitance.solve(
+            V[self.free_idx] += self._solve_capacitance(
                 -(self.Cfb @ fixed_delta)
             )
         V[self.fixed_idx] = self.fixed_V

@@ -6,7 +6,14 @@
     "spacer_shapes": [
       "fishing_line"
     ],
-    "fishing_line_diameter_mm": 1.0
+    "fishing_line_diameter_mm": 1.0,
+    "mesh": {
+      "x_fine_dx_mm": 0.1,
+      "x_medium_dx_mm": 0.5,
+      "x_coarse_dx_mm": 2.0,
+      "z_gap_dz_mm": 0.1,
+      "z_glass_dz_mm": 0.28
+    }
   },
   "_extends": "../../../../../shared/computational/defaults/default.json"
 }
