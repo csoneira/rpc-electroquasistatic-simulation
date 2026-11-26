@@ -37,6 +37,12 @@
       "provenance": "digitized ALICE-TOF charge data with repository per-gap mapping",
       "quantity": "mean deposited charge per incident event and modeled gap",
       "field_coordinate": "absolute |E| in kV/cm, pressure in mbar, gap in mm",
+      "extrapolation_policy": {
+        "field_below": "zero",
+        "field_above": "clamp",
+        "pressure_outside": "clamp",
+        "gap_outside": "clamp"
+      },
       "table_file": "alice_250um_empirical.csv",
       "gap_support_mm": [
         0.25
@@ -55,6 +61,12 @@
       "provenance": "digitized Lippmann-Riegler simulation results",
       "quantity": "mean deposited charge per incident event and modeled gap",
       "field_coordinate": "absolute |E| in kV/cm, pressure in mbar, gap in mm",
+      "extrapolation_policy": {
+        "field_below": "zero",
+        "field_above": "clamp",
+        "pressure_outside": "clamp",
+        "gap_outside": "clamp"
+      },
       "gap_support_mm": [
         0.1,
         0.2,
@@ -79,6 +91,12 @@
       "provenance": "Abbrescia et al. 2024 ALICE STD digitized Fig. 12 current and Fig. 14 gamma-cluster rate; anchored at ABS=10 knee",
       "quantity": "mean deposited charge per incident gamma-cluster and modeled gap",
       "field_coordinate": "absolute |E| in kV/cm, pressure in mbar, gap in mm",
+      "extrapolation_policy": {
+        "field_below": "zero",
+        "field_above": "clamp",
+        "pressure_outside": "clamp",
+        "gap_outside": "constant_assumption"
+      },
       "source": "data/measurements/abbrescia_et_al_2024_epjc_84_300/charge_closure_provenance.json",
       "calculation": "The constant table value is derived from the ABS=10 anchor: I=delta_voltage/R_total and q=I/(gamma_cluster_rate_per_cm2 * 2500 cm2 active area). The CSV repeats this q at field endpoints 0 and 200 kV/cm for the 0.25 mm reference gap; shared endpoint and gap extrapolation keep it constant.",
       "notes": "Field-independent, gap-independent constant q closure anchored to one measured operating point; the gap-independent extension is an explicit modeling assumption.",

@@ -19,6 +19,7 @@ from typing import Mapping
 from mrpc_sim.backends.serialization import jsonable
 from mrpc_sim.storage.result_store import (
     load_wall_clock_resume_state,
+    load_final_state_seed_for_point,
     save_point_result,
     stored_world_point_is_reusable,
 )
@@ -69,6 +70,7 @@ def proposal_run_matches_plan(
     plan: ProposalPlan,
     *,
     revision: str | None = None,
+    code_digest: str | None = None,
 ) -> bool:
     """Return whether an existing proposal run matches execution-level policy.
 
@@ -99,6 +101,9 @@ def proposal_run_matches_plan(
     if manifest.get("dimension") != expected_dimension:
         return False
     if manifest.get("implementation_revision") != current_revision:
+        return False
+    current_code_digest = simulation_code_digest() if code_digest is None else str(code_digest)
+    if manifest.get("simulation_input_digest") != current_code_digest:
         return False
     expected_experiments = jsonable(
         (plan.region.metadata or {}).get("abstract_experiments", {})
@@ -164,8 +169,10 @@ def _region_manifest(
     plan: ProposalPlan,
     *,
     revision: str,
+    code_digest: str,
     created_utc: str | None = None,
     resumed: bool = False,
+    initial_state_seed_run: str | None = None,
 ) -> dict[str, object]:
     now = datetime.now(timezone.utc).isoformat()
     manifest: dict[str, object] = {
@@ -175,8 +182,12 @@ def _region_manifest(
         "post_analysis": jsonable(
             (plan.region.metadata or {}).get("post_analysis")
         ),
+        "physical_model_scope_warnings": jsonable(
+            (plan.region.metadata or {}).get("physical_model_scope_warnings", ())
+        ),
         "created_utc": created_utc or now,
         "implementation_revision": revision,
+        "simulation_input_digest": code_digest,
         "abstract_experiments": jsonable(
             (plan.region.metadata or {}).get("abstract_experiments", {})
         ),
@@ -201,6 +212,8 @@ def _region_manifest(
     }
     if resumed:
         manifest["resumed_utc"] = now
+    if initial_state_seed_run is not None:
+        manifest["initial_state_seed_run"] = initial_state_seed_run
     return manifest
 
 
@@ -212,6 +225,7 @@ def execute_proposal_to_store(
     progress=None,
     fail_on_incomplete: bool = True,
     resume: bool = False,
+    initial_state_from: str | Path | None = None,
 ) -> ProposalRunResult:
     """Run all planned fixed experiments sequentially and persist each immediately.
 
@@ -225,7 +239,34 @@ def execute_proposal_to_store(
     requested recording payload. Otherwise that point is recomputed.
     """
 
-    root = Path(output_directory)
+    seed_root = (
+        Path(initial_state_from).expanduser().resolve()
+        if initial_state_from
+        else None
+    )
+    seed_states = {}
+    if seed_root is not None:
+        if resume:
+            raise ValueError("--resume cannot be combined with a final-state initial seed")
+        source_manifest_path = seed_root / "region_manifest.json"
+        if not source_manifest_path.is_file():
+            raise FileNotFoundError(f"no proposal run manifest in seed run {seed_root}")
+        source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+        if source_manifest.get("execution", {}).get("status") != "completed":
+            raise ValueError(f"final-state seed run is not complete: {seed_root}")
+        if any(
+            str(point.dimension).upper() != "2D"
+            for point in plan.region.points
+        ):
+            raise ValueError("final-state seeding currently supports 2D proposal points only")
+        for point in plan.region.points:
+            seed_states[point.point_id] = load_final_state_seed_for_point(
+                seed_root, point
+            )
+
+    root = Path(output_directory).expanduser().resolve()
+    if seed_root is not None and root == seed_root:
+        raise ValueError("output directory must differ from the final-state seed run")
     root.mkdir(parents=True, exist_ok=True)
     existing_manifest_path = root / "region_manifest.json"
     revision = implementation_revision()
@@ -233,7 +274,9 @@ def execute_proposal_to_store(
 
     existing_manifest = None
     if resume and existing_manifest_path.exists():
-        if not proposal_run_matches_plan(root, plan, revision=revision):
+        if not proposal_run_matches_plan(
+            root, plan, revision=revision, code_digest=code_digest
+        ):
             raise RuntimeError(
                 "cannot resume proposal run: existing store does not match current "
                 "revision, numerical policy, stop policy, output request, or point plan"
@@ -243,12 +286,14 @@ def execute_proposal_to_store(
     region_manifest = _region_manifest(
         plan,
         revision=revision,
+        code_digest=code_digest,
         created_utc=(
             str(existing_manifest.get("created_utc"))
             if existing_manifest is not None and existing_manifest.get("created_utc")
             else None
         ),
         resumed=existing_manifest is not None,
+        initial_state_seed_run=str(seed_root) if seed_root is not None else None,
     )
     _write_region_manifest(root, region_manifest)
 
@@ -326,6 +371,18 @@ def execute_proposal_to_store(
                 "progress": point_progress,
                 "timing_callback": timing_log.write,
             }
+            if point.point_id in seed_states:
+                seed = seed_states[point.point_id]
+                execution_options.update(
+                    {
+                        "initial_potential_V": seed["potential_V"],
+                        "initial_mesh_nodes": {
+                            "x_nodes_m": seed["x_nodes_m"],
+                            "z_nodes_m": seed["z_nodes_m"],
+                        },
+                        "initial_state_source": "final_state_seed",
+                    }
+                )
             if resume_state is not None:
                 execution_options["resume_state"] = resume_state
             point_operations = _point_operation(plan, point.point_id)

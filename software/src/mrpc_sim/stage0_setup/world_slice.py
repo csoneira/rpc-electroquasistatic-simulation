@@ -86,12 +86,14 @@ def _y_extent_for_region(region: WorldRegion2D, cfg: Mapping[str, object]):
         return -0.5 * length, 0.5 * length
     center = float(feed.get("detector_tap_y_mm", 0.0)) * 1e-3
     if role in {"conductive_lead", "connector_insulation"}:
-        depth = float(feed.get("depth_mm", 0.0)) * 1e-3
+        depth = float(feed.get("depth_mm", feed.get("width_mm", 0.0))) * 1e-3
         if role == "connector_insulation":
             depth += 2.0 * float(feed.get("insulation_thickness_mm", 0.0)) * 1e-3
         return center - 0.5 * depth, center + 0.5 * depth
     if role == "hv_source_enclosure":
-        depth = float(feed.get("housing_depth_mm", feed.get("depth_mm", 0.0))) * 1e-3
+        depth = float(
+            feed.get("housing_depth_mm", feed.get("depth_mm", feed.get("width_mm", 0.0)))
+        ) * 1e-3
         return center - 0.5 * depth, center + 0.5 * depth
     return float(cfg["world3d"]["y_min_mm"]) * 1e-3, float(cfg["world3d"]["y_max_mm"]) * 1e-3
 
@@ -209,8 +211,69 @@ def _add_electrode_slice_materials(setup, cfg, plane, coordinate, bounds, detect
     pattern = str(block.get("silver_pattern", "none")).lower()
     if pattern == "none":
         return
+    if pattern in {"suspended_end_contacts", "suspended_end_and_center_contacts"}:
+        if plane != "xz":
+            raise WorldDefinitionError(
+                "Suspended silver contacts are defined for an x-z slice through the HV feed"
+            )
+        silver_id = "__runtime_rpc_silver_electrode__"
+        silver_sigma = float(block.get("silver_conductivity_S_m", 6.3e7))
+        silver_eps = float(block.get("silver_epsilon_r", 1.0))
+        materials[silver_id] = EQSMaterial2D(
+            silver_id, silver_eps, silver_sigma, "silver_electrode"
+        )
+        rail_thickness = float(block.get("silver_thickness_mm", 0.5)) * 1e-3
+        air_gap = float(block.get("silver_air_gap_mm", 1.0)) * 1e-3
+        pillar_width = float(block.get("silver_pillar_width_mm", 5.0)) * 1e-3
+        inset = float(block.get("frame_centerline_inset_mm", 0.0)) * 1e-3
+        if min(rail_thickness, air_gap, pillar_width) <= 0.0 or inset < 0.0:
+            raise WorldDefinitionError("Suspended silver dimensions must be positive")
+        support_fractions = (0.0, 1.0)
+        if pattern == "suspended_end_and_center_contacts":
+            support_fractions = (0.0, 0.5, 1.0)
+        rail_x0 = detector_x0 + inset
+        rail_x1 = detector_x0 + width_x - inset
+        if rail_x1 <= rail_x0:
+            raise WorldDefinitionError("Suspended silver frame inset leaves no rail span")
+        for side, paint_outer_z, direction in (
+            ("bottom", z0 - thickness, -1.0),
+            ("top", z1 + thickness, 1.0),
+        ):
+            rail_inner_z = paint_outer_z + direction * air_gap
+            rail_outer_z = rail_inner_z + direction * rail_thickness
+            rail_lo, rail_hi = sorted((rail_inner_z, rail_outer_z))
+            rail_lo, rail_hi = max(rail_lo, bounds.z_min_m), min(rail_hi, bounds.z_max_m)
+            xlo, xhi = max(rail_x0, bounds.x_min_m), min(rail_x1, bounds.x_max_m)
+            if rail_hi > rail_lo and xhi > xlo:
+                regions.append(WorldRegion2D(
+                    region_id=f"slice_{side}_suspended_silver_rail",
+                    material_id=silver_id,
+                    object_id=setup.detector_object_id,
+                    bounds=WorldBounds2D(xlo, xhi, rail_lo, rail_hi),
+                    role="electrode_trace",
+                    priority=130,
+                ))
+            pillar_zlo, pillar_zhi = sorted((paint_outer_z, rail_inner_z))
+            pillar_zlo, pillar_zhi = max(pillar_zlo, bounds.z_min_m), min(pillar_zhi, bounds.z_max_m)
+            if pillar_zhi <= pillar_zlo:
+                continue
+            for index, fraction in enumerate(support_fractions):
+                center_x = rail_x0 + fraction * (rail_x1 - rail_x0)
+                pillar_lo = max(center_x - 0.5 * pillar_width, bounds.x_min_m)
+                pillar_hi = min(center_x + 0.5 * pillar_width, bounds.x_max_m)
+                if pillar_hi <= pillar_lo:
+                    continue
+                regions.append(WorldRegion2D(
+                    region_id=f"slice_{side}_silver_contact_pillar_{index}",
+                    material_id=silver_id,
+                    object_id=setup.detector_object_id,
+                    bounds=WorldBounds2D(pillar_lo, pillar_hi, pillar_zlo, pillar_zhi),
+                    role="electrode_trace",
+                    priority=140,
+                ))
+        return
     if pattern not in {"frame", "frame_cross"}:
-        raise WorldDefinitionError("3D electrode_model.silver_pattern must be none, frame, or frame_cross")
+        raise WorldDefinitionError("3D electrode_model.silver_pattern must be none, frame, frame_cross, suspended_end_contacts, or suspended_end_and_center_contacts")
     silver_id = "__runtime_rpc_silver_electrode__"
     silver_sigma = float(block.get("silver_conductivity_S_m", 6.3e7))
     silver_eps = float(block.get("silver_epsilon_r", 1.0))
@@ -621,7 +684,7 @@ def _slice_rpc_world_setup_oblique(setup, cfg, theta, offset_m):
         metadata={**dict(original.metadata), "source_3d_world": original.world_id,
                   "cross_section": cross_section},
     )
-    return replace(setup, world=sliced_world, materials=materials)
+    return replace(setup, world=sliced_world, simulation_domain=None, materials=materials)
 
 
 def slice_rpc_world_setup(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
@@ -758,5 +821,5 @@ def slice_rpc_world_setup(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
         metadata={**dict(original.metadata), "source_3d_world": original.world_id,
                   "cross_section": {"plane": plane, "coordinate_mm": coordinate * 1e3}},
     )
-    return replace(setup, world=sliced_world, materials=materials)
+    return replace(setup, world=sliced_world, simulation_domain=None, materials=materials)
 

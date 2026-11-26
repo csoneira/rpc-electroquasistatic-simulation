@@ -2,16 +2,17 @@ from __future__ import annotations
 
 """Foundational WORLD abstractions for the slow RPC multiphysics problem.
 
-WORLD is the complete 2D x-z computational domain. Every detector, enclosure,
+WORLD is the complete modeled 2D x-z geometry. Every detector, enclosure,
 spacer, gas volume or external atmosphere used by a simulation exists inside
-WORLD. The whole WORLD is meshed and is therefore the domain on which the EQS
-problem is assembled.
+WORLD. A separate optional DOMAIN selects the subregion assembled by the EQS
+solver; where DOMAIN cuts through WORLD, the finite-volume boundary is
+insulating.
 
 A WORLD has a mandatory fill material, analogous to the world material in
 GEANT4. Embedded regions override that fill. Consequently there is no undefined
-geometric space: a zoomed planar Riegler benchmark may use a WORLD whose extent
-is only the detector slice, while a sealed-chamber study may use a larger WORLD
-filled with air around the detector.
+geometric space: a zoomed planar Riegler benchmark may define only a detector
+slice in WORLD, while a sealed-chamber study may define a larger WORLD filled
+with air around the detector and solve only a selected DOMAIN.
 
 Material regions and physical surfaces are deliberately separate concepts.
 A zero-thickness electrode, for example, is represented by a WorldSurface2D and
@@ -314,7 +315,7 @@ class WorldObject2D:
 
 @dataclass(frozen=True)
 class World2D:
-    """Complete physical/computational domain of one simulation."""
+    """Complete x-z geometry and material definition for one simulation."""
 
     world_id: str
     bounds: WorldBounds2D

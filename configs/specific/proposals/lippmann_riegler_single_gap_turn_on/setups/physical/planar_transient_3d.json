@@ -1,0 +1,25 @@
+{
+  "_extends": "../../../lippmann_riegler/setups/physical/planar_3d.json",
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "flux_scale": 1.0
+      },
+      {
+        "time_s": 1000.0,
+        "flux_scale": 0.0
+      },
+      {
+        "time_s": 2000.0,
+        "hv_scale": 0.0
+      }
+    ]
+  }
+}

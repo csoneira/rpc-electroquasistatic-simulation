@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "proposal_id": "lip_monogap_rpc_2d_electrode_rate_scan_2m",
+  "display_name": "LIP 2 m RPC electrode comparison \u2014 seven-rate 2D scan",
+  "description": "Compare copper, resistive paint, and raised silver rail contacts across cosmic, five round intermediate, and high irradiation rates in a 2 m square RPC. The gas gap is 0.3 mm and each glass plate is 0.6 mm thick.",
+  "stop": {
+    "mode": "fixed_time",
+    "end_time_s": 20.0
+  },
+  "fixed": {
+    "rho_ohm_cm": 1300000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 0.3,
+    "glass_thickness_mm": 0.6,
+    "voltage_per_gap_V": 3000.0,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut"
+  },
+  "axes": {
+    "rate_Hz_cm2": [
+      0.013,
+      0.1,
+      1.0,
+      10.0,
+      100.0,
+      1000.0,
+      50000.0
+    ]
+  },
+  "outputs": {},
+  "abstract_experiments": {
+    "copper_electrodes_2d_hv_slice": {
+      "display_name": "Cu electrodes \u2014 2D x-z slice through HV feed",
+      "physical_setup": "setups/physical/copper_electrodes.json",
+      "computational_setup": "setups/computational/hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "copper_electrodes_2d_hv_slice"
+    },
+    "resistive_paint_2d_hv_slice": {
+      "display_name": "Resistive paint \u2014 2D x-z slice through HV feed",
+      "physical_setup": "setups/physical/resistive_paint.json",
+      "computational_setup": "setups/computational/hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "resistive_paint_2d_hv_slice"
+    },
+    "paint_silver_frame_2d_hv_slice": {
+      "display_name": "Resistive paint with raised silver rail, air gap, and end contact pillars \u2014 2D x-z slice through HV feed",
+      "physical_setup": "setups/physical/resistive_paint_suspended_frame.json",
+      "computational_setup": "setups/computational/hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "paint_silver_frame_2d_hv_slice"
+    },
+    "paint_silver_frame_cross_2d_hv_slice": {
+      "display_name": "Resistive paint with raised silver rail, air gap, end and center contact pillars \u2014 2D x-z slice through HV feed",
+      "physical_setup": "setups/physical/resistive_paint_suspended_frame_cross.json",
+      "computational_setup": "setups/computational/hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "paint_silver_frame_cross_2d_hv_slice"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/lip_monogap_rpc_2d_electrode_rate_scan_2m/analyze_2d.py"
+    }
+  }
+}

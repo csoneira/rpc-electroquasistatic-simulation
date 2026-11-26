@@ -21,7 +21,7 @@
     "fishing_line_diameter_mm": "temporal2d.fishing_line_diameter_mm"
   },
   "geometry_slice_2d": {
-    "plane": "xz",
-    "coordinate_mm": 0.0
+    "theta_deg": 0.0,
+    "b_mm": 0.0
   }
 }

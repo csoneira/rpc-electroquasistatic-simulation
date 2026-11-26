@@ -6,6 +6,7 @@ import numpy as np
 
 from mrpc_sim.stage0_setup.world import RPC_OBJECT_ID, WorldDefinitionError
 from mrpc_sim.stage0_setup.world_mesh import deposition_dual_widths_on_span, rasterize_world_materials
+from mrpc_sim.stage0_setup.mesh_adaptation_2d import cell_average_material_properties_2d
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import LocalGapColumnGeometry
 from mrpc_sim.stage1_run.step_1_deposition.spacer_idep import spacer_side_area_m2
 from mrpc_sim.stage1_run.step_1_deposition.irradiation import local_flux_density_Hz_cm2
@@ -52,6 +53,20 @@ class RPC2DGeometryMixin:
         self.world_role_elem = raster.role_elem
         self.epsr_elem = raster.epsilon_r_elem
         self.sigma_elem = raster.sigma_S_m_elem
+        averaging = self.cfg.get("temporal2d", {}).get("material_averaging", {})
+        if averaging.get("enabled", False):
+            samples = int(averaging.get("subcell_samples", 4))
+            if samples < 2 or samples > 16:
+                raise WorldDefinitionError(
+                    "temporal2d.material_averaging.subcell_samples must be between 2 and 16"
+                )
+            self.epsr_elem, self.sigma_elem = cell_average_material_properties_2d(
+                self.world,
+                self.materials,
+                self.x,
+                self.z,
+                samples,
+            )
 
         self.region_elem = np.full(
             self.epsr_elem.shape,

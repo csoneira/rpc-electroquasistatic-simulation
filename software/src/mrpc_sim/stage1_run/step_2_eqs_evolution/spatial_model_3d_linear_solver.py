@@ -6,9 +6,28 @@ from collections import OrderedDict
 from time import perf_counter
 
 import numpy as np
+from scipy.sparse import diags
 from scipy.sparse.linalg import splu
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
+
+
+class _DiagonallyScaledFactor:
+    """Sparse LU factorization equilibrated by the matrix diagonal."""
+
+    def __init__(self, matrix):
+        self.matrix = matrix.tocsc()
+        diagonal = np.asarray(matrix.diagonal(), dtype=float)
+        if not np.all(np.isfinite(diagonal)) or np.any(diagonal <= 0.0):
+            raise RuntimeError("EQS matrix has a non-finite or non-positive diagonal")
+        self.scale = 1.0 / np.sqrt(diagonal)
+        scale_matrix = diags(self.scale, format="csc")
+        equilibrated = (scale_matrix @ self.matrix @ scale_matrix).tocsc()
+        self.factor = splu(equilibrated, permc_spec="MMD_AT_PLUS_A")
+
+    def solve(self, rhs):
+        rhs = np.asarray(rhs, dtype=float)
+        return self.scale * self.factor.solve(self.scale * rhs)
 
 
 class RPC3DLinearSolverMixin:
@@ -72,10 +91,7 @@ class RPC3DLinearSolverMixin:
             }
         if self._factorized_capacitance is None:
             started = perf_counter()
-            self._factorized_capacitance = splu(
-                self.Cff,
-                permc_spec="MMD_AT_PLUS_A",
-            )
+            self._factorized_capacitance = _DiagonallyScaledFactor(self.Cff)
             self._capacitance_factorization_s = perf_counter() - started
         else:
             self._capacitance_factorization_s = 0.0
@@ -127,7 +143,7 @@ class RPC3DLinearSolverMixin:
             return factor, 0.0, False, cached_dt
 
         started = perf_counter()
-        factor = splu(matrix, permc_spec="MMD_AT_PLUS_A")
+        factor = _DiagonallyScaledFactor(matrix)
         elapsed = perf_counter() - started
         self._step_factorizations[key] = factor
         while len(self._step_factorizations) > cache_size:

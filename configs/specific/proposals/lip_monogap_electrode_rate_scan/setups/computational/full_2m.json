@@ -1,0 +1,43 @@
+{
+  "_extends": "../../../lip_monogap_rpc/setups/computational/rpc_base.json",
+  "temporal3d": {
+    "mesh": {
+      "dx_background_mm": 50.0,
+      "dx_exterior_mm": 100.0,
+      "electrode_refinement_mm": 1.0,
+      "dy_mm": 50.0,
+      "dy_feature_mm": 1.0,
+      "dy_electrode_refinement_mm": 1.0,
+      "dz_gap_mm": 0.05,
+      "dz_solid_mm": 0.3,
+      "dz_exterior_mm": 1.5,
+      "refine_local_features": true,
+      "preserve_material_interfaces": true
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.002,
+      "dt_max_s": 100.0,
+      "growth_factor": 1.4,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.02,
+      "grow_below_fraction": 0.002
+    },
+    "newton": {
+      "tol_V": 1e-7,
+      "max_iter": 30,
+      "linear_solver": "base_ilu_gmres",
+      "gmres_rtol": 1e-8,
+      "gmres_maxiter": 10,
+      "ilu_gmres_rtol": 2e-6,
+      "ilu_gmres_maxiter": 100,
+      "ilu_drop_tol": 1e-6,
+      "ilu_fill_factor": 30.0,
+      "factorization_cache_size": 1,
+      "capacitance_solver": "jacobi_cg",
+      "capacitance_cg_rtol": 1e-9,
+      "capacitance_cg_maxiter": 5000,
+      "preconditioner_max_dt_ratio": 1.5
+    }
+  }
+}

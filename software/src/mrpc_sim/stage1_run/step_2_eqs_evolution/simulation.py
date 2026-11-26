@@ -142,6 +142,7 @@ class SlowRPCSimulation:
         recording_policy: RecordingPolicy | None = None,
         operation_schedule: OperationSchedule | None = None,
         initial_potential_V=None,
+        initial_state_source: str = "provided",
         resume_state: Mapping[str, object] | None = None,
         wall_time_before_transient_s: float = 0.0,
         checkpoints=None,
@@ -258,8 +259,10 @@ class SlowRPCSimulation:
                 raise ValueError("initial_potential_V has incompatible shape")
             if np.any(~np.isfinite(V)):
                 raise ValueError("initial_potential_V must be finite")
+            # The stored field is only a starting guess. Reapply the model's
+            # existing source-terminal Dirichlet values; all other nodes remain free.
             V[self.model.fixed_idx] = self.model.fixed_V
-            initial_state_source = "provided"
+            initial_state_source = str(initial_state_source)
         if resume_state is not None:
             controller = resume_state["controller"]
             initial_state_source = str(controller.get("initial_state_source", "model_default"))
@@ -809,6 +812,8 @@ def execute_point(
     recording_policy: RecordingPolicy | None = None,
     operation_schedule: OperationSchedule | None = None,
     initial_potential_V=None,
+    initial_mesh_nodes: Mapping[str, object] | None = None,
+    initial_state_source: str = "provided",
     resume_state: Mapping[str, object] | None = None,
     progress=None,
     timing_callback=None,
@@ -816,6 +821,20 @@ def execute_point(
     """Execute one fixed phase-space point to completion."""
     build_started = perf_counter()
     simulation = SlowRPCSimulation(point)
+    if initial_mesh_nodes is not None:
+        current_mesh = (
+            ("x_nodes_m", simulation.model.x),
+            ("z_nodes_m", simulation.model.z),
+        )
+        for key, current in current_mesh:
+            seeded = np.asarray(initial_mesh_nodes.get(key), dtype=float)
+            current = np.asarray(current, dtype=float)
+            if seeded.shape != current.shape or not np.allclose(
+                seeded, current, rtol=0.0, atol=1e-12
+            ):
+                raise ValueError(
+                    f"final-state seed mesh {key} does not match point {point.point_id!r}"
+                )
     if timing_callback is not None:
         model = simulation.model
         conductance = getattr(model, "G", None)
@@ -841,6 +860,7 @@ def execute_point(
         recording_policy=recording_policy or RecordingPolicy.final_only(),
         operation_schedule=operation_schedule,
         initial_potential_V=initial_potential_V,
+        initial_state_source=initial_state_source,
         resume_state=resume_state,
         wall_time_before_transient_s=perf_counter() - build_started,
         progress=progress,

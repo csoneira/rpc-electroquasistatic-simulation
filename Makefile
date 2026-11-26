@@ -1,10 +1,13 @@
 PYTHON ?= python3
+MPLBACKEND ?= Agg
+export MPLBACKEND
 PROPOSAL ?= passive_hv_turn_on
 PROPOSAL_ROOT ?= configs/specific/proposals
 DIMENSION ?= 2D
 ABSTRACT_EXPERIMENTS ?=
 ABSTRACT_EXPERIMENT_LIST = $(ABSTRACT_EXPERIMENTS)
 ABSTRACT_EXPERIMENT_FLAGS = $(foreach item,$(ABSTRACT_EXPERIMENT_LIST),--abstract-experiment $(item))
+YES_FLAG = $(if $(filter 1 true yes,$(YES)),--yes,)
 DIMENSION_FLAG = --dimension $(DIMENSION)
 EXPERIMENT_TAG = $(if $(strip $(ABSTRACT_EXPERIMENTS)),selected,$(DIMENSION))
 RUN_TAG ?= $(shell date -u +%Y%m%dT%H%M%SZ)
@@ -39,6 +42,7 @@ help:
 	@echo "  make proposal-plan PROPOSAL=<id>           resolve fixed experiments without solving"
 	@echo "  add ABSTRACT_EXPERIMENTS=<id id> to select only listed abstract experiments"
 	@echo "  make proposal-run PROPOSAL=<id>            run 2D fully, persist, then analyze"
+	@echo "  proposal-run prompts before execution; add YES=1 to explicitly approve without prompting"
 	@echo "  make proposal-run PROPOSAL=<id> DIMENSION=3D  use the proposal's 3D wall budget (default 180 s per point)"
 	@echo "  add DIMENSION=all only to deliberately run all dimensions without the 3D budget"
 	@echo "  make proposal-resume PROPOSAL=<id> RUN=<name>  reuse compatible fixed experiments"
@@ -88,11 +92,11 @@ proposal-plan:
 	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --plan-only $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
 
 proposal-run:
-	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
 	$(ANALYSIS_COMMAND)
 
 proposal-resume:
-	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --resume $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --resume $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
 	$(ANALYSIS_COMMAND)
 
 analyze:
@@ -100,4 +104,4 @@ analyze:
 
 
 geometry-plots:
-	MPLBACKEND=Agg $(PYTHON) software/orchestration/plot_proposal_geometry_mesh.py
+	$(PYTHON) software/orchestration/plot_proposal_geometry_mesh.py

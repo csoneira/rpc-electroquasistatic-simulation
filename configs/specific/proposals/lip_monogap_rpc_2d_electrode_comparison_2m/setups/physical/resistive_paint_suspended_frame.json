@@ -1,0 +1,21 @@
+{
+  "world": {"world_id": "lip_monogap_rpc_2m_suspended_frame"},
+  "geometry3d": {
+    "spacer_geometry": "none",
+    "electrode_model": {
+      "base_material": "resistive_paint",
+      "epsilon_r": 1.0,
+      "layer_thickness_mm": 0.1,
+      "surface_resistivity_ohm_square": 5000000.0,
+      "silver_pattern": "suspended_end_contacts",
+      "silver_width_mm": 5.0,
+      "frame_centerline_inset_mm": 15.0,
+      "silver_thickness_mm": 0.5,
+      "silver_air_gap_mm": 1.0,
+      "silver_pillar_width_mm": 5.0,
+      "silver_epsilon_r": 1.0,
+      "silver_conductivity_S_m": 63000000.0
+    }
+  },
+  "_extends": "rpc_base.json"
+}

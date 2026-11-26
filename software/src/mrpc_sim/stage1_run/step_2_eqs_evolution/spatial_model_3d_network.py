@@ -17,51 +17,146 @@ class RPC3DNetworkMixin:
         return (k * self.ny + j) * self.nx + i
 
     def _node_material_average(self, cell_values):
-        padded = np.pad(cell_values, ((1, 1), (1, 1), (1, 1)), mode="edge")
-        total = np.zeros((self.nz, self.ny, self.nx), dtype=float)
+        """Map cell properties to nodes without changing their volume integral.
+
+        The node values are used with tensor-product dual-cell volumes in the
+        finite-volume operators. Weighting by the adjacent physical cell
+        volumes makes ``sum(node_value * dual_volume)`` equal
+        ``sum(cell_value * cell_volume)``. An unweighted corner average does
+        not have this property on nonuniform meshes and can badly distort
+        thin, mesh-conforming layers such as the painted electrodes.
+        """
+        cell_values = np.asarray(cell_values, dtype=float)
+        cell_volumes = (
+            self.dz[:, None, None]
+            * self.dy[None, :, None]
+            * self.dx[None, None, :]
+        )
+        padded_values = np.pad(
+            cell_values, ((1, 1), (1, 1), (1, 1)), mode="edge"
+        )
+        padded_volumes = np.pad(
+            cell_volumes, ((1, 1), (1, 1), (1, 1)), mode="edge"
+        )
+        weighted_total = np.zeros((self.nz, self.ny, self.nx), dtype=float)
+        total_weight = np.zeros_like(weighted_total)
         for dk in (0, 1):
             for dj in (0, 1):
                 for di in (0, 1):
-                    total += padded[dk:dk + self.nz,
-                                    dj:dj + self.ny,
-                                    di:di + self.nx]
-        return total / 8.0
+                    cell_slice = (
+                        slice(dk, dk + self.nz),
+                        slice(dj, dj + self.ny),
+                        slice(di, di + self.nx),
+                    )
+                    weights = padded_volumes[cell_slice]
+                    weighted_total += padded_values[cell_slice] * weights
+                    total_weight += weights
+        return weighted_total / total_weight
+
+    @staticmethod
+    def _dual_cell_overlaps(nodes):
+        """Return each node's dual-cell overlap with the adjacent cells."""
+        nodes = np.asarray(nodes, dtype=float)
+        cell_lower, cell_upper = nodes[:-1], nodes[1:]
+        dual_faces = np.empty(len(nodes) + 1, dtype=float)
+        dual_faces[0], dual_faces[-1] = nodes[0], nodes[-1]
+        dual_faces[1:-1] = 0.5 * (nodes[:-1] + nodes[1:])
+        return np.maximum(
+            0.0,
+            np.minimum(dual_faces[1:, None], cell_upper[None, :])
+            - np.maximum(dual_faces[:-1, None], cell_lower[None, :]),
+        )
+
+    def _cell_material_to_directional_edges(self, cell_values):
+        """Area-average cell materials onto edges without mixing along edges.
+
+        Each edge spans exactly one mesh interval along its own direction.
+        Adjacent transverse cell sections contribute in parallel, so their
+        material coefficient is area averaged. This preserves the series
+        resistance and capacitance of layers whose interfaces are mesh faces.
+        """
+        values = np.asarray(cell_values, dtype=float)
+        x_overlap = self._dual_cell_overlaps(self.x)
+        y_overlap = self._dual_cell_overlaps(self.y)
+        z_overlap = self._dual_cell_overlaps(self.z)
+        x_width, y_width, z_width = self.wx, self.wy, self.wz
+
+        if values.shape != (self.nz - 1, self.ny - 1, self.nx - 1):
+            raise ValueError("cell material field must have shape (nz-1, ny-1, nx-1)")
+
+        edge_x = np.einsum(
+            "kz,jy,zyi->kji", z_overlap, y_overlap, values, optimize=True
+        ) / (z_width[:, None, None] * y_width[None, :, None])
+        edge_y = np.einsum(
+            "kz,ix,zjx->kji", z_overlap, x_overlap, values, optimize=True
+        ) / (z_width[:, None, None] * x_width[None, None, :])
+        edge_z = np.einsum(
+            "jy,ix,zyx->zji", y_overlap, x_overlap, values, optimize=True
+        ) / (y_width[None, :, None] * x_width[None, None, :])
+        return edge_x, edge_y, edge_z
 
     @staticmethod
     def _harmonic(a, b):
         return np.divide(2.0 * a * b, a + b, out=np.zeros_like(a), where=(a + b) > 0.0)
 
     def _build_network(self):
-        sigma = self._node_material_average(self.sigma_elem)
-        epsilon = self._node_material_average(self.epsr_elem)
+        mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
+        preserve_interfaces = mesh_cfg.get("preserve_material_interfaces", False)
+        if not isinstance(preserve_interfaces, bool):
+            raise ValueError("temporal3d.mesh.preserve_material_interfaces must be a boolean")
+        if preserve_interfaces:
+            sigma_x, sigma_y, sigma_z = self._cell_material_to_directional_edges(
+                self.sigma_elem
+            )
+            epsilon_x, epsilon_y, epsilon_z = self._cell_material_to_directional_edges(
+                self.epsr_elem
+            )
+        else:
+            sigma = self._node_material_average(self.sigma_elem)
+            epsilon = self._node_material_average(self.epsr_elem)
         c_rows, c_cols, c_values = [], [], []
         g_rows, g_cols, g_values = [], [], []
         k, j, i = np.indices((self.nz, self.ny, self.nx - 1))
         u, v = self.node(k, j, i), self.node(k, j, i + 1)
         area = self.wz[k] * self.wy[j]
         distance = self.dx[i]
+        if preserve_interfaces:
+            c_x = EPS0 * epsilon_x * area / distance
+            g_x = sigma_x * area / distance
+        else:
+            c_x = EPS0 * 0.5 * (epsilon[:, :, :-1] + epsilon[:, :, 1:]) * area / distance
+            g_x = self._harmonic(sigma[:, :, :-1], sigma[:, :, 1:]) * area / distance
         self._append_edges(c_rows, c_cols, c_values, u, v,
-                           EPS0 * 0.5 * (epsilon[:, :, :-1] + epsilon[:, :, 1:]) * area / distance)
-        self._append_edges(g_rows, g_cols, g_values, u, v,
-                           self._harmonic(sigma[:, :, :-1], sigma[:, :, 1:]) * area / distance)
+                           c_x)
+        self._append_edges(g_rows, g_cols, g_values, u, v, g_x)
 
         k, j, i = np.indices((self.nz, self.ny - 1, self.nx))
         u, v = self.node(k, j, i), self.node(k, j + 1, i)
         area = self.wz[k] * self.wx[i]
         distance = self.dy[j]
+        if preserve_interfaces:
+            c_y = EPS0 * epsilon_y * area / distance
+            g_y = sigma_y * area / distance
+        else:
+            c_y = EPS0 * 0.5 * (epsilon[:, :-1, :] + epsilon[:, 1:, :]) * area / distance
+            g_y = self._harmonic(sigma[:, :-1, :], sigma[:, 1:, :]) * area / distance
         self._append_edges(c_rows, c_cols, c_values, u, v,
-                           EPS0 * 0.5 * (epsilon[:, :-1, :] + epsilon[:, 1:, :]) * area / distance)
-        self._append_edges(g_rows, g_cols, g_values, u, v,
-                           self._harmonic(sigma[:, :-1, :], sigma[:, 1:, :]) * area / distance)
+                           c_y)
+        self._append_edges(g_rows, g_cols, g_values, u, v, g_y)
 
         k, j, i = np.indices((self.nz - 1, self.ny, self.nx))
         u, v = self.node(k, j, i), self.node(k + 1, j, i)
         area = self.wy[j] * self.wx[i]
         distance = self.dz[k]
+        if preserve_interfaces:
+            c_z = EPS0 * epsilon_z * area / distance
+            g_z = sigma_z * area / distance
+        else:
+            c_z = EPS0 * 0.5 * (epsilon[:-1, :, :] + epsilon[1:, :, :]) * area / distance
+            g_z = self._harmonic(sigma[:-1, :, :], sigma[1:, :, :]) * area / distance
         self._append_edges(c_rows, c_cols, c_values, u, v,
-                           EPS0 * 0.5 * (epsilon[:-1, :, :] + epsilon[1:, :, :]) * area / distance)
-        self._append_edges(g_rows, g_cols, g_values, u, v,
-                           self._harmonic(sigma[:-1, :, :], sigma[1:, :, :]) * area / distance)
+                           c_z)
+        self._append_edges(g_rows, g_cols, g_values, u, v, g_z)
 
         self.C = self._matrix_from_edges(c_rows, c_cols, c_values)
         self.G = self._matrix_from_edges(g_rows, g_cols, g_values)
@@ -89,6 +184,10 @@ class RPC3DNetworkMixin:
             if bc.get("type") != "dirichlet":
                 continue
             value = float(bc["value_V"])
+            if not np.isfinite(value):
+                raise WorldDefinitionError(
+                    f"Dirichlet voltage on {surface.surface_id!r} must be finite"
+                )
             if surface.orientation == "horizontal":
                 k = int(np.argmin(abs(self.z - surface.coordinate_m)))
                 ii = np.flatnonzero((self.x >= surface.span_min_m - 1e-12) & (self.x <= surface.span_max_m + 1e-12))
@@ -108,7 +207,21 @@ class RPC3DNetworkMixin:
                 continue
             i = int(np.argmin(abs(self.x - point.x_m)))
             k = int(np.argmin(abs(self.z - point.z_m)))
-            fixed[self.node(k, j_point, i)] = float(point.boundary_condition["value_V"])
+            if (
+                abs(self.x[i] - point.x_m) > 1e-10
+                or abs(self.z[k] - point.z_m) > 1e-10
+                or abs(self.y[j_point] - point_y) > 1e-10
+            ):
+                raise WorldDefinitionError(
+                    f"3D HV terminal {point.point_id!r} is not represented at its "
+                    "configured x, y, z position by the mesh"
+                )
+            value = float(point.boundary_condition["value_V"])
+            if not np.isfinite(value):
+                raise WorldDefinitionError(
+                    f"HV terminal voltage on {point.point_id!r} must be finite"
+                )
+            fixed[self.node(k, j_point, i)] = value
         if not fixed:
             raise WorldDefinitionError("3D EQS WORLD requires at least one Dirichlet surface or point")
         self.fixed_idx = np.asarray(sorted(fixed), dtype=int)

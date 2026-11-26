@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "proposal_id": "microgap_potential_mesh_benchmark_3d",
+  "display_name": "3D microgap potential mesh benchmark",
+  "description": "Compare potential maps, node counts, solver-step timings, and full simulation wall time across five 3D mesh spacings on a focused central DOMAIN around the lower-contact fishing-line spacer. The common DOMAIN is centered at (0.75, 0, 0.475) mm and measures 0.6 x 0.6 x 1.05 mm, retaining 0.1875 mm lateral clearance around the line and 0.05 mm air margins above and below the full detector stack. Its 0.6 mm y extent represents a central segment of the 1.5 mm line and relies on this zero-irradiation benchmark being uniform along y; it does not model line-end effects. The 3 kV HV stays on; irradiation and deposited charge are zero to isolate passive potential redistribution.",
+  "end_time_s": 10.0,
+  "fixed": {
+    "rate_Hz_cm2": 0.0,
+    "rho_ohm_cm": 1000000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "fishing_line",
+    "fishing_line_diameter_mm": 0.225,
+    "gap_mm": 0.25,
+    "glass_thickness_mm": 0.35,
+    "voltage_per_gap_V": 3000.0,
+    "deposited_charge_model": "zero",
+    "domain_x0_mm": 0.75,
+    "domain_y0_mm": 0.0,
+    "domain_z0_mm": 0.475,
+    "domain_delta_x_mm": 0.6,
+    "domain_delta_y_mm": 0.6,
+    "domain_delta_z_mm": 1.05
+  },
+  "axes": {},
+  "physical_program": {
+    "initial_hv_scale": 1.0,
+    "initial_flux_scale": 0.0,
+    "equilibrium_hv_off": null,
+    "equilibrium_stop_after_hv_off": null,
+    "events": []
+  },
+  "outputs": {
+    "potential_history": false,
+    "snapshot_times_s": [0.0, 10.0]
+  },
+  "abstract_experiments": {
+    "coarse_3d": {
+      "display_name": "3D coarse, geometry-resolving mesh",
+      "physical_setup": "setups/physical/microgap_always_on_3d.json",
+      "computational_setup": "setups/computational/coarse.json",
+      "setup_label": "coarse_3d",
+      "computational_dimension": "3D"
+    },
+    "middle_3d": {
+      "display_name": "3D middle mesh",
+      "physical_setup": "setups/physical/microgap_always_on_3d.json",
+      "computational_setup": "setups/computational/middle.json",
+      "setup_label": "middle_3d",
+      "computational_dimension": "3D"
+    },
+    "fine_3d": {
+      "display_name": "3D fine mesh",
+      "physical_setup": "setups/physical/microgap_always_on_3d.json",
+      "computational_setup": "setups/computational/fine.json",
+      "setup_label": "fine_3d",
+      "computational_dimension": "3D"
+    },
+    "refined_3d": {
+      "display_name": "3D refined reference mesh",
+      "physical_setup": "setups/physical/microgap_always_on_3d.json",
+      "computational_setup": "setups/computational/refined.json",
+      "setup_label": "refined_3d",
+      "computational_dimension": "3D"
+    },
+    "thinnest_3d": {
+      "display_name": "3D thinnest mesh",
+      "physical_setup": "setups/physical/microgap_always_on_3d.json",
+      "computational_setup": "setups/computational/thinnest.json",
+      "setup_label": "thinnest_3d",
+      "computational_dimension": "3D"
+    }
+  },
+  "post_analysis": {
+    "ALL": {
+      "script": "software/src/mrpc_analysis/specific/microgap_potential_mesh_benchmark_3d/analyze.py"
+    }
+  }
+}

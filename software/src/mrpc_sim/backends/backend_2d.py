@@ -20,6 +20,9 @@ class TwoDBackend:
         """Remove 2D numerical controls while retaining resolved physics inputs."""
 
         projected = deepcopy(cfg)
+        # DOMAIN selects the numerical subregion and its natural insulating
+        # cut faces; it does not alter the physical detector definition.
+        projected.pop("domain", None)
         projected.pop("electrostatics2d", None)
         projected.pop("storage", None)
         temporal = projected.get("temporal2d")
@@ -92,6 +95,7 @@ class TwoDBackend:
         from mrpc_sim.stage0_setup.rpc_environment import build_rpc_world_environment
         from mrpc_sim.stage0_setup.rpc_world import build_rpc_world_mesh, build_rpc_world_setup
         from mrpc_sim.stage0_setup.world_slice import slice_rpc_world_setup
+        from mrpc_sim.stage0_setup.simulation_domain import clip_world_setup_to_domain
         from mrpc_sim.shared.phase_space import WorldRPCSpec
         from mrpc_sim.backends.two_d_types import DirectRPC2DSpec, LayeredGlassRPC2DSpec
         from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d import RPC2DSpatialModel
@@ -126,7 +130,7 @@ class TwoDBackend:
                 float(spec.rho_ohm_m),
                 float(spec.rate_hz_cm2),
                 spec.cfg,
-                world=setup.world,
+                world=setup.active_world,
                 materials=setup.materials,
             )
 
@@ -146,8 +150,10 @@ class TwoDBackend:
         setup = build_rpc_world_setup(spec.cfg, spec.layout, spec.spacer_shape, rho_ohm_m)
         if spec.cfg.get("geometry_slice_2d") is not None:
             setup = slice_rpc_world_setup(setup, spec.cfg)
-        environment = build_rpc_world_environment(setup.world, setup.materials, spec.cfg)
-        world = replace(setup.world, environment=environment)
+        setup = clip_world_setup_to_domain(setup, spec.cfg, dimension="2D")
+        world = setup.active_world
+        environment = build_rpc_world_environment(world, setup.materials, spec.cfg)
+        world = replace(world, environment=environment)
         x_nodes, z_nodes = build_rpc_world_mesh(spec.cfg, setup, spec.layout, spec.spacer_shape)
         return RPC2DSpatialModel(
             x_nodes,
@@ -167,6 +173,7 @@ class TwoDBackend:
         from dataclasses import replace
         from mrpc_sim.stage0_setup.rpc_environment import build_rpc_world_environment
         from mrpc_sim.stage0_setup.rpc_world import RPCWorldSetup, build_rpc_world_mesh
+        from mrpc_sim.stage0_setup.simulation_domain import clip_world_setup_to_domain
         from mrpc_sim.shared.phase_space import WorldRPCSpec
         from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d import RPC2DSpatialModel
 
@@ -174,10 +181,12 @@ class TwoDBackend:
             raise TypeError("prepared WORLD studies require WorldRPCSpec")
         if not isinstance(setup, RPCWorldSetup):
             raise TypeError("setup must be RPCWorldSetup")
+        setup = clip_world_setup_to_domain(setup, spec.cfg, dimension="2D")
         materials = dict(setup.materials)
-        environment = build_rpc_world_environment(setup.world, materials, spec.cfg)
-        world = replace(setup.world, environment=environment)
-        prepared = replace(setup, world=world, materials=materials)
+        world = setup.active_world
+        environment = build_rpc_world_environment(world, materials, spec.cfg)
+        world = replace(world, environment=environment)
+        prepared = replace(setup, simulation_domain=world, materials=materials)
         if mesh_nodes is None:
             x_nodes, z_nodes = build_rpc_world_mesh(
                 spec.cfg, prepared, spec.layout, spec.spacer_shape

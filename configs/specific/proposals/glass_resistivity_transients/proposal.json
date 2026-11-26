@@ -44,19 +44,17 @@
     ]
   },
   "abstract_experiments": {
-    "reference_geometry_2d": {
-      "display_name": "Fixed reference geometry (2D)",
+    "reference_geometry": {
+      "display_name": "Fixed reference geometry",
       "physical_setup": "setups/physical/glass_resistivity_transients_3d.json",
-      "computational_setup": "setups/computational/glass_resistivity_transients_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "reference_geometry"
-    },
-    "reference_geometry_3d": {
-      "display_name": "Fixed reference geometry (3D)",
-      "physical_setup": "setups/physical/glass_resistivity_transients_3d.json",
-      "computational_setup": "setups/computational/glass_resistivity_transients_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "reference_geometry"
+      "computational_setup": "setups/computational/reference_geometry_2d3d.json",
+      "setup_label": "reference_geometry",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "runtime": {

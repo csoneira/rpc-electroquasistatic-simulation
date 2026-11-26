@@ -30,6 +30,7 @@ COMPUTATIONAL_CONFIG_KEYS = frozenset(
         "electrostatics2d",
         "temporal2d",
         "temporal3d",
+        "domain",
         "geometry_slice_2d",
         "plotting",
         "analysis",

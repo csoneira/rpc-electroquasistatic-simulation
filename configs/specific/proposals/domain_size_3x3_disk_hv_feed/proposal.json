@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "proposal_id": "domain_size_3x3_disk_hv_feed",
+  "display_name": "DOMAIN size around the 3x3 disk-spacer centre",
+  "description": "Compare nested simulation DOMAINs around the central row of the 3x3 disk-spacer RPC with insulated HV feed. The same abstract experiment can be realized as either the complete 3D calculation or its central theta=0°, b=0 mm 2D slice. The x and z DOMAIN extents cover the complete detector stack; the y depth varies from the central row to the full 24 mm WORLD width. DOMAIN cuts use natural insulating boundaries.",
+  "end_time_s": 20000.0,
+  "fixed": {
+    "rate_Hz_cm2": 0.0,
+    "rho_ohm_cm": 21000000000,
+    "spacer_shape": "disk",
+    "gap_mm": 1.0,
+    "glass_thickness_mm": 2.0,
+    "voltage_per_gap_V": 6000.0,
+    "deposited_charge_model": "zero",
+    "layout": "aligned"
+  },
+  "axes": {
+    "dimension": [
+      "2D",
+      "3D"
+    ],
+    "domain_x0_mm": [
+      5.0
+    ],
+    "domain_y0_mm": [
+      0.0
+    ],
+    "domain_z0_mm": [
+      2.5
+    ],
+    "domain_delta_x_mm": [
+      40.0
+    ],
+    "domain_delta_y_mm": [
+      4.0,
+      12.0,
+      24.0
+    ],
+    "domain_delta_z_mm": [
+      8.0
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      0.0,
+      10.0,
+      100.0,
+      1000.0,
+      10000.0,
+      20000.0
+    ]
+  },
+  "abstract_experiments": {
+    "central_slice_domain_depth_3d": {
+      "display_name": "3x3 disk spacers with insulated HV feed",
+      "description": "Three nested y extents centred on the central y=0 spacer row: 4 mm, 12 mm, and the full 24 mm WORLD width. The x and z DOMAIN extents cover the complete WORLD.",
+      "physical_setup": "../passive_hv_turn_on/setups/physical/external_feed_disk_spacers_3d.json",
+      "computational_setup": "setups/computational/domain_depth_3d.json",
+      "setup_label": "central_slice_domain_depth"
+    },
+    "central_slice_domain_depth_3d_2d_theta_0_0_b_0_0": {
+      "display_name": "3x3 disk spacers with insulated HV feed · 2D θ=0.0°, b=0.0 mm",
+      "description": "Three nested y extents centred on the central y=0 spacer row: 4 mm, 12 mm, and the full 24 mm WORLD width. The x and z DOMAIN extents cover the complete WORLD.",
+      "physical_setup": "../passive_hv_turn_on/setups/physical/external_feed_disk_spacers_3d.json",
+      "computational_setup": "setups/computational/domain_depth_3d_theta_0_0_b_0_0.json",
+      "setup_label": "central_slice_domain_depth_3d_2d_theta_0_0_b_0_0",
+      "computational_dimension": "2D",
+      "fixed": {
+        "rate_Hz_cm2": 0.0,
+        "rho_ohm_cm": 21000000000,
+        "spacer_shape": "disk",
+        "gap_mm": 1.0,
+        "glass_thickness_mm": 2.0,
+        "voltage_per_gap_V": 6000.0,
+        "deposited_charge_model": "zero",
+        "layout": "aligned",
+        "disk_spacer_diameter_mm": 2.0,
+        "irradiation_profile": "uniform",
+        "irradiation_normalization": "mean",
+        "sigma_gas_S_m": 1e-17,
+        "epsilon_r_gas": 1.0,
+        "epsilon_r_glass": 7,
+        "sigma_spacer_S_m": 1e-16,
+        "epsilon_r_spacer": 3.2,
+        "domain_x0_mm": 5.0,
+        "domain_y0_mm": 0.0,
+        "domain_z0_mm": 2.5,
+        "domain_delta_x_mm": 40.0,
+        "domain_delta_y_mm": 14.0,
+        "domain_delta_z_mm": 8.0
+      },
+      "axes": {
+        "dimension": ["2D"]
+      }
+    }
+  }
+}

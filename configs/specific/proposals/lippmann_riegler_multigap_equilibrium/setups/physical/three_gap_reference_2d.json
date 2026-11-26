@@ -1,0 +1,57 @@
+{
+  "_extends": "../../../../../shared/physical/defaults/default.json",
+  "geometry": {
+    "n_gaps": 3,
+    "gap_mm": null,
+    "glass_thickness_mm": null,
+    "spacer_width_mm": 2.0,
+    "domain_mm": 80.0,
+    "stagger_offsets_mm": [0.0, -17.5, 17.5],
+    "aligned_offset_mm": 0.0
+  },
+  "electrical": {
+    "voltage_per_gap_V": null,
+    "epsilon_r_glass": null,
+    "sigma_gas_S_m": null,
+    "epsilon_r_spacer": 3.2,
+    "sigma_spacer_S_m": 1e-16
+  },
+  "world": {
+    "world_id": "lippmann_riegler_multigap_three_gap_reference",
+    "x_min_mm": -5.0,
+    "x_max_mm": 85.0,
+    "z_min_mm": -1.0,
+    "z_max_mm": 5.0,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 1.0,
+    "exterior_dz_mm": 0.2
+  },
+  "rate_loading": {
+    "deposited_charge_model": null,
+    "tabulated_qEg_lut": {
+      "pressure_mbar": 1013.0
+    }
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {"time_s": 10.0, "hv_scale": 1.0},
+      {"time_s": 100.0, "flux_scale": 1.0}
+    ]
+  },
+  "_variables": {
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "epsilon_r_glass": "electrical.epsilon_r_glass",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "sigma_gas_S_m": "electrical.sigma_gas_S_m",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  }
+}

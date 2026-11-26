@@ -1,7 +1,7 @@
 {
   "world3d": {
-    "y_min_mm": -10.0,
-    "y_max_mm": 10.0
+    "y_min_mm": -16.0,
+    "y_max_mm": 16.0
   },
   "geometry3d": {
     "spacer_length_mm": 20.0

@@ -1,0 +1,15 @@
+{
+  "_extends": "../../../microgap_field_redistribution/setups/computational/lower_contact_line_2d3d.json",
+  "geometry_slice_2d": {"theta_deg": 0.0, "b_mm": 0.0},
+  "temporal2d": {
+    "mesh": {
+      "x_fine_dx_mm": 0.00225,
+      "x_medium_dx_mm": 0.009,
+      "x_coarse_dx_mm": 0.09,
+      "z_gap_dz_mm": 0.00225,
+      "z_glass_dz_mm": 0.0225
+    },
+    "material_averaging": {"enabled": true, "subcell_samples": 4}
+  },
+  "stopping": null
+}

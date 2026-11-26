@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "proposal_id": "microgap_mesh_adaptation",
+  "display_name": "2D microgap mesh adaptation comparison",
+  "description": "Hold the lower-contact nylon microgap geometry and physics fixed while comparing a narrow, finer thin/middle/thick mesh range with an epsilon/sigma-residual-adapted mesh. The adapted case refines the middle mesh; coarsening is disabled here while its effect on field accuracy is still being validated.",
+  "end_time_s": 110.0,
+  "fixed": {
+    "rate_Hz_cm2": 0.0,
+    "rho_ohm_cm": 1000000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "fishing_line",
+    "fishing_line_diameter_mm": 0.225,
+    "gap_mm": 0.25,
+    "glass_thickness_mm": 0.35,
+    "voltage_per_gap_V": 3000.0,
+    "deposited_charge_model": "zero"
+  },
+  "axes": {},
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [10.0, 99.0, 100.0, 110.0]
+  },
+  "abstract_experiments": {
+    "thin_mesh": {
+      "display_name": "Thin mesh reference",
+      "physical_setup": "../microgap_field_redistribution/setups/physical/microgap_field_redistribution_3d.json",
+      "computational_setup": "setups/computational/thin.json",
+      "setup_label": "microgap_mesh_thin",
+      "computational_dimension": "2D"
+    },
+    "middle_mesh": {
+      "display_name": "Middle mesh",
+      "physical_setup": "../microgap_field_redistribution/setups/physical/microgap_field_redistribution_3d.json",
+      "computational_setup": "setups/computational/middle.json",
+      "setup_label": "microgap_mesh_middle",
+      "computational_dimension": "2D"
+    },
+    "thick_mesh": {
+      "display_name": "Thick mesh",
+      "physical_setup": "../microgap_field_redistribution/setups/physical/microgap_field_redistribution_3d.json",
+      "computational_setup": "setups/computational/thick.json",
+      "setup_label": "microgap_mesh_thick",
+      "computational_dimension": "2D"
+    },
+    "adapted_mesh": {
+      "display_name": "Middle mesh adapted from epsilon/sigma residuals",
+      "physical_setup": "../microgap_field_redistribution/setups/physical/microgap_field_redistribution_3d.json",
+      "computational_setup": "setups/computational/adapted.json",
+      "setup_label": "microgap_mesh_adapted",
+      "computational_dimension": "2D"
+    }
+  },
+  "post_analysis": {
+    "ALL": {
+      "script": "software/src/mrpc_analysis/specific/microgap_mesh_adaptation/analyze.py"
+    }
+  }
+}

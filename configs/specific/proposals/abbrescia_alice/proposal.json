@@ -37,19 +37,50 @@
     ]
   },
   "abstract_experiments": {
-    "reference_geometry_2d": {
-      "display_name": "Fixed reference geometry (2D)",
+    "reference_geometry": {
+      "display_name": "Fixed reference geometry",
       "physical_setup": "setups/physical/abbrescia_alice_3d.json",
-      "computational_setup": "setups/computational/abbrescia_alice_2d.json",
-      "computational_dimension": "2D",
+      "computational_setup": "setups/computational/abbrescia_alice_2d3d.json",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      },
       "setup_label": "reference_geometry"
     },
-    "reference_geometry_3d": {
-      "display_name": "Fixed reference geometry (3D)",
+    "reference_geometry_2d_theta_0_0_b_0_0": {
+      "display_name": "Fixed reference geometry · 2D θ=0.0°, b=0.0 mm",
       "physical_setup": "setups/physical/abbrescia_alice_3d.json",
-      "computational_setup": "setups/computational/abbrescia_alice_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "reference_geometry"
+      "computational_setup": "setups/computational/abbrescia_alice_2d3d_theta_0_0_b_0_0.json",
+      "axes": {
+        "dimension": ["2D"]
+      },
+      "setup_label": "reference_geometry_2d_theta_0_0_b_0_0",
+      "computational_dimension": "2D",
+      "fixed": {
+        "rho_ohm_cm": 15625000000.0,
+        "layout": "aligned",
+        "spacer_shape": "disk",
+        "gap_mm": 2.0,
+        "glass_thickness_mm": 2.0,
+        "deposited_charge_model": "abbrescia_2024_alice_std_anchor",
+        "irradiation_profile": "uniform",
+        "irradiation_normalization": "mean",
+        "sigma_gas_S_m": 0.0,
+        "epsilon_r_gas": 1.0,
+        "epsilon_r_glass": 5.0,
+        "sigma_spacer_S_m": 1e-16,
+        "epsilon_r_spacer": 3.2,
+        "voltage_per_gap_V": 9876.359042607131,
+        "rate_Hz_cm2": 71.80591805289168,
+        "domain_x0_mm": 250.0,
+        "domain_y0_mm": 0.0,
+        "domain_z0_mm": 3.0,
+        "domain_delta_x_mm": 530.0,
+        "domain_delta_y_mm": 530.0,
+        "domain_delta_z_mm": 9.0
+      }
     }
   },
   "post_analysis": {

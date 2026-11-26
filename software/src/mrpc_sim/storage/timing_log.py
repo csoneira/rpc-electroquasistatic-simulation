@@ -267,12 +267,22 @@ class ExecutionTimingLog:
 
 
 def simulation_code_digest() -> str:
-    """Fingerprint local simulator sources, including uncommitted edits."""
-    source_root = Path(__file__).resolve().parents[1]
+    """Fingerprint code and shared physical inputs, including uncommitted edits."""
+    repo_root = Path(__file__).resolve().parents[4]
+    source_roots = (
+        repo_root / "software" / "src" / "mrpc_sim",
+        repo_root / "software" / "orchestration" / "run_proposal.py",
+        repo_root / "configs" / "shared" / "charge_closures",
+        repo_root / "configs" / "shared" / "physical" / "materials.json",
+    )
     digest = hashlib.sha256()
-    for path in sorted(source_root.rglob("*.py")):
-        digest.update(path.relative_to(source_root).as_posix().encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
+    for root in source_roots:
+        paths = sorted(root.rglob("*") if root.is_dir() else (root,))
+        for path in paths:
+            if not path.is_file():
+                continue
+            digest.update(path.relative_to(repo_root).as_posix().encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(path.read_bytes())
+            digest.update(b"\0")
     return digest.hexdigest()

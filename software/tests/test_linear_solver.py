@@ -254,3 +254,40 @@ def test_3d_base_preconditioned_gmres_matches_direct_physical_step():
     assert timing["linear_solver"] == "base_preconditioned_gmres"
     assert timing["nonlinear_krylov_iterations"] > 0
     assert timing["nonlinear_direct_fallbacks"] == 0
+
+
+def test_3d_base_ilu_gmres_matches_direct_physical_step():
+    repository = Path(__file__).resolve().parents[2]
+    plan = build_proposal_plan(
+        repository / "configs" / "specific" / "proposals", "active_rate_hv_turn_on"
+    )
+    point = next(
+        point for point in plan.region.points
+        if point.point_id == "direct_electrodes__p0001"
+    )
+    states = {}
+    models = {}
+    for mode in ("direct", "base_ilu_gmres"):
+        cfg = deepcopy(point.cfg)
+        cfg["temporal3d"]["newton"].update(
+            {
+                "linear_solver": mode,
+                "capacitance_solver": "direct",
+                "gmres_maxiter": 30,
+                "ilu_gmres_rtol": 2e-6,
+                "ilu_drop_tol": 1e-6,
+                "ilu_fill_factor": 30.0,
+            }
+        )
+        model = build_model(replace(point, cfg=cfg))
+        model.apply_operations(hv_scale=1.0, flux_scale=1.0)
+        initial = model.initial_state()
+        states[mode] = model.implicit_step(initial, 0.002, tol=1e-7, max_iter=20)
+        models[mode] = model
+
+    np.testing.assert_allclose(states["base_ilu_gmres"], states["direct"], rtol=2e-7, atol=2e-6)
+    timing = models["base_ilu_gmres"]._last_step_timing
+    assert timing["linear_solver"] == "base_ilu_gmres"
+    assert timing["nonlinear_krylov_iterations"] > 0
+    assert timing["nonlinear_direct_fallbacks"] == 0
+    assert timing["preconditioner_builds_this_step"] == 1

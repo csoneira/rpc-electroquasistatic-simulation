@@ -1,7 +1,7 @@
 {
   "version": 1,
   "proposal_id": "santonico_cardarelli_1981",
-  "display_name": "Santonico–Cardarelli 1981 RPC application",
+  "display_name": "Santonico\u2013Cardarelli 1981 RPC application",
   "description": "Apply the simulator to the historical one-gap Bakelite RPC geometry across selected voltage and flux operating points, in 2D and 3D.",
   "end_time_s": 11000.0,
   "fixed": {
@@ -40,19 +40,17 @@
     ]
   },
   "abstract_experiments": {
-    "reference_geometry_2d": {
-      "display_name": "Fixed reference geometry (2D)",
+    "reference_geometry": {
+      "display_name": "Fixed reference geometry",
       "physical_setup": "setups/physical/santonico_cardarelli_1981_3d.json",
-      "computational_setup": "setups/computational/santonico_cardarelli_1981_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "reference_geometry"
-    },
-    "reference_geometry_3d": {
-      "display_name": "Fixed reference geometry (3D)",
-      "physical_setup": "setups/physical/santonico_cardarelli_1981_3d.json",
-      "computational_setup": "setups/computational/santonico_cardarelli_1981_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "reference_geometry"
+      "computational_setup": "setups/computational/reference_geometry_2d3d.json",
+      "setup_label": "reference_geometry",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "runtime": {

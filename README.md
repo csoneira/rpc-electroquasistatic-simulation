@@ -64,7 +64,7 @@ The production implementation lives in:
 
 To optimize the numerical solve, start in `stage1_run/step_2_eqs_evolution/spatial_model_2d.py` for 2D or `spatial_model_3d.py` for 3D. `eqs_solver.py` contains shared stationary/nonlinear solve routines, while `simulation.py` controls adaptive time stepping and calls the model. Step 1 changes belong in `step_1_deposition/`; WORLD and mesh changes belong in `stage0_setup/`.
 
-See `docs/documentation/SIMULATION_ANALYSIS_ARCHITECTURE.md` for the execution contract and `docs/documentation/MODEL.md` for the physical model.
+See the ordered [project book](docs/library/00_BOOK_GUIDE.md) for the physical model, numerical stages, proposal workflow, evidence, bibliography, and historical-source register. The current manuscript is in `docs/article/`; previous documentation and article drafts are in `docs/legacy/`.
 
 ## Quick start
 
@@ -216,8 +216,9 @@ results/             generated proposal-run and validation stores
 legacy/PAST_ARTIFACTS/ selected historical study evidence
 legacy/PAST_RESULTS/   archived simulation outputs
 data/                measurements and simulations
-docs/documentation/  model, architecture, validation and research documentation
-docs/article/        article drafts, LaTeX source and rendered output
+docs/library/        ordered project book: model, workflow, tutorials, evidence
+docs/article/        current clean-start LaTeX manuscript
+docs/legacy/         previous documentation, article drafts and historical files
 ```
 
 `make proposal-run` runs the proposal entry point and then the analysis entry point in
@@ -236,7 +237,7 @@ For reuse as a clean skeleton, the essential pieces are:
   `software/orchestration/analyze_proposal.py`;
 - `Makefile`, `pyproject.toml`, core tests and architecture/model documentation.
 
-`legacy/`, publication material, committed study artifacts and experiment-specific studies preserve scientific provenance, but they are not required to understand or extend the execution architecture.
+`legacy/`, publication material, committed study artifacts and experiment-specific studies preserve scientific provenance, but they are not required to understand or extend the execution architecture. The current scientific and workflow documentation is consolidated in [`docs/library/`](docs/library/00_BOOK_GUIDE.md); old documentation is retained under [`docs/legacy/`](docs/legacy/README.md).
 
 ## Focused studies and validation
 
@@ -317,18 +318,16 @@ Use profiles, percentiles, active-column fractions and finite-region metrics rat
 
 ## Documentation
 
-Start with:
+- Start with [`docs/README.md`](docs/README.md), then follow the numbered
+  [project book](docs/library/00_BOOK_GUIDE.md). It includes the current
+  workflow, physical and numerical model, tutorial, evidence limits, research
+  programme, bibliography, and file-by-file source register.
+- The clean-start article source is [`docs/article/paper.tex`](docs/article/paper.tex);
+  its outstanding scientific and submission work is in `docs/article/TODO.md`.
+- Superseded documentation and article versions are preserved in
+  [`docs/legacy/`](docs/legacy/README.md), with low-value circumstantial material
+  identified under `docs/legacy/junk/`.
 
-- `docs/README.md` — documentation and article workspace map;
-- `docs/documentation/SIMULATION_ANALYSIS_ARCHITECTURE.md` — canonical execution/persistence/analysis contract;
-- `docs/documentation/PHASE_SPACE.md` — phase-space coordinates and supplied selections;
-- `docs/documentation/MODEL.md` — detector/electrical model;
-- `docs/documentation/TRANSIENT_2D.md` — temporal 2D solver;
-- `docs/documentation/RATE_LOADING_CLOSURE.md` — deposited-charge closure;
-- `docs/documentation/SCIENTIFIC_DATA_BOUNDARIES.md` — production inputs versus external evidence;
-- `docs/documentation/STUDIES_AND_TESTS_SUMMARY.md` — completed scientific-study history;
-- `docs/documentation/DONE/audits/REPOSITORY_STUDY_AUDIT_AND_CLEANUP_2026-10-16.md` — archived repository audit;
-- `docs/documentation/DONE/audits/REAL_DETECTOR_SIMULATION_TARGETS_2026-10-16.md` — dated detector-target survey;
-- `docs/article/` — article drafts, LaTeX source, and rendered output.
-
-For AI-assisted development, `AGENTS.md` states the architecture and branch conventions.
+For implementation responsibilities and current scientific boundaries, use
+the numbered [project book](docs/library/00_BOOK_GUIDE.md) and the root
+architecture summary above.

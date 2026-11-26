@@ -1,0 +1,271 @@
+{
+  "geometry": {
+    "spacer_width_mm": 0.0,
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  },
+  "world3d": {
+    "y_min_mm": -55.0,
+    "y_max_mm": 55.0
+  },
+  "geometry3d": {
+    "spacer_geometry": "disk",
+    "disk_spacer_diameter_mm": 2.0,
+    "disk_spacer_centers_xy_mm_by_gap": [
+      [
+        [
+          25.0,
+          -5.0
+        ],
+        [
+          50.0,
+          -5.0
+        ],
+        [
+          75.0,
+          -5.0
+        ],
+        [
+          25.0,
+          0.0
+        ],
+        [
+          50.0,
+          0.0
+        ],
+        [
+          75.0,
+          0.0
+        ],
+        [
+          25.0,
+          5.0
+        ],
+        [
+          50.0,
+          5.0
+        ],
+        [
+          75.0,
+          5.0
+        ]
+      ],
+      [
+        [
+          12.5,
+          -5.0
+        ],
+        [
+          37.5,
+          -5.0
+        ],
+        [
+          62.5,
+          -5.0
+        ],
+        [
+          12.5,
+          0.0
+        ],
+        [
+          37.5,
+          0.0
+        ],
+        [
+          62.5,
+          0.0
+        ],
+        [
+          12.5,
+          5.0
+        ],
+        [
+          37.5,
+          5.0
+        ],
+        [
+          62.5,
+          5.0
+        ]
+      ],
+      [
+        [
+          37.5,
+          -5.0
+        ],
+        [
+          62.5,
+          -5.0
+        ],
+        [
+          87.5,
+          -5.0
+        ],
+        [
+          37.5,
+          0.0
+        ],
+        [
+          62.5,
+          0.0
+        ],
+        [
+          87.5,
+          0.0
+        ],
+        [
+          37.5,
+          5.0
+        ],
+        [
+          62.5,
+          5.0
+        ],
+        [
+          87.5,
+          5.0
+        ]
+      ],
+      [
+        [
+          12.5,
+          -5.0
+        ],
+        [
+          37.5,
+          -5.0
+        ],
+        [
+          62.5,
+          -5.0
+        ],
+        [
+          12.5,
+          0.0
+        ],
+        [
+          37.5,
+          0.0
+        ],
+        [
+          62.5,
+          0.0
+        ],
+        [
+          12.5,
+          5.0
+        ],
+        [
+          37.5,
+          5.0
+        ],
+        [
+          62.5,
+          5.0
+        ]
+      ],
+      [
+        [
+          37.5,
+          -5.0
+        ],
+        [
+          62.5,
+          -5.0
+        ],
+        [
+          87.5,
+          -5.0
+        ],
+        [
+          37.5,
+          0.0
+        ],
+        [
+          62.5,
+          0.0
+        ],
+        [
+          87.5,
+          0.0
+        ],
+        [
+          37.5,
+          5.0
+        ],
+        [
+          62.5,
+          5.0
+        ],
+        [
+          87.5,
+          5.0
+        ]
+      ]
+    ]
+  },
+  "world": {
+    "world_id": "campaign_10_dfh_staggered_3d_external_feed",
+    "x_min_mm": -15.0,
+    "x_max_mm": 115.0,
+    "z_min_mm": -2.0,
+    "z_max_mm": 7.0,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 5.0,
+    "exterior_dz_mm": 0.5
+  },
+  "hv_feed": {
+    "width_mm": 0.1,
+    "depth_mm": 0.5,
+    "housing_depth_mm": 3.0,
+    "sigma_S_m": 58000000.0,
+    "epsilon_r": 1.0,
+    "detector_tap_x_mm": 1.0,
+    "source_route_x_mm": -10.0,
+    "normal_exit_length_mm": 1.0,
+    "top_terminal_z_mm": 5.4,
+    "return_terminal_z_mm": -0.35,
+    "insulation_thickness_mm": 0.1,
+    "insulation_material_id": "reference_spacer",
+    "housing_half_width_mm": 1.0,
+    "housing_margin_mm": 0.25,
+    "housing_material_id": "reference_spacer"
+  },
+  "_extends": "dfh_staggered_2d.json",
+  "electrical": {
+    "voltage_per_gap_V": null
+  },
+  "_variables": {
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "spacer_shape": "@point.spacer_shape"
+  },
+  "physical_program": {
+    "initial_hv_scale": 0.0,
+    "initial_flux_scale": 0.0,
+    "events": [
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "flux_scale": 1.0
+      }
+    ]
+  },
+  "rate_loading": {
+    "deposited_charge_model": null
+  },
+  "provenance": {
+    "stagger_pattern_3d_assumption": "Each gap has a spacer row at y=0 whose x positions reproduce the staggered 2D central slice, plus two additional rows at y=-5 and +5 mm. This is a controlled comparison pattern, not a claim about measured placement in a particular built DFH chamber.",
+    "modeled_footprint": "The 3D comparison uses a 100 mm \u00d7 20 mm central strip (x detector domain 100 mm; y world -10 to +10 mm) to compare local spacer-field interactions. It is not a full detector-area model."
+  }
+}

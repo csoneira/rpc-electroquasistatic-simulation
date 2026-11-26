@@ -20,9 +20,10 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+from .charge_closure_report import write_point_charge_closure_product
 
 
-DERIVED_SCHEMA_VERSION = 1
+DERIVED_SCHEMA_VERSION = 2
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",
@@ -188,6 +189,8 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
         ).items()
     }
     derived_history = {}
+    history_V = None
+    times_s = None
     history_path = point_directory / "history.npz"
     policy = manifest["execution"].get("recording_policy", {})
     if history_path.is_file():
@@ -212,8 +215,26 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
         if derived_history:
             derived_history["time_s"] = times_s
 
+    snapshots_V = None
+    snapshot_times_s = None
+    snapshots_path = point_directory / "snapshots.npz"
+    if (history_V is None or len(history_V) == 0) and snapshots_path.is_file():
+        with np.load(snapshots_path, allow_pickle=False) as source:
+            snapshots_V = np.asarray(source["potential_V"], dtype=float)
+            snapshot_times_s = np.asarray(source["time_s"], dtype=float)
+
     output = point_analysis_directory(point_directory)
     output.mkdir(parents=True, exist_ok=True)
+    closure_metadata = write_point_charge_closure_product(
+        output,
+        model=model,
+        cfg=spec.cfg,
+        final_potential_V=potential,
+        history_potential_V=history_V,
+        history_times_s=times_s,
+        snapshots_potential_V=snapshots_V,
+        snapshot_times_s=snapshot_times_s,
+    )
     np.savez_compressed(output / "derived_state.npz", **derived_state)
     np.savez_compressed(output / "diagnostics.npz", **diagnostics)
     history_output = output / "derived_history.npz"
@@ -230,6 +251,7 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
                     "physical_fingerprint"
                 ),
                 "deposition": {
+                    "charge_closure": closure_metadata,
                     "closure_id": str(deposition.closure_id),
                     "backend_id": str(deposition.kernel.backend_id),
                     "component_ids": list(deposition.kernel.component_ids),

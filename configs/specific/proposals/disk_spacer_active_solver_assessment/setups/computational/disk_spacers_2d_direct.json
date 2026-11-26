@@ -18,5 +18,8 @@
   "stopping": {
     "after_hv_off_equilibrium": null
   },
-  "geometry_slice_2d": {"plane": "xz", "coordinate_mm": 0.0}
+  "geometry_slice_2d": {
+    "theta_deg": 0.0,
+    "b_mm": 0.0
+  }
 }

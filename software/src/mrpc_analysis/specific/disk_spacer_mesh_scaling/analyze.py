@@ -49,11 +49,24 @@ def _set_path(config: dict, dotted: str, value) -> None:
         node[parts[-1]] = value
 
 
+def _mesh_scaling_scan(computational: dict, dimension: str) -> dict:
+    """Select the mesh-scaling policy for the requested model dimension."""
+    analysis = computational.get("analysis", {})
+    by_dimension = analysis.get("mesh_scaling_scan_by_dimension")
+    if isinstance(by_dimension, dict):
+        scan = by_dimension.get(str(dimension).upper())
+    else:
+        scan = analysis.get("mesh_scaling_scan")
+    if not isinstance(scan, dict):
+        raise ValueError(f"mesh_scaling_scan missing for dimension {dimension}")
+    return scan
+
+
 def _relative(value: float | None, count: int) -> float | None:
     return None if value is None else float(value) * 1000.0 / max(count, 1)
 
 
-def _worker(proposal: str, abstract_id: str, factor: float, output: Path) -> None:
+def _worker(proposal: str, abstract_id: str, dimension: str, factor: float, output: Path) -> None:
     """Build one mesh and benchmark its physical first passive update."""
     import resource
     from copy import deepcopy
@@ -70,10 +83,11 @@ def _worker(proposal: str, abstract_id: str, factor: float, output: Path) -> Non
         REPO_ROOT / "configs" / "specific" / "proposals",
         proposal,
         abstract_experiment_ids={abstract_id},
+        dimensions={dimension},
     )
     point = plan.region.points[0]
     cfg = deepcopy(point.cfg)
-    scan = cfg["analysis"]["mesh_scaling_scan"]
+    scan = _mesh_scaling_scan(cfg, dimension)
     for dotted in scan["mesh_spacing_paths"]:
         _set_path(cfg, dotted, float(_get_path(cfg, dotted)) * factor)
     scaled_point = replace(point, cfg=cfg)
@@ -241,10 +255,11 @@ def _solver_worker(
             REPO_ROOT / "configs" / "specific" / "proposals",
             proposal,
             abstract_experiment_ids={abstract_id},
+            dimensions={"3D"},
         )
         point = plan.region.points[0]
         cfg = deepcopy(point.cfg)
-        scan = cfg["analysis"]["mesh_scaling_scan"]
+        scan = _mesh_scaling_scan(cfg, "3D")
         assessment = scan["solver_preconditioner_assessment"]
         for dotted in scan["mesh_spacing_paths"]:
             _set_path(cfg, dotted, float(_get_path(cfg, dotted)) * factor)
@@ -472,7 +487,7 @@ def _run_solver_assessment(
     """Measure the configured Krylov/preconditioner choices at selected meshes."""
     dimension = str(experiment["computational_dimension"]).upper()
     setup = load_config(Path(experiment["computational_setup"]))
-    scan = setup["analysis"]["mesh_scaling_scan"]
+    scan = _mesh_scaling_scan(setup, dimension)
     assessment = scan.get("solver_preconditioner_assessment")
     if not assessment:
         return []
@@ -656,9 +671,7 @@ def _analyze(run_directory: Path, *, refresh: bool = False) -> None:
         dimension = str(experiment["computational_dimension"]).upper()
         setup_path = Path(experiment["computational_setup"])
         computational = load_config(setup_path)
-        scan = computational.get("analysis", {}).get("mesh_scaling_scan")
-        if not isinstance(scan, dict):
-            raise ValueError(f"mesh_scaling_scan missing from {setup_path}")
+        scan = _mesh_scaling_scan(computational, dimension)
         factors = [float(value) for value in scan["spacing_factors"]]
         if not factors or any(value <= 0.0 for value in factors):
             raise ValueError(f"invalid spacing_factors in {setup_path}")
@@ -671,6 +684,7 @@ def _analyze(run_directory: Path, *, refresh: bool = False) -> None:
                 "--worker",
                 proposal,
                 abstract_id,
+                dimension,
                 f"{factor:.12g}",
                 str(result_path),
             ]
@@ -827,7 +841,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", nargs="?", type=Path)
     parser.add_argument("--refresh", action="store_true", help="rerun workers instead of reusing per-level raw metadata")
-    parser.add_argument("--worker", nargs=4, metavar=("PROPOSAL", "ABSTRACT_ID", "FACTOR", "OUTPUT"))
+    parser.add_argument("--worker", nargs=5, metavar=("PROPOSAL", "ABSTRACT_ID", "DIMENSION", "FACTOR", "OUTPUT"))
     parser.add_argument("--solver-worker", nargs=6, metavar=("PROPOSAL", "ABSTRACT_ID", "FACTOR", "METHOD", "OUTPUT", "REFERENCE"))
     args = parser.parse_args()
     if args.solver_worker:
@@ -838,8 +852,8 @@ def main() -> None:
         )
         return
     if args.worker:
-        proposal, abstract_id, factor, output = args.worker
-        _worker(proposal, abstract_id, float(factor), Path(output))
+        proposal, abstract_id, dimension, factor, output = args.worker
+        _worker(proposal, abstract_id, dimension, float(factor), Path(output))
         return
     if args.run is None:
         parser.error("run directory is required")

@@ -1,8 +1,8 @@
 {
   "version": 1,
   "proposal_id": "lippmann_riegler",
-  "display_name": "Lippmann–Riegler comparison",
-  "description": "Compare zero-deposition and Lippmann–Riegler charge-closure predictions on the 30 mm × 30 mm benchmark footprint, with planar and two full-length spacer-bar cases in 2D and 3D.",
+  "display_name": "Lippmann\u2013Riegler comparison",
+  "description": "Compare zero-deposition and Lippmann\u2013Riegler charge-closure predictions on the 30 mm \u00d7 30 mm benchmark footprint, with planar and two full-length spacer-bar cases in 2D and 3D.",
   "stop": {
     "mode": "equilibrium",
     "residual_inf_A": 1e-09,
@@ -37,39 +37,32 @@
   },
   "outputs": {},
   "abstract_experiments": {
-    "planar_2d": {
-      "display_name": "Planar reference (no spacers) (2D)",
+    "planar": {
+      "display_name": "Planar reference (no spacers)",
       "fixed": {
         "spacer_shape": "disk"
       },
       "physical_setup": "setups/physical/planar_3d.json",
-      "computational_setup": "setups/computational/planar_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "planar"
+      "computational_setup": "setups/computational/planar_2d3d.json",
+      "setup_label": "planar",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     },
-    "finite_spacers_2d": {
-      "display_name": "Two full-width spacer bars (2D)",
+    "finite_spacers": {
+      "display_name": "Two full-width spacer bars",
       "physical_setup": "setups/physical/spacers_3d.json",
-      "computational_setup": "setups/computational/spacers_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "finite_spacers"
-    },
-    "planar_3d": {
-      "display_name": "Finite-y planar reference (3D)",
-      "fixed": {
-        "spacer_shape": "disk"
-      },
-      "physical_setup": "setups/physical/planar_3d.json",
-      "computational_setup": "setups/computational/planar_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "planar"
-    },
-    "finite_spacers_3d": {
-      "display_name": "Two full-length bars across 30 mm (3D)",
-      "physical_setup": "setups/physical/spacers_3d.json",
-      "computational_setup": "setups/computational/spacers_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "finite_spacers"
+      "computational_setup": "setups/computational/finite_spacers_2d3d.json",
+      "setup_label": "finite_spacers",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "post_analysis": {

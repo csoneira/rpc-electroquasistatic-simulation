@@ -5,8 +5,8 @@
     "glass_thickness_mm": null
   },
   "world3d": {
-    "y_min_mm": -10.0,
-    "y_max_mm": 10.0
+    "y_min_mm": -55.0,
+    "y_max_mm": 55.0
   },
   "geometry3d": {
     "spacer_geometry": "disk",

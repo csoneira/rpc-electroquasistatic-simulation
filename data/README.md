@@ -36,5 +36,6 @@ journal, volume, and first page or article number.
 
 Every source directory has a `metadata.json` file declaring classification,
 provenance, datasets, columns, quantities, units, and known caveats. Unknown
-digitization details remain explicitly unknown. See
-`docs/documentation/SCIENTIFIC_DATA_BOUNDARIES.md` for the complete policy and inventory.
+digitization details remain explicitly unknown. See the project book's
+[bibliography and provenance chapter](../docs/library/07_BIBLIOGRAPHY_AND_PROVENANCE.md)
+for the maintained policy and citation ledger.

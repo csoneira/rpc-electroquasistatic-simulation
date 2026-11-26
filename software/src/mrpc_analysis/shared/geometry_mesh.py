@@ -174,12 +174,14 @@ def _region_y_halfwidth(region, cfg, y_bounds):
     role = region.role
     feed = cfg.get("hv_feed", {})
     if role in {"conductive_lead", "connector_insulation"}:
-        depth = float(feed.get("depth_mm", 2.0))
+        depth = float(feed.get("depth_mm", feed.get("width_mm", 2.0)))
         if role == "connector_insulation":
             depth += 2.0*float(feed.get("insulation_thickness_mm", 0.0))
         return 0.5*depth*1e-3
     if role == "hv_source_enclosure":
-        return 0.5*float(feed.get("housing_depth_mm", feed.get("depth_mm", 2.0)))*1e-3
+        return 0.5*float(
+            feed.get("housing_depth_mm", feed.get("depth_mm", feed.get("width_mm", 2.0)))
+        )*1e-3
     if role == "spacer":
         length = float(cfg.get("geometry3d", {}).get("spacer_length_mm", (y_bounds[1]-y_bounds[0])*1e3))*1e-3
         return 0.5*min(length, y_bounds[1]-y_bounds[0], detector_domain_y_mm(cfg)*1e-3)
@@ -270,6 +272,36 @@ def _electrode_solids(spec):
     if pattern == "none":
         return geometry
 
+    if pattern in {"suspended_end_contacts", "suspended_end_and_center_contacts"}:
+        width = float(block.get("silver_width_mm", 5.0))*1e-3
+        inset = float(block.get("frame_centerline_inset_mm", 0.0))*1e-3
+        silver_thickness = float(block.get("silver_thickness_mm", 0.5))*1e-3
+        air_gap = float(block.get("silver_air_gap_mm", 1.0))*1e-3
+        pillar_width = float(block.get("silver_pillar_width_mm", width*1e3))*1e-3
+        section = cfg.get("geometry_slice_2d", {}) or {}
+        if "theta_deg" in section or "b_mm" in section:
+            theta = np.deg2rad(float(section.get("theta_deg", 0.0)))
+            rail_y_center = float(section.get("b_mm", 0.0))*1e-3/np.cos(theta)
+        else:
+            rail_y_center = float(section.get("coordinate_mm", -0.5*width_y*1e3))*1e-3
+        rail_x0, rail_x1 = x0+inset, x0+width_x-inset
+        rail_y0, rail_y1 = rail_y_center-0.5*width, rail_y_center+0.5*width
+        fractions = (0.0, 1.0)
+        if pattern == "suspended_end_and_center_contacts":
+            fractions = (0.0, 0.5, 1.0)
+        for paint_outer_z, direction in ((z0-film, -1.0), (z1+film, 1.0)):
+            rail_inner_z = paint_outer_z + direction*air_gap
+            rail_outer_z = rail_inner_z + direction*silver_thickness
+            geometry.append(((rail_x0, rail_x1, rail_y0, rail_y1), "silver electrode", 0.96,
+                             min(rail_inner_z, rail_outer_z), max(rail_inner_z, rail_outer_z)))
+            pillar_lo, pillar_hi = sorted((paint_outer_z, rail_inner_z))
+            for fraction in fractions:
+                center_x = rail_x0 + fraction*(rail_x1-rail_x0)
+                pillar_x0, pillar_x1 = center_x-0.5*pillar_width, center_x+0.5*pillar_width
+                geometry.append(((pillar_x0, pillar_x1, rail_y0, rail_y1), "silver electrode", 0.96,
+                                 pillar_lo, pillar_hi))
+        return geometry
+
     width = float(block["silver_width_mm"])*1e-3
     inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm")))*1e-3
     x_left, x_right = x0+inset, x0+width_x-inset
@@ -308,8 +340,38 @@ def _draw_silver_pattern_overlay(ax, spec, azimuth, elevation):
     width_y = detector_domain_y_mm(spec.cfg)*1e-3
     origin_x = float(spec.cfg.get("world", {}).get("detector_origin_x_mm", 0.0))*1e-3
     origin_y = -0.5*width_y
-    inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm")))*1e-3
     half_width = 0.5*float(block["silver_width_mm"])*1e-3
+    if pattern in {"suspended_end_contacts", "suspended_end_and_center_contacts"}:
+        inset = float(block.get("frame_centerline_inset_mm", 0.0))*1e-3
+        rail_x0, rail_x1 = origin_x+inset, origin_x+width_x-inset
+        section = spec.cfg.get("geometry_slice_2d", {}) or {}
+        if "theta_deg" in section or "b_mm" in section:
+            theta = np.deg2rad(float(section.get("theta_deg", 0.0)))
+            center_y = float(section.get("b_mm", 0.0))*1e-3/np.cos(theta)
+        else:
+            center_y = float(section.get("coordinate_mm", -0.5*width_y*1e3))*1e-3
+        rectangles = [(rail_x0, rail_x1, center_y-half_width, center_y+half_width)]
+        z = (
+            float(spec.cfg.get("world", {}).get("detector_origin_z_mm", 0.0))*1e-3
+            + (int(spec.cfg["geometry"]["n_gaps"])+1)
+            * float(spec.cfg["geometry"]["glass_thickness_mm"])*1e-3
+            + int(spec.cfg["geometry"]["n_gaps"])
+            * float(spec.cfg["geometry"]["gap_mm"])*1e-3
+            + float(block["layer_thickness_mm"])*1e-3
+            + float(block["silver_air_gap_mm"])*1e-3
+            + float(block["silver_thickness_mm"])*1e-3
+        )
+        polygons = []
+        for x0, x1, y0, y1 in rectangles:
+            vertices = np.asarray(((x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)))
+            projected, _ = _project_3d(vertices, azimuth, elevation)
+            polygons.append(projected)
+        ax.add_collection(PolyCollection(
+            polygons, facecolors="#f3f4f6", edgecolors="#374151",
+            linewidths=0.8, alpha=0.98, zorder=20,
+        ))
+        return
+    inset = float(block.get("frame_centerline_inset_mm", block.get("frame_inset_mm")))*1e-3
     x_left, x_right = origin_x+inset, origin_x+width_x-inset
     y_low, y_high = origin_y+inset, origin_y+width_y-inset
     rectangles = [

@@ -1,0 +1,6 @@
+{
+  "_extends": "rpc_reduced_base.json",
+  "world": {
+    "world_id": "lip_monogap_rate_scan_resistive_paint"
+  }
+}

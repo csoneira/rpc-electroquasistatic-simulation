@@ -8,7 +8,7 @@ from time import perf_counter
 
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import LinearOperator, cg, splu
+from scipy.sparse.linalg import LinearOperator, cg, spilu, splu
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     ZERO_SPREAD_BACKEND,
@@ -31,7 +31,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         self._build_timing = {}
         self.cfg = spec.cfg
         self.setup = setup
-        self.world = setup.world
+        self.world = setup.active_world
         self.materials = dict(setup.materials)
         self.electrode_cfg = self.cfg.get("geometry3d", {}).get("electrode_model")
         self._install_electrode_materials()
@@ -61,7 +61,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         if not self.y_max_m > self.y_min_m:
             raise WorldDefinitionError("3D WORLD requires y_max_mm > y_min_mm")
         detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
-        if (
+        if not isinstance(self.cfg.get("domain"), dict) and (
             self.y_min_m > -detector_y_half + 1e-12
             or self.y_max_m < detector_y_half - 1e-12
         ):
@@ -83,6 +83,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
 
         phase_started = perf_counter()
         self._rasterize_materials()
+        self._validate_feed_mesh_connectivity()
         self._build_timing["material_rasterization_s"] = perf_counter() - phase_started
 
         phase_started = perf_counter()
@@ -101,6 +102,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         self._step_factorization_dt = None
         self._step_factorization = None
         self._step_factorizations = OrderedDict()
+        self._step_ilu_factors = OrderedDict()
         self._last_step_timing = {}
         self._last_operation_timing = {}
 
@@ -148,11 +150,17 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
 
     def apply_operations(self, *, hv_scale, flux_scale, potential_V=None):
         operation_started = perf_counter()
+        hv_scale = float(hv_scale)
+        flux_scale = float(flux_scale)
+        if not np.isfinite(hv_scale) or hv_scale < 0.0:
+            raise ValueError("hv_scale must be finite and non-negative")
+        if not np.isfinite(flux_scale) or flux_scale < 0.0:
+            raise ValueError("flux_scale must be finite and non-negative")
         factorization_s = 0.0
         capacitance_solve_s = 0.0
-        self._flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * float(flux_scale)
+        self._flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * flux_scale
         previous_fixed = self.fixed_V.copy()
-        self.fixed_V = self._nominal_fixed_V * float(hv_scale)
+        self.fixed_V = self._nominal_fixed_V * hv_scale
         if potential_V is None:
             self._last_operation_timing = {
                 "capacitance_factorization_s": 0.0,
@@ -224,6 +232,8 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             result[self.free_idx] = factor.solve(rhs)
             self._last_step_timing["linear_solve_s"] = perf_counter() - solve_started
             result[self.fixed_idx] = self.fixed_V
+            if not np.all(np.isfinite(result)):
+                raise RuntimeError("3D passive EQS step produced a non-finite potential")
             return result
 
         nonlinear_solve_s = 0.0
@@ -248,13 +258,25 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         }
         newton_cfg = self.cfg.get("temporal3d", {}).get("newton", {})
         linear_solver = str(newton_cfg.get("linear_solver", "direct")).lower()
-        if linear_solver not in {"direct", "base_preconditioned_gmres"}:
+        if linear_solver not in {
+            "direct", "base_preconditioned_gmres", "base_ilu_gmres"
+        }:
             raise ValueError(
-                "temporal3d.newton.linear_solver must be 'direct' or "
-                "'base_preconditioned_gmres'"
+                "temporal3d.newton.linear_solver must be 'direct', "
+                "'base_preconditioned_gmres', or 'base_ilu_gmres'"
             )
-        gmres_rtol = float(newton_cfg.get("gmres_rtol", 1e-8))
-        gmres_maxiter = int(newton_cfg.get("gmres_maxiter", 100))
+        gmres_rtol = float(
+            newton_cfg.get(
+                "ilu_gmres_rtol", 1e-7
+            )
+            if linear_solver == "base_ilu_gmres"
+            else newton_cfg.get("gmres_rtol", 1e-8)
+        )
+        gmres_maxiter = int(
+            newton_cfg.get("ilu_gmres_maxiter", 100)
+            if linear_solver == "base_ilu_gmres"
+            else newton_cfg.get("gmres_maxiter", 100)
+        )
         factorization_cache_size = int(newton_cfg.get("factorization_cache_size", 1))
         preconditioner_max_dt_ratio = float(
             newton_cfg.get("preconditioner_max_dt_ratio", 1.0)
@@ -272,6 +294,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 "temporal3d.newton.preconditioner_max_dt_ratio must be finite and at least 1"
             )
         preconditioner_factorization_s = 0.0
+        ilu_preconditioner = None
         for _ in range(max_iter):
             nonlinear_iterations += 1
             deposition_started = perf_counter()
@@ -282,14 +305,59 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             jacobian_started = perf_counter()
             jacobian = base + self._local_source_jacobian(terms[2])
             jacobian_assembly_s += perf_counter() - jacobian_started
-            if linear_solver == "base_preconditioned_gmres":
-                factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
-                    base,
-                    key,
-                    factorization_cache_size,
-                    preconditioner_max_dt_ratio=preconditioner_max_dt_ratio,
-                )
-                preconditioner_factorization_s += factorization_s
+            factorization_s = 0.0
+            factorization_rebuilt = False
+            factor_dt = key
+            if linear_solver in {"base_preconditioned_gmres", "base_ilu_gmres"}:
+                if linear_solver == "base_ilu_gmres":
+                    if ilu_preconditioner is None:
+                        ilu_factor = self._step_ilu_factors.pop(key, None)
+                        if ilu_factor is not None:
+                            self._step_ilu_factors[key] = ilu_factor
+                            factorization_s = 0.0
+                            factorization_rebuilt = False
+                        else:
+                            ilu_drop_tol = float(newton_cfg.get("ilu_drop_tol", 1e-6))
+                            ilu_fill_factor = float(newton_cfg.get("ilu_fill_factor", 30.0))
+                            if (
+                                not np.isfinite(ilu_drop_tol)
+                                or ilu_drop_tol <= 0.0
+                                or not np.isfinite(ilu_fill_factor)
+                                or ilu_fill_factor < 1.0
+                            ):
+                                raise ValueError("ILU drop tolerance and fill factor are invalid")
+                            factor_started = perf_counter()
+                            ilu_factor = spilu(
+                                base,
+                                drop_tol=ilu_drop_tol,
+                                fill_factor=ilu_fill_factor,
+                            )
+                            factorization_s = perf_counter() - factor_started
+                            factorization_rebuilt = True
+                            self._step_ilu_factors[key] = ilu_factor
+                            while len(self._step_ilu_factors) > factorization_cache_size:
+                                self._step_ilu_factors.popitem(last=False)
+                        preconditioner_factorization_s += factorization_s
+                        ilu_preconditioner = LinearOperator(
+                            base.shape,
+                            matvec=ilu_factor.solve,
+                            dtype=np.float64,
+                        )
+                    preconditioner = ilu_preconditioner
+                    factor_dt = key
+                else:
+                    factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
+                        base,
+                        key,
+                        factorization_cache_size,
+                        preconditioner_max_dt_ratio=preconditioner_max_dt_ratio,
+                    )
+                    preconditioner_factorization_s += factorization_s
+                    preconditioner = LinearOperator(
+                        base.shape,
+                        matvec=factor.solve,
+                        dtype=np.float64,
+                    )
                 if factorization_rebuilt:
                     preconditioner_builds += 1
                 elif factor_dt == key:
@@ -305,13 +373,12 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     "preconditioner_exact_cache_hits": preconditioner_exact_cache_hits,
                     "preconditioner_stale_reuses": preconditioner_stale_reuses,
                     "preconditioner_factor_dt_s": factor_dt,
-                    "factorization_cache_size": len(self._step_factorizations),
+                    "factorization_cache_size": (
+                        len(self._step_ilu_factors)
+                        if linear_solver == "base_ilu_gmres"
+                        else len(self._step_factorizations)
+                    ),
                 })
-                preconditioner = LinearOperator(
-                    base.shape,
-                    matvec=factor.solve,
-                    dtype=np.float64,
-                )
                 solve_report = solve_sparse_system(
                     jacobian,
                     -residual,
@@ -319,7 +386,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     preconditioner_operator=preconditioner,
                     rtol=gmres_rtol,
                     maxiter=gmres_maxiter,
-                    fallback_to_direct=True,
+                    fallback_to_direct=linear_solver != "base_ilu_gmres",
                 )
                 delta = solve_report.solution
                 iteration_count = solve_report.iterations

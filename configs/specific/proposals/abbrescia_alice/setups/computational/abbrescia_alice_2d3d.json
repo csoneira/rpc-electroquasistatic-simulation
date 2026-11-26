@@ -1,0 +1,8 @@
+{
+  "_extends": "abbrescia_alice_3d.json",
+  "_variables": {},
+  "geometry_slice_2d": {
+    "theta_deg": 0.0,
+    "b_mm": 0.0
+  }
+}

@@ -86,6 +86,26 @@ Use `"plane": "yz"` to take a y-z section at `x=coordinate_mm`. The slice
 plane is part of the computational setup, so it can be changed without
 duplicating the physical 3D geometry.
 
+For 2D studies, `temporal2d.material_averaging` can optionally use per-cell
+subcell averages of permittivity and conductivity in the EQS operator, rather
+than assigning each cell only its center-sampled material. This affects the
+passive electrical coefficients; geometry roles used by deposition remain
+geometry-derived. `temporal2d.mesh_adaptation` can optionally adapt the configured
+middle mesh before the EQS model is assembled. It estimates each cell's average
+permittivity and conductivity by subcell sampling, compares those averages with
+the current center-sampled properties, and refines or thickens subdivisions
+while retaining exact WORLD geometry edges. This is a fast material-map
+indicator, not a field-error estimator; compare the resulting solution against
+a finer reference mesh. The controls are `enabled`, `refine`, `thicken`,
+`relative_property_tolerance`, `subcell_samples` (2–8, compared against up to
+four times as many subcells), and per-axis limits in
+millimetres under `spacing_mm` (`x_min`, `x_max`, `z_min`, `z_max`). Refinement
+requires positive minimum spacings. The example proposal
+`microgap_mesh_adaptation` compares thin, middle, thick, and adapted meshes and
+writes runtime and solution-comparison outputs under its run's
+`analysis/mesh_adaptation/` directory. That comparison enables 4×4 cell-property
+averaging on every mesh and compares it with an 8×8 subcell estimate.
+
 The runner discovers `proposal.json` files automatically; no central
 registration file is needed. `proposal_id` identifies the study and is passed
 to the runner:

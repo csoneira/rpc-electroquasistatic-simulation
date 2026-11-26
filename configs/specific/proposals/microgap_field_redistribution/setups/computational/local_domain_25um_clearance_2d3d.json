@@ -1,0 +1,53 @@
+{
+  "_extends": "lower_contact_line_2d3d.json",
+  "_variables": {
+    "fishing_line_diameter_mm": "temporal2d.fishing_line_diameter_mm",
+    "domain_x0_mm": "domain.x0_mm",
+    "domain_y0_mm": "domain.y0_mm",
+    "domain_z0_mm": "domain.z0_mm",
+    "domain_delta_x_mm": "domain.delta_x_mm",
+    "domain_delta_y_mm": "domain.delta_y_mm",
+    "domain_delta_z_mm": "domain.delta_z_mm"
+  },
+  "domain": {
+    "x0_mm": null,
+    "y0_mm": null,
+    "z0_mm": null,
+    "delta_x_mm": null,
+    "delta_y_mm": null,
+    "delta_z_mm": null
+  },
+  "stopping": {
+    "after_hv_off_equilibrium": {
+      "window_s": 10.0,
+      "relative_tolerance": 0.005,
+      "min_time_s": 10.0
+    }
+  },
+  "temporal2d": {
+    "mesh": {
+      "z_gap_dz_mm": 0.00625,
+      "z_glass_dz_mm": 0.0875
+    }
+  },
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 0.25,
+      "dx_background_mm": 0.25,
+      "dx_exterior_mm": 0.5,
+      "spacer_fine_dx_mm": 0.025,
+      "spacer_medium_dx_mm": 0.1,
+      "spacer_fine_halfwidth_mm": 0.15,
+      "spacer_medium_halfwidth_mm": 0.35,
+      "dy_mm": 0.15,
+      "dy_feature_mm": 0.15,
+      "dz_mm": 0.1,
+      "dz_gap_mm": 0.00625,
+      "dz_solid_mm": 0.0875,
+      "dz_exterior_mm": 0.2,
+      "spacer_refinement_mm": 0.025,
+      "electrode_refinement_mm": 0.2,
+      "refine_local_features": true
+    }
+  }
+}

@@ -49,7 +49,21 @@ CONFIG_PARAMETER_PATHS = {
     "irradiation_sigma_mm": ("irradiation", "parameters", "sigma_mm"),
     "irradiation_x_min_mm": ("irradiation", "parameters", "x_min_mm"),
     "irradiation_x_max_mm": ("irradiation", "parameters", "x_max_mm"),
+    "domain_x0_mm": ("domain", "x0_mm"),
+    "domain_y0_mm": ("domain", "y0_mm"),
+    "domain_z0_mm": ("domain", "z0_mm"),
+    "domain_delta_x_mm": ("domain", "delta_x_mm"),
+    "domain_delta_y_mm": ("domain", "delta_y_mm"),
+    "domain_delta_z_mm": ("domain", "delta_z_mm"),
+    "slice_theta_deg": ("geometry_slice_2d", "theta_deg"),
+    "slice_b_mm": ("geometry_slice_2d", "b_mm"),
 }
+COMPUTATIONAL_DOMAIN_PARAMETERS = {
+    "domain_x0_mm", "domain_y0_mm", "domain_z0_mm",
+    "domain_delta_x_mm", "domain_delta_y_mm", "domain_delta_z_mm",
+}
+DIMENSION_PARAMETER = "dimension"
+GEOMETRY_SLICE_PARAMETERS = {"slice_theta_deg", "slice_b_mm"}
 OPERATING_PARAMETERS = {
     "rate_Hz_cm2",
     "rho_ohm_cm",
@@ -66,7 +80,10 @@ RATE_COMPONENT_PARAMETERS = {
     "noise_rate_Hz_cm2",
 }
 SUPPORTED_PARAMETERS = (
-    OPERATING_PARAMETERS | AUXILIARY_PARAMETERS | set(CONFIG_PARAMETER_PATHS)
+    OPERATING_PARAMETERS
+    | AUXILIARY_PARAMETERS
+    | set(CONFIG_PARAMETER_PATHS)
+    | {DIMENSION_PARAMETER}
 )
 REQUIRED_PARAMETERS = OPERATING_PARAMETERS | {
     "gap_mm",
@@ -204,6 +221,8 @@ def _expand_fixed_experiment_space(
             raise ValueError("layout must be aligned or staggered")
         if parameters["spacer_shape"] not in {"disk", "fishing_line"}:
             raise ValueError("spacer_shape must be disk or fishing_line")
+        if "dimension" in parameters and str(parameters["dimension"]).upper() not in {"2D", "3D"}:
+            raise ValueError("dimension must be 2D or 3D")
         if (
             "disk_spacer_diameter_mm" in parameters
             and parameters["spacer_shape"] != "disk"
@@ -384,8 +403,11 @@ def _expand_abstract_experiments(
             point["setup_id"] = str(setup.get("setup_label", setup_id))
             point["abstract_experiment_id"] = str(setup_id)
             point["computational_dimension"] = str(
-                setup.get("computational_dimension", merged.get("dimension", "2D"))
-            )
+                point["parameters"].get(
+                    "dimension",
+                    setup.get("computational_dimension", merged.get("dimension", "2D")),
+                )
+            ).upper()
             point["setup_display_name"] = str(
                 setup.get("display_name", setup_id)
             )
@@ -475,6 +497,8 @@ def config_for_point(
             if isinstance(node, list):
                 node = node[int(part)]
             elif isinstance(node, dict):
+                if node.get(part) is None:
+                    node[part] = {}
                 node = node.setdefault(part, {})
             else:
                 raise ValueError(f"cannot traverse config path {'.'.join(parts)!r}")
@@ -533,7 +557,13 @@ def validate_setup_variables(
             f"parameters {sorted(unsupported)} are neither supported built-in "
             "coordinates nor declared by either paired setup"
         )
-    undeclared = varied_parameters - set(variables)
+    undeclared = (
+        varied_parameters
+        - set(variables)
+        - COMPUTATIONAL_DOMAIN_PARAMETERS
+        - GEOMETRY_SLICE_PARAMETERS
+        - {DIMENSION_PARAMETER}
+    )
     if undeclared:
         raise ValueError(
             f"varied parameters {sorted(undeclared)} are not declared by either paired setup"

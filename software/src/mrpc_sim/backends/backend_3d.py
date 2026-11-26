@@ -3,6 +3,7 @@ from __future__ import annotations
 """3D backend for transient EQS proposal runs."""
 
 from copy import deepcopy
+from dataclasses import replace
 
 import numpy as np
 
@@ -24,6 +25,7 @@ class ThreeDBackend:
         from mrpc_sim.backends.backend_2d import TwoDBackend
 
         projected = TwoDBackend().physical_config_projection(cfg)
+        projected.pop("geometry_slice_2d", None)
         temporal = projected.get("temporal3d")
         if isinstance(temporal, dict):
             for key in ("mesh", "newton", "adaptive_time"):
@@ -56,6 +58,10 @@ class ThreeDBackend:
     def build_model(self, spec):
         from mrpc_sim.shared.phase_space import WorldRPCSpec
         from mrpc_sim.stage0_setup.rpc_world import build_rpc_world_setup
+        from mrpc_sim.stage0_setup.simulation_domain import (
+            clip_world_setup_to_domain,
+            config_for_domain,
+        )
         from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
 
         if not isinstance(spec, WorldRPCSpec):
@@ -68,15 +74,25 @@ class ThreeDBackend:
             spec.spacer_shape,
             float(spec.rho_ohm_cm) / 100.0,
         )
+        setup = clip_world_setup_to_domain(setup, spec.cfg, dimension="3D")
+        model_cfg = config_for_domain(spec.cfg, dimension="3D")
+        spec = replace(spec, cfg=model_cfg)
         # The 2D factory supplies the x-z route cross-section; the 3D model
         # assigns finite y-width and end effects to those regions.
         return RPC3DSpatialModel(spec, setup)
 
     def build_from_world_setup(self, spec, setup, mesh_nodes=None):
+        from dataclasses import replace
+        from mrpc_sim.stage0_setup.simulation_domain import (
+            clip_world_setup_to_domain,
+            config_for_domain,
+        )
         from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
 
         if mesh_nodes is not None:
             raise ValueError("3D backend builds all three mesh axes from temporal3d config")
+        setup = clip_world_setup_to_domain(setup, spec.cfg, dimension="3D")
+        spec = replace(spec, cfg=config_for_domain(spec.cfg, dimension="3D"))
         return RPC3DSpatialModel(spec, setup)
 
     def primitive_spatial_arrays(self, model) -> dict[str, np.ndarray]:

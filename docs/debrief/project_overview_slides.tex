@@ -1,0 +1,319 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Boadilla}
+\usecolortheme{default}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\title{A quasi-static electrical simulator for RPCs}
+\subtitle{Project overview}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \vfill
+  \begin{center}
+    {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+    \vspace{0.6em}
+    {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
+  \end{center}
+  \vfill
+\end{frame}
+
+\begin{frame}{RPC: the detector in one picture}
+\begin{columns}[c,onlytextwidth]
+\column{0.43\textwidth}
+\small
+An RPC (resistive plate chamber) is a gas detector. High voltage creates a field across thin gas gaps. A charged particle ionizes the gas and starts an avalanche, producing the signal.
+
+Resistive plates bound each gap. Avalanche charge spreads through the plates and changes the field seen by later particles. A multigap RPC repeats this plate--gap structure.
+\column{0.55\textwidth}
+\centering
+\begin{tikzpicture}[font=\small,x=1.15cm,y=1cm]
+  \draw[fill=gray!35,draw=gray!70] (0,3.78) rectangle (4.6,4.18);
+  \node[font=\scriptsize] at (3.25,3.98) {HV electrode};
+  \draw[fill=blue!18,draw=blue!55] (0,3.08) rectangle (4.6,3.78);
+  \node[font=\scriptsize] at (3.25,3.43) {resistive plate};
+  \draw[fill=yellow!25,draw=orange!65] (0,1.32) rectangle (4.6,3.08);
+  \node[font=\scriptsize,fill=white,inner sep=1pt] at (3.75,2.85) {gas gap};
+  \draw[fill=blue!18,draw=blue!55] (0,0.62) rectangle (4.6,1.32);
+  \node[font=\scriptsize] at (3.25,0.97) {resistive plate};
+  \draw[fill=gray!35,draw=gray!70] (0,0.22) rectangle (4.6,0.62);
+  \node[font=\tiny,align=center] at (3.0,0.42) {readout electrode / anode};
+  \draw[very thick,->,blue!70!black] (2.65,2.85) -- (2.65,1.55);
+  \node[anchor=west,fill=white,inner sep=1pt] at (2.78,2.2) {$\mathbf E$};
+  % The particle track passes through the apex; the narrow base lies on the anode.
+  \fill[red!22,draw=red!75!black,thick] (0.75,2.64) -- (0.56,1.32) -- (0.94,1.32) -- cycle;
+  \node[anchor=west,red!75!black,fill=white,inner sep=1pt] at (1.02,2.0) {avalanche};
+  \draw[very thick,->,red!75!black] (0.27,4.42) -- (1.46,0.12);
+  \node[align=center,fill=white,inner sep=1pt] at (0.27,4.52) {particle};
+\end{tikzpicture}
+\par\scriptsize Schematic, not to scale
+\end{columns}
+\end{frame}
+
+\begin{frame}{Previous work and the specific gap}
+\small
+\begin{itemize}
+  \item \textbf{Avalanche microphysics:} Lippmann \& Riegler dynamically calculate avalanche space-charge fields (2003).
+  \item \textbf{Point-charge response:} Lippmann, Riegler \& Kalweit derive the quasi-static time-dependent field of charge on a resistive plate, then use Monte Carlo for rate effects in a symmetric, layered RPC (2006). Earlier events can alter the field seen by later events.
+  \item \textbf{Liu et al. (2021):} couple avalanche/readout simulation to a simple gap-voltage model: $I=\Phi S Q$, $V_{\rm glass}=RI$, followed by equivalent-RC recovery.
+  \item \textbf{Das et al. (2022):} heterogeneous 3D electrical calculation in the passive case.
+\end{itemize}
+\begin{block}{Gap identified in our review}
+Accumulate charge deposition in $\mathbf I_{\rm dep}$, map it onto the RPC, and solve the heterogeneous detector in 3D EQS, updating the source from the evolving potential:
+\[
+\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=\mathbf I_{\rm dep}(\mathbf V,t).
+\]
+\end{block}
+\footnotesize This is a bounded literature-review finding, not proof of absolute priority. A converged multigap irradiation result remains to be demonstrated.
+\end{frame}
+
+\begin{frame}{What goes into the simulator? What comes out?}
+\begin{columns}[c,onlytextwidth]
+\column{0.48\textwidth}
+\begin{block}{Inputs}
+RPC geometry + electrical materials + HV/feed program + irradiation pattern + charge closure
+\end{block}
+\centering
+\large $\Downarrow$
+\column{0.48\textwidth}
+\begin{block}{Estimates}
+Potential $V(\mathbf r,t)$ throughout the model; electric field; effective field in each gap
+\end{block}
+\centering
+\large $\Downarrow$
+\end{columns}
+\vspace{0.4em}
+\centering
+\textbf{Does the HV establish the intended potentials? What field remains at the chosen irradiation rate?}
+\end{frame}
+
+\begin{frame}{One geometry, two levels of description}
+\begin{columns}[c,onlytextwidth]
+\column{0.43\textwidth}
+The 3D model represents heterogeneous materials, spacers, feeds, and transverse current paths.
+
+Where appropriate, a 2D equivalent or plane cut gives a faster calculation, but omits transverse current paths.
+\column{0.55\textwidth}
+\centering
+\includegraphics[width=0.97\linewidth,height=0.68\textheight,keepaspectratio]{rpc_model_view.pdf}
+\par\small Example RPC geometry from the GUI
+\end{columns}
+\end{frame}
+
+\begin{frame}{From Maxwell to the quasi-static field}
+\small
+\begin{enumerate}
+  \item \textbf{Faraday:} $\nabla\times\mathbf E=-\partial_t\mathbf B$. Neglect magnetic induction at the slow time scale: $\partial_t\mathbf B\simeq0$. Therefore $\nabla\times\mathbf E\simeq0$ and $\mathbf E=-\nabla V$.
+  \item \textbf{Keep conduction and displacement current:}
+  \[
+  \mathbf J_{\rm tot}=\sigma\mathbf E+\partial_t\mathbf D
+  =-\sigma\nabla V-\epsilon\nabla\dot V,
+  \qquad \mathbf D=\epsilon\mathbf E.
+  \]
+  The displacement term stays: it describes capacitive charging.
+  \item \textbf{Continuity + Gauss:} $\partial_t\rho+\nabla\cdot\mathbf J_c=0$ and $\rho=\nabla\cdot\mathbf D$. Hence, in the source-free bulk,
+  \[
+  \nabla\cdot(\mathbf J_c+\partial_t\mathbf D)=0
+  \quad\Rightarrow\quad
+  \nabla\cdot(\sigma\nabla V+\epsilon\nabla\dot V)=0.
+  \]
+\end{enumerate}
+Deposited avalanche charge enters on receiving surfaces; charge density is not set to zero.
+\end{frame}
+
+\begin{frame}{From cell currents to $\mathbf G$ and $\mathbf C$}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+Integrate the continuity equation over each mesh cell. The divergence theorem gives a balance of currents through its faces.
+
+For neighboring nodes $i,j$:
+\[
+I_{ij}=g_{ij}(V_i-V_j)+c_{ij}(\dot V_i-\dot V_j).
+\]
+\column{0.44\textwidth}
+Summing face contributions assembles sparse conductance and capacitance matrices. Current balance at free nodes gives
+\[
+\boxed{\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V
+=\mathbf I_{\rm dep}(\mathbf V,t)}
+\]
+The source $\mathbf I_{\rm dep}$ comes from avalanche charge deposited on receiver surfaces and mapped to electrical unknowns. Prescribed HV nodes set electrode potentials; floating plates remain unknowns.
+\end{columns}
+\end{frame}
+
+\begin{frame}{How the field sets the deposited current}
+\small
+At each implicit trial, for every active gap column:
+\begin{columns}[T,onlytextwidth]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=1.15cm,y=1cm]
+  \draw[fill=blue!18,draw=blue!55] (0,2.05) rectangle (4,2.72);
+  \draw[fill=yellow!25,draw=orange!65] (0,0.70) rectangle (4,2.05);
+  \draw[fill=blue!18,draw=blue!55] (0,0.15) rectangle (4,0.70);
+  \node at (3.05,2.43) {upper plate};
+  \node at (3.05,0.42) {lower plate};
+  \node[fill=white,inner sep=1pt] at (1.65,1.91) {$V_{\rm upper}$};
+  \node[fill=white,inner sep=1pt] at (1.65,0.84) {$V_{\rm lower}$};
+  \node[fill=white,inner sep=1pt] at (3.0,1.37) {gas gap};
+  \draw[very thick,->,blue!70!black] (1.15,1.82) -- (1.15,1.02);
+  \node[anchor=west,fill=white,inner sep=1pt] at (1.23,1.42) {$E_{\rm eff}$};
+  \draw[<->] (3.70,0.75) -- (3.70,2.00);
+  \node[anchor=west] at (3.75,1.38) {$g$};
+\end{tikzpicture}
+\par\vspace{0.1em}
+$E_{\rm eff}=(V_{\rm upper}-V_{\rm lower})/g$
+\column{0.48\textwidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize]
+  \draw[->] (0,0) -- (0,2.8) node[above] {$q_{\rm dep}$};
+  \draw[->] (0,0) -- (4.6,0) node[right] {$|E_{\rm eff}|$};
+  \draw[thick,blue!70!black] plot[smooth] coordinates {(0.25,0.20) (0.9,0.32) (1.6,0.62) (2.4,1.25) (3.25,2.0) (4.15,2.45)};
+  \node[align=center] at (2.5,2.55) {mean deposited charge\\per avalanche};
+\end{tikzpicture}
+\par\vspace{0.1em}
+\scriptsize Schematic $q(E)$ at fixed $P$ and $g$; shape depends on the model.
+\end{columns}
+\vspace{0pt}
+\[
+q_{\rm dep}=q(|E_{\rm eff}|,P,g,\ldots),\qquad
+j_{\rm dep}=\Phi_{\rm in}(\mathbf r,t)q_{\rm dep}.
+\]
+\footnotesize
+$P$: gas pressure; $g$: gap width; $\ldots$: e.g. gas mixture or temperature. $\Phi_{\rm in}$: incoming particle rate per area and time; $q_{\rm dep}$: mean deposited charge per avalanche. The product assumes one avalanche per entry; otherwise include its probability in the rate.
+\begin{itemize}
+  \item Refine $q(E,P,g,\ldots)$ using measurements or detailed, computationally demanding microscopic simulations. Lippmann--Riegler's rate-effects Monte Carlo uses a precomputed $q(E)$ from microscopic simulation, then iterates its rate dependence (2006).
+  \item $j_{\rm dep}$ is integrated over receiving patches; Newton iterations update it with the trial field.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The continuum source-to-receiver $\mathbf K$ map}
+\small
+Let $\Gamma_S$ be the particle-entry surface and $\Gamma_R$ the possible charge-receiving surfaces. $K^{(\alpha)}(\mathbf r_R|\mathbf r_S;\mathbf V)$ is the mean signed charge density of species $\alpha$ received at $\mathbf r_R$ per particle entering at $\mathbf r_S$.
+\[
+j_{\rm dep}^{(\alpha)}(\mathbf r_R,t;\mathbf V)
+=\int_{\Gamma_S}
+K^{(\alpha)}(\mathbf r_R|\mathbf r_S;\mathbf V)
+\,\Phi(\mathbf r_S,t)\,\mathrm dA_S.
+\]
+$\Phi\,\mathrm dA_S$ is the incident-particle rate in a source-area element. $K$ has units $\mathrm{C\,m^{-2}\,particle^{-1}}$; the integral is receiving current density ($\mathrm{A\,m^{-2}}$).
+\[
+I_{\rm dep,a}=\sum_\alpha\int_{\Gamma_R}
+w_a(\mathbf r_R)j_{\rm dep}^{(\alpha)}(\mathbf r_R,t;\mathbf V)\,\mathrm dA_R.
+\]
+The second integral projects received surface current onto electrical unknown $a$.
+\end{frame}
+
+\begin{frame}{Illustrative $\mathbf K$ profiles}
+\centering
+\includegraphics[width=0.98\linewidth,height=0.67\textheight,keepaspectratio]{figures/k_kernel_schematic.pdf}
+\par\footnotesize Shaded bands mark the electrodes. The upper axis marks source coordinate $r_S$; the receiver axis is at $y=0$. Higher $V$ gives a wider profile and larger mean charge. Qualitative only; $K$ is in $\mathrm{C\,m^{-2}\,particle^{-1}}$.
+\end{frame}
+
+\begin{frame}{Discretizing the $\mathbf K$ map}
+\small
+For source bin $i$ and receiver patch $j$,
+\[
+K^{(\alpha)}_{ji}=\frac{\langle Q_j^{(\alpha)}\rangle_i}{A_j},
+\qquad \dot N_i=\Phi_iA_i.
+\]
+$K_{ji}^{(\alpha)}$ is mean signed charge density on patch $j$ per particle in bin $i$. Multiplying by receiver area gives patch current:
+\[
+I_j^{(\alpha)}=A_j\sum_iK_{ji}^{(\alpha)}\dot N_i,
+\qquad
+\mathbf I_{\rm dep}=\mathbf P\mathbf A_R\left(\sum_\alpha\mathbf K^{(\alpha)}\right)\dot{\mathbf N}.
+\]
+\begin{block}{Why use $\mathbf K$?}
+It separates where a particle enters from where its charge lands. The user can choose the microphysics source, for example a $\mathbf K$ kernel derived from Garfield++. The current production path uses local $q(E,P,g)$ closures and receiver maps; a field-dependent $\mathbf K$ carries its response into the implicit source update.
+\end{block}
+\end{frame}
+
+\begin{frame}{Program the run}
+\begin{itemize}
+  \item Scan or ramp the HV.
+  \item Set irradiation rates and spatial or time-dependent patterns.
+  \item Choose a 2D approximation for speed where appropriate, or 3D for finite transverse effects.
+\end{itemize}
+\centering
+\begin{tabular}{c c c}
+\Large RPC setup & $\longrightarrow$ & \Large Run program \\
+\normalsize Geometry, materials, feed & & \normalsize HV, rate, pattern, time \\
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Proposal $\longrightarrow$ phase-space points $\longrightarrow$ solves}
+\small
+An abstract experiment pairs one physical model with one computational model. Its declared variables define the phase space:
+\[
+A_i=(M_i^{\rm phys},M_i^{\rm comp}),\qquad
+X_i=X_i^{\rm phys}\times X_i^{\rm comp},\qquad
+P=(\{A_i\},\{S_i\}).
+\]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw,rounded corners,align=center,text width=3.65cm,
+    minimum height=1.35cm,inner sep=5pt},
+  flow/.style={-{Stealth[length=2mm]},thick},
+  node distance=6mm
+]
+  \node[stage,fill=yellow!16] (select) {Proposal selects
+    $S_i\subseteq X_i$\\[2pt]
+    one fixed point or scan axes};
+  \node[stage,fill=orange!14,right=of select] (fixed) {For each $x\in S_i$\\[2pt]
+    $F_{i,x}=\operatorname{resolve}(A_i,x)$\\[2pt]
+    fully specified fixed experiment};
+  \node[stage,fill=green!12,right=of fixed] (solve) {One $F_{i,x}$\\[2pt]
+    one simulator solve};
+  \draw[flow] (select) -- (fixed);
+  \draw[flow] (fixed) -- (solve);
+\end{tikzpicture}
+
+\begin{block}{Why this is useful}
+The phase-space points are explicit and inspectable before the run. Reuse the abstract experiment; change only the chosen points. The proposal run records the plan, results, provenance, and analysis.
+\end{block}
+\end{frame}
+
+\begin{frame}{Inspect the geometry and proposal}
+\centering
+\includegraphics[width=0.76\linewidth,height=0.72\textheight,keepaspectratio]{../../software/gui/figures/GUI_screeshot.png}
+
+\small Setup, simulation, analysis, and geometry inspection use the same proposal.
+\end{frame}
+
+\begin{frame}{Example questions: gaps and spacers}
+\begin{enumerate}
+  \item \textbf{Microgap:} how does a narrow gap redistribute the field?
+  \item \textbf{Fishing line:} how much higher is the field at contact points, and how much lower at the line equator? What effective shadow or dead area follows?
+  \item \textbf{Staggered spacers:} how do aligned and staggered layouts compare at high irradiation?
+  \item \textbf{Spacer types:} how do different shapes and materials change the field?
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Example questions: electrodes and materials}
+\begin{enumerate}
+  \item \textbf{Resistive-paint HV electrode:} does irradiation create field nonuniformity? Would segmented HV electrodes or silver wires framing the electrode improve it?
+  \item \textbf{Anisotropic material:} what changes if conductivity or permittivity depends on direction, for example with higher conductivity perpendicular to the plate plane?
+\end{enumerate}
+\vspace{0.5em}
+Repeat these cases with different charge closures, from empirical $q(E,P,g)$ to more detailed $\mathbf K$ inputs.
+\end{frame}
+
+\begin{frame}{Scope and status}
+\begin{itemize}
+  \item Passive and planar cases check parts of the electrical solver.
+  \item Irradiated spacer and multigap cases remain to be assessed with matched inputs, mesh/time convergence, and weighted field metrics.
+  \item The microphysics input is user-selectable: current production uses local charge closures and receiver maps; the $\mathbf K$ formalism also admits a detailed source-to-receiver model, such as one derived from Garfield++.
+  \item The model estimates slow electrical response, not event-level avalanche transport, readout signals, full-wave EM, or mechanics.
+\end{itemize}
+\vfill
+\centering\large Given an RPC and its operating program: what potential and field does it establish?
+\end{frame}
+
+\end{document}

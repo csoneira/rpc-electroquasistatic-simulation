@@ -1,0 +1,9 @@
+case,proposal_id,run_id,execution_status,completed_points,node_count_min,node_count_max,simulated_end_time_min_s,simulated_end_time_max_s,accepted_steps_min,accepted_steps_max,measured_point_wall_time_sum_s,code_revisions
+Passive HV turn-on,passive_hv_turn_on,passive_hv_turn_on_2D_full_20261118T130026Z,completed,3/3,3600,18715,279.8340000000005,279.87000000000035,150,178,8.722,6816b8ddf8f39d21b0b1bd6db8787ad7f50560eb
+Planar + finite-spacer Lippmann–Riegler,lippmann_riegler,lippmann_riegler_2D_full_20261118T131623Z,completed,28/28,840,1036,11.18800000000001,15.440000000000007,423,490,355.464,6816b8ddf8f39d21b0b1bd6db8787ad7f50560eb
+Carboni high-rate,carboni_high_rate,carboni_high_rate_2D_full_20261118T133208Z,completed,10/10,8112,8112,1000.0,1000.0,1023,1030,676.69,6816b8ddf8f39d21b0b1bd6db8787ad7f50560eb
+Glass resistivity,glass_resistivity_transients,glass_resistivity_transients_2D_full_20261118T142329Z,completed,36/36,900,900,1000.0,1000.0,181,1103,449.748,09f928af5f87cc7b49e556797b3edbc726f8769d
+Microgap,microgap_field_redistribution,microgap_field_redistribution_2d_full_20261119T064822Z,completed,4/4,37872,41040,110.0,110.0,827,899,102.298,09f928af5f87cc7b49e556797b3edbc726f8769d
+3-gap + 5-gap active,lippmann_riegler_multigap_equilibrium,fixed_2000s_10k_20261123,completed,2/2,5562,12376,2000.0,2000.0,782,2533,93.163,8523b474d2478246723365be92e55d308035b397
+3-gap + 5-gap dark controls,lippmann_riegler_multigap_equilibrium,controls_only_2000s_20261123,completed,2/2,5562,12376,2000.0,2000.0,532,2477,10.377,8523b474d2478246723365be92e55d308035b397
+ALICE fresh 2D attempt (failed),abbrescia_alice,article2d_20261123,failed before 999 s snapshot,0/4,7644,7644,100.12,100.12,,,24.565,8523b474d2478246723365be92e55d308035b397

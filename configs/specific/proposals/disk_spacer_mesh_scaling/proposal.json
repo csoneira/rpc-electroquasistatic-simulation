@@ -14,26 +14,28 @@
     "deposited_charge_model": "zero"
   },
   "axes": {
-    "layout": ["aligned"]
+    "layout": [
+      "aligned"
+    ]
   },
   "outputs": {
     "potential_history": true,
-    "snapshot_times_s": [0.0]
+    "snapshot_times_s": [
+      0.0
+    ]
   },
   "abstract_experiments": {
-    "disk_spacers_2d": {
-      "display_name": "3x3 disk spacers, configured x-z slice (2D)",
+    "disk_spacers": {
+      "display_name": "3x3 disk spacers, configured x-z slice",
       "physical_setup": "../passive_hv_turn_on/setups/physical/external_feed_disk_spacers_3d.json",
-      "computational_setup": "setups/computational/disk_spacers_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "disk_spacer_mesh_scaling"
-    },
-    "disk_spacers_3d": {
-      "display_name": "3x3 disk spacers and insulated side feed (3D)",
-      "physical_setup": "../passive_hv_turn_on/setups/physical/external_feed_disk_spacers_3d.json",
-      "computational_setup": "setups/computational/disk_spacers_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "disk_spacer_mesh_scaling"
+      "computational_setup": "setups/computational/disk_spacers_2d3d.json",
+      "setup_label": "disk_spacer_mesh_scaling",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "post_analysis": {

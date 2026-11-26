@@ -10,30 +10,45 @@
     "spacer_shape": "disk",
     "gap_mm": 0.2,
     "glass_thickness_mm": 1.0,
+    "disk_spacer_diameter_mm": 0.2,
     "voltage_per_gap_V": 2000.0,
     "deposited_charge_model": "lippmann_riegler_qEg_lut"
   },
   "axes": {
-    "layout": ["aligned"]
+    "layout": [
+      "aligned"
+    ]
   },
   "outputs": {
     "potential_history": false,
-    "snapshot_times_s": [0.0, 10.0, 99.0, 100.0, 101.0, 500.0, 999.0, 1000.0, 1001.0, 9999.0, 10000.0, 10001.0, 11000.0]
+    "snapshot_times_s": [
+      0.0,
+      10.0,
+      99.0,
+      100.0,
+      101.0,
+      500.0,
+      999.0,
+      1000.0,
+      1001.0,
+      9999.0,
+      10000.0,
+      10001.0,
+      11000.0
+    ]
   },
   "abstract_experiments": {
-    "disk_spacers_2d_direct": {
-      "display_name": "Active 3x3 disk spacers, x-z cut at y=0 (2D)",
+    "disk_spacers_direct": {
+      "display_name": "Active 3x3 disk spacers, direct Newton solve",
       "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
-      "computational_setup": "setups/computational/disk_spacers_2d_direct.json",
-      "computational_dimension": "2D",
-      "setup_label": "disk_spacers_active_2d_direct"
-    },
-    "disk_spacers_3d_direct": {
-      "display_name": "Active 3x3 disk spacers, direct Newton solve (3D)",
-      "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
-      "computational_setup": "setups/computational/disk_spacers_3d_direct.json",
-      "computational_dimension": "3D",
-      "setup_label": "disk_spacers_active_3d_direct"
+      "computational_setup": "setups/computational/disk_spacers_direct_2d3d.json",
+      "setup_label": "disk_spacers_active_direct",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     },
     "disk_spacers_3d_base_preconditioned_gmres": {
       "display_name": "Active 3x3 disk spacers, base-preconditioned GMRES (3D)",
@@ -48,6 +63,39 @@
       "computational_setup": "setups/computational/disk_spacers_3d_gmres_dt_reuse.json",
       "computational_dimension": "3D",
       "setup_label": "disk_spacers_active_3d_gmres_dt_reuse"
+    },
+    "disk_spacers_direct_2d_theta_0_0_b_0_0": {
+      "display_name": "Active 3x3 disk spacers, direct Newton solve · 2D θ=0.0°, b=0.0 mm",
+      "physical_setup": "setups/physical/disk_spacers_lippmann_riegler.json",
+      "computational_setup": "setups/computational/disk_spacers_direct_2d3d_theta_0_0_b_0_0.json",
+      "setup_label": "disk_spacers_direct_2d_theta_0_0_b_0_0",
+      "axes": {
+        "dimension": ["2D"]
+      },
+      "computational_dimension": "2D",
+      "fixed": {
+        "rate_Hz_cm2": 1000.0,
+        "rho_ohm_cm": 21000000000.0,
+        "spacer_shape": "disk",
+        "gap_mm": 0.2,
+        "glass_thickness_mm": 1.0,
+        "voltage_per_gap_V": 2000.0,
+        "deposited_charge_model": "lippmann_riegler_qEg_lut",
+        "irradiation_profile": "uniform",
+        "irradiation_normalization": "mean",
+        "sigma_gas_S_m": 1e-17,
+        "epsilon_r_gas": 1.0,
+        "epsilon_r_glass": 7,
+        "sigma_spacer_S_m": 1e-16,
+        "epsilon_r_spacer": 3.2,
+        "layout": "aligned",
+        "domain_x0_mm": -2.277,
+        "domain_y0_mm": -0.002,
+        "domain_z0_mm": 1.242,
+        "domain_delta_x_mm": 19.305,
+        "domain_delta_y_mm": 5.795,
+        "domain_delta_z_mm": 5.345
+      }
     }
   },
   "post_analysis": {

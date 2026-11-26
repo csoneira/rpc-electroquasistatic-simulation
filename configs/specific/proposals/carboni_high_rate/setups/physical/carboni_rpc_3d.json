@@ -27,8 +27,8 @@
     "exterior_dz_mm": 0.5
   },
   "world3d": {
-    "y_min_mm": -250.0,
-    "y_max_mm": 250.0
+    "y_min_mm": -265.0,
+    "y_max_mm": 265.0
   },
   "geometry3d": {
     "spacer_length_mm": 500.0

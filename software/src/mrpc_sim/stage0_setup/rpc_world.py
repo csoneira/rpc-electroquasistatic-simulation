@@ -3,9 +3,9 @@ from __future__ import annotations
 """Construct the current RPC geometry as an object embedded in WORLD.
 
 This module is the compatibility bridge between the historical configuration
-schema and the new WORLD architecture. The detector geometry is no longer the
-computational domain by definition: an optional ``world`` block may enlarge the
-x-z domain and choose a surrounding fill material such as dry air.
+schema and the WORLD/DOMAIN architecture. WORLD defines the complete x-z
+geometry; an optional ``domain`` config block selects the portion to mesh and
+solve, with insulating finite-volume boundaries at cut faces.
 """
 
 from dataclasses import dataclass
@@ -39,6 +39,12 @@ class RPCWorldSetup:
     world: World2D
     materials: Mapping[str, EQSMaterial2D]
     detector_object_id: str = RPC_OBJECT_ID
+    simulation_domain: World2D | None = None
+
+    @property
+    def active_world(self) -> World2D:
+        """WORLD geometry remains complete; the solver meshes this active DOMAIN."""
+        return self.simulation_domain or self.world
 
     @property
     def detector(self) -> WorldObject2D:
@@ -556,17 +562,30 @@ def _extend_axis(
     exterior_step_m: float,
 ) -> np.ndarray:
     detector_nodes = np.asarray(detector_nodes, dtype=float)
-    left = detector_nodes[0]
-    right = detector_nodes[-1]
-    pieces: list[np.ndarray] = []
-    if world_min < left - 1e-15:
-        n = max(1, int(np.ceil((left - world_min) / exterior_step_m - 1e-12)))
-        pieces.append(np.linspace(world_min, left, n + 1)[:-1])
-    pieces.append(detector_nodes)
-    if world_max > right + 1e-15:
-        n = max(1, int(np.ceil((world_max - right) / exterior_step_m - 1e-12)))
-        pieces.append(np.linspace(right, world_max, n + 1)[1:])
-    out = np.concatenate(pieces)
+    if not np.isfinite(exterior_step_m) or exterior_step_m <= 0.0:
+        raise WorldDefinitionError("WORLD mesh step must be finite and positive")
+    if not world_max > world_min:
+        raise WorldDefinitionError("WORLD mesh bounds must have positive extent")
+
+    # The historical implementation only extended detector_nodes. A DOMAIN
+    # may instead cut through the detector, so discard out-of-DOMAIN nodes and
+    # make its faces exact mesh coordinates. Missing edges at those faces give
+    # the finite-volume operator its natural insulating boundary condition.
+    tolerance = 1e-14
+    interior = detector_nodes[
+        (detector_nodes > world_min + tolerance)
+        & (detector_nodes < world_max - tolerance)
+    ]
+    pieces = [[world_min], interior, [world_max]]
+    if world_min < detector_nodes[0] - tolerance:
+        right = min(world_max, float(detector_nodes[0]))
+        count = max(1, int(np.ceil((right - world_min) / exterior_step_m - 1e-12)))
+        pieces.append(np.linspace(world_min, right, count + 1))
+    if world_max > detector_nodes[-1] + tolerance:
+        left = max(world_min, float(detector_nodes[-1]))
+        count = max(1, int(np.ceil((world_max - left) / exterior_step_m - 1e-12)))
+        pieces.append(np.linspace(left, world_max, count + 1))
+    out = np.unique(np.concatenate(pieces))
     if np.any(np.diff(out) <= 0.0):
         raise WorldDefinitionError("extended WORLD mesh is not strictly increasing")
     return out
@@ -593,11 +612,11 @@ def build_rpc_world_mesh(
     layout: str,
     spacer_shape: str,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Build the existing locally refined detector mesh and extend it to WORLD.
+    """Build the locally refined detector mesh over the active simulation DOMAIN.
 
-    With the default zoomed WORLD this returns the historical x and z meshes
-    exactly. If WORLD contains exterior material, the detector mesh is translated
-    into its WORLD position and coarse exterior cells fill the remaining domain.
+    With no configured DOMAIN, this retains the historical WORLD mesh. For a
+    clipped DOMAIN, out-of-domain detector nodes are removed and coarse exterior
+    cells are added only where the selected region extends beyond the detector.
     """
 
     local_x, _, _ = build_temporal_2d_x_mesh(cfg, layout, spacer_shape)
@@ -634,21 +653,22 @@ def build_rpc_world_mesh(
     if exterior_dx <= 0.0 or exterior_dz <= 0.0:
         raise WorldDefinitionError("WORLD exterior mesh steps must be positive")
 
-    b = setup.world.bounds
+    world = setup.active_world
+    b = world.bounds
     x = _extend_axis(detector_x, b.x_min_m, b.x_max_m, exterior_dx)
     z = _extend_axis(detector_z, b.z_min_m, b.z_max_m, exterior_dz)
     surface_x: list[float] = []
     surface_z: list[float] = []
-    for surface in setup.world.surfaces:
+    for surface in world.surfaces:
         if surface.orientation == "horizontal":
             surface_x.extend([surface.span_min_m, surface.span_max_m])
             surface_z.append(surface.coordinate_m)
         else:
             surface_x.append(surface.coordinate_m)
             surface_z.extend([surface.span_min_m, surface.span_max_m])
-    surface_x.extend(point.x_m for point in setup.world.points)
-    surface_z.extend(point.z_m for point in setup.world.points)
-    for region in setup.world.regions:
+    surface_x.extend(point.x_m for point in world.points)
+    surface_z.extend(point.z_m for point in world.points)
+    for region in world.regions:
         region_bounds = getattr(region, "bounds", None)
         if region_bounds is not None:
             surface_x.extend(
@@ -673,7 +693,7 @@ def build_rpc_world_mesh(
             count = max(1, int(np.ceil((hi - lo) / step)))
             return np.linspace(lo, hi, count + 1).tolist()
 
-        for region in setup.world.regions:
+        for region in world.regions:
             if region.role != "spacer":
                 continue
             lo, hi = region.bounds.x_min_m, region.bounds.x_max_m
@@ -684,7 +704,21 @@ def build_rpc_world_mesh(
             surface_x.extend(add_interval_nodes(medium_lo, fine_lo, medium_step))
             surface_x.extend(add_interval_nodes(fine_lo, fine_hi, fine_step))
             surface_x.extend(add_interval_nodes(fine_hi, medium_hi, medium_step))
-    return (
-        _insert_mesh_coordinates(x, surface_x),
-        _insert_mesh_coordinates(z, surface_z),
-    )
+    x = _insert_mesh_coordinates(x, surface_x)
+    z = _insert_mesh_coordinates(z, surface_z)
+    adaptation = cfg.get("temporal2d", {}).get("mesh_adaptation")
+    if adaptation and adaptation.get("enabled", False):
+        from mrpc_sim.stage0_setup.mesh_adaptation_2d import adapt_world_mesh_2d
+
+        # Every configured geometry edge is retained; adaptation only changes
+        # the subdivisions between those edges.
+        x, z = adapt_world_mesh_2d(
+            world,
+            dict(setup.materials),
+            x,
+            z,
+            protected_x_m=[b.x_min_m, b.x_max_m, *surface_x],
+            protected_z_m=[b.z_min_m, b.z_max_m, *surface_z],
+            policy=adaptation,
+        )
+    return x, z

@@ -1,0 +1,33 @@
+{
+  "_extends": "../../../lippmann_riegler/setups/computational/planar_2d3d.json",
+  "geometry_slice_2d": {
+    "theta_deg": 0.0,
+    "b_mm": 0.0
+  },
+  "temporal2d": {
+    "spacer_shapes": ["disk"],
+    "mesh": {
+      "x_fine_dx_mm": 0.125,
+      "x_medium_dx_mm": 0.4,
+      "x_coarse_dx_mm": 1.5,
+      "x_fine_halfwidth_mm": 1.25,
+      "x_medium_halfwidth_mm": 3.0,
+      "z_gap_dz_mm": 0.025,
+      "z_glass_dz_mm": 0.25
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.01,
+      "dt_max_s": 100.0,
+      "growth_factor": 2.0,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.01,
+      "grow_below_fraction": 0.001
+    }
+  },
+  "analysis": {
+    "stabilization_window_s": 100.0,
+    "stabilization_relative_tolerance": 0.001,
+    "stabilization_consecutive_samples": 3
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "_extends": "disk_spacers_3d.json",
+  "_variables": {},
+  "geometry_slice_2d": {
+    "theta_deg": 0.0,
+    "b_mm": 0.0
+  },
+  "temporal2d": {
+    "spacer_shapes": [
+      "fishing_line"
+    ],
+    "fishing_line_diameter_mm": 1.0,
+    "mesh": {
+      "x_fine_dx_mm": 0.5,
+      "x_medium_dx_mm": 1.0,
+      "x_coarse_dx_mm": 2.0,
+      "x_fine_halfwidth_mm": 1.0,
+      "x_medium_halfwidth_mm": 2.0,
+      "z_gap_dz_mm": 0.2,
+      "z_glass_dz_mm": 0.5
+    },
+    "newton": {
+      "tol_V": 1e-07,
+      "max_iter": 20,
+      "capacitance_solver": "direct",
+      "capacitance_cg_rtol": 1e-10,
+      "capacitance_cg_maxiter": 2000,
+      "linear_solver": "direct",
+      "linear_preconditioner": "jacobi",
+      "linear_rtol": 1e-08,
+      "linear_maxiter": 300,
+      "linear_restart": 40
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.002,
+      "dt_max_s": 500,
+      "growth_factor": 2,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.01,
+      "grow_below_fraction": 0.001
+    }
+  },
+  "analysis": {
+    "amide_sampling_fraction": 0.8,
+    "mesh_scaling_scan_by_dimension": {
+      "2D": {
+        "description": "Uniformly scale all listed 2D mesh spacings; physical dimensions and WORLD remain fixed.",
+        "spacing_factors": [
+          1.0,
+          0.95,
+          0.9,
+          0.85,
+          0.8,
+          0.75,
+          0.7,
+          0.65,
+          0.6,
+          0.55,
+          0.5,
+          0.45,
+          0.4,
+          0.35,
+          0.3,
+          0.25
+        ],
+        "mesh_spacing_paths": [
+          "temporal2d.mesh.x_fine_dx_mm",
+          "temporal2d.mesh.x_medium_dx_mm",
+          "temporal2d.mesh.x_coarse_dx_mm",
+          "temporal2d.mesh.z_gap_dz_mm",
+          "temporal2d.mesh.z_glass_dz_mm"
+        ],
+        "dt_s": 0.002,
+        "iterative_rtol": 1e-12,
+        "max_iterative_unknowns": 200000
+      },
+      "3D": {
+        "description": "Uniformly scale all listed 3D mesh spacings; physical dimensions and WORLD remain fixed.",
+        "spacing_factors": [
+          1.0,
+          0.95,
+          0.9,
+          0.85,
+          0.8,
+          0.75,
+          0.7,
+          0.65,
+          0.6,
+          0.55,
+          0.5,
+          0.45,
+          0.4,
+          0.35,
+          0.3,
+          0.25
+        ],
+        "mesh_spacing_paths": [
+          "temporal3d.mesh.dx_mm",
+          "temporal3d.mesh.dx_background_mm",
+          "temporal3d.mesh.dx_exterior_mm",
+          "temporal3d.mesh.spacer_fine_dx_mm",
+          "temporal3d.mesh.spacer_medium_dx_mm",
+          "temporal3d.mesh.dy_mm",
+          "temporal3d.mesh.dy_feature_mm",
+          "temporal3d.mesh.dz_mm",
+          "temporal3d.mesh.dz_gap_mm",
+          "temporal3d.mesh.dz_solid_mm",
+          "temporal3d.mesh.dz_exterior_mm",
+          "temporal3d.mesh.spacer_refinement_mm",
+          "geometry3d.disk_spacer_refinement_mm"
+        ],
+        "dt_s": 0.002,
+        "iterative_rtol": 1e-12,
+        "max_iterative_unknowns": 90000,
+        "direct_solver_max_spacing_factor": 0.75,
+        "direct_address_space_limit_mib": 1536,
+        "solver_preconditioner_assessment": {
+          "spacing_factors": [
+            1.0,
+            0.5
+          ],
+          "methods": [
+            "direct",
+            "cg_jacobi",
+            "gmres_jacobi",
+            "gmres_ilu"
+          ],
+          "direct_reference_spacing_factors": [
+            1.0
+          ],
+          "iterative_rtol": 1e-12,
+          "gmres_restart": 20,
+          "gmres_max_cycles": 6,
+          "worker_timeout_s": 60,
+          "address_space_limit_mib": 1536,
+          "maximum_unknowns": 90000
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "_extends": "../../../microgap_field_redistribution/setups/computational/local_domain_25um_clearance_2d3d.json",
+  "stopping": null,
+  "analysis": {
+    "amide_sampling_fraction": 1.0,
+    "amide_sampling_mode": "minimum_cell_spacing"
+  },
+  "temporal3d": {
+    "mesh": {
+      "dx_mm": 0.15,
+      "dx_background_mm": 0.15,
+      "dx_exterior_mm": 0.3,
+      "spacer_fine_dx_mm": 0.03,
+      "spacer_medium_dx_mm": 0.075,
+      "spacer_fine_halfwidth_mm": 0.15,
+      "spacer_medium_halfwidth_mm": 0.35,
+      "dy_mm": 0.05,
+      "dy_feature_mm": 0.04,
+      "dz_mm": 0.05,
+      "dz_gap_mm": 0.005,
+      "dz_solid_mm": 0.05,
+      "dz_exterior_mm": 0.1,
+      "spacer_refinement_mm": 0.03,
+      "electrode_refinement_mm": 0.1,
+      "refine_local_features": true
+    }
+  }
+}

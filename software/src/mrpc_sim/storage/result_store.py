@@ -7,7 +7,7 @@ phase-space proposals do not need to retain every model/result in memory. This
 module does not compute study metrics or plots.
 """
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
 from typing import Any
@@ -27,6 +27,122 @@ SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 
 def _spec_manifest(spec) -> dict[str, Any]:
     return backend_for_dimension(spec.dimension).point_manifest(spec)
+
+
+def _stored_domain_matches(point_manifest: dict[str, Any], point: WorldRPCSpec) -> bool:
+    """DOMAIN is computational, but different cut regions cannot share results."""
+    stored_cfg = point_manifest.get("cfg", {})
+    return jsonable(stored_cfg.get("domain")) == jsonable(point.cfg.get("domain"))
+
+
+def load_final_state_seed(
+    directory: str | Path, point: WorldRPCSpec
+) -> dict[str, np.ndarray]:
+    """Load a completed, physically matching point as an initial potential seed."""
+
+    directory = Path(directory)
+    manifest_path = directory / "manifest.json"
+    state_path = directory / "final_state.npz"
+    if not manifest_path.is_file() or not state_path.is_file():
+        raise FileNotFoundError(f"missing final-state seed files in {directory}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    source_point = manifest.get("point", {})
+    if manifest.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError(f"unsupported final-state seed schema in {directory}")
+    if source_point.get("type") != "WorldRPCSpec":
+        raise ValueError(f"final-state seed is not a WORLD point: {directory}")
+    if not manifest.get("execution", {}).get("completed"):
+        raise ValueError(f"final-state seed point is incomplete: {directory}")
+    if source_point.get("physical_fingerprint") != world_point_physical_fingerprint(point):
+        raise ValueError(
+            f"final-state seed does not match the physical point {point.point_id!r}"
+        )
+    with np.load(state_path, allow_pickle=False) as stored:
+        required = {"potential_V", "x_nodes_m", "z_nodes_m"}
+        if not required <= set(stored.files):
+            raise ValueError(f"final-state seed lacks 2D mesh data: {directory}")
+        seed = {key: np.asarray(stored[key], dtype=float).copy() for key in required}
+    if any(np.any(~np.isfinite(values)) for values in seed.values()):
+        raise ValueError(f"final-state seed contains non-finite values: {directory}")
+    return seed
+
+
+def load_final_state_seed_for_point(
+    run_directory: str | Path, point: WorldRPCSpec
+) -> dict[str, np.ndarray]:
+    """Load an exact seed or interpolate matching endpoint seeds in log-rate."""
+
+    run_directory = Path(run_directory)
+    source_point_dir = run_directory / "points" / point.point_id
+    if (source_point_dir / "manifest.json").is_file():
+        source_manifest = json.loads(
+            (source_point_dir / "manifest.json").read_text(encoding="utf-8")
+        )
+        if source_manifest.get("point", {}).get(
+            "physical_fingerprint"
+        ) == world_point_physical_fingerprint(point):
+            return load_final_state_seed(source_point_dir, point)
+
+    if point.rate_hz_cm2 <= 0.0:
+        raise ValueError("log-rate initial-state interpolation requires positive rates")
+    point_setup_id = point.point_id.rsplit("__p", 1)[0]
+    candidates: list[tuple[float, dict[str, np.ndarray]]] = []
+    for candidate_dir in sorted((run_directory / "points").iterdir()):
+        if not candidate_dir.is_dir() or not candidate_dir.name.startswith(
+            point_setup_id + "__p"
+        ):
+            continue
+        manifest_path = candidate_dir / "manifest.json"
+        if not manifest_path.is_file():
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        candidate_manifest = manifest.get("point", {})
+        if candidate_manifest.get("type") != "WorldRPCSpec":
+            continue
+        candidate_rate = float(candidate_manifest.get("rate_hz_cm2", 0.0))
+        if candidate_rate <= 0.0:
+            continue
+        candidate_point = replace(point, rate_hz_cm2=candidate_rate)
+        if candidate_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(
+            candidate_point
+        ):
+            continue
+        candidates.append(
+            (
+                candidate_rate,
+                load_final_state_seed(candidate_dir, candidate_point),
+            )
+        )
+
+    candidates.sort(key=lambda item: item[0])
+    exact = [seed for rate, seed in candidates if np.isclose(rate, point.rate_hz_cm2)]
+    if exact:
+        return exact[0]
+    lower = [(rate, seed) for rate, seed in candidates if rate < point.rate_hz_cm2]
+    upper = [(rate, seed) for rate, seed in candidates if rate > point.rate_hz_cm2]
+    if not lower or not upper:
+        raise ValueError(
+            f"no matching seed rates bracket {point.rate_hz_cm2:g} Hz/cm² "
+            f"for point {point.point_id!r} in {run_directory}"
+        )
+    low_rate, low_seed = lower[-1]
+    high_rate, high_seed = upper[0]
+    for key in ("x_nodes_m", "z_nodes_m"):
+        if low_seed[key].shape != high_seed[key].shape or not np.allclose(
+            low_seed[key], high_seed[key], rtol=0.0, atol=1e-12
+        ):
+            raise ValueError("rate-scan endpoint seeds use different 2D meshes")
+    fraction = (np.log(point.rate_hz_cm2) - np.log(low_rate)) / (
+        np.log(high_rate) - np.log(low_rate)
+    )
+    return {
+        "potential_V": (
+            (1.0 - fraction) * low_seed["potential_V"]
+            + fraction * high_seed["potential_V"]
+        ),
+        "x_nodes_m": low_seed["x_nodes_m"],
+        "z_nodes_m": low_seed["z_nodes_m"],
+    }
 
 
 def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
@@ -179,6 +295,8 @@ def stored_world_point_is_reusable(
         return False
     if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
         return False
+    if not _stored_domain_matches(point_manifest, point):
+        return False
     if execution.get("recording_policy") != jsonable(asdict(recording_policy)):
         return False
     expected_operations = (
@@ -259,6 +377,8 @@ def load_wall_clock_resume_state(
         if controller.get("version") != 1:
             return None
         if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
+            return None
+        if not _stored_domain_matches(point_manifest, point):
             return None
         if execution.get("recording_policy") != jsonable(asdict(recording_policy)):
             return None

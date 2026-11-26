@@ -41,39 +41,32 @@
     ]
   },
   "abstract_experiments": {
-    "reference_geometry_2d": {
-      "display_name": "Fixed reference geometry (2D)",
+    "reference_geometry": {
+      "display_name": "Fixed reference geometry",
       "physical_setup": "setups/physical/marq_tof_tracker_3d.json",
-      "computational_setup": "setups/computational/marq_tof_tracker_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "reference_geometry"
+      "computational_setup": "setups/computational/reference_geometry_2d3d.json",
+      "setup_label": "reference_geometry",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     },
-    "reference_geometry_3d": {
-      "display_name": "Fixed reference geometry (3D)",
-      "physical_setup": "setups/physical/marq_tof_tracker_3d.json",
-      "computational_setup": "setups/computational/marq_tof_tracker_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "reference_geometry"
-    },
-    "spacer_resolved_2d": {
-      "display_name": "Representative fishing-line spacers (2D)",
+    "spacer_resolved": {
+      "display_name": "Representative fishing-line spacers",
       "fixed": {
         "spacer_shape": "fishing_line"
       },
       "physical_setup": "setups/physical/marq_tof_tracker_spacer_resolved_3d.json",
-      "computational_setup": "setups/computational/marq_tof_tracker_spacers_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "spacer_resolved"
-    },
-    "spacer_resolved_3d": {
-      "display_name": "Representative fishing-line spacers (3D)",
-      "fixed": {
-        "spacer_shape": "fishing_line"
-      },
-      "physical_setup": "setups/physical/marq_tof_tracker_spacer_resolved_3d.json",
-      "computational_setup": "setups/computational/marq_tof_tracker_spacers_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "spacer_resolved"
+      "computational_setup": "setups/computational/spacer_resolved_2d3d.json",
+      "setup_label": "spacer_resolved",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "runtime": {

@@ -1,0 +1,18 @@
+{
+  "_extends": "middle.json",
+  "temporal2d": {
+    "mesh_adaptation": {
+      "enabled": true,
+      "refine": true,
+      "thicken": false,
+      "relative_property_tolerance": 0.01,
+      "subcell_samples": 4,
+      "spacing_mm": {
+        "x_min": 0.0015625,
+        "x_max": 0.125,
+        "z_min": 0.0015625,
+        "z_max": 0.03125
+      }
+    }
+  }
+}

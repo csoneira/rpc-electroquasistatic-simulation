@@ -1,0 +1,18 @@
+{
+  "world": {"world_id": "lip_monogap_rpc_2m_paint_resistivity_scan"},
+  "geometry3d": {
+    "spacer_geometry": "none",
+    "electrode_model": {
+      "base_material": "resistive_paint",
+      "epsilon_r": 1.0,
+      "layer_thickness_mm": 0.1,
+      "surface_resistivity_ohm_square": null,
+      "silver_pattern": "none"
+    }
+  },
+  "_variables": {
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "surface_resistivity_ohm_square": "geometry3d.electrode_model.surface_resistivity_ohm_square"
+  },
+  "_extends": "rpc_base.json"
+}

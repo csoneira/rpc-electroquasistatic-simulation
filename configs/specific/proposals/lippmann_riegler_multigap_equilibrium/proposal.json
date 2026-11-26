@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "proposal_id": "lippmann_riegler_multigap_equilibrium",
+  "display_name": "Lippmann–Riegler irradiated multigap stabilization check",
+  "description": "Re-run the documented three-gap case and a DFH-inspired five-gap case in 2D with the same Lippmann–Riegler q(E,P,g) closure and 10 kHz/cm² irradiation. HV turns on at 10 s, irradiation at 100 s, and both remain on through a 2000 s observation horizon. Post-analysis measures field stabilization over a rolling 100 s window. The detector properties intentionally remain those of each case; this is a case comparison, not a controlled gap-count-only experiment.",
+  "stop": {"mode": "fixed_time", "end_time_s": 2000.0},
+  "fixed": {
+    "epsilon_r_glass": 8.0,
+    "sigma_gas_S_m": 1e-17,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut",
+    "layout": "staggered",
+    "spacer_shape": "disk"
+  },
+  "axes": {
+    "rate_Hz_cm2": [10000.0]
+  },
+  "outputs": {},
+  "abstract_experiments": {
+    "three_gap_reference": {
+      "display_name": "Three-gap Lippmann–Riegler reference geometry",
+      "fixed": {
+        "gap_mm": 0.3,
+        "glass_thickness_mm": 0.35,
+        "rho_ohm_cm": 1000000000000.0,
+        "voltage_per_gap_V": 3000.0
+      },
+      "physical_setup": "setups/physical/three_gap_reference_2d.json",
+      "computational_setup": "setups/computational/reference_2d.json",
+      "setup_label": "three_gap_reference"
+    },
+    "three_gap_no_flux_control": {
+      "display_name": "Three-gap control without irradiation",
+      "fixed": {
+        "rate_Hz_cm2": 0.0,
+        "gap_mm": 0.3,
+        "glass_thickness_mm": 0.35,
+        "rho_ohm_cm": 1000000000000.0,
+        "voltage_per_gap_V": 3000.0
+      },
+      "physical_setup": "setups/physical/three_gap_reference_2d.json",
+      "computational_setup": "setups/computational/reference_2d.json",
+      "setup_label": "three_gap_no_flux_control"
+    },
+    "dfh_five_gap": {
+      "display_name": "DFH-inspired five-gap geometry",
+      "fixed": {
+        "gap_mm": 0.17,
+        "glass_thickness_mm": 0.7,
+        "rho_ohm_cm": 15000000000.0,
+        "voltage_per_gap_V": 1140.0,
+        "epsilon_r_glass": 7.0
+      },
+      "physical_setup": "setups/physical/dfh_five_gap_3d.json",
+      "computational_setup": "setups/computational/dfh_2d.json",
+      "setup_label": "dfh_five_gap"
+    },
+    "dfh_five_gap_no_flux_control": {
+      "display_name": "DFH five-gap control without irradiation",
+      "fixed": {
+        "rate_Hz_cm2": 0.0,
+        "gap_mm": 0.17,
+        "glass_thickness_mm": 0.7,
+        "rho_ohm_cm": 15000000000.0,
+        "voltage_per_gap_V": 1140.0,
+        "epsilon_r_glass": 7.0
+      },
+      "physical_setup": "setups/physical/dfh_five_gap_3d.json",
+      "computational_setup": "setups/computational/dfh_2d.json",
+      "setup_label": "dfh_five_gap_no_flux_control"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/lippmann_riegler_multigap_equilibrium/analyze_2d.py"
+    }
+  }
+}

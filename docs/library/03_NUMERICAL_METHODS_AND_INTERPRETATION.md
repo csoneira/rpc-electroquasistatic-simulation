@@ -1,0 +1,84 @@
+# 3. Numerical formulation and interpretation
+
+This chapter records numerical principles that remain useful across software revisions. It does not describe a particular source tree, file layout, command, runtime option, output format, or benchmark machine. Those are implementation details and do not belong in the scientific reference book.
+
+## 3.1 Conservative spatial discretization
+
+Spatial discretization turns local current continuity into a sparse system. For a passive material with conductivity σ and permittivity ε,
+
+\[
+\mathbf J=\sigma\mathbf E+\epsilon\,\partial_t\mathbf E,
+\qquad \mathbf E=-\nabla V.
+\]
+
+Integrating current balance over control volumes or applying a weak form produces the semi-discrete equation
+
+\[
+\mathbf C\dot{\mathbf V}+\mathbf G\mathbf V=\mathbf I_{\rm dep}(\mathbf V,t).
+\]
+
+Here \(\mathbf C\) represents dielectric storage, \(\mathbf G\) passive conduction, and \(\mathbf I_{\rm dep}\) the signed current deposited on physical receiving interfaces. Floating conductors remain electrical unknowns unless a physical voltage boundary or circuit connection fixes them. Material interfaces require consistent normal-current fluxes; unresolved thin layers or contacts cannot be repaired by a smoother plot.
+
+For a two-node link with conductance \(g\) and capacitance \(c\), the conservative contributions are
+
+\[
+g\begin{bmatrix}1&-1\\-1&1\end{bmatrix},\qquad
+c\begin{bmatrix}1&-1\\-1&1\end{bmatrix}.
+\]
+
+Assembling such local balances or their finite-element weak-form counterparts yields sparse matrices. The matrix equation alone does not identify the discretization; claims about finite volume or finite elements must match the actual numerical construction.
+
+## 3.2 Meshes and meaningful spatial statistics
+
+Nonuniform meshes can reduce cost by placing resolution near interfaces, spacers, electrodes, and feeds. Refinement must represent the physical feature rather than silently alter its dimensions. A mesh indicator based on material-map changes is not a solution-error estimator; compare observables with a finer reference and refine time as well as space.
+
+On a nonuniform grid, node-wise arithmetic means are generally not physical averages. Weight values by represented width, area, or volume. Report physically weighted gap means, percentiles, fractions below thresholds, integrated currents, and residuals. Pointwise extrema at ideal sharp corners or zero-radius contacts may be singular or mesh-sensitive; state a finite contact geometry or use robust nearby/profile observables.
+
+## 3.3 Time integration and nonlinear coupling
+
+For backward Euler over a step \(\Delta t\), the free-degree residual is
+
+\[
+\mathbf R(\mathbf V^{n+1})=
+\left(\frac{\mathbf C}{\Delta t}+\mathbf G\right)\mathbf V^{n+1}
+-\frac{\mathbf C}{\Delta t}\mathbf V^n
+-\mathbf I_{\rm dep}(\mathbf V^{n+1},t^{n+1}).
+\]
+
+When deposited charge depends on the evolving field, this is nonlinear. A Newton method requires a Jacobian consistent with the field dependence of the source. If a future source operator is supplied by microscopic calculations, its dependence on the macroscopic field must be differentiated or otherwise coupled consistently; importing a table alone does not define a complete implicit solve.
+
+Convergence of the nonlinear algebraic solve is distinct from timestep accuracy, spatial accuracy, uncertainty in physical inputs, and adequacy of the physical model. A small residual establishes only that the discretized equations have been solved to that tolerance.
+
+## 3.4 Two-dimensional cuts and three-dimensional physics
+
+A two-dimensional model may represent a translationally invariant structure or a plane cut through a three-dimensional geometry. Those interpretations are not equivalent. A cut transfers the intersected geometry and materials but omits currents and field variation transverse to the plane. Its out-of-plane depth must be explicit when converting current density to extensive current.
+
+A finite disk, finite-width feed, or square chamber has genuinely three-dimensional current paths. A 2D section can be a useful controlled approximation, but cannot establish the finite-geometry result by itself. Dimensionality claims should describe the solved equations and domain, not the appearance of a plot.
+
+## 3.5 Charge transfer as a source-to-receiver map
+
+The general deposition problem can be represented by a response operator \(K\) that maps incident-particle source bins to physical receiving surfaces. If \(\dot{\mathbf N}\) is the incident event-rate vector and \(\mathbf A_R\) the receiver areas, then an illustrative map is
+
+\[
+\mathbf j_{\rm dep}=\mathbf K\dot{\mathbf N},\qquad
+\mathbf I_{\rm dep}=\mathbf P\mathbf A_R\mathbf K\dot{\mathbf N},
+\]
+
+where \(\mathbf P\) maps receiving-surface contributions to electrical degrees of freedom. Source and receiver meshes need not coincide. The columns of the response must preserve signed charge and account for every physical destination. Charge intercepted by a dielectric spacer cannot be discarded or reassigned to glass without an explicit physical model.
+
+This matrix formulation is an extensibility boundary between microscopic avalanche calculations and macroscopic electrical evolution. It can carry spatial redistribution, species, and correlations among charge destinations beyond a scalar mean \(q(E)\). Its scientific value is that improved microscopic response calculations can replace or refine the closure without changing passive EQS physics. A general external microscopic-kernel coupling remains a capability to demonstrate, not a result implied by writing the operator.
+
+The event-level collected charge is not Ramo-induced readout charge. Whether independent-event averaging is valid depends on avalanche duration, ion-clearing time, and event spacing. If events overlap in the gas, the closure may require additional temporal state or correlations.
+
+## 3.6 Passivity, reference potential, and checks
+
+For a passive system with fixed boundary values, symmetric positive semidefinite \(\mathbf C\) and \(\mathbf G\), and no impressed source,
+
+\[
+U=\tfrac12\mathbf V^T\mathbf C\mathbf V,\qquad
+\frac{dU}{dt}=-\mathbf V^T\mathbf G\mathbf V\leq0.
+\]
+
+This energy identity is a useful sign and stability check after accounting for boundary work. An isolated resistor-capacitor network has no absolute voltage reference: a common offset leaves branch differences unchanged, producing a constant-vector null mode. The physical circuit must provide a reference, or the model must state a gauge choice; an arbitrary numerical pin is not a substitute for circuit physics.
+
+Useful verification checks include passive relaxation, agreement with an independently calculated stationary limit using the same closure, current and charge balance, spatial and temporal refinement, high-contrast material tests, and comparison to an independent discretization. Agreement between solvers verifies numerical implementation only when both solve the same equations; it does not independently validate shared physical assumptions.

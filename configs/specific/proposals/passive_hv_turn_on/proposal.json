@@ -2,7 +2,7 @@
   "version": 1,
   "proposal_id": "passive_hv_turn_on",
   "display_name": "Passive EQS relaxation and HV turn-on",
-  "description": "Compare passive relaxation for three physical setups: spacer-free direct bias, external feed with fishing-line spacers, and external feed with disk spacers. Each setup is run in 3D and as its x-z cut at y=0.",
+  "description": "Compare three physical RPC setups. Each abstract experiment supports both the full 3D calculation and the central theta=0°, b=0 mm 2D cross-section. Simulation dimension and the six DOMAIN center/extent coordinates are proposal variables; the default DOMAIN scan varies its y depth while preserving the complete x-z detector stack and the central slice.",
   "end_time_s": 20000,
   "fixed": {
     "rate_Hz_cm2": 0.0,
@@ -16,6 +16,30 @@
   "axes": {
     "layout": [
       "aligned"
+    ],
+    "dimension": [
+      "2D",
+      "3D"
+    ],
+    "domain_x0_mm": [
+      5.0
+    ],
+    "domain_y0_mm": [
+      0.0
+    ],
+    "domain_z0_mm": [
+      2.5
+    ],
+    "domain_delta_x_mm": [
+      40.0
+    ],
+    "domain_delta_y_mm": [
+      4.0,
+      12.0,
+      24.0
+    ],
+    "domain_delta_z_mm": [
+      8.0
     ]
   },
   "outputs": {
@@ -30,62 +54,29 @@
     ]
   },
   "abstract_experiments": {
-    "direct_electrodes_2d": {
-      "display_name": "Directly biased, no spacers (2D)",
-      "fixed": {
-        "spacer_shape": "disk"
-      },
+    "direct_electrodes": {
+      "display_name": "Directly biased, no spacers",
       "physical_setup": "setups/physical/direct_electrodes_3d.json",
-      "computational_setup": "setups/computational/direct_electrodes_2d.json",
-      "computational_dimension": "2D",
+      "computational_setup": "setups/computational/direct_electrodes_2d3d.json",
       "setup_label": "direct_electrodes"
     },
-    "external_feed_with_spacers_2d": {
-      "display_name": "Closed RPC, three fishing lines and insulated feed (2D)",
+    "external_feed_with_spacers": {
+      "display_name": "Closed RPC, three fishing lines and insulated feed",
       "fixed": {
         "spacer_shape": "fishing_line"
       },
       "physical_setup": "setups/physical/external_feed_fishing_lines_3d.json",
-      "computational_setup": "setups/computational/external_feed_fishing_lines_2d.json",
-      "computational_dimension": "2D",
+      "computational_setup": "setups/computational/external_feed_fishing_lines_2d3d.json",
       "setup_label": "external_feed_with_spacers"
     },
-    "direct_electrodes_3d": {
-      "display_name": "Directly biased, no spacers (3D)",
-      "physical_setup": "setups/physical/direct_electrodes_3d.json",
-      "computational_setup": "setups/computational/direct_electrodes_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "direct_electrodes"
-    },
-    "external_feed_with_spacers_3d": {
-      "display_name": "Closed RPC, three finite-length fishing lines and insulated 3D feed (3D)",
-      "fixed": {
-        "spacer_shape": "fishing_line"
-      },
-      "physical_setup": "setups/physical/external_feed_fishing_lines_3d.json",
-      "computational_setup": "setups/computational/external_feed_fishing_lines_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "external_feed_with_spacers"
-    },
-    "external_feed_with_disk_spacers_2d": {
-      "display_name": "Closed RPC, three disk spacers and insulated feed (2D)",
+    "external_feed_with_disk_spacers": {
+      "display_name": "Closed RPC with nine disk spacers in a 3x3 pattern and insulated feed",
       "fixed": {
         "spacer_shape": "disk",
-        "spacer_width_mm": 2.0
+        "disk_spacer_diameter_mm": 2.0
       },
       "physical_setup": "setups/physical/external_feed_disk_spacers_3d.json",
-      "computational_setup": "setups/computational/external_feed_disk_spacers_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "external_feed_with_disk_spacers"
-    },
-    "external_feed_with_disk_spacers_3d": {
-      "display_name": "Closed RPC with nine disk spacers in a 3x3 pattern and insulated 3D feed (3D)",
-      "fixed": {
-        "spacer_shape": "disk"
-      },
-      "physical_setup": "setups/physical/external_feed_disk_spacers_3d.json",
-      "computational_setup": "setups/computational/external_feed_disk_spacers_3d.json",
-      "computational_dimension": "3D",
+      "computational_setup": "setups/computational/external_feed_disk_spacers_2d3d.json",
       "setup_label": "external_feed_with_disk_spacers"
     }
   },

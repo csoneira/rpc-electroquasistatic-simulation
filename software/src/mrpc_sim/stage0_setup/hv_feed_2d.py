@@ -36,7 +36,11 @@ def _box(region_id: str, bounds: tuple[float, float, float, float], role: str, b
 
 
 def add_finite_hv_feed(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
-    """Attach electrode coatings/leads and ideal source terminal points."""
+    """Attach finite-material leads to finite-voltage ideal-source terminals.
+
+    The source setpoint is prescribed at the terminal nodes; source internal
+    impedance is not inferred because it is detector- and supply-specific.
+    """
 
     block = cfg.get("hv_feed")
     if not isinstance(block, dict):
@@ -69,7 +73,11 @@ def add_finite_hv_feed(setup: RPCWorldSetup, cfg: dict) -> RPCWorldSetup:
     top_terminal = float(block["top_terminal_z_mm"]) * 1e-3
     return_terminal = float(block["return_terminal_z_mm"]) * 1e-3
     half = 0.5 * width
-    contact_span_mm = block.get("electrode_contact_span_mm")
+    # A feed is a local contact by default.  A full-face metal coating is a
+    # separate electrode model and must be requested explicitly with a null
+    # contact span; silently making the whole plate copper bypasses its
+    # resistive lateral response.
+    contact_span_mm = block.get("electrode_contact_span_mm", width * 1e3)
     if contact_span_mm is None:
         coating_x0, coating_x1 = x0, x1
         coating_role = "metal_electrode"

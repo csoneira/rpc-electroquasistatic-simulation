@@ -30,7 +30,8 @@ VARIABLES = (
 def _write_analyze_header(path: Path, shape_xyzt: tuple[int, int, int, int],
                           spacing_mm: tuple[float, float, float],
                           origin_index: tuple[int, int, int],
-                          proposal_title: str = "Passive EQS relaxation and HV turn-on (3D)") -> None:
+                          proposal_title: str = "Passive EQS relaxation and HV turn-on (3D)",
+                          dimensionality: int = 4) -> None:
     """Write a little-endian Analyze 7.5 348-byte header for float32 data."""
     nx, ny, nz, nt = shape_xyzt
     header = bytearray(348)
@@ -39,7 +40,9 @@ def _write_analyze_header(path: Path, shape_xyzt: tuple[int, int, int, int],
     # `regular` means that all images in the volume have the same dimensions.
     struct.pack_into("<i", header, 32, 16384)  # extents
     header[38] = ord("r")  # regular
-    struct.pack_into("<8h", header, 40, 4, nx, ny, nz, nt, 1, 1, 1)
+    if dimensionality not in (3, 4):
+        raise ValueError("Analyze export dimensionality must be 3 or 4")
+    struct.pack_into("<8h", header, 40, dimensionality, nx, ny, nz, nt, 1, 1, 1)
     header[56:60] = b"mm  "
     header[60:68] = b"scalar  "
     struct.pack_into("<h", header, 70, 16)  # DT_FLOAT
@@ -61,12 +64,20 @@ def _write_analyze_header(path: Path, shape_xyzt: tuple[int, int, int, int],
 
 def export_point(point_dir: Path, output_dir: Path,
                  proposal_title: str = "Passive EQS relaxation and HV turn-on (3D)") -> tuple[Path, Path]:
-    """Export the pre-HV-off state or, for a smoke run, the final stored state."""
+    """Export combined 4D channels and independently viewable 3D scalar volumes."""
     point_dir = Path(point_dir)
     output_dir = Path(output_dir)
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
     execution = manifest["execution"]
     cfg = manifest["point"].get("cfg", {})
+    sampling_mode = str(
+        cfg.get("analysis", {}).get("amide_sampling_mode", "robust_reference")
+    )
+    if sampling_mode not in {"robust_reference", "minimum_cell_spacing"}:
+        raise ValueError(
+            "analysis.amide_sampling_mode must be 'robust_reference' "
+            "or 'minimum_cell_spacing'"
+        )
     sampling_fraction = float(
         cfg.get("analysis", {}).get("amide_sampling_fraction", 0.8)
     )
@@ -155,11 +166,16 @@ def export_point(point_dir: Path, output_dir: Path,
     regular_axes_m: list[np.ndarray] = []
     reference_counts: list[int] = []
     for axis in axes_m:
-        # A few solver cells can be tiny cut cells at material boundaries.
-        # Using the absolute minimum as an image voxel size would inflate the
-        # volume needlessly; the 20th percentile retains local refinement while
-        # ignoring isolated sub-grid slivers.
-        spacing = float(np.quantile(np.diff(axis), 0.20))
+        # The robust default ignores isolated tiny intervals at material
+        # boundaries. The minimum-cell mode retains the finest actual spacing
+        # for mesh-resolution inspection; it still interpolates cell-centered
+        # solver values onto a regular AMIDE grid.
+        cell_center_steps = np.diff(axis)
+        spacing = (
+            float(np.min(cell_center_steps))
+            if sampling_mode == "minimum_cell_spacing"
+            else float(np.quantile(cell_center_steps, 0.20))
+        )
         reference_count = max(
             2, int(np.ceil((axis[-1] - axis[0]) / spacing)) + 1
         )
@@ -202,6 +218,33 @@ def export_point(point_dir: Path, output_dir: Path,
     # Analyze stores x as the fastest varying index; Fortran ordering matches
     # the x,y,z,frame dimension order in its header.
     image_path.write_bytes(volume_xyzt.tobytes(order="F"))
+    scalar_volumes = []
+    for iframe, (name, symbol, units) in enumerate(VARIABLES):
+        scalar_stem = f"{stem}_{name}"
+        scalar_header = output_dir / f"{scalar_stem}.hdr"
+        scalar_image = output_dir / f"{scalar_stem}.img"
+        scalar_values = volume_xyzt[:, :, :, iframe]
+        _write_analyze_header(
+            scalar_header,
+            (*scalar_values.shape, 1),
+            spacing_mm,
+            origin_index,
+            f"{proposal_title} {name}",
+            dimensionality=3,
+        )
+        scalar_image.write_bytes(scalar_values.astype("<f4", copy=False).tobytes(order="F"))
+        scalar_volumes.append({
+            "name": name,
+            "symbol": symbol,
+            "units": units,
+            "header": scalar_header.name,
+            "binary_data": scalar_image.name,
+            "dimensions": {
+                "x": int(scalar_values.shape[0]),
+                "y": int(scalar_values.shape[1]),
+                "z": int(scalar_values.shape[2]),
+            },
+        })
     sidecar = {
         "format": "Analyze 7.5",
         "proposal_title": proposal_title,
@@ -211,12 +254,18 @@ def export_point(point_dir: Path, output_dir: Path,
                        "z": int(volume_xyzt.shape[2]),
                        "variable": int(volume_xyzt.shape[3])},
         "sampling": {
+            "mode": sampling_mode,
             "fraction_per_spatial_axis": sampling_fraction,
             "reference_dimensions": {
                 "x": reference_counts[0],
                 "y": reference_counts[1],
                 "z": reference_counts[2],
             },
+            "spacing_basis": (
+                "minimum adjacent solver cell-center spacing per axis"
+                if sampling_mode == "minimum_cell_spacing"
+                else "20th percentile of adjacent solver cell-center spacing per axis"
+            ),
             "zero_fraction_behavior": "two endpoint samples per spatial axis",
         },
         "axis_order": ["x", "y", "z", "variable"],
@@ -225,6 +274,7 @@ def export_point(point_dir: Path, output_dir: Path,
             for index, (name, symbol, units) in enumerate(VARIABLES, start=1)
         ],
         "frame_order": [name for _, name, _ in VARIABLES],
+        "separate_3d_scalar_volumes": scalar_volumes,
         "coordinate_axes": {
             "x_mm": [float(regular_axes_m[0][0] * 1e3),
                      float(regular_axes_m[0][-1] * 1e3)],

@@ -1,10 +1,10 @@
 {
   "world3d": {
-    "y_min_mm": -0.75,
-    "y_max_mm": 0.75
+    "y_min_mm": -0.8,
+    "y_max_mm": 0.8
   },
   "geometry3d": {
-    "spacer_length_mm": 1.0
+    "spacer_length_mm": 1.5
   },
   "_extends": "microgap_field_redistribution_2d.json",
   "_variables": {

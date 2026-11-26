@@ -2,7 +2,7 @@
   "version": 1,
   "proposal_id": "minitrasgo",
   "display_name": "miniTRASGO RPC application",
-  "description": "Apply the simulator to a two-gap, 300 mm × 300 mm miniTRASGO reference model with five parallel fishing lines per gap; compare staggered and aligned line layouts in 2D and 3D across selected voltage and flux operating points.",
+  "description": "Apply the simulator to a two-gap, 300 mm \u00d7 300 mm miniTRASGO reference model with five parallel fishing lines per gap; compare staggered and aligned line layouts in 2D and 3D across selected voltage and flux operating points.",
   "end_time_s": 11000.0,
   "fixed": {
     "rho_ohm_cm": 1300000000000.0,
@@ -41,39 +41,32 @@
     ]
   },
   "abstract_experiments": {
-    "reference_geometry_2d": {
-      "display_name": "Staggered spacers (2D)",
+    "reference_geometry": {
+      "display_name": "Staggered spacers",
       "physical_setup": "setups/physical/minitrasgo_rpc_3d.json",
-      "computational_setup": "setups/computational/minitrasgo_rpc_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "reference_geometry"
+      "computational_setup": "setups/computational/reference_geometry_2d3d.json",
+      "setup_label": "reference_geometry",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     },
-    "reference_geometry_3d": {
-      "display_name": "Staggered spacers (3D)",
-      "physical_setup": "setups/physical/minitrasgo_rpc_3d.json",
-      "computational_setup": "setups/computational/minitrasgo_rpc_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "reference_geometry"
-    },
-    "aligned_spacers_2d": {
-      "display_name": "Aligned spacers (2D)",
+    "aligned_spacers": {
+      "display_name": "Aligned spacers",
       "fixed": {
         "layout": "aligned"
       },
       "physical_setup": "setups/physical/minitrasgo_rpc_aligned_3d.json",
-      "computational_setup": "setups/computational/minitrasgo_rpc_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "aligned_spacers"
-    },
-    "aligned_spacers_3d": {
-      "display_name": "Aligned spacers (3D)",
-      "fixed": {
-        "layout": "aligned"
-      },
-      "physical_setup": "setups/physical/minitrasgo_rpc_aligned_3d.json",
-      "computational_setup": "setups/computational/minitrasgo_rpc_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "aligned_spacers"
+      "computational_setup": "setups/computational/aligned_spacers_2d3d.json",
+      "setup_label": "aligned_spacers",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "runtime": {

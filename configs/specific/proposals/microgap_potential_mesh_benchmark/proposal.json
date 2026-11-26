@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "proposal_id": "microgap_potential_mesh_benchmark",
+  "display_name": "2D microgap potential mesh benchmark",
+  "description": "Compare potential maps, node counts, solver-step timings, and full simulation wall time for five 2D mesh spacings. The 3 kV HV is applied from the initial state and remains on; irradiation and deposited charge are zero to isolate spatial discretization of the microgap potential.",
+  "end_time_s": 110.0,
+  "fixed": {
+    "rate_Hz_cm2": 0.0,
+    "rho_ohm_cm": 1000000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "fishing_line",
+    "fishing_line_diameter_mm": 0.225,
+    "gap_mm": 0.25,
+    "glass_thickness_mm": 0.35,
+    "voltage_per_gap_V": 3000.0,
+    "deposited_charge_model": "zero"
+  },
+  "axes": {},
+  "physical_program": {
+    "initial_hv_scale": 1.0,
+    "initial_flux_scale": 0.0,
+    "events": []
+  },
+  "outputs": {
+    "potential_history": false,
+    "snapshot_times_s": [0.0, 10.0, 110.0]
+  },
+  "abstract_experiments": {
+    "mesh_0020": {
+      "display_name": "Fine: Δx=2 µm, Δz=2/20 µm",
+      "physical_setup": "setups/physical/microgap_always_on.json",
+      "computational_setup": "setups/computational/delta_0020.json",
+      "setup_label": "delta_0020",
+      "computational_dimension": "2D"
+    },
+    "mesh_00225": {
+      "display_name": "Δx=2.25 µm, Δz=2.25/22.5 µm",
+      "physical_setup": "setups/physical/microgap_always_on.json",
+      "computational_setup": "setups/computational/delta_00225.json",
+      "setup_label": "delta_00225",
+      "computational_dimension": "2D"
+    },
+    "mesh_0025": {
+      "display_name": "Δx=2.5 µm, Δz=2.5/25 µm",
+      "physical_setup": "setups/physical/microgap_always_on.json",
+      "computational_setup": "setups/computational/delta_0025.json",
+      "setup_label": "delta_0025",
+      "computational_dimension": "2D"
+    },
+    "mesh_003125": {
+      "display_name": "Δx=3.125 µm, Δz=3.125/31.25 µm",
+      "physical_setup": "setups/physical/microgap_always_on.json",
+      "computational_setup": "setups/computational/delta_003125.json",
+      "setup_label": "delta_003125",
+      "computational_dimension": "2D"
+    },
+    "mesh_0040": {
+      "display_name": "Coarse: Δx=4 µm, Δz=4/40 µm",
+      "physical_setup": "setups/physical/microgap_always_on.json",
+      "computational_setup": "setups/computational/delta_0040.json",
+      "setup_label": "delta_0040",
+      "computational_dimension": "2D"
+    }
+  },
+  "post_analysis": {
+    "ALL": {
+      "script": "software/src/mrpc_analysis/specific/microgap_potential_mesh_benchmark/analyze.py"
+    }
+  }
+}

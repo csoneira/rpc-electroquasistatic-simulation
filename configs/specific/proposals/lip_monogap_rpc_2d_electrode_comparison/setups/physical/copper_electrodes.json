@@ -1,0 +1,14 @@
+{
+  "world": {"world_id": "lip_monogap_rpc_2d_copper"},
+  "geometry3d": {
+    "spacer_geometry": "none",
+    "electrode_model": {
+      "base_material": "copper",
+      "epsilon_r": 1.0,
+      "layer_thickness_mm": 0.1,
+      "conductivity_S_m": 58000000.0,
+      "silver_pattern": "none"
+    }
+  },
+  "_extends": "rpc_base.json"
+}

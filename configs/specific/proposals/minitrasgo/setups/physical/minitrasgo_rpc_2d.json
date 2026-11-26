@@ -2,7 +2,7 @@
   "world": {
     "world_id": "campaign_08_2d_external_hv",
     "x_min_mm": -15.0,
-    "x_max_mm": 95.0,
+    "x_max_mm": 315.0,
     "z_min_mm": -2.0,
     "z_max_mm": 11.0,
     "detector_origin_x_mm": 0.0,
@@ -27,7 +27,7 @@
     "return_terminal_z_mm": -0.35
   },
   "geometry": {
-    "domain_mm": 80.0,
+    "domain_mm": 300.0,
     "gap_mm": null,
     "glass_thickness_mm": null
   },

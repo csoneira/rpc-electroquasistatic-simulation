@@ -1,0 +1,12 @@
+{
+  "_extends": "middle.json",
+  "temporal2d": {
+    "mesh": {
+      "x_fine_dx_mm": 0.002,
+      "x_medium_dx_mm": 0.008,
+      "x_coarse_dx_mm": 0.08,
+      "z_gap_dz_mm": 0.002,
+      "z_glass_dz_mm": 0.02
+    }
+  }
+}

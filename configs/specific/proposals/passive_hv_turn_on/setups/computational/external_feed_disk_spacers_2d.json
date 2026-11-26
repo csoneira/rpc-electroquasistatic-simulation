@@ -1,8 +1,8 @@
 {
   "_extends": "external_feed_disk_spacers_2d_base.json",
   "geometry_slice_2d": {
-    "plane": "xz",
-    "coordinate_mm": 0.0
+    "theta_deg": 0.0,
+    "b_mm": 0.0
   },
   "_variables": {},
   "stopping": {

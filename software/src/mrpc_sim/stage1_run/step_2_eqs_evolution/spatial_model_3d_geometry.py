@@ -2,7 +2,10 @@ from __future__ import annotations
 
 """3D WORLD-to-mesh construction, material mapping, and deposition geometry."""
 
+import warnings
+
 import numpy as np
+from scipy.ndimage import label as label_components
 
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
@@ -376,6 +379,16 @@ class RPC3DGeometryMixin:
         return bool(mesh_cfg.get("refine_local_features", True))
 
     @staticmethod
+    def _preserve_material_interfaces(mesh_cfg):
+        """Whether material boundaries must be explicit mesh faces."""
+        value = mesh_cfg.get("preserve_material_interfaces", False)
+        if not isinstance(value, bool):
+            raise WorldDefinitionError(
+                "temporal3d.mesh.preserve_material_interfaces must be a boolean"
+            )
+        return value
+
+    @staticmethod
     def _refined_interval(lower, upper, spacing):
         if spacing <= 0.0 or upper <= lower:
             return []
@@ -386,6 +399,22 @@ class RPC3DGeometryMixin:
         points = [self.world.bounds.x_min_m, self.world.bounds.x_max_m]
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
         refine_features = self._refine_local_features(mesh_cfg)
+        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
+        # Finite HV routing is physical geometry, not an optional refinement
+        # feature.  Its box boundaries must split the mesh even on deliberately
+        # coarse meshes, otherwise cell-centre rasterization can erase a lead.
+        points.extend(
+            coordinate
+            for region in self.world.regions
+            if region.role in {"conductive_lead", "metal_electrode"}
+            for coordinate in (region.bounds.x_min_m, region.bounds.x_max_m)
+        )
+        if preserve_interfaces:
+            points.extend(
+                coordinate
+                for region in self.world.regions
+                for coordinate in (region.bounds.x_min_m, region.bounds.x_max_m)
+            )
         if refine_features:
             points.extend(self._electrode_feature_edges_m("x"))
             for region in self.world.regions:
@@ -400,7 +429,7 @@ class RPC3DGeometryMixin:
                     for edge in (center_x - radius, center_x, center_x + radius):
                         points.extend((edge - medium, edge - fine, edge + fine, edge + medium))
         disk_cfg = self.cfg.get("geometry3d", {})
-        if refine_features and disk_cfg.get("spacer_geometry") == "disk":
+        if (refine_features or preserve_interfaces) and disk_cfg.get("spacer_geometry") == "disk":
             radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
             near = self._disk_spacer_refinement_m() * 2.0
             for center, _ in self._disk_spacer_centers_m():
@@ -427,10 +456,11 @@ class RPC3DGeometryMixin:
         medium_half = float(mesh_cfg.get("spacer_medium_halfwidth_mm", 1.5)) * 1e-3
         spacer_spacing = self._spacer_refinement_mm()
         refine_features = self._refine_local_features(mesh_cfg)
+        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
         feature_x = []
         spacer_intervals = []
         disk_centers_x = []
-        electrode_edges = self._electrode_feature_edges_m("x") if refine_features else []
+        electrode_edges = self._electrode_feature_edges_m("x") if (refine_features or preserve_interfaces) else []
         electrode_step = float(mesh_cfg.get(
             "electrode_refinement_mm",
             self.electrode_cfg.get("silver_width_mm", 5.0) / 2.0
@@ -444,10 +474,20 @@ class RPC3DGeometryMixin:
             feature_x.extend((cx - radius, cx, cx + radius))
             spacer_intervals.append((cx - radius, cx + radius))
         disk_cfg = self.cfg.get("geometry3d", {})
-        if refine_features and disk_cfg.get("spacer_geometry") == "disk":
+        if (refine_features or preserve_interfaces) and disk_cfg.get("spacer_geometry") == "disk":
             disk_centers_x = [cx for cx, _ in self._disk_spacer_centers_m()]
             disk_radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
             disk_spacing = self._disk_spacer_refinement_m()
+            if preserve_interfaces:
+                feature_x.extend(
+                    coordinate
+                    for center_x in disk_centers_x
+                    for coordinate in (center_x - disk_radius, center_x, center_x + disk_radius)
+                )
+                spacer_intervals.extend(
+                    (center_x - disk_radius, center_x + disk_radius)
+                    for center_x in disk_centers_x
+                )
         critical = self._critical_x()
 
         def target(x):
@@ -462,7 +502,7 @@ class RPC3DGeometryMixin:
                 step = background
             if any(a <= x <= b for a, b in spacer_intervals):
                 step = min(step, spacer_spacing) if spacer_spacing else step
-            if disk_centers_x:
+            if refine_features and disk_centers_x:
                 disk_distance = min(abs(x - center) for center in disk_centers_x)
                 if disk_distance <= disk_radius + 2.0 * disk_spacing:
                     step = min(step, disk_spacing)
@@ -475,12 +515,25 @@ class RPC3DGeometryMixin:
     def _critical_z(self):
         points = [self.world.bounds.z_min_m, self.world.bounds.z_max_m]
         points.extend(self._electrode_z_interfaces_m())
+        points.extend(
+            coordinate
+            for region in self.world.regions
+            if region.role in {"conductive_lead", "metal_electrode"}
+            for coordinate in (region.bounds.z_min_m, region.bounds.z_max_m)
+        )
         gap_bounds = self.world.object("rpc_detector_0").metadata["gap_bounds_z_m"]
         for lower, upper in gap_bounds:
             points.extend((lower, upper))
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
         refine_features = self._refine_local_features(mesh_cfg)
+        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
         spacer_spacing = self._spacer_refinement_mm()
+        if preserve_interfaces:
+            points.extend(
+                coordinate
+                for region in self.world.regions
+                for coordinate in (region.bounds.z_min_m, region.bounds.z_max_m)
+            )
         if refine_features:
             for region in self.world.regions:
                 points.extend((region.bounds.z_min_m, region.bounds.z_max_m))
@@ -539,6 +592,7 @@ class RPC3DGeometryMixin:
         step = float(mesh_cfg.get("dy_mm", 2.0)) * 1e-3
         feature_step = float(mesh_cfg.get("dy_feature_mm", step * 1e3)) * 1e-3
         refine_features = self._refine_local_features(mesh_cfg)
+        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
         detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         critical = [self.y_min_m, self.y_max_m, -detector_y_half, 0.0, detector_y_half]
         geometry3d = self.cfg.get("geometry3d", {})
@@ -548,14 +602,18 @@ class RPC3DGeometryMixin:
             critical.extend((-0.5 * spacer_length, 0.5 * spacer_length))
         feed = self.cfg.get("hv_feed", {})
         feed_center = float(feed.get("detector_tap_y_mm", 0.0)) * 1e-3
-        feed_depth = float(feed.get("depth_mm", mesh_cfg.get("dy_mm", 2.0))) * 1e-3
+        feed_depth = float(feed.get("depth_mm", feed.get("width_mm", 2.0))) * 1e-3
         housing_depth = float(feed.get(
-            "housing_depth_mm", feed.get("depth_mm", mesh_cfg.get("dy_mm", 2.0))
+            "housing_depth_mm", feed.get("depth_mm", feed.get("width_mm", 2.0))
         )) * 1e-3
         insulation_depth = feed_depth + 2.0 * float(feed.get("insulation_thickness_mm", 0.0)) * 1e-3
-        if refine_features:
-            for depth in (feed_depth, housing_depth, insulation_depth):
-                critical.extend((feed_center - 0.5 * depth, feed_center + 0.5 * depth))
+        # Keep the physical lead depth and terminal plane represented even if
+        # local mesh refinement is disabled.  This guarantees at least one
+        # cell-centred material sample inside a finite-depth lead.
+        for depth in (feed_depth, housing_depth, insulation_depth):
+            critical.extend((feed_center - 0.5 * depth, feed_center + 0.5 * depth))
+        critical.append(feed_center)
+        if refine_features or preserve_interfaces:
             for region in self.world.regions:
                 half_width = self._region_y_half_width(region)
                 center = self._region_y_center(region)
@@ -563,14 +621,17 @@ class RPC3DGeometryMixin:
         disk_cfg = self.cfg.get("geometry3d", {})
         disk_radius = 0.0
         disk_spacing = self._disk_spacer_refinement_m()
-        if refine_features and disk_cfg.get("spacer_geometry") == "disk":
+        if (refine_features or preserve_interfaces) and disk_cfg.get("spacer_geometry") == "disk":
             disk_radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
             for _, center_y in self._disk_spacer_centers_m():
                 near = 2.0 * disk_spacing
-                critical.extend((center_y - disk_radius - near, center_y - disk_radius,
-                                 center_y, center_y + disk_radius,
-                                 center_y + disk_radius + near))
-        electrode_edges = self._electrode_feature_edges_m("y") if refine_features else []
+                if preserve_interfaces:
+                    critical.extend((center_y - disk_radius, center_y, center_y + disk_radius))
+                if refine_features:
+                    critical.extend((center_y - disk_radius - near, center_y - disk_radius,
+                                     center_y, center_y + disk_radius,
+                                     center_y + disk_radius + near))
+        electrode_edges = self._electrode_feature_edges_m("y") if (refine_features or preserve_interfaces) else []
         critical.extend(electrode_edges)
         electrode_step = float(mesh_cfg.get(
             "dy_electrode_refinement_mm",
@@ -581,7 +642,7 @@ class RPC3DGeometryMixin:
         return self._subdivide_axis(
             self.y_min_m, self.y_max_m, critical,
             lambda y: (
-                disk_spacing if disk_radius and
+                disk_spacing if refine_features and disk_radius and
                 any(abs(y - center_y) <= disk_radius + 2.0 * disk_spacing
                     for _, center_y in self._disk_spacer_centers_m())
                 else min(feature_step, electrode_step)
@@ -600,12 +661,14 @@ class RPC3DGeometryMixin:
         role = region.role
         block = self.cfg.get("hv_feed", {})
         if role in {"conductive_lead", "connector_insulation"}:
-            depth = float(block.get("depth_mm", self.cfg.get("temporal3d", {}).get("mesh", {}).get("dy_mm", 2.0))) * 1e-3
+            depth = float(block.get("depth_mm", block.get("width_mm", 2.0))) * 1e-3
             if role == "connector_insulation":
                 depth += 2.0 * float(block.get("insulation_thickness_mm", 0.0)) * 1e-3
             return 0.5 * depth
         if role == "hv_source_enclosure":
-            return 0.5 * float(block.get("housing_depth_mm", block.get("depth_mm", 2.0))) * 1e-3
+            return 0.5 * float(
+                block.get("housing_depth_mm", block.get("depth_mm", block.get("width_mm", 2.0)))
+            ) * 1e-3
         if role == "spacer":
             length = float(self.cfg.get("geometry3d", {}).get(
                 "spacer_length_mm", (self.y_max_m - self.y_min_m) * 1e3
@@ -683,3 +746,130 @@ class RPC3DGeometryMixin:
         self.region_elem[self.role_elem == "resistive_plate"] = 0
         self.region_elem[self.role_elem == "gas_gap"] = 1
         self.region_elem[self.role_elem == "spacer"] = 2
+
+    def _validate_feed_mesh_connectivity(self):
+        """Reject 3D HV-feed meshes whose rasterized lead misses the RPC.
+
+        The source terminals are fixed-potential nodes, but that alone does not
+        prove that the cell-centred finite-conductivity feed reaches the plate.
+        Check each branch on the actual active mesh after DOMAIN clipping.
+        """
+        terminals = [
+            point for point in self.world.points
+            if point.boundary_condition.get("type") == "dirichlet"
+            and point.metadata.get("terminal") in {"positive", "return"}
+        ]
+        if not terminals:
+            return
+
+        x = 0.5 * (self.x[:-1] + self.x[1:])
+        y = 0.5 * (self.y[:-1] + self.y[1:])
+        z = 0.5 * (self.z[:-1] + self.z[1:])
+        structure = np.zeros((3, 3, 3), dtype=bool)
+        structure[1, 1, :] = True
+        structure[1, :, 1] = True
+        structure[:, 1, 1] = True
+
+        def region_mask(regions):
+            mask = np.zeros(self.material_id_elem.shape, dtype=bool)
+            for region in regions:
+                bounds = region.bounds
+                x_inside = (x >= bounds.x_min_m - 1e-14) & (x <= bounds.x_max_m + 1e-14)
+                z_inside = (z >= bounds.z_min_m - 1e-14) & (z <= bounds.z_max_m + 1e-14)
+                center_y = self._region_y_center(region)
+                half_y = self._region_y_half_width(region)
+                y_inside = np.abs(y - center_y) <= half_y + 1e-14
+                mask |= z_inside[:, None, None] & y_inside[None, :, None] & x_inside[None, None, :]
+            return mask & np.isin(
+                self.role_elem,
+                ("conductive_lead", "metal_electrode"),
+            )
+
+        regions = [
+            region for region in self.world.regions
+            if region.role in {"conductive_lead", "metal_electrode"}
+            and region.metadata.get("electrical_branch") in {"positive", "return"}
+        ]
+
+        def branch_was_cut_by_domain(branch):
+            full_world = getattr(self.setup, "world", self.world)
+            full_regions = {
+                region.region_id: region
+                for region in full_world.regions
+                if region.metadata.get("electrical_branch") == branch
+            }
+            active_regions = {
+                region.region_id: region
+                for region in self.world.regions
+                if region.metadata.get("electrical_branch") == branch
+            }
+            if full_regions.keys() != active_regions.keys():
+                return True
+            for region_id, full in full_regions.items():
+                active = active_regions[region_id]
+                if any(
+                    not np.isclose(getattr(full.bounds, name), getattr(active.bounds, name), atol=1e-12, rtol=0.0)
+                    for name in ("x_min_m", "x_max_m", "z_min_m", "z_max_m")
+                ):
+                    return True
+            return False
+
+        for terminal in terminals:
+            branch = str(terminal.metadata["terminal"])
+            domain_cut = branch_was_cut_by_domain(branch)
+            branch_regions = [
+                region for region in regions
+                if region.metadata.get("electrical_branch") == branch
+            ]
+            source_regions = [
+                region for region in branch_regions if "source_leg" in region.region_id
+            ]
+            contact_regions = [
+                region for region in branch_regions
+                if "electrode_coating" in region.region_id
+            ]
+            if not source_regions or not contact_regions:
+                if domain_cut:
+                    warnings.warn(
+                        f"3D HV {branch} branch is open because DOMAIN clips its "
+                        "connector path; the source terminal remains at its finite "
+                        "prescribed voltage.",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
+                    continue
+                raise WorldDefinitionError(
+                    f"3D HV {branch} feed is missing its source leg or electrode contact "
+                    "inside the active DOMAIN"
+                )
+
+            branch_mask = region_mask(branch_regions)
+            component_ids, _ = label_components(branch_mask, structure=structure)
+            source_mask = region_mask(source_regions)
+            contact_mask = region_mask(contact_regions)
+            ix = int(np.argmin(np.abs(x - terminal.x_m)))
+            iy = int(np.argmin(np.abs(y - float(self.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.0)) * 1e-3)))
+            iz = int(np.argmin(np.abs(z - terminal.z_m)))
+            near = tuple(
+                slice(max(0, index - 1), min(size, index + 2))
+                for index, size in zip((iz, iy, ix), branch_mask.shape)
+            )
+            seed_labels = np.unique(component_ids[near][source_mask[near]])
+            seed_labels = seed_labels[seed_labels != 0]
+            reaches_contact = any(
+                np.any((component_ids == component_id) & contact_mask)
+                for component_id in seed_labels
+            )
+            if not reaches_contact and not domain_cut:
+                raise WorldDefinitionError(
+                    f"3D HV {branch} feed is not electrically connected from its terminal "
+                    "to the RPC electrode on the active mesh. Increase the mesh resolution "
+                    "to resolve the finite lead geometry."
+                )
+            if not reaches_contact:
+                warnings.warn(
+                    f"3D HV {branch} branch is open because DOMAIN clips its connector "
+                    "path; the source terminal remains at its finite prescribed voltage.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )

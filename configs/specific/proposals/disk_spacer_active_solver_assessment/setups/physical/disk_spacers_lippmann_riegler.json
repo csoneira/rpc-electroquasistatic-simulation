@@ -8,11 +8,15 @@
     "rate_Hz_cm2": "@point.rate_Hz_cm2",
     "rho_ohm_cm": "@point.rho_ohm_cm",
     "spacer_shape": "@point.spacer_shape",
+    "disk_spacer_diameter_mm": "geometry3d.disk_spacer_diameter_mm",
     "voltage_per_gap_V": "electrical.voltage_per_gap_V"
   },
   "geometry": {
     "gap_mm": null,
     "glass_thickness_mm": null
+  },
+  "geometry3d": {
+    "disk_spacer_diameter_mm": null
   },
   "electrical": {
     "voltage_per_gap_V": null
@@ -21,7 +25,8 @@
     "internal_pressure_mbar": 1013.0
   },
   "world": {
-    "detector_origin_z_mm": 0.0
+    "detector_origin_z_mm": 0.0,
+    "z_max_mm": 4.0
   },
   "rate_loading": {
     "deposited_charge_model": null,
@@ -38,10 +43,22 @@
     "initial_flux_scale": 0.0,
     "equilibrium_hv_off": null,
     "events": [
-      {"time_s": 10.0, "hv_scale": 1.0},
-      {"time_s": 100.0, "flux_scale": 1.0},
-      {"time_s": 1000.0, "flux_scale": 0.0},
-      {"time_s": 10000.0, "hv_scale": 0.0}
+      {
+        "time_s": 10.0,
+        "hv_scale": 1.0
+      },
+      {
+        "time_s": 100.0,
+        "flux_scale": 1.0
+      },
+      {
+        "time_s": 1000.0,
+        "flux_scale": 0.0
+      },
+      {
+        "time_s": 10000.0,
+        "hv_scale": 0.0
+      }
     ]
   }
 }

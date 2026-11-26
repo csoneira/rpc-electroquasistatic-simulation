@@ -1,0 +1,63 @@
+{
+  "_extends": "../../../lip_monogap_rpc/setups/physical/rpc_base.json",
+  "geometry": {
+    "domain_mm": 2000.0,
+    "gap_mm": null,
+    "glass_thickness_mm": null
+  },
+  "world": {
+    "world_id": "lip_monogap_electrode_rate_scan",
+    "x_min_mm": -75.0,
+    "x_max_mm": 2075.0,
+    "z_min_mm": -2.0,
+    "z_max_mm": 8.0,
+    "detector_origin_x_mm": 0.0,
+    "detector_origin_z_mm": 0.0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 100.0,
+    "exterior_dz_mm": 1.0
+  },
+  "world3d": {
+    "y_min_mm": -1050.0,
+    "y_max_mm": 1050.0
+  },
+  "hv_feed": {
+    "detector_tap_x_mm": 100.0,
+    "detector_tap_y_mm": -900.0,
+    "source_route_x_mm": -66.6666667,
+    "top_terminal_z_mm": 2.0
+  },
+  "geometry3d": {
+    "spacer_geometry": "none",
+    "electrode_model": {
+      "base_material": "resistive_paint",
+      "epsilon_r": 1.0,
+      "layer_thickness_mm": 0.1,
+      "surface_resistivity_ohm_square": 100000000.0,
+      "silver_pattern": "none"
+    }
+  },
+  "physical_program": {
+    "initial_hv_scale": 1.0,
+    "initial_flux_scale": 1.0,
+    "events": []
+  },
+  "rate_loading": {
+    "deposited_charge_model": null,
+    "tabulated_qEg_lut": {
+      "pressure_mbar": 1013.0
+    }
+  },
+  "electrical": {
+    "voltage_per_gap_V": null,
+    "plate_resistivity_ohm_cm": null
+  },
+  "_variables": {
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "_extends": "rpc_reduced_base.json",
+  "world": {
+    "world_id": "lip_monogap_rate_scan_paint_silver_frame"
+  },
+  "geometry3d": {
+    "electrode_model": {
+      "silver_pattern": "frame",
+      "silver_width_mm": 5.0,
+      "frame_centerline_inset_mm": 100.0,
+      "silver_thickness_mm": 0.5,
+      "silver_epsilon_r": 1.0,
+      "silver_conductivity_S_m": 63000000.0
+    }
+  }
+}

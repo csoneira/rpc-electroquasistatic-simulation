@@ -18,6 +18,7 @@ from mrpc_analysis.shared.region_summary import summarize_stored_region
 from mrpc_analysis.shared.store import load_stored_region
 from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs
 from mrpc_analysis.shared.mesh_map import write_region_mesh_maps
+from mrpc_analysis.shared.charge_closure_report import write_charge_closure_report
 
 
 def _proposal_analysis_scripts(entry: object, dimensions: set[str]) -> tuple[Path, ...]:
@@ -63,6 +64,9 @@ def main() -> None:
 
     run_directory = args.run.resolve()
     derived_outputs = derive_proposal_run_outputs(run_directory)
+    charge_closure_pdf, charge_closure_csv = write_charge_closure_report(
+        run_directory
+    )
     region = load_stored_region(run_directory, require_complete=True)
     rows = summarize_stored_region(region)
     out = args.out or (run_directory / "analysis" / "final-state")
@@ -86,6 +90,9 @@ def main() -> None:
     print(f"Summary JSON: {json_path}")
     print(f"Mesh maps: {len(mesh_paths)} distinct mesh image(s)")
     print(f"Derived fixed-experiment analyses: {len(derived_outputs)}")
+    if charge_closure_pdf is not None:
+        print(f"First common-analysis plot, charge-closure q(E): {charge_closure_pdf}")
+    print(f"Charge-closure extrapolation usage: {charge_closure_csv}")
     print("No simulation was executed.")
 
     stop_policy = region.manifest.get("stop_policy", {})

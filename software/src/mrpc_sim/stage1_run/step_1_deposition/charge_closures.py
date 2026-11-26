@@ -39,6 +39,7 @@ class ChargeClosureSpec:
     notes: str = ""
     gap_support_mm: tuple[float, ...] = ()
     reference_environment: dict[str, Any] | None = None
+    extrapolation_policy: dict[str, str] | None = None
 
 
 def default_charge_closure_registry_path() -> Path:
@@ -115,6 +116,31 @@ def load_charge_closure_registry(
             raise ChargeClosureRegistryError(
                 f"charge closure {closure_id!r}.gap_support_mm must be a list"
             )
+        extrapolation = raw.get("extrapolation_policy") or {}
+        if raw["implementation_model"] == "tabulated_qEg_lut":
+            required_policy = {
+                "field_below", "field_above", "pressure_outside", "gap_outside"
+            }
+            if not isinstance(extrapolation, dict) or required_policy - set(extrapolation):
+                raise ChargeClosureRegistryError(
+                    f"q(E,P,g) closure {closure_id!r} needs explicit field, pressure, "
+                    "and gap extrapolation policies"
+                )
+            allowed_policy = {
+                "field_below": {"zero"},
+                "field_above": {"clamp"},
+                "pressure_outside": {"clamp"},
+                "gap_outside": {"clamp", "constant_assumption"},
+            }
+            invalid_policy = [
+                key for key, allowed in allowed_policy.items()
+                if str(extrapolation[key]) not in allowed
+            ]
+            if invalid_policy:
+                raise ChargeClosureRegistryError(
+                    f"q(E,P,g) closure {closure_id!r} has unsupported extrapolation "
+                    f"policy for {sorted(invalid_policy)}"
+                )
         out[closure_id] = ChargeClosureSpec(
             closure_id=closure_id,
             implementation_model=str(raw["implementation_model"]),
@@ -128,6 +154,10 @@ def load_charge_closure_registry(
             notes=str(raw.get("notes", "")),
             gap_support_mm=tuple(float(v) for v in gap_support),
             reference_environment=raw.get("reference_environment"),
+            extrapolation_policy={
+                str(key): str(value)
+                for key, value in raw.get("extrapolation_policy", {}).items()
+            },
         )
     return out
 
@@ -204,3 +234,61 @@ def evaluate_charge_closure(
             rate_loading[implementation_model] = model_parameters
         evaluation_cfg = {**cfg, "rate_loading": rate_loading}
     return deposited_charge_and_derivative_C(E_over_E0, evaluation_cfg)
+
+
+def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
+    """Describe nominal q(E,P,g) coordinates outside the prepared table support."""
+
+    closure_id = configured_charge_closure_id(cfg)
+    spec = load_charge_closure_registry().get(closure_id)
+    if spec is None or not spec.table_file:
+        return ()
+
+    from mrpc_sim.stage1_run.step_1_deposition.closure_inputs import (
+        load_numeric_charge_closure_input,
+    )
+
+    table = load_numeric_charge_closure_input(
+        spec.table_file,
+        ("gap_mm", "pressure_mbar", "field_kV_cm", "q_pC_per_gap"),
+    )
+    policy = spec.extrapolation_policy or {}
+    messages = []
+    gap_mm = float(cfg["geometry"]["gap_mm"])
+    gaps = np.unique(table["gap_mm"])
+    if gap_mm < gaps[0] or gap_mm > gaps[-1]:
+        mode = policy.get("gap_outside", "clamp")
+        if mode == "constant_assumption":
+            messages.append(
+                f"closure {closure_id}: gap {gap_mm:g} mm is outside the single-gap table anchor "
+                f"({gaps[0]:g} mm); the catalog declares constant gap extension as a modeling assumption"
+            )
+        else:
+            messages.append(
+                f"closure {closure_id}: gap {gap_mm:g} mm is outside table support "
+                f"[{gaps[0]:g}, {gaps[-1]:g}] mm; runtime policy is {mode}"
+            )
+
+    environment = cfg.get("environment", {})
+    table_config = cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {})
+    pressure = environment.get("internal_pressure_mbar")
+    if pressure is None:
+        pressure = table_config.get("pressure_mbar", 1013.0)
+    pressure = float(pressure)
+    pressures = np.unique(table["pressure_mbar"])
+    if pressure < pressures[0] or pressure > pressures[-1]:
+        messages.append(
+            f"closure {closure_id}: pressure {pressure:g} mbar is outside table support "
+            f"[{pressures[0]:g}, {pressures[-1]:g}] mbar; runtime policy is "
+            f"{policy.get('pressure_outside', 'clamp')}"
+        )
+
+    nominal_field = float(cfg["electrical"]["voltage_per_gap_V"]) / gap_mm / 100.0
+    fields = np.unique(table["field_kV_cm"])
+    if nominal_field < fields[0] or nominal_field > fields[-1]:
+        mode = "zero" if nominal_field < fields[0] else policy.get("field_above", "clamp")
+        messages.append(
+            f"closure {closure_id}: nominal field {nominal_field:g} kV/cm is outside table support "
+            f"[{fields[0]:g}, {fields[-1]:g}] kV/cm; runtime policy is {mode}"
+        )
+    return tuple(messages)

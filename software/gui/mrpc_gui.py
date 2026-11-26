@@ -39,6 +39,10 @@ RESULTS_ROOT = ROOT / "results"
 RUNNER = ROOT / "software" / "orchestration" / "run_proposal.py"
 ANALYZER = ROOT / "software" / "orchestration" / "analyze_proposal.py"
 GUI_FIGURES = ROOT / "software" / "gui" / "figures"
+DOMAIN_PARAMETER_ALIASES = (
+    "domain_x0_mm", "domain_y0_mm", "domain_z0_mm",
+    "domain_delta_x_mm", "domain_delta_y_mm", "domain_delta_z_mm",
+)
 
 
 FRIENDLY_NAMES = {
@@ -81,9 +85,19 @@ FRIENDLY_NAMES = {
     "min_time_s": "Minimum simulated time (s)",
     "max_time_s": "Maximum simulated time (s)",
     "consecutive_steps": "Required consecutive equilibrium steps",
+    "domain_x0_mm": "DOMAIN center x₀ (mm)",
+    "domain_y0_mm": "DOMAIN center y₀ (mm)",
+    "domain_z0_mm": "DOMAIN center z₀ (mm)",
+    "domain_delta_x_mm": "DOMAIN width ΔX (mm)",
+    "domain_delta_y_mm": "DOMAIN depth ΔY (mm)",
+    "domain_delta_z_mm": "DOMAIN height ΔZ (mm)",
+    "dimension": "Simulation dimension",
+    "slice_theta_deg": "2D slice angle θ (degrees)",
+    "slice_b_mm": "2D slice offset b (mm)",
 }
 
 CHOICES = {
+    "dimension": ("2D", "3D"),
     "layout": ("aligned", "staggered"),
     "spacer_shape": ("disk", "fishing_line"),
     "disk_profile": ("flat", "trapezoid"),
@@ -160,6 +174,8 @@ def _write_json(path: Path, value: dict) -> None:
 
 
 def _human_label(path: str, alias: str) -> str:
+    if alias in FRIENDLY_NAMES:
+        return FRIENDLY_NAMES[alias]
     leaf = path.split(".")[-1] if not path.startswith("@point.") else alias
     if leaf in FRIENDLY_NAMES:
         return FRIENDLY_NAMES[leaf]
@@ -197,7 +213,34 @@ def _parameter_group(domain: str, path: str, alias: str) -> str:
         return "Outputs and Recording"
     if path.startswith(("temporal2d.", "temporal3d.", "simulation.", "solver.")):
         return "Solver and Time Integration"
+    if path.startswith("domain.") or alias.startswith("domain_"):
+        return "Simulation DOMAIN"
+    if alias == "dimension":
+        return "Simulation Dimension"
     return "Other Computational Settings"
+
+
+def _full_world_domain_defaults(cfg: dict) -> dict[str, float]:
+    """Return center/extent controls matching the complete configured WORLD."""
+    from mrpc_sim.stage0_setup.rpc_world import _world_bounds_and_origin
+
+    bounds, _, _, _ = _world_bounds_and_origin(cfg)
+    world3d = cfg.get("world3d", {}) or {}
+    if "y_min_mm" in world3d and "y_max_mm" in world3d:
+        y_min_mm, y_max_mm = float(world3d["y_min_mm"]), float(world3d["y_max_mm"])
+    else:
+        y_width = float(cfg["geometry"].get(
+            "domain_y_mm", cfg["geometry"]["domain_mm"]
+        ))
+        y_min_mm, y_max_mm = -0.5 * y_width, 0.5 * y_width
+    return {
+        "domain_x0_mm": 0.5 * (bounds.x_min_m + bounds.x_max_m) * 1e3,
+        "domain_y0_mm": 0.5 * (y_min_mm + y_max_mm),
+        "domain_z0_mm": 0.5 * (bounds.z_min_m + bounds.z_max_m) * 1e3,
+        "domain_delta_x_mm": bounds.width_m * 1e3,
+        "domain_delta_y_mm": y_max_mm - y_min_mm,
+        "domain_delta_z_mm": bounds.height_m * 1e3,
+    }
 
 
 def _effective_settings(proposal: dict, experiment: dict) -> tuple[dict, dict, dict]:
@@ -304,7 +347,10 @@ class ParameterField:
         self.minimum = tk.StringVar(value=str(default_min) if default_min != "" else "")
         self.maximum = tk.StringVar(value=str(default_max) if default_max != "" else "")
         self.count = tk.StringVar(value=str(len(axis) if axis else 3))
-        self.choices_var = tk.StringVar(value=", ".join(str(value) for value in axis) if axis and not numeric_axis else "")
+        default_choices = ", ".join(str(value) for value in axis) if axis and not numeric_axis else ""
+        if self.alias == "dimension" and not axis:
+            default_choices = "2D, 3D"
+        self.choices_var = tk.StringVar(value=default_choices)
         for variable in (self.minimum, self.maximum, self.count, self.choices_var):
             variable.trace_add("write", lambda *_: self.pane.app._mark_proposal_dirty())
         ttk.Entry(self.axis_frame, textvariable=self.minimum, width=11).grid(row=0, column=1, sticky="w")
@@ -554,7 +600,10 @@ class ParameterPane(ttk.Frame):
         variables = self.setup_raw.get("_variables", {})
         if not isinstance(variables, dict):
             variables = {}
-        from mrpc_sim.proposal.expansion import CONFIG_PARAMETER_PATHS
+        from mrpc_sim.proposal.expansion import (
+            CONFIG_PARAMETER_PATHS,
+            COMPUTATIONAL_DOMAIN_PARAMETERS,
+        )
         config_alias_by_path = {}
         for alias, parts in CONFIG_PARAMETER_PATHS.items():
             config_alias_by_path.setdefault(".".join(parts), alias)
@@ -572,6 +621,86 @@ class ParameterPane(ttk.Frame):
                 continue
             alias = config_alias_by_path.get(path, f"{self.domain}__{path.replace('.', '__')}")
             self.candidates.setdefault(alias, self._candidate(alias, path, alias in CONFIG_PARAMETER_PATHS))
+        if self.domain == "computational":
+            try:
+                proposal_dir = self.setup_path.parents[2]
+                physical_path = (proposal_dir / experiment["physical_setup"]).resolve()
+                from mrpc_sim.shared.config import load_config
+                physical_cfg = load_config(physical_path)
+                from mrpc_sim.proposal.expansion import config_for_point
+                from mrpc_sim.shared.config import load_setup_variables
+
+                physical_fixed, physical_axes, physical_coupled = _effective_settings(
+                    proposal, experiment
+                )
+                physical_parameters = dict(physical_fixed)
+                for alias, values in physical_axes.items():
+                    if values:
+                        physical_parameters[alias] = values[(len(values) - 1) // 2]
+                if physical_coupled:
+                    coupled_values = list(physical_coupled.values())
+                    if coupled_values and coupled_values[0]:
+                        index = (len(coupled_values[0]) - 1) // 2
+                        for alias, values in physical_coupled.items():
+                            if values:
+                                physical_parameters[alias] = values[index]
+                physical_cfg = config_for_point(
+                    physical_cfg,
+                    physical_parameters,
+                    variable_paths=load_setup_variables(physical_path),
+                )
+                domain_defaults = _full_world_domain_defaults(physical_cfg)
+                for alias, default in domain_defaults.items():
+                    candidate = self._candidate(
+                        alias, ".".join(CONFIG_PARAMETER_PATHS[alias]), False
+                    )
+                    candidate["default"] = default
+                    candidate["simulation_domain"] = True
+                    self.candidates.setdefault(alias, candidate)
+            except Exception as exc:
+                raise ValueError(f"Could not determine default simulation DOMAIN: {exc}") from exc
+            for alias in COMPUTATIONAL_DOMAIN_PARAMETERS:
+                candidate = self.candidates.get(alias)
+                if candidate is not None:
+                    candidate["simulation_domain"] = True
+                    if alias not in variables:
+                        candidate["declared"] = False
+            dimension_candidate = self._candidate("dimension", "@point.dimension", False)
+            dimension_candidate.update({
+                "default": str(experiment.get("computational_dimension", "2D")).upper(),
+                "simulation_dimension": True,
+                "label": FRIENDLY_NAMES["dimension"],
+                "group": "Simulation Dimension",
+            })
+            self.candidates.setdefault("dimension", dimension_candidate)
+            physical_world3d = physical_cfg.get("world3d", {}) or {}
+            slice_cfg = self.resolved.get("geometry_slice_2d")
+            if physical_world3d:
+                if isinstance(slice_cfg, dict) and (
+                    "theta_deg" in slice_cfg or "b_mm" in slice_cfg
+                ):
+                    theta_default = float(slice_cfg.get("theta_deg", 0.0))
+                    b_default = float(slice_cfg.get("b_mm", 0.0))
+                elif isinstance(slice_cfg, dict) and slice_cfg:
+                    legacy_plane = str(slice_cfg.get("plane", "xz")).lower().replace("-", "")
+                    theta_default = 90.0 if legacy_plane == "yz" else 0.0
+                    b_default = float(slice_cfg.get("coordinate_mm", 0.0))
+                else:
+                    theta_default, b_default = 0.0, 0.0
+                slice_defaults = {
+                    "slice_theta_deg": theta_default,
+                    "slice_b_mm": b_default,
+                }
+                for alias, default in slice_defaults.items():
+                    candidate = self._candidate(
+                        alias, ".".join(CONFIG_PARAMETER_PATHS[alias]), False
+                    )
+                    candidate.update({
+                        "default": default,
+                        "simulation_slice": True,
+                        "declared": False,
+                    })
+                    self.candidates.setdefault(alias, candidate)
         fixed, axes, _ = _effective_settings(proposal, experiment)
         for alias in fixed.keys() | axes.keys():
             if alias in self.candidates:
@@ -606,7 +735,11 @@ class ParameterPane(ttk.Frame):
             self._add_field(*self.pending_fields.pop(0))
         if self.pending_fields:
             if schedule_next:
-                self.field_build_job = self.after_idle(self._build_field_batch)
+                # A large setup creates many geometry/configure events; an
+                # idle callback can be starved indefinitely by Tk's redraw
+                # queue. A short timer yields between batches while ensuring
+                # the rest of the form is eventually built.
+                self.field_build_job = self.after(1, self._build_field_batch)
             return
         if self.domain == "physical":
             self._add_operation_schedule()
@@ -687,6 +820,8 @@ class ParameterPane(ttk.Frame):
         return program
 
     def updated_setup_raw(self, proposal: dict, experiment: dict, experiment_id: str) -> tuple[dict, dict, dict]:
+        from mrpc_sim.proposal.expansion import CONFIG_PARAMETER_PATHS
+
         data = json.loads(json.dumps(self.setup_raw))
         variables = data.setdefault("_variables", {})
         fixed, axes = experiment.setdefault("fixed", {}), experiment.setdefault("axes", {})
@@ -694,10 +829,17 @@ class ParameterPane(ttk.Frame):
             candidate = field.candidate
             value, variable_values = field.value_and_axis()
             path = candidate["path"]
-            is_phase_coord = candidate["declared"] or alias in proposal.get("fixed", {}) or alias in proposal.get("axes", {}) or alias in CONFIG_PARAMETER_PATHS
+            is_phase_coord = (
+                candidate["declared"]
+                or candidate.get("simulation_dimension")
+                or alias in proposal.get("fixed", {})
+                or alias in proposal.get("axes", {})
+                or alias in CONFIG_PARAMETER_PATHS
+            )
             if variable_values is not None:
                 if path.startswith("@point."):
-                    variables.setdefault(alias, path)
+                    if alias != "dimension":
+                        variables.setdefault(alias, path)
                 else:
                     variables[alias] = path
                     _set_path(data, path, None)
@@ -712,6 +854,20 @@ class ParameterPane(ttk.Frame):
                 axes.pop(alias, None)
             elif not path.startswith("@point."):
                 _set_path(data, path, value)
+        if (
+            self.domain == "computational"
+            and {"slice_theta_deg", "slice_b_mm"} <= set(self.fields)
+        ):
+            section = data.get("geometry_slice_2d")
+            section = dict(section) if isinstance(section, dict) else {}
+            section.pop("plane", None)
+            section.pop("coordinate_mm", None)
+            for alias, key in (
+                ("slice_theta_deg", "theta_deg"),
+                ("slice_b_mm", "b_mm"),
+            ):
+                section[key] = None if alias in axes else fixed[alias]
+            data["geometry_slice_2d"] = section
         if self.domain == "physical":
             program = self._operation_program()
             if isinstance(data.get("physical_program"), dict):
@@ -891,6 +1047,22 @@ class MRPCGui(tk.Tk):
         self.interactive_view.rowconfigure(0, weight=0)
         self.interactive_view.columnconfigure(0, weight=1)
         self.show_mesh_var = tk.BooleanVar(value=False)
+        self.show_global_view_var = tk.BooleanVar(value=True)
+        self.show_domain_view_var = tk.BooleanVar(value=True)
+        self.show_world_box_var = tk.BooleanVar(value=False)
+        self.show_domain_box_var = tk.BooleanVar(value=True)
+        self.z_visual_scale_var = tk.DoubleVar(value=1.0)
+        self.z_visual_scale_text = tk.StringVar(value="1×")
+        self.domain_zoom_var = tk.DoubleVar(value=1.0)
+        self.domain_center_vars = {
+            axis: tk.DoubleVar(value=0.0) for axis in ("x", "y", "z")
+        }
+        self.domain_extent_vars = {
+            axis: tk.DoubleVar(value=1.0) for axis in ("x", "y", "z")
+        }
+        self.domain_control_scales = {}
+        self.domain_control_text = {}
+        self._updating_domain_controls = False
         self.inspection_plane_var = tk.BooleanVar(value=False)
         self.inspection_theta_var = tk.DoubleVar(value=0.0)
         self.inspection_b_var = tk.DoubleVar(value=0.0)
@@ -909,14 +1081,87 @@ class MRPCGui(tk.Tk):
             state="disabled",
         )
         self.make_2d_check.pack(side="left", padx=(12, 0))
+        self.add_domain_button = ttk.Button(
+            interactive_toolbar, text="Add DOMAIN to scan",
+            command=self._save_domain_to_scan, state="disabled",
+        )
+        self.add_domain_button.pack(side="left", padx=(8, 0))
+        ttk.Checkbutton(
+            interactive_toolbar, text="Global view", variable=self.show_global_view_var,
+            command=self._update_visualization_layout,
+        ).pack(side="left", padx=(12, 0))
+        ttk.Checkbutton(
+            interactive_toolbar, text="DOMAIN zoom", variable=self.show_domain_view_var,
+            command=self._update_visualization_layout,
+        ).pack(side="left", padx=(8, 0))
+        ttk.Checkbutton(
+            interactive_toolbar, text="WORLD box", variable=self.show_world_box_var,
+            command=self._draw_interactive_preview,
+        ).pack(side="left", padx=(8, 0))
         self.inspection_plane_check = ttk.Checkbutton(
             interactive_toolbar, text="Show 2D cross-section", variable=self.inspection_plane_var,
             command=self._toggle_inspection_section,
         )
-        self.inspection_plane_check.pack(side="left", padx=(12, 0))
+        self.inspection_plane_check.pack(side="left", padx=(8, 0))
+        ttk.Label(interactive_toolbar, text="Z scale (visual only)").pack(
+            side="left", padx=(12, 3)
+        )
+        self.z_visual_scale = tk.Scale(
+            interactive_toolbar, variable=self.z_visual_scale_var,
+            from_=1, to=50, resolution=1, orient="horizontal",
+            showvalue=False, length=130, command=self._z_visual_scale_changed,
+            highlightthickness=0,
+        )
+        self.z_visual_scale.pack(side="left")
+        ttk.Label(interactive_toolbar, textvariable=self.z_visual_scale_text, width=4).pack(
+            side="left", padx=(2, 0)
+        )
+
+        self.domain_controls = ttk.LabelFrame(
+            self.interactive_view, text="Simulation DOMAIN controls", padding=(6, 2)
+        )
+        self.domain_controls.grid(row=1, column=0, sticky="ew", padx=7, pady=(0, 4))
+        for column in range(3):
+            self.domain_controls.columnconfigure(column, weight=1)
+        ttk.Checkbutton(
+            self.domain_controls, text="Show DOMAIN box in global view",
+            variable=self.show_domain_box_var, command=self._draw_interactive_preview,
+        ).grid(row=0, column=0, columnspan=3, sticky="w", padx=3, pady=(0, 2))
+        domain_control_specs = (
+            ("x0", "Center x₀", self.domain_center_vars["x"], -1000.0, 1000.0),
+            ("y0", "Center y₀", self.domain_center_vars["y"], -1000.0, 1000.0),
+            ("z0", "Center z₀", self.domain_center_vars["z"], -1000.0, 1000.0),
+            ("dx", "Size ΔX", self.domain_extent_vars["x"], 0.1, 1000.0),
+            ("dy", "Size ΔY", self.domain_extent_vars["y"], 0.1, 1000.0),
+            ("dz", "Size ΔZ", self.domain_extent_vars["z"], 0.1, 1000.0),
+        )
+        self.domain_center_scales = {}
+        self.domain_extent_scales = {}
+        for index, (key, label, variable, lower, upper) in enumerate(domain_control_specs):
+            row, column = 1 + index // 3, index % 3
+            cell = ttk.Frame(self.domain_controls)
+            cell.grid(row=row, column=column, sticky="ew", padx=3, pady=1)
+            cell.columnconfigure(1, weight=1)
+            ttk.Label(cell, text=label, width=10).grid(row=0, column=0, sticky="w")
+            scale = tk.Scale(
+                cell, variable=variable, from_=lower, to=upper, resolution=0.005,
+                orient="horizontal", showvalue=False, length=170,
+                command=self._domain_controls_changed, highlightthickness=0,
+            )
+            scale.grid(row=0, column=1, sticky="ew")
+            value_text = tk.StringVar(value="0.0 mm")
+            ttk.Label(cell, textvariable=value_text, width=10, anchor="e").grid(
+                row=0, column=2, sticky="e", padx=(2, 0)
+            )
+            self.domain_control_scales[key] = scale
+            self.domain_control_text[key] = value_text
+            if key.endswith("0"):
+                self.domain_center_scales[key[0]] = scale
+            else:
+                self.domain_extent_scales[key[1]] = scale
 
         self.inspection_controls = ttk.Frame(self.interactive_view)
-        self.inspection_controls.grid(row=1, column=0, sticky="ew", padx=7, pady=(0, 4))
+        self.inspection_controls.grid(row=2, column=0, sticky="ew", padx=7, pady=(0, 4))
         ttk.Label(
             self.inspection_controls,
             text="Plane: sin(θ)x + cos(θ)y = b (mm)",
@@ -951,15 +1196,24 @@ class MRPCGui(tk.Tk):
                        self.inspection_b_scale, self.inspection_b_entry):
             widget.configure(state="disabled")
 
-        self.interactive_view.rowconfigure(2, weight=1)
+        self.inspection_controls.grid_remove()
+        self.interactive_view.rowconfigure(3, weight=1)
         self.interactive_content = ttk.Frame(self.interactive_view)
-        self.interactive_content.grid(row=2, column=0, sticky="nsew")
+        self.interactive_content.grid(row=3, column=0, sticky="nsew")
         self.interactive_content.rowconfigure(0, weight=1)
-        self.interactive_content.columnconfigure(0, weight=1)
+        self.interactive_content.columnconfigure(0, weight=2)
+        self.interactive_content.columnconfigure(1, weight=2)
+        self.interactive_content.columnconfigure(2, weight=0)
         self.interactive_canvas = tk.Canvas(self.interactive_content, background="white", highlightthickness=0)
         self.interactive_canvas.grid(row=0, column=0, sticky="nsew")
+        self.domain_view_frame = ttk.LabelFrame(self.interactive_content, text="DOMAIN zoom")
+        self.domain_view_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        self.domain_view_frame.rowconfigure(0, weight=1)
+        self.domain_view_frame.columnconfigure(0, weight=1)
+        self.domain_canvas = tk.Canvas(self.domain_view_frame, background="white", highlightthickness=0)
+        self.domain_canvas.grid(row=0, column=0, sticky="nsew")
         self.inspection_cut_frame = ttk.LabelFrame(
-            self.interactive_content, text="Visual-only cross-section"
+            self.interactive_content, text="2D cross-section within DOMAIN"
         )
         self.inspection_cut_frame.rowconfigure(0, weight=1)
         self.inspection_cut_frame.columnconfigure(0, weight=1)
@@ -967,11 +1221,17 @@ class MRPCGui(tk.Tk):
             self.inspection_cut_frame, background="white", highlightthickness=0
         )
         self.inspection_cut_canvas.grid(row=0, column=0, sticky="nsew")
+        self.inspection_cut_frame.grid(row=0, column=2, sticky="nsew", padx=(6, 0))
+        self.inspection_cut_frame.grid_remove()
         self.inspection_cut_canvas.bind(
             "<Configure>", lambda _event: self._draw_inspection_cut()
         )
         self.inspection_cut_polygons = None
         self.interactive_canvas.bind("<Configure>", lambda _event: self._draw_interactive_preview())
+        self.domain_canvas.bind("<Configure>", lambda _event: self._draw_domain_preview())
+        self.domain_canvas.bind("<MouseWheel>", self._zoom_domain_preview)
+        self.domain_canvas.bind("<Button-4>", self._zoom_domain_preview)
+        self.domain_canvas.bind("<Button-5>", self._zoom_domain_preview)
         self.interactive_canvas.bind("<ButtonPress-1>", self._rotation_start)
         self.interactive_canvas.bind("<B1-Motion>", self._rotation_drag)
         self.interactive_canvas.bind("<MouseWheel>", self._zoom_interactive_preview)
@@ -981,6 +1241,8 @@ class MRPCGui(tk.Tk):
         self.interactive_azimuth = -48.0
         self.interactive_elevation = 52.0
         self.interactive_zoom = 1.0
+        self.domain_zoom_var.set(1.0)
+        self._domain_values_initialized = False
         self._interactive_redraw_job = None
         self._inspection_cut_redraw_job = None
 
@@ -1200,6 +1462,7 @@ class MRPCGui(tk.Tk):
         self._last_realized_experiment_id = None
         self.make_2d_var.set(False)
         self.make_2d_check.configure(state="disabled")
+        self.add_domain_button.configure(state="disabled")
 
     def _experiment_selected(self, _event=None):
         if self.proposal_dirty and not messagebox.askyesno("Discard unsaved form values?", "Discard the current form changes?"):
@@ -1216,12 +1479,24 @@ class MRPCGui(tk.Tk):
         self._last_realized_experiment_id = None
         self.make_2d_var.set(False)
         self.make_2d_check.configure(state="disabled")
-        fixed, axes, _ = _effective_settings(proposal, experiment)
+        self.add_domain_button.configure(state="disabled")
+        fixed, axes, coupled = _effective_settings(proposal, experiment)
         count = 1
         for values in axes.values():
             count *= max(1, len(values))
-        self.experiment_info.configure(text=(f"{exp_id} · {experiment.get('computational_dimension', 'dimension unspecified')} · "
-                                              f"{count} fixed experiment(s) from the current independent axes"))
+        if coupled:
+            count *= len(next(iter(coupled.values())))
+        dimension_values = axes.get("dimension")
+        if dimension_values:
+            dimension_label = "dimension variable (" + " / ".join(
+                str(value).upper() for value in dimension_values
+            ) + ")"
+        else:
+            dimension_label = str(
+                experiment.get("computational_dimension", "dimension unspecified")
+            )
+        self.experiment_info.configure(text=(f"{exp_id} · {dimension_label} · "
+                                              f"{count} fixed experiment(s) from the current scan choices"))
         self.current_setup_key = (key, exp_id, experiment.get("physical_setup"), experiment.get("computational_setup"))
         active_pane = self.physical_pane if self.setup_tabs.index("current") == 0 else self.computational_pane
         inactive_pane = self.computational_pane if active_pane is self.physical_pane else self.physical_pane
@@ -1302,6 +1577,8 @@ class MRPCGui(tk.Tk):
         self._last_realized_experiment_id = None
         if hasattr(self, "make_2d_check"):
             self.make_2d_check.configure(state="disabled")
+        if hasattr(self, "add_domain_button"):
+            self.add_domain_button.configure(state="disabled")
 
     def _preserve_sibling_default(self, proposal, selected_experiment_id, domain, setup_path, alias, value):
         if setup_path is None:
@@ -1351,7 +1628,10 @@ class MRPCGui(tk.Tk):
         # Collect edits from the visible forms without requiring a save first.
         for pane in (self.physical_pane, self.computational_pane):
             for alias, field in pane.fields.items():
-                if not (field.candidate["declared"] or field.scan_var.get() or alias in fixed or alias in axes):
+                if not (field.candidate["declared"] or field.candidate.get("simulation_domain")
+                        or field.candidate.get("simulation_dimension")
+                        or field.candidate.get("simulation_slice")
+                        or field.scan_var.get() or alias in fixed or alias in axes):
                     continue
                 value, axis = field.value_and_axis()
                 if axis is None:
@@ -1363,11 +1643,18 @@ class MRPCGui(tk.Tk):
                     coupled.pop(alias, None)
         rng = random.Random(seed)
         selected = dict(fixed)
-        choose = lambda values: values[(len(values) - 1) // 2] if mode == "middle" else rng.choice(values)
+        def choose(values, alias=None):
+            if mode != "middle":
+                return rng.choice(values)
+            # For an even two-value dimension axis [2D, 3D], choose the upper
+            # midpoint (3D), matching the user's intended 2.5 -> 3 convention.
+            index = len(values) // 2 if alias == "dimension" else (len(values) - 1) // 2
+            return values[index]
+
         for alias, values in axes.items():
             if not values:
                 raise ValueError(f"Parameter {alias} has an empty variable axis.")
-            selected[alias] = choose(values)
+            selected[alias] = choose(values, alias)
         for alias, values in coupled.items():
             if values:
                 selected[alias] = choose(values)
@@ -1381,13 +1668,51 @@ class MRPCGui(tk.Tk):
                 selected[alias] = values[index]
         return selected
 
+    def _add_preview_domain_defaults(self, selected, parameters):
+        """Supply full-WORLD DOMAIN defaults without forcing setup-form loading."""
+        from mrpc_sim.proposal.expansion import (
+            COMPUTATIONAL_DOMAIN_PARAMETERS,
+            config_for_point,
+        )
+        from mrpc_sim.shared.config import load_config_pair, load_setup_variables
+
+        _, _proposal, proposal_path, _experiment_id, experiment = selected
+        physical_path = (proposal_path.parent / experiment["physical_setup"]).resolve()
+        computational_path = (proposal_path.parent / experiment["computational_setup"]).resolve()
+        cfg = load_config_pair(physical_path, computational_path)
+        variable_paths = {
+            **load_setup_variables(physical_path),
+            **load_setup_variables(computational_path),
+        }
+        geometry_parameters = {
+            key: value for key, value in parameters.items()
+            if key not in COMPUTATIONAL_DOMAIN_PARAMETERS
+        }
+        cfg = config_for_point(cfg, geometry_parameters, variable_paths=variable_paths)
+
+        domain = cfg.get("domain")
+        if isinstance(domain, dict) and all(
+            key in domain and domain[key] is not None
+            for key in ("x0_mm", "y0_mm", "z0_mm", "delta_x_mm", "delta_y_mm", "delta_z_mm")
+        ):
+            defaults = {
+                "domain_x0_mm": domain["x0_mm"],
+                "domain_y0_mm": domain["y0_mm"],
+                "domain_z0_mm": domain["z0_mm"],
+                "domain_delta_x_mm": domain["delta_x_mm"],
+                "domain_delta_y_mm": domain["delta_y_mm"],
+                "domain_delta_z_mm": domain["delta_z_mm"],
+            }
+        else:
+            defaults = _full_world_domain_defaults(cfg)
+        for alias, value in defaults.items():
+            parameters.setdefault(alias, value)
+
     def _preview(self):
         selected = self._selected_experiment()
         if not selected:
             messagebox.showwarning("No abstract experiment", "Select an abstract experiment first.")
             return
-        self.physical_pane.finish_pending_build()
-        self.computational_pane.finish_pending_build()
         mode = self.realization_mode.get()
         seed = secrets.randbits(64) if mode == "random" else 0
         if mode == "random":
@@ -1396,6 +1721,7 @@ class MRPCGui(tk.Tk):
             self.seed_display_var.set("Middle realization: no random seed used.")
         try:
             parameters = self._realization_values(selected[1], selected[4], mode, seed)
+            self._add_preview_domain_defaults(selected, parameters)
             physical_values = self.physical_pane.current_values()
             computational_values = self.computational_pane.current_values()
         except Exception as exc:
@@ -1412,7 +1738,9 @@ class MRPCGui(tk.Tk):
             return
         info = {"proposal_id": key, "experiment_id": exp_id, "experiment": experiment,
                 "physical_path": physical_path, "computational_path": computational_path,
-                "parameters": parameters, "variables": {**physical_values, **computational_values}}
+                "parameters": parameters,
+                "dimension": str(parameters.get("dimension", experiment.get("computational_dimension", "2D"))).upper(),
+                "variables": {**physical_values, **computational_values}}
         cache_key = self._preview_cache_key(info)
         if cache_key is not None and cache_key == self._last_preview_key:
             self._show_preview(self._last_preview_result)
@@ -1426,6 +1754,7 @@ class MRPCGui(tk.Tk):
         self.interactive_scene = None
         self.current_realization_dimension = None
         self.make_2d_check.configure(state="disabled")
+        self.add_domain_button.configure(state="disabled")
         self._configure_inspection_plane(None)
         self._draw_interactive_preview()
         self._start_task("Geometry preview", lambda: self._render_preview(info), self._show_preview)
@@ -1597,12 +1926,150 @@ class MRPCGui(tk.Tk):
         self._log(f"Saved 2D realization config: {new_id}")
         self._preview()
 
+    def _save_domain_to_scan(self):
+        """Add the displayed DOMAIN as one correlated option for this experiment."""
+        selected = self._selected_experiment()
+        if (
+            not selected
+            or self._last_realized_parameters is None
+            or self._last_realized_experiment_id != selected[3]
+            or self.interactive_scene is None
+        ):
+            messagebox.showwarning(
+                "Generate a realization first",
+                "Generate a realization and adjust its DOMAIN before adding it to the scan.",
+            )
+            return
+        if self.proposal_dirty:
+            messagebox.showwarning(
+                "Save setup changes first",
+                "The setup has unsaved edits. Save those changes before adding this DOMAIN to the proposal scan.",
+            )
+            return
+
+        proposal_id, proposal, proposal_path, experiment_id, experiment = selected
+        try:
+            domain_values = {
+                alias: float(self._last_realized_parameters[alias])
+                for alias in DOMAIN_PARAMETER_ALIASES
+            }
+            if not messagebox.askyesno(
+                "Add DOMAIN to scan?",
+                "Add the currently displayed DOMAIN as one scan choice for this abstract experiment?\n\n"
+                + "\n".join(
+                    f"{alias.removeprefix('domain_')}: {value:.6g} mm"
+                    for alias, value in domain_values.items()
+                ),
+            ):
+                return
+
+            proposal_copy = json.loads(json.dumps(proposal))
+            selected_experiment = proposal_copy["abstract_experiments"][experiment_id]
+            fixed, axes, coupled = _effective_settings(proposal_copy, selected_experiment)
+            domain_aliases = set(DOMAIN_PARAMETER_ALIASES)
+
+            # Keep prior DOMAIN scan combinations intact while converting them
+            # into zipped tuples, so adding a domain never creates unintended
+            # cross-combinations between its center and extents.
+            defaults = {
+                alias: float(fixed.get(alias, domain_values[alias]))
+                for alias in DOMAIN_PARAMETER_ALIASES
+            }
+            domain_axis_names = [name for name in axes if name in domain_aliases]
+            from itertools import product
+            domain_axis_rows = (
+                [dict(zip(domain_axis_names, values)) for values in
+                 product(*(axes[name] for name in domain_axis_names))]
+                if domain_axis_names else [{}]
+            )
+            coupled_names = list(coupled)
+            coupled_rows = (
+                [dict(zip(coupled_names, values)) for values in zip(
+                    *(coupled[name] for name in coupled_names)
+                )]
+                if coupled_names else [{}]
+            )
+            existing_rows = []
+            unrelated_coupled_rows = {}
+            for row in coupled_rows:
+                base_domain = {
+                    alias: row.get(alias, defaults[alias])
+                    for alias in DOMAIN_PARAMETER_ALIASES
+                }
+                other_row = {
+                    key: value for key, value in row.items()
+                    if key not in domain_aliases
+                }
+                unrelated_coupled_rows[json.dumps(other_row, sort_keys=True, default=str)] = other_row
+                for axis_row in domain_axis_rows:
+                    existing_rows.append({**other_row, **base_domain, **axis_row})
+            if any(
+                all(math.isclose(float(row[alias]), domain_values[alias], rel_tol=0.0, abs_tol=1e-9)
+                    for alias in DOMAIN_PARAMETER_ALIASES)
+                for row in existing_rows
+            ):
+                messagebox.showinfo(
+                    "DOMAIN already in scan",
+                    "This DOMAIN is already one of the selected experiment's scan choices.",
+                )
+                return
+
+            # Preserve any other correlated choices by pairing this DOMAIN with
+            # each existing non-DOMAIN coupled row.
+            new_rows = list(existing_rows)
+            for other_row in unrelated_coupled_rows.values():
+                new_rows.append({**other_row, **domain_values})
+            coupled_names_out = list(dict.fromkeys(
+                [*coupled_names, *DOMAIN_PARAMETER_ALIASES]
+            ))
+            selected_experiment["coupled_axes"] = {
+                alias: [row[alias] for row in new_rows]
+                for alias in coupled_names_out
+            }
+            # The experiment-level coupled definition takes precedence over
+            # proposal defaults; remove local duplicate declarations for clarity.
+            for section in ("fixed", "axes", "coupled_axes"):
+                values = selected_experiment.get(section)
+                if isinstance(values, dict) and section != "coupled_axes":
+                    for alias in DOMAIN_PARAMETER_ALIASES:
+                        values.pop(alias, None)
+
+            _write_json(proposal_path, proposal_copy)
+        except Exception as exc:
+            messagebox.showerror("Could not add DOMAIN to scan", str(exc))
+            return
+
+        self.proposals[proposal_id] = proposal_copy
+        self.proposal_dirty = False
+        fixed, axes, coupled = _effective_settings(
+            proposal_copy, proposal_copy["abstract_experiments"][experiment_id]
+        )
+        count = 1
+        for values in axes.values():
+            count *= max(1, len(values))
+        if coupled:
+            count *= len(next(iter(coupled.values())))
+        current_text = self.experiment_info.cget("text")
+        label = current_text.split(" · ", 1)[1] if " · " in current_text else ""
+        self.experiment_info.configure(
+            text=f"{experiment_id} · {label.split(' · ', 1)[0]} · {count} fixed experiment(s) from the current scan choices"
+        )
+        self._log(
+            f"Added displayed DOMAIN to {experiment_id} scan "
+            f"(now {count} fixed experiment(s))."
+        )
+        messagebox.showinfo(
+            "DOMAIN added",
+            f"Added the displayed DOMAIN as a correlated scan choice for {experiment_id}.",
+        )
+
     @staticmethod
     def _render_preview(info):
         sys.path.insert(0, str(SOURCE_ROOT))
         from mrpc_sim.shared.config import load_config_pair
         from mrpc_sim.shared.phase_space import WorldRPCSpec
         from mrpc_sim.proposal.expansion import config_for_point
+        from mrpc_sim.stage0_setup.simulation_domain import domain_bounds_m
         from mrpc_analysis.shared import geometry_mesh as gm
         from mrpc_sim.shared.config import load_setup_variables
 
@@ -1611,12 +2078,21 @@ class MRPCGui(tk.Tk):
         cfg = load_config_pair(physical_path, computational_path)
         variable_paths = {**load_setup_variables(physical_path), **load_setup_variables(computational_path), **info["variables"]}
         cfg = config_for_point(cfg, info["parameters"], variable_paths=variable_paths)
-        dimension = str(info["experiment"].get("computational_dimension", "2D")).upper()
+        dimension = str(info.get(
+            "dimension", info["experiment"].get("computational_dimension", "2D")
+        )).upper()
+        rho_ohm_cm = info["parameters"].get("rho_ohm_cm")
+        if rho_ohm_cm is None:
+            configured_rho = cfg.get("electrical", {}).get("plate_resistivity_ohm_cm")
+            if isinstance(configured_rho, (list, tuple)):
+                rho_ohm_cm = configured_rho[-1] if configured_rho else 1e12
+            else:
+                rho_ohm_cm = configured_rho if configured_rho is not None else 1e12
         spec = WorldRPCSpec(
             cfg=cfg,
             point_id=f"{info['experiment_id']}_preview",
             label=f"{info['proposal_id']} / {info['experiment_id']}",
-            rho_ohm_cm=float(info["parameters"].get("rho_ohm_cm", cfg.get("electrical", {}).get("plate_resistivity_ohm_cm", [1e12])[-1])),
+            rho_ohm_cm=float(rho_ohm_cm),
             rate_hz_cm2=float(info["parameters"].get("rate_Hz_cm2", 0.0)),
             layout=str(info["parameters"].get("layout", "aligned")),
             spacer_shape=str(info["parameters"].get("spacer_shape", "disk")),
@@ -1658,6 +2134,10 @@ class MRPCGui(tk.Tk):
             interactive_scene = MRPCGui._interactive_scene(gm, spec, setup, axes)
         else:
             raise ValueError(f"Unsupported computational dimension: {dimension}")
+        if interactive_scene is not None:
+            domain_bounds = domain_bounds_m(cfg)
+            if domain_bounds is not None:
+                interactive_scene["domain_bounds"] = list(domain_bounds)
         return {"parameters": info["parameters"], "dimension": dimension,
                 "nodes": tuple(len(axis) if axis is not None else None for axis in axes),
                 "interactive_scene": interactive_scene, "is_3d_slice": is_3d_slice,
@@ -1685,7 +2165,9 @@ class MRPCGui(tk.Tk):
         payload = {
             "proposal_id": info["proposal_id"],
             "experiment_id": info["experiment_id"],
-            "dimension": info["experiment"].get("computational_dimension", "2D"),
+            "dimension": info.get(
+                "dimension", info["experiment"].get("computational_dimension", "2D")
+            ),
             "setups": setup_signatures,
             "parameters": info["parameters"],
             "variables": info["variables"],
@@ -1807,6 +2289,28 @@ class MRPCGui(tk.Tk):
             "z": gm._mesh_index_selection(z_axis, gm._mesh_features(setup, spec, "z")),
         }
         bounds = world.bounds
+        terminal_points = [
+            point for point in world.points
+            if getattr(point, "boundary_condition", {}).get("type") == "dirichlet"
+        ]
+        terminal_x = [float(point.x_m) for point in terminal_points]
+        detector_bounds = setup.detector.metadata.get("bounds")
+        if detector_bounds is not None:
+            required_z_min = float(detector_bounds.z_min_m)
+            required_z_max = float(detector_bounds.z_max_m)
+        else:
+            required_z_min, required_z_max = bounds.z_min_m, bounds.z_max_m
+        if terminal_points:
+            required_z_min = min(required_z_min, *(float(point.z_m) for point in terminal_points))
+            required_z_max = max(required_z_max, *(float(point.z_m) for point in terminal_points))
+            required_x_min, required_x_max = min(terminal_x), max(terminal_x)
+        else:
+            required_x_min = required_x_max = 0.5 * (bounds.x_min_m + bounds.x_max_m)
+        feed = cfg.get("hv_feed", {})
+        if isinstance(feed, dict) and "detector_tap_y_mm" in feed:
+            required_y_min = required_y_max = float(feed["detector_tap_y_mm"]) * 1e-3
+        else:
+            required_y_min = required_y_max = 0.5 * (y_bounds[0] + y_bounds[1])
         return {
             "surfaces": [
                 {"faces": [[[float(v) for v in point] for point in face] for face in faces],
@@ -1823,6 +2327,16 @@ class MRPCGui(tk.Tk):
                             float(y_axis[0]), float(y_axis[-1]),
                             float(z_axis[0]), float(z_axis[-1])],
             "bounds": [bounds.x_min_m, bounds.x_max_m, y_axis[0], y_axis[-1], bounds.z_min_m, bounds.z_max_m],
+            "world_bounds": [
+                bounds.x_min_m, bounds.x_max_m,
+                y_bounds[0], y_bounds[1],
+                bounds.z_min_m, bounds.z_max_m,
+            ],
+            "domain_required_bounds": [
+                required_x_min, required_x_max,
+                required_y_min, required_y_max,
+                required_z_min, required_z_max,
+            ],
             "cells": [len(x_axis) - 1, len(y_axis) - 1, len(z_axis) - 1],
         }
 
@@ -1835,24 +2349,21 @@ class MRPCGui(tk.Tk):
         self.inspection_cut_canvas.delete("all")
         if self.inspection_cut_frame.winfo_manager() == "grid":
             self.inspection_cut_frame.grid_remove()
-        self.interactive_content.columnconfigure(0, weight=1)
-        self.interactive_content.columnconfigure(1, weight=0)
         if scene is None:
             self.inspection_plane_var.set(False)
             self.inspection_plane_check.configure(state="disabled")
             self.inspection_theta_scale.configure(state="disabled")
             self.inspection_b_scale.configure(state="disabled")
             self.inspection_b_entry.configure(state="disabled")
+            self.inspection_controls.grid_remove()
+            self._update_visualization_layout()
             return
 
         has_model_slice = bool(scene.get("slice_plane"))
         self.inspection_plane_var.set(has_model_slice)
-        for widget in (
-            self.inspection_plane_check,
-            self.inspection_theta_scale,
-            self.inspection_b_scale,
-            self.inspection_b_entry,
-        ):
+        self.inspection_plane_check.configure(state="normal")
+        for widget in (self.inspection_theta_scale, self.inspection_b_scale,
+                       self.inspection_b_entry):
             widget.configure(state="normal")
         defaults = scene.get("inspection_plane_defaults", {})
         theta = float(defaults.get("theta_deg", 0.0))
@@ -1866,11 +2377,163 @@ class MRPCGui(tk.Tk):
             self.inspection_theta_scale.configure(state="disabled")
             self.inspection_b_scale.configure(state="disabled")
             self.inspection_b_entry.configure(state="disabled")
+        self._toggle_inspection_section()
+
+    def _configure_domain_controls(self, scene):
+        if scene is None:
+            self._domain_values_initialized = False
+            for scale in self.domain_control_scales.values():
+                scale.configure(state="disabled")
+            return
+        world = scene.get("world_bounds", scene["bounds"])
+        required = scene.get("domain_required_bounds", world)
+        current = scene.get("domain_bounds") or world
+        self._updating_domain_controls = True
+        try:
+            for axis, center_index, extent_index in (
+                ("x", 0, 1), ("y", 2, 3), ("z", 4, 5)
+            ):
+                lower, upper = float(world[center_index]), float(world[extent_index])
+                span = max((upper - lower) * 1e3, 0.1)
+                required_min = float(required[center_index]) * 1e3
+                required_max = float(required[extent_index]) * 1e3
+                min_extent = min(span, max(0.1, required_max - required_min))
+                center = 0.5 * (float(current[center_index]) + float(current[extent_index])) * 1e3
+                extent = (float(current[extent_index]) - float(current[center_index])) * 1e3
+                extent = min(span, max(min_extent, extent))
+                center_min = max(lower * 1e3 + extent / 2.0, required_max - extent / 2.0)
+                center_max = min(upper * 1e3 - extent / 2.0, required_min + extent / 2.0)
+                center = min(center_max, max(center_min, center))
+                self.domain_extent_scales[axis].configure(from_=min_extent, to=span)
+                self.domain_extent_vars[axis].set(extent)
+                self.domain_center_scales[axis].configure(
+                    from_=center_min, to=center_max
+                )
+                self.domain_center_vars[axis].set(center)
+                self.domain_control_text[f"d{axis}"].set(f"{extent:.3f} mm")
+                self.domain_control_text[f"{axis}0"].set(f"{center:.3f} mm")
+                self.domain_control_scales[f"d{axis}"].configure(state="normal")
+                self.domain_control_scales[f"{axis}0"].configure(state="normal")
+            scene["domain_bounds"] = [float(value) for value in current]
+            self._domain_values_initialized = True
+        finally:
+            self._updating_domain_controls = False
+        self._sync_domain_parameters()
+
+    def _sync_domain_parameters(self):
+        if self._last_realized_parameters is None:
+            return
+        self._last_realized_parameters.update({
+            "domain_x0_mm": float(self.domain_center_vars["x"].get()),
+            "domain_y0_mm": float(self.domain_center_vars["y"].get()),
+            "domain_z0_mm": float(self.domain_center_vars["z"].get()),
+            "domain_delta_x_mm": float(self.domain_extent_vars["x"].get()),
+            "domain_delta_y_mm": float(self.domain_extent_vars["y"].get()),
+            "domain_delta_z_mm": float(self.domain_extent_vars["z"].get()),
+        })
+
+    def _domain_controls_changed(self, _value=None):
+        scene = self.interactive_scene
+        if scene is None or self._updating_domain_controls or not self._domain_values_initialized:
+            return
+        world = scene.get("world_bounds", scene["bounds"])
+        required = scene.get("domain_required_bounds", world)
+        bounds = []
+        self._updating_domain_controls = True
+        try:
+            for axis, index in (("x", 0), ("y", 2), ("z", 4)):
+                world_min = float(world[index]) * 1e3
+                world_max = float(world[index + 1]) * 1e3
+                required_min = float(required[index]) * 1e3
+                required_max = float(required[index + 1]) * 1e3
+                minimum_extent = max(0.1, required_max - required_min)
+                extent = min(
+                    world_max - world_min,
+                    max(minimum_extent, float(self.domain_extent_vars[axis].get())),
+                )
+                center_min = max(
+                    world_min + 0.5 * extent,
+                    required_max - 0.5 * extent,
+                )
+                center_max = min(
+                    world_max - 0.5 * extent,
+                    required_min + 0.5 * extent,
+                )
+                center = min(
+                    center_max,
+                    max(center_min, float(self.domain_center_vars[axis].get())),
+                )
+                self.domain_extent_vars[axis].set(extent)
+                self.domain_center_vars[axis].set(center)
+                self.domain_extent_scales[axis].configure(
+                    from_=minimum_extent, to=world_max - world_min
+                )
+                self.domain_center_scales[axis].configure(from_=center_min, to=center_max)
+                self.domain_control_text[f"d{axis}"].set(f"{extent:.3f} mm")
+                self.domain_control_text[f"{axis}0"].set(f"{center:.3f} mm")
+                bounds.extend(((center - 0.5 * extent) * 1e-3,
+                               (center + 0.5 * extent) * 1e-3))
+        finally:
+            self._updating_domain_controls = False
+        scene["domain_bounds"] = bounds
+        self._sync_domain_parameters()
+        self._update_inspection_b_range()
+        self.inspection_b_text.set(f"{self.inspection_b_var.get():.1f} mm")
+        if self.focus_get() is not self.inspection_b_entry:
+            self.inspection_b_entry_var.set(f"{self.inspection_b_var.get():.9f}")
+        self._draw_interactive_preview()
+        if self.inspection_plane_var.get():
+            self._schedule_inspection_cut_redraw()
+
+    def _zoom_domain_preview(self, event):
+        if self.interactive_scene is None:
+            return "break"
+        direction = 1 if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0 else -1
+        factor = 1.12 if direction > 0 else 1 / 1.12
+        self.domain_zoom_var.set(max(0.45, min(6.0, self.domain_zoom_var.get() * factor)))
+        self._draw_domain_preview()
+        return "break"
+
+    def _update_visualization_layout(self):
+        if not hasattr(self, "interactive_content"):
+            return
+        if self.show_domain_view_var.get():
+            self.domain_controls.grid()
+        else:
+            self.domain_controls.grid_remove()
+        if self.inspection_plane_var.get() and self.interactive_scene is not None:
+            self.inspection_controls.grid()
+        else:
+            self.inspection_controls.grid_remove()
+        for widget in (
+            self.interactive_canvas, self.domain_view_frame, self.inspection_cut_frame
+        ):
+            widget.grid_remove()
+        visible = []
+        if self.show_global_view_var.get():
+            visible.append(self.interactive_canvas)
+        if self.show_domain_view_var.get():
+            visible.append(self.domain_view_frame)
+        if self.inspection_plane_var.get() and self.interactive_scene is not None:
+            visible.append(self.inspection_cut_frame)
+        for column in range(3):
+            self.interactive_content.columnconfigure(column, weight=0)
+        for column, widget in enumerate(visible):
+            self.interactive_content.columnconfigure(column, weight=1)
+            padx = (6, 0) if column else 0
+            widget.grid(row=0, column=column, sticky="nsew", padx=padx)
+        self._draw_interactive_preview()
+        self._draw_domain_preview()
+        if self.inspection_plane_var.get() and self.inspection_cut_polygons is not None:
+            self._draw_inspection_cut()
 
     def _inspection_b_limits_mm(self, theta_deg):
         if self.interactive_scene is None:
             return -100.0, 100.0
-        x0, x1, y0, y1, _, _ = self.interactive_scene["bounds"]
+        x0, x1, y0, y1, _, _ = (
+            self.interactive_scene.get("domain_bounds")
+            or self.interactive_scene["bounds"]
+        )
         theta = math.radians(float(theta_deg))
         sin_theta, cos_theta = math.sin(theta), math.cos(theta)
         projected = [
@@ -1940,16 +2603,20 @@ class MRPCGui(tk.Tk):
     def _toggle_inspection_section(self):
         if self.interactive_scene is None:
             self.inspection_plane_var.set(False)
+            self.inspection_controls.grid_remove()
+            self._update_visualization_layout()
             return
         if self.inspection_plane_var.get():
+            self.inspection_controls.grid()
             self._render_inspection_cut()
         else:
             self._cancel_inspection_cut_redraw()
             self.inspection_cut_polygons = None
             self.inspection_cut_canvas.delete("all")
             self.inspection_cut_frame.grid_remove()
-            self.interactive_content.columnconfigure(0, weight=1)
-            self.interactive_content.columnconfigure(1, weight=0)
+            self.inspection_controls.grid_remove()
+            self.interactive_scene["domain_cut_bounds"] = None
+        self._update_visualization_layout()
         self._draw_interactive_preview()
 
     @staticmethod
@@ -2001,6 +2668,49 @@ class MRPCGui(tk.Tk):
         offset_m = float(b_mm) * 1e-3
         tolerance = 1e-10
         polygons = []
+        domain_rect = None
+        domain_bounds = scene.get("domain_bounds")
+        if domain_bounds is not None:
+            domain_scene = dict(scene, bounds=domain_bounds)
+            domain_plane = MRPCGui._inspection_plane_corners(
+                domain_scene, theta_deg, b_mm
+            )
+            if not domain_plane:
+                return []
+            u_values = [cos_theta * point[0] - sin_theta * point[1]
+                        for point in domain_plane]
+            domain_rect = (
+                min(u_values), max(u_values), domain_bounds[4], domain_bounds[5]
+            )
+
+        def clip_polygon(points, rect):
+            if rect is None:
+                return points
+            result = list(points)
+            for axis, limit, keep_greater in (
+                (0, rect[0], True), (0, rect[1], False),
+                (1, rect[2], True), (1, rect[3], False),
+            ):
+                if not result:
+                    break
+                clipped = []
+                previous = result[-1]
+                previous_inside = previous[axis] >= limit - tolerance if keep_greater else previous[axis] <= limit + tolerance
+                for current in result:
+                    current_inside = current[axis] >= limit - tolerance if keep_greater else current[axis] <= limit + tolerance
+                    if current_inside != previous_inside:
+                        delta = current[axis] - previous[axis]
+                        if abs(delta) > 1e-15:
+                            fraction = (limit - previous[axis]) / delta
+                            clipped.append((
+                                previous[0] + fraction * (current[0] - previous[0]),
+                                previous[1] + fraction * (current[1] - previous[1]),
+                            ))
+                    if current_inside:
+                        clipped.append(current)
+                    previous, previous_inside = current, current_inside
+                result = clipped
+            return result
 
         for surface in scene["surfaces"]:
             segments = []
@@ -2079,6 +2789,9 @@ class MRPCGui(tk.Tk):
                 section_points.sort(
                     key=lambda point: math.atan2(point[1] - center_z, point[0] - center_u)
                 )
+                section_points = clip_polygon(section_points, domain_rect)
+                if len(section_points) < 3:
+                    continue
                 polygons.append({
                     "points": section_points,
                     "color": surface["color"],
@@ -2096,10 +2809,23 @@ class MRPCGui(tk.Tk):
         self.inspection_cut_polygons = self._inspection_cross_section_polygons(
             self.interactive_scene, theta, offset
         )
-        self.inspection_cut_title = f"θ={theta:.1f}° · b={offset:.1f} mm"
-        self.interactive_content.columnconfigure(0, weight=3)
-        self.interactive_content.columnconfigure(1, weight=2)
-        self.inspection_cut_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        domain_bounds = self.interactive_scene.get("domain_bounds")
+        self.interactive_scene["domain_cut_bounds"] = None
+        if domain_bounds is not None:
+            domain_plane = self._inspection_plane_corners(
+                dict(self.interactive_scene, bounds=domain_bounds), theta, offset
+            )
+            if domain_plane:
+                sin_theta, cos_theta = math.sin(math.radians(theta)), math.cos(math.radians(theta))
+                u_values = [cos_theta * point[0] - sin_theta * point[1]
+                            for point in domain_plane]
+                self.interactive_scene["domain_cut_bounds"] = (
+                    min(u_values), max(u_values), domain_bounds[4], domain_bounds[5]
+                )
+        self.inspection_cut_title = f"θ={theta:.1f}° · b={offset:.1f} mm · DOMAIN section"
+        for column in range(3):
+            self.interactive_content.columnconfigure(column, weight=2)
+        self.inspection_cut_frame.grid(row=0, column=2, sticky="nsew", padx=(6, 0))
         self._draw_inspection_cut()
 
     def _draw_inspection_cut(self):
@@ -2112,7 +2838,7 @@ class MRPCGui(tk.Tk):
         height = max(canvas.winfo_height(), 2)
         canvas.create_text(
             width / 2, 12,
-            text=f"{self.inspection_cut_title} · full section (equal scale)",
+            text=f"{self.inspection_cut_title} (Z × {self.z_visual_scale_var.get():g} visual stretch)",
             fill="#374151", anchor="center",
         )
         if not polygons:
@@ -2124,12 +2850,20 @@ class MRPCGui(tk.Tk):
             return
 
         all_points = [point for polygon in polygons for point in polygon["points"]]
-        min_u = min(point[0] for point in all_points)
-        max_u = max(point[0] for point in all_points)
-        min_z = min(point[1] for point in all_points)
-        max_z = max(point[1] for point in all_points)
+        domain_rect = (self.interactive_scene or {}).get("domain_cut_bounds")
+        if domain_rect is None:
+            min_u = min(point[0] for point in all_points)
+            max_u = max(point[0] for point in all_points)
+            min_z = min(point[1] for point in all_points)
+            max_z = max(point[1] for point in all_points)
+        else:
+            min_u, max_u, min_z, max_z = domain_rect
         span_u = max(max_u - min_u, 1e-12)
-        span_z = max(max_z - min_z, 1e-12)
+        z_reference = 0.5 * (min_z + max_z)
+        z_visual_scale = float(self.z_visual_scale_var.get())
+        display_min_z = z_reference + z_visual_scale * (min_z - z_reference)
+        display_max_z = z_reference + z_visual_scale * (max_z - z_reference)
+        span_z = max(display_max_z - display_min_z, 1e-12)
         plot_left, plot_right = 24.0, width - 24.0
         plot_top, plot_bottom = 30.0, height - 32.0
         plot_width = max(plot_right - plot_left, 1.0)
@@ -2142,9 +2876,10 @@ class MRPCGui(tk.Tk):
 
         def screen(point):
             u, z = point
+            display_z = z_reference + z_visual_scale * (z - z_reference)
             return (
                 left + (u - min_u) * scale,
-                bottom - (z - min_z) * scale,
+                bottom - (display_z - display_min_z) * scale,
             )
 
         for polygon in polygons:
@@ -2157,7 +2892,7 @@ class MRPCGui(tk.Tk):
             )
         canvas.create_text(
             width / 2, height - 10,
-            text="u = cos(θ)x − sin(θ)y [mm]     z [mm]",
+            text=f"u = cos(θ)x − sin(θ)y [mm]     z [mm] (display × {z_visual_scale:g})",
             fill="#374151", anchor="center",
         )
 
@@ -2177,11 +2912,12 @@ class MRPCGui(tk.Tk):
             return re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._-") or "unnamed"
 
         zoom = self.interactive_zoom
+        z_visual_scale = float(self.z_visual_scale_var.get())
         azimuth = self.interactive_azimuth
         elevation = self.interactive_elevation
         filename = (
             f"{filename_part(proposal_label)}__{filename_part(experiment_label)}"
-            f"__zoom-{zoom:.2f}x__azimuth-{azimuth:.1f}deg"
+            f"__zoom-{zoom:.2f}x__z-stretch-{z_visual_scale:g}x__azimuth-{azimuth:.1f}deg"
             f"__elevation-{elevation:.1f}deg.eps"
         )
         GUI_FIGURES.mkdir(parents=True, exist_ok=True)
@@ -2213,6 +2949,12 @@ class MRPCGui(tk.Tk):
         self._interactive_redraw_job = None
         self._draw_interactive_preview()
 
+    def _z_visual_scale_changed(self, value=None):
+        scale = float(value if value is not None else self.z_visual_scale_var.get())
+        self.z_visual_scale_text.set(f"{scale:g}×")
+        self._draw_interactive_preview()
+        self._draw_inspection_cut()
+
     def _zoom_interactive_preview(self, event):
         if self.interactive_scene is None:
             return "break"
@@ -2222,32 +2964,76 @@ class MRPCGui(tk.Tk):
         self._draw_interactive_preview()
         return "break"
 
-    def _draw_interactive_preview(self):
-        if self._interactive_redraw_job is not None:
+    @staticmethod
+    def _clip_face_to_bounds(face, bounds):
+        """Clip a 3D face polygon to an axis-aligned DOMAIN box."""
+        polygon = [tuple(point) for point in face]
+        tolerance = 1e-12
+        for axis, limit, keep_greater in (
+            (0, bounds[0], True), (0, bounds[1], False),
+            (1, bounds[2], True), (1, bounds[3], False),
+            (2, bounds[4], True), (2, bounds[5], False),
+        ):
+            if not polygon:
+                break
+            clipped = []
+            previous = polygon[-1]
+            previous_inside = (
+                previous[axis] >= limit - tolerance if keep_greater
+                else previous[axis] <= limit + tolerance
+            )
+            for current in polygon:
+                current_inside = (
+                    current[axis] >= limit - tolerance if keep_greater
+                    else current[axis] <= limit + tolerance
+                )
+                if current_inside != previous_inside:
+                    delta = current[axis] - previous[axis]
+                    if abs(delta) > 1e-15:
+                        fraction = (limit - previous[axis]) / delta
+                        clipped.append(tuple(
+                            previous[index] + fraction * (current[index] - previous[index])
+                            for index in range(3)
+                        ))
+                if current_inside:
+                    clipped.append(current)
+                previous, previous_inside = current, current_inside
+            polygon = clipped
+        return polygon
+
+    def _draw_interactive_preview(self, target_canvas=None, scene_override=None, zoom_override=None):
+        is_global_view = target_canvas is None
+        if is_global_view and self._interactive_redraw_job is not None:
             try:
                 self.after_cancel(self._interactive_redraw_job)
             except tk.TclError:
                 pass
             self._interactive_redraw_job = None
-        canvas = getattr(self, "interactive_canvas", None)
+        canvas = target_canvas or getattr(self, "interactive_canvas", None)
         if canvas is None or not canvas.winfo_exists():
             return
         canvas.delete("all")
-        scene = self.interactive_scene
+        scene = scene_override if scene_override is not None else self.interactive_scene
+        view_zoom = self.interactive_zoom if zoom_override is None else float(zoom_override)
         width, height = max(canvas.winfo_width(), 2), max(canvas.winfo_height(), 2)
         if not scene:
             canvas.create_text(width / 2, height / 2,
                                text="This setup has no 3D geometry to display.\nChoose a 3D setup or a 2D slice of 3D geometry.",
                                fill="#4b5563", justify="center")
+            if is_global_view:
+                self._draw_domain_preview()
             return
 
         azimuth = self.interactive_azimuth * 3.141592653589793 / 180.0
         elevation = self.interactive_elevation * 3.141592653589793 / 180.0
         cos_az, sin_az = math.cos(azimuth), math.sin(azimuth)
         cos_el, sin_el = math.cos(elevation), math.sin(elevation)
+        z_visual_scale = float(self.z_visual_scale_var.get())
+        z_reference = 0.5 * (scene["bounds"][4] + scene["bounds"][5])
 
         def project(point):
             x, y, z = point
+            z = z_reference + z_visual_scale * (z - z_reference)
             horizontal = cos_az * x - sin_az * y
             depth_axis = sin_az * x + cos_az * y
             vertical = -sin_el * depth_axis + cos_el * z
@@ -2263,7 +3049,7 @@ class MRPCGui(tk.Tk):
         padding = 32
         scale = min((width - 2 * padding) / max(max_x - min_x, 1e-12),
                     (height - 2 * padding - 20) / max(max_y - min_y, 1e-12))
-        scale *= self.interactive_zoom
+        scale *= view_zoom
         offset_x = (width - scale * (max_x - min_x)) / 2 - scale * min_x
         offset_y = (height + scale * (max_y - min_y)) / 2 + scale * min_y
 
@@ -2280,15 +3066,43 @@ class MRPCGui(tk.Tk):
             return projected
 
         polygons = []
+        domain_bounds = scene.get("domain_bounds")
         for surface in scene["surfaces"]:
             for face in surface["faces"]:
-                points = [screen(point) for point in face]
+                visible_face = (
+                    self._clip_face_to_bounds(face, domain_bounds)
+                    if scene.get("domain_focus") and domain_bounds is not None
+                    else face
+                )
+                if len(visible_face) < 3:
+                    continue
+                points = [screen(point) for point in visible_face]
+                alpha = surface["alpha"]
+                if domain_bounds is not None:
+                    center = tuple(sum(point[axis] for point in face) / len(face) for axis in range(3))
+                    if not all(domain_bounds[2 * axis] <= center[axis] <= domain_bounds[2 * axis + 1]
+                               for axis in range(3)):
+                        alpha *= 0.22
                 polygons.append((sum(p[2] for p in points) / len(points), points,
-                                 surface["color"], surface["alpha"]))
+                                 surface["color"], alpha))
         for _depth, points, color, alpha in sorted(polygons, key=lambda row: row[0]):
             stipple = "" if alpha >= 0.8 else ("gray50" if alpha >= 0.4 else "gray25")
             canvas.create_polygon(*[coord for point in points for coord in point[:2]],
                                   fill=color, outline="#485465", width=1, stipple=stipple)
+        if not scene.get("domain_focus"):
+            if self.show_world_box_var.get() and scene.get("world_bounds") is not None:
+                self._draw_wire_box(
+                    canvas, screen, scene["world_bounds"],
+                    color="#8492a6", width=1, dash=(3, 3),
+                )
+            if (
+                self.show_domain_box_var.get()
+                and scene.get("domain_bounds") is not None
+            ):
+                self._draw_wire_box(
+                    canvas, screen, scene["domain_bounds"],
+                    color="#4b5563", width=2, dash=(5, 3),
+                )
         if self.show_mesh_var.get():
             mesh_lines = scene.get("mesh_lines")
             if mesh_lines is None:
@@ -2311,7 +3125,7 @@ class MRPCGui(tk.Tk):
                 points = [screen(point) for point in line]
                 canvas.create_line(points[0][0], points[0][1], points[1][0], points[1][1],
                                    fill="#53657b", width=1)
-        if scene.get("slice_plane"):
+        if self.inspection_plane_var.get() and scene.get("slice_plane"):
             plane_points = [screen(point) for point in scene["slice_plane"]]
             canvas.create_polygon(*[coord for point in plane_points for coord in point[:2]],
                                   fill="#ef4444", outline="#b91c1c", width=2,
@@ -2336,9 +3150,63 @@ class MRPCGui(tk.Tk):
         nx, ny, nz = scene["cells"]
         plane_label = scene.get("slice_plane_label")
         view_action = f" · {plane_label}" if plane_label else ""
+        title_prefix = "DOMAIN zoom · " if scene.get("domain_focus") else ""
+        interaction_hint = (
+            "wheel to zoom · synced angle"
+            if scene.get("domain_focus") else "Drag to rotate · wheel to zoom"
+        )
         canvas.create_text(width / 2, 13,
-                           text=f"Drag to rotate · wheel to zoom ({self.interactive_zoom:.1f}×) · azimuth {self.interactive_azimuth:.0f}° · elevation {self.interactive_elevation:.0f}° · {nx} × {ny} × {nz} cells{view_action}{inspection_label}",
+                           text=f"{title_prefix}{interaction_hint} ({view_zoom:.1f}×) · Z display ×{z_visual_scale:g} · azimuth {self.interactive_azimuth:.0f}° · elevation {self.interactive_elevation:.0f}° · {nx} × {ny} × {nz} cells{view_action}{inspection_label}",
                            fill="#263445", anchor="center")
+        if is_global_view:
+            self._draw_domain_preview()
+
+    @staticmethod
+    def _draw_wire_box(canvas, screen, bounds, *, color, width, dash):
+        x0, x1, y0, y1, z0, z1 = bounds
+        corners = [
+            (x0, y0, z0), (x1, y0, z0),
+            (x1, y1, z0), (x0, y1, z0),
+            (x0, y0, z1), (x1, y0, z1),
+            (x1, y1, z1), (x0, y1, z1),
+        ]
+        edges = (
+            (0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7),
+        )
+        for start, end in edges:
+            first, second = screen(corners[start]), screen(corners[end])
+            canvas.create_line(
+                first[0], first[1], second[0], second[1],
+                fill=color, width=width, dash=dash,
+            )
+
+    def _draw_domain_preview(self):
+        canvas = getattr(self, "domain_canvas", None)
+        scene = self.interactive_scene
+        if (
+            canvas is None or not canvas.winfo_exists()
+            or not self.show_domain_view_var.get()
+        ):
+            return
+        if not scene or scene.get("domain_bounds") is None:
+            canvas.delete("all")
+            canvas.create_text(
+                max(canvas.winfo_width(), 2) / 2,
+                max(canvas.winfo_height(), 2) / 2,
+                text="Generate a realization to view its simulation DOMAIN.",
+                fill="#4b5563", justify="center",
+            )
+            return
+        domain_scene = dict(scene)
+        domain_scene["bounds"] = list(scene["domain_bounds"])
+        domain_scene["domain_focus"] = True
+        domain_scene.pop("mesh_lines", None)
+        self._draw_interactive_preview(
+            target_canvas=canvas, scene_override=domain_scene,
+            zoom_override=self.domain_zoom_var.get(),
+        )
 
     def _show_preview(self, result):
         if result.get("cache_key") is not None:
@@ -2348,8 +3216,18 @@ class MRPCGui(tk.Tk):
         self.current_realization_dimension = str(result.get("dimension", "")).upper()
         self.interactive_azimuth, self.interactive_elevation = -48.0, 52.0
         self.interactive_zoom = 1.0
+        self._configure_domain_controls(self.interactive_scene)
         self._configure_inspection_plane(self.interactive_scene)
         selected = self._selected_experiment()
+        if (
+            selected
+            and self._last_realized_experiment_id == selected[3]
+            and self._last_realized_parameters is not None
+            and self.interactive_scene is not None
+        ):
+            self.add_domain_button.configure(state="normal")
+        else:
+            self.add_domain_button.configure(state="disabled")
         if (
             self.current_realization_dimension == "3D"
             and selected
@@ -2365,6 +3243,7 @@ class MRPCGui(tk.Tk):
             self.make_2d_var.set(False)
             self.make_2d_check.configure(state="disabled")
         self._draw_interactive_preview()
+        self._update_visualization_layout()
         dimensions = " × ".join(
             str(value) for value in result.get("nodes", ()) if value is not None
         )
@@ -2375,7 +3254,8 @@ class MRPCGui(tk.Tk):
         proposal_id = self.proposal_label_to_id.get(self.sim_proposal_var.get())
         if not proposal_id:
             return
-        cmd = [sys.executable, "-u", str(RUNNER), "--proposal", proposal_id, "--proposal-root", str(PROPOSAL_ROOT), "--plan-only"]
+        cmd = [sys.executable, "-u", str(RUNNER), "--proposal", proposal_id,
+               "--proposal-root", str(PROPOSAL_ROOT), "--dimension", "all", "--plan-only"]
         self._start_command("Resolve proposal", cmd)
 
     def _simulate_proposal(self):
@@ -2385,7 +3265,8 @@ class MRPCGui(tk.Tk):
         proposal_id = self.proposal_label_to_id.get(self.sim_proposal_var.get())
         if not proposal_id:
             return
-        cmd = [sys.executable, "-u", str(RUNNER), "--proposal", proposal_id, "--proposal-root", str(PROPOSAL_ROOT)]
+        cmd = [sys.executable, "-u", str(RUNNER), "--proposal", proposal_id,
+               "--proposal-root", str(PROPOSAL_ROOT), "--dimension", "all"]
         result_id = self.result_id_var.get().strip()
         if result_id:
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", result_id):
@@ -2549,6 +3430,7 @@ class MRPCGui(tk.Tk):
             )
             summaries = []
             summary_fields = (
+                ("dimension", "dimension", ""),
                 ("rate_Hz_cm2", "rate", "Hz/cm²"),
                 ("voltage_per_gap_V", "voltage", "V/gap"),
                 ("gap_mm", "gap", "mm"),
@@ -2556,6 +3438,12 @@ class MRPCGui(tk.Tk):
                 ("rho_ohm_cm", "resistivity", "Ω·cm"),
                 ("domain_mm", "x width", "mm"),
                 ("domain_y_mm", "y width", "mm"),
+                ("domain_x0_mm", "DOMAIN x₀", "mm"),
+                ("domain_y0_mm", "DOMAIN y₀", "mm"),
+                ("domain_z0_mm", "DOMAIN z₀", "mm"),
+                ("domain_delta_x_mm", "ΔX", "mm"),
+                ("domain_delta_y_mm", "ΔY", "mm"),
+                ("domain_delta_z_mm", "ΔZ", "mm"),
                 ("deposited_charge_model", "charge closure", ""),
                 ("spacer_shape", "spacers", ""),
                 ("layout", "layout", ""),

@@ -1,0 +1,136 @@
+{
+  "_extends": "disk_spacers_3d_direct.json",
+  "_variables": {},
+  "temporal2d": {
+    "spacer_shapes": [
+      "fishing_line"
+    ],
+    "fishing_line_diameter_mm": 1.0,
+    "mesh": {
+      "x_fine_dx_mm": 0.5,
+      "x_medium_dx_mm": 1.0,
+      "x_coarse_dx_mm": 2.0,
+      "x_fine_halfwidth_mm": 1.0,
+      "x_medium_halfwidth_mm": 2.0,
+      "z_gap_dz_mm": 0.05,
+      "z_glass_dz_mm": 0.5
+    },
+    "newton": {
+      "tol_V": 1e-07,
+      "max_iter": 20,
+      "capacitance_solver": "direct",
+      "capacitance_cg_rtol": 1e-10,
+      "capacitance_cg_maxiter": 2000,
+      "linear_solver": "direct",
+      "linear_preconditioner": "jacobi",
+      "linear_rtol": 1e-08,
+      "linear_maxiter": 300,
+      "linear_restart": 40
+    },
+    "adaptive_time": {
+      "dt_min_s": 0.002,
+      "dt_initial_s": 0.002,
+      "dt_max_s": 500,
+      "growth_factor": 2,
+      "shrink_factor": 0.5,
+      "max_gap_field_change_fraction": 0.01,
+      "grow_below_fraction": 0.001
+    }
+  },
+  "geometry_slice_2d": {
+    "theta_deg": 0.0,
+    "b_mm": 0.0
+  },
+  "mesh": {
+    "coarse_dx_mm": 0.5,
+    "fine_dx_mm": 0.1,
+    "fine_halfwidth_mm": 2,
+    "medium_dx_mm": 0.25,
+    "medium_halfwidth_mm": 5
+  },
+  "temporal3d": {
+    "mesh": {
+      "disk_spacer_refinement_mm": 3.33,
+      "dx_background_mm": 2.0,
+      "dx_exterior_mm": 4.0,
+      "dx_mm": 1.0,
+      "dy_feature_mm": 0.75,
+      "dy_mm": 4.0,
+      "dz_exterior_mm": 2.0,
+      "dz_gap_mm": 0.05,
+      "dz_mm": 0.5,
+      "dz_solid_mm": 0.75,
+      "electrode_refinement_mm": 6.66,
+      "refine_local_features": false,
+      "spacer_fine_dx_mm": 0.25,
+      "spacer_fine_halfwidth_mm": 0.5,
+      "spacer_medium_dx_mm": 0.5,
+      "spacer_medium_halfwidth_mm": 1.5,
+      "spacer_refinement_mm": 0.5
+    },
+    "adaptive_time": {
+      "grow_below_fraction": 0.001,
+      "growth_factor": 2.0,
+      "dt_initial_s": 0.002,
+      "max_gap_field_change_fraction": 0.01,
+      "dt_max_s": 500.0,
+      "dt_min_s": 0.002,
+      "shrink_factor": 0.5
+    },
+    "newton": {
+      "linear_solver": "direct",
+      "max_iter": 20,
+      "tol_V": 1e-07
+    }
+  },
+  "analysis": {
+    "amide_sampling_fraction": 0.8
+  },
+  "electrostatics2d": {
+    "disk_edge_halfwidth_mm": 0.75,
+    "dx_mm": 0.005,
+    "dz_mm": 0.0025,
+    "fishing_line_halfwidth_mm": 0.475,
+    "fishing_line_diameter_mm": 1.0
+  },
+  "storage": {
+    "history_compressed": true
+  },
+  "plotting": {
+    "cases": [
+      "lowR_cos",
+      "lowR_hi",
+      "highR_cos",
+      "highR_hi"
+    ],
+    "charge_surface_band_mm": 0.02,
+    "charge_zoom_margin_mm": 3,
+    "colormap": "seismic",
+    "current_map_z_samples": 7,
+    "current_quiver_columns": 24,
+    "current_zoom_margin_mm": 3,
+    "equal_aspect": false,
+    "gas_only_field_curves": true,
+    "mark_actual_minmax": true,
+    "symmetric_about_nominal": true
+  },
+  "simulation": {
+    "cosmic_end_s": 10000,
+    "equilibrium_checkpoints_s": [
+      300,
+      500,
+      1000,
+      3000,
+      10000,
+      20000,
+      30000,
+      50000
+    ],
+    "equilibrium_max_snapshot_change_kVcm": 0.001,
+    "case_end_times_s": {
+      "highR_cos": 50000,
+      "lowR_cos": 10000
+    },
+    "high_rate_end_s": 300
+  }
+}

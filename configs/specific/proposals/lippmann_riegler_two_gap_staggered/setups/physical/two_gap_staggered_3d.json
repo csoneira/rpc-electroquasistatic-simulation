@@ -1,0 +1,15 @@
+{
+  "_extends": "two_gap_base_3d.json",
+  "geometry": {
+    "stagger_offsets_mm": [-7.5, 7.5]
+  },
+  "geometry3d": {
+    "disk_spacer_centers_xy_mm_by_gap": [
+      [[7.5, 0.0]],
+      [[22.5, 0.0]]
+    ]
+  },
+  "provenance": {
+    "spacer_pattern": "One 2 mm diameter finite disk spacer in each gap. In the y=0 analysis plane, gap 1 is at x=7.5 mm (left) and gap 2 at x=22.5 mm (right)."
+  }
+}

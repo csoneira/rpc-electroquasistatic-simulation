@@ -86,11 +86,11 @@ def _print_point_plan(plan) -> None:
 
 def _confirm_execution() -> bool:
     try:
-        answer = input("\nProceed? [Y/n] ").strip().lower()
+        answer = input("\nProceed? [y/N] ").strip().lower()
     except EOFError:
         print("\nNo interactive input available; aborting before execution.")
         return False
-    return answer in {"", "y", "yes"}
+    return answer in {"y", "yes"}
 
 
 def main() -> None:
@@ -135,7 +135,12 @@ def main() -> None:
     parser.add_argument(
         "--ask-for-confirm",
         action="store_true",
-        help="print the resolved plan and require Y/n before executing fixed experiments",
+        help="deprecated; execution now always asks for confirmation unless --yes is supplied",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="explicitly approve execution without the interactive confirmation prompt",
     )
     parser.add_argument(
         "--output",
@@ -153,8 +158,18 @@ def main() -> None:
         action="store_true",
         help=(
             "resume compatible wall-clock checkpoints and reuse completed fixed-experiment "
-            "stores. The existing proposal must match the current revision, numerical policy, "
-            "stop policy and fixed-experiment plan"
+            "stores. The existing run must match the current simulation-code and shared-physics "
+            "input digest, numerical policy, stop policy, outputs, and fixed-experiment plan"
+        ),
+    )
+    parser.add_argument(
+        "--initial-state-from",
+        type=Path,
+        default=None,
+        metavar="RUN_DIR",
+        help=(
+            "initialize each fixed experiment from its matching completed 2D point's "
+            "final potential in RUN_DIR; configured Dirichlet source values are reapplied"
         ),
     )
     parser.add_argument(
@@ -179,6 +194,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.resume and args.initial_state_from is not None:
+        parser.error("--resume and --initial-state-from are separate restart modes")
+
     if args.list:
         _list_proposals(args.proposal_root)
         return
@@ -197,15 +215,32 @@ def main() -> None:
     if definition is None:
         parser.error(f"unknown proposal {args.proposal!r}")
     if args.dimension != "all":
-        available = {
-            str(entry.get("computational_dimension", definition.get("dimension", "2D"))).upper()
-            for entry in definition["abstract_experiments"].values()
+        def experiment_dimensions(entry):
+            fixed = dict(definition.get("fixed", {}))
+            axes = dict(definition.get("axes", {}))
+            fixed.update(entry.get("fixed", {}))
+            for alias, values in entry.get("axes", {}).items():
+                fixed.pop(alias, None)
+                axes[alias] = values
+            for alias in entry.get("fixed", {}):
+                axes.pop(alias, None)
+            if "dimension" in axes:
+                return {str(value).upper() for value in axes["dimension"]}
+            if "dimension" in fixed:
+                return {str(fixed["dimension"]).upper()}
+            return {
+                str(entry.get("computational_dimension", definition.get("dimension", "2D"))).upper()
+            }
+
+        dimensions_by_experiment = {
+            experiment_id: experiment_dimensions(entry)
+            for experiment_id, entry in definition["abstract_experiments"].items()
         }
+        available = set().union(*dimensions_by_experiment.values())
         matching = {
             experiment_id
-            for experiment_id, entry in definition["abstract_experiments"].items()
-            if str(entry.get("computational_dimension", definition.get("dimension", "2D"))).upper()
-            == args.dimension
+            for experiment_id, dimensions in dimensions_by_experiment.items()
+            if args.dimension in dimensions
         }
         if not matching:
             parser.error(
@@ -226,11 +261,12 @@ def main() -> None:
         args.proposal_root,
         args.proposal,
         abstract_experiment_ids=selected_abstract_experiments,
+        dimensions=None if args.dimension == "all" else {args.dimension},
     )
     if args.stop_after_steps is not None and args.stop_after_wall_seconds is not None:
         parser.error("--stop-after-steps and --stop-after-wall-seconds are mutually exclusive")
     if (
-        args.dimension == "3D"
+        any(str(point.dimension).upper() == "3D" for point in plan.region.points)
         and args.stop_after_steps is None
         and args.stop_after_wall_seconds is None
     ):
@@ -303,6 +339,13 @@ def main() -> None:
             "of nominal HV"
         )
     print(f"stop: {stop_description}")
+    scope_warnings = (plan.region.metadata or {}).get(
+        "physical_model_scope_warnings", ()
+    )
+    if scope_warnings:
+        print("charge-closure support notes:")
+        for warning in scope_warnings:
+            print(f"  WARNING: {warning}")
     print(
         "operations: "
         + (
@@ -321,15 +364,22 @@ def main() -> None:
     )
     print(f"numerical policy: {plan.numerical_policy}")
     print(f"recording policy: {policy}")
+    if policy.record_potential_history:
+        print(
+            "output size note: potential_history stores the full spatial potential "
+            "at every accepted state (scales with mesh nodes × accepted steps)"
+        )
     print(f"resume: {args.resume}")
+    if args.initial_state_from is not None:
+        print(f"initial potential seed: {args.initial_state_from.expanduser().resolve()}")
     print(f"output: {output}")
 
-    if args.plan_only or args.ask_for_confirm:
+    if args.plan_only or args.ask_for_confirm or not args.yes:
         _print_point_plan(plan)
     if args.plan_only:
         print("plan-only: no simulation executed and no output written")
         return
-    if args.ask_for_confirm and not _confirm_execution():
+    if not args.yes and not _confirm_execution():
         raise SystemExit("proposal run aborted; no fixed experiments were executed")
 
     last_pct = -1
@@ -347,6 +397,7 @@ def main() -> None:
         recording_policy=policy,
         progress=report,
         resume=args.resume,
+        initial_state_from=args.initial_state_from,
     )
     print(
         f"completed={run.completed}; "

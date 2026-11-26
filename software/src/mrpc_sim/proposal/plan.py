@@ -14,6 +14,7 @@ from math import isfinite
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
+import warnings
 
 from mrpc_sim.shared.phase_space import NumericalPolicy
 from mrpc_sim.backends import backend_for_dimension
@@ -31,6 +32,9 @@ from mrpc_sim.proposal.expansion import (
     load_setup_variables,
     resolve_setup_configs,
     validate_setup_variables,
+)
+from mrpc_sim.stage1_run.step_1_deposition.charge_closures import (
+    charge_closure_scope_warnings,
 )
 
 
@@ -197,6 +201,7 @@ def build_proposal_plan(
     proposal_id: str,
     *,
     abstract_experiment_ids: set[str] | None = None,
+    dimensions: set[str] | None = None,
 ) -> ProposalPlan:
     """Resolve one proposal into its independent fixed experiments.
 
@@ -210,6 +215,21 @@ def build_proposal_plan(
     definition, expanded = expand_proposal(
         catalog, proposal_id, abstract_experiment_ids=abstract_experiment_ids
     )
+    if dimensions is not None:
+        normalized_dimensions = {str(value).upper() for value in dimensions}
+        invalid_dimensions = normalized_dimensions - {"2D", "3D"}
+        if invalid_dimensions:
+            raise ValueError("dimensions must contain only 2D and/or 3D")
+        expanded = [
+            entry for entry in expanded
+            if str(entry.get("computational_dimension", "2D")).upper()
+            in normalized_dimensions
+        ]
+        if not expanded:
+            raise ValueError(
+                f"proposal {proposal_id!r} has no fixed experiments in "
+                + ", ".join(sorted(normalized_dimensions))
+            )
     dimensions_by_point = {
         str(entry["point_id"]): str(
             entry.get("computational_dimension", definition.get("dimension", "2D"))
@@ -236,6 +256,7 @@ def build_proposal_plan(
     default_program = definition.get("physical_program")
     operation_schedules: dict[str, OperationSchedule] = {}
     experiment_manifest: dict[str, dict[str, object]] = {}
+    closure_scope_warnings: set[str] = set()
 
     points = []
     coordinates: dict[str, Mapping[str, object]] = {}
@@ -272,6 +293,17 @@ def build_proposal_plan(
         )
         numerical_policies[point_id] = point_numerical_policy
         cfg = config_for_point(cfg, parameters, variable_paths=variable_paths)
+        closure_scope_warnings.update(charge_closure_scope_warnings(cfg))
+        if (
+            "dimension" in parameters
+            and point_dimension == "2D"
+            and isinstance(cfg.get("world3d"), dict)
+            and not isinstance(cfg.get("geometry_slice_2d"), dict)
+        ):
+            raise ValueError(
+                "A 2D realization of a 3D setup needs geometry_slice_2d; "
+                "define theta_deg and b_mm (or a supported legacy slice) in the computational setup."
+            )
         program = deepcopy(cfg.get("physical_program", default_program))
         computational_stopping = cfg.get("stopping", {})
         if computational_stopping:
@@ -332,6 +364,8 @@ def build_proposal_plan(
 
     if not numerical_policies:
         raise ValueError(f"proposal {proposal_id!r} resolved no numerical policy")
+    for message in sorted(closure_scope_warnings):
+        warnings.warn(f"proposal {proposal_id}: {message}", RuntimeWarning, stacklevel=2)
     first_policy = next(iter(numerical_policies.values()))
     numerical_policy: NumericalPolicy | Mapping[str, NumericalPolicy]
     if all(value == first_policy for value in numerical_policies.values()):
@@ -347,6 +381,9 @@ def build_proposal_plan(
                 "description": definition.get("description", ""),
                 "proposal_id": proposal_id,
                 "post_analysis": definition.get("post_analysis"),
+                "physical_model_scope_warnings": tuple(
+                    sorted(closure_scope_warnings)
+                ),
                 "dimension": dimension,
                 "dimensions_by_point": dimensions_by_point,
                 "abstract_experiments": {

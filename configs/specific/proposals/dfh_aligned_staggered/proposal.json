@@ -1,8 +1,8 @@
 {
   "version": 1,
   "proposal_id": "dfh_aligned_staggered",
-  "display_name": "DFH aligned vs staggered disk spacers",
-  "description": "Compare aligned and staggered disk-spacer arrays in the five-gap DFH RPC under top-hat HV and irradiation programs, in 2D and 3D.",
+  "display_name": "DFH-inspired aligned vs staggered disk-spacer study",
+  "description": "Compare aligned and staggered disk-spacer arrays in a representative five-gap electrical half-stack. Spacer registration and footprint are study assumptions, not a surveyed DFH chamber geometry; the Lippmann\u2013Riegler charge closure is also not calibrated to the reported DFH gas mixture.",
   "end_time_s": 11000.0,
   "fixed": {
     "rho_ohm_cm": 15000000000.0,
@@ -38,45 +38,35 @@
     ]
   },
   "abstract_experiments": {
-    "aligned_2d": {
-      "display_name": "Aligned disk arrays (2D)",
+    "aligned": {
+      "display_name": "Aligned disk arrays",
       "fixed": {
         "layout": "aligned"
       },
       "physical_setup": "setups/physical/dfh_aligned_3d.json",
-      "computational_setup": "setups/computational/dfh_aligned_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "aligned"
+      "computational_setup": "setups/computational/aligned_2d3d.json",
+      "setup_label": "aligned",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     },
-    "staggered_2d": {
-      "display_name": "Staggered disk arrays (2D)",
+    "staggered": {
+      "display_name": "Staggered disk arrays",
       "fixed": {
         "layout": "staggered"
       },
       "physical_setup": "setups/physical/dfh_staggered_3d.json",
-      "computational_setup": "setups/computational/dfh_staggered_2d.json",
-      "computational_dimension": "2D",
-      "setup_label": "staggered"
-    },
-    "aligned_3d": {
-      "display_name": "Aligned disk arrays (3D)",
-      "fixed": {
-        "layout": "aligned"
-      },
-      "physical_setup": "setups/physical/dfh_aligned_3d.json",
-      "computational_setup": "setups/computational/dfh_aligned_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "aligned"
-    },
-    "staggered_3d": {
-      "display_name": "Staggered disk arrays (3D)",
-      "fixed": {
-        "layout": "staggered"
-      },
-      "physical_setup": "setups/physical/dfh_staggered_3d.json",
-      "computational_setup": "setups/computational/dfh_staggered_3d.json",
-      "computational_dimension": "3D",
-      "setup_label": "staggered"
+      "computational_setup": "setups/computational/staggered_2d3d.json",
+      "setup_label": "staggered",
+      "axes": {
+        "dimension": [
+          "2D",
+          "3D"
+        ]
+      }
     }
   },
   "runtime": {
