@@ -144,7 +144,9 @@ class ExecutionTimingLog:
                 self._rejected_attempts += 1
             if isinstance(details, Mapping):
                 self._newton_iterations += int(details.get("nonlinear_iterations", 0) or 0)
-                self._krylov_iterations += int(details.get("nonlinear_krylov_iterations", 0) or 0)
+                self._krylov_iterations += int(details.get(
+                    "nonlinear_krylov_iterations", details.get("nonlinear_linear_iterations", 0)
+                ) or 0)
                 self._direct_fallbacks += int(details.get("nonlinear_direct_fallbacks", 0) or 0)
                 residual = details.get("nonlinear_linear_relative_residual")
                 solver = str(details.get("linear_solver", "direct")).lower()

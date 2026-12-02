@@ -191,3 +191,14 @@ their exact time after the preceding step completes under the old settings.
 An error above tolerance at the minimum or event-limited timestep terminates
 the run. Production driver tests verify first-order convergence in both
 dimensions, event alignment, rejection, and successful retry.
+
+The Lippmann–Riegler and LIP monogap equilibrium proposals now combine scaled
+current balance with a 10 s voltage observation window. Their current tolerances
+are 1e-4 A/m³ for volume, 1e-8 A/m² for surfaces, and 1e-3 relative. The voltage
+test requires the full excursion at every node over the window to be at most
+0.1 V. The driver linearly interpolates the state at the window start and
+waits until the window lies entirely after the most recent HV or flux change.
+The potential history is recorded for this check and can be inspected later.
+These are operational stopping tolerances. The finite window does not bound
+the distance to the asymptotic voltage in the presence of slower modes.
+The settings have not yet been assessed in production reruns.

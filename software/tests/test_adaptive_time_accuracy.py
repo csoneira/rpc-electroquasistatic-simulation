@@ -78,3 +78,37 @@ def test_equilibrium_requires_fresh_steps_after_operating_change(event, monkeypa
     assert result.applied_operation_events[0]["time_s"] == event.time_s
     assert result.stop_reason == "equilibrium_reached"
     assert result.end_time_s == pytest.approx(event.time_s + 0.002)
+
+
+def test_equilibrium_waits_for_voltage_stability_even_when_current_check_passes(monkeypatch):
+    from mrpc_sim.shared.run_contracts import EquilibriumStop
+    from mrpc_sim.stage1_run.step_2_eqs_evolution import simulation
+
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    monkeypatch.setattr(simulation, "scaled_stationary_current_balance", lambda *a, **k: True)
+    schedule = OperationSchedule((OperationEvent(0.002, hv_scale=1.0),), initial_hv_scale=0.0)
+    result = sim.run_transient(
+        stop_policy=EquilibriumStop(
+            max_time_s=0.3, consecutive_steps=2, local_current_rtol=1e-3,
+            stability_window_s=0.01, stability_atol_V=0.1,
+        ),
+        operation_schedule=schedule,
+        recording_policy=RecordingPolicy.full_state_history(),
+    )
+    assert result.stop_reason == "equilibrium_reached"
+    assert result.end_time_s > 0.1
+    end = result.end_time_s
+    span = simulation._potential_window_span_V(
+        result.times_s, result.potential_history_V, end - 0.01,
+    )
+    assert span <= 0.1
+    previous_span = simulation._potential_window_span_V(
+        result.times_s[:-1], result.potential_history_V[:-1], end - 0.011,
+    )
+    assert previous_span > 0.1
+
+
+def test_voltage_stability_checks_excursion_not_just_window_endpoints():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import _potential_window_span_V
+
+    assert _potential_window_span_V([0, 1, 2], np.array([[0.0], [1.0], [0.0]]), 0.0) == 1.0

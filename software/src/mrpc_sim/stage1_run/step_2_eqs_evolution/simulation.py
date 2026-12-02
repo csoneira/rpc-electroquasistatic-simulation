@@ -43,6 +43,45 @@ from mrpc_sim.shared.run_contracts import (
 from mrpc_sim.shared.results import SimulationResult
 
 
+def _potential_window_span_V(times, potentials, start_s):
+    """Maximum per-node excursion in a piecewise-linear observation window."""
+    left = bisect_right(times, start_s) - 1
+    if left < 0:
+        return float("inf")
+    reference = potentials[left]
+    if times[left] != start_s:
+        right = left + 1
+        fraction = (start_s - times[left]) / (times[right] - times[left])
+        reference = (1.0 - fraction) * reference + fraction * potentials[right]
+    low, high = reference.copy(), reference.copy()
+    for index in range(left + 1, len(potentials)):
+        np.minimum(low, potentials[index], out=low)
+        np.maximum(high, potentials[index], out=high)
+    return float(np.max(high - low, initial=0.0))
+
+
+def _step_doubling_timing(advances):
+    """Combine work counters while retaining each advance's diagnostics."""
+    totals = {}
+    counts = {
+        "preconditioner_builds_this_step", "preconditioner_exact_cache_hits",
+        "preconditioner_stale_reuses",
+    }
+    for advance in advances:
+        for key, value in advance["solver"].items():
+            if key.endswith(("_iterations", "_fallbacks")) or key in counts or (
+                key.endswith("_s") and key != "preconditioner_factor_dt_s"
+            ):
+                totals[key] = totals.get(key, 0) + value
+            elif isinstance(value, bool):
+                totals[key] = totals.get(key, False) or value
+            elif key.endswith(("_residual", "_backward_error_inf")):
+                totals[key] = max(totals.get(key, 0.0), value)
+            else:
+                totals[key] = value
+    return {**totals, "implicit_advances": advances}
+
+
 @dataclass(frozen=True)
 class AdaptiveTimeControl:
     dt_min_s: float
@@ -184,6 +223,12 @@ class SlowRPCSimulation:
             if isinstance(stop_policy, WallClockStop) and stop_policy.target_policy is not None
             else stop_policy
         )
+        stability_window_s = (
+            physical_stop_policy.stability_window_s
+            if isinstance(physical_stop_policy, EquilibriumStop) else None
+        )
+        if stability_window_s is not None and not recording_policy.record_potential_history:
+            raise ValueError("equilibrium voltage stability requires potential_history recording")
         horizon_s = (
             physical_stop_policy.end_time_s
             if isinstance(physical_stop_policy, FixedTimeStop)
@@ -589,12 +634,25 @@ class SlowRPCSimulation:
                 attempt_started = perf_counter()
                 solve_elapsed = 0.0
                 field_elapsed = 0.0
+                advances = []
+
+                def advance(state, step_dt, stage):
+                    if timing_callback is None:
+                        return self.model.implicit_step(state, step_dt)
+                    self.model._last_step_timing = {}
+                    entry = {"stage": stage, "dt_s": step_dt}
+                    try:
+                        return self.model.implicit_step(state, step_dt)
+                    finally:
+                        entry["solver"] = dict(self.model._last_step_timing)
+                        advances.append(entry)
+
                 try:
                     solve_started = perf_counter()
-                    full_step = self.model.implicit_step(V, dt_try)
+                    full_step = advance(V, dt_try, "full")
                     half_dt = 0.5 * dt_try
-                    midpoint = self.model.implicit_step(V, half_dt)
-                    candidate = self.model.implicit_step(midpoint, half_dt)
+                    midpoint = advance(V, half_dt, "first_half")
+                    candidate = advance(midpoint, half_dt, "second_half")
                     solve_elapsed = perf_counter() - solve_started
                 except RuntimeError as error:
                     solve_elapsed = perf_counter() - solve_started
@@ -607,7 +665,10 @@ class SlowRPCSimulation:
                             "dt_s": float(dt_try),
                             "elapsed_s": solve_elapsed,
                             "status": "solver_error",
-                            "details": {"error": str(error)},
+                            "details": {
+                                "error": str(error), "implicit_solve_s": solve_elapsed,
+                                **_step_doubling_timing(advances),
+                            },
                         })
                     if dt_try <= ctl.dt_min_s * (1.0 + 1e-12):
                         raise
@@ -640,7 +701,7 @@ class SlowRPCSimulation:
                             "normalized_temporal_error": step_error,
                             "potential_atol_V": ctl.potential_atol_V,
                             "potential_rtol": ctl.potential_rtol,
-                            **getattr(self.model, "_last_step_timing", {}),
+                            **_step_doubling_timing(advances),
                         },
                     })
                 if accepted_attempt:
@@ -753,9 +814,16 @@ class SlowRPCSimulation:
                     and next_operation < len(operation_schedule.events)
                 )
                 if equilibrium_hits >= physical_stop_policy.consecutive_steps and not pending_operation:
-                    stop_reason = "equilibrium_reached"
-                    completed = True
-                    break
+                    stable = stability_window_s is None
+                    if stability_window_s is not None:
+                        start_s = t - stability_window_s
+                        if start_s >= max(last_operation_time_s, hv_off_time_s or 0.0):
+                            span = _potential_window_span_V(times, potentials, start_s)
+                            stable = span <= physical_stop_policy.stability_atol_V
+                    if stable:
+                        stop_reason = "equilibrium_reached"
+                        completed = True
+                        break
 
             if (
                 isinstance(stop_policy, WallClockStop)

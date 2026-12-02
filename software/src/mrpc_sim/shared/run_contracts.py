@@ -50,6 +50,8 @@ class EquilibriumStop:
     current_density_atol_A_m3: float | None = None
     local_current_rtol: float = 0.0
     surface_current_atol_A_m2: float | None = None
+    stability_window_s: float | None = None
+    stability_atol_V: float | None = None
 
     def __post_init__(self):
         if not np.isfinite(self.residual_inf_A) or self.residual_inf_A <= 0.0:
@@ -72,6 +74,15 @@ class EquilibriumStop:
             raise ValueError("surface_current_atol_A_m2 must be finite and non-negative")
         if not np.isfinite(self.local_current_rtol) or not 0 <= self.local_current_rtol < 1:
             raise ValueError("local_current_rtol must be finite and in [0, 1)")
+        if (self.stability_window_s is None) != (self.stability_atol_V is None):
+            raise ValueError("stability_window_s and stability_atol_V must be specified together")
+        if self.stability_window_s is not None and (
+            not np.isfinite(self.stability_window_s)
+            or not 0 < self.stability_window_s <= self.max_time_s
+            or not np.isfinite(self.stability_atol_V)
+            or self.stability_atol_V <= 0
+        ):
+            raise ValueError("equilibrium stability needs a positive voltage tolerance and a window within the horizon")
         if self.consecutive_steps <= 0:
             raise ValueError("consecutive_steps must be positive")
 
