@@ -19,7 +19,8 @@ def test_microgap_proposal_pairs_line_clearances_and_dimensions():
         plan = build_proposal_plan(
             ROOT / "configs" / "specific" / "proposals",
             "microgap_field_redistribution",
-            abstract_experiment_ids={f"lower_contact_line_{dimension}"},
+            abstract_experiment_ids={"lower_contact_line"},
+            dimensions={dimension.upper()},
         )
         plans[dimension] = plan
         assert len(plan.region.points) == len(expected_um)

@@ -24,7 +24,7 @@ def _selected_experiment_args() -> tuple[str, ...]:
     return (
         "--proposal-root", str(PROPOSAL_ROOT),
         "--proposal", "passive_hv_turn_on",
-        "--abstract-experiment", "direct_electrodes_2d",
+        "--abstract-experiment", "direct_electrodes",
     )
 
 
@@ -42,7 +42,7 @@ def test_canonical_launcher_plan_only_does_not_write_run(tmp_path: Path):
     )
     assert result.returncode == 0, result.stderr
     assert "proposal: passive_hv_turn_on" in result.stdout
-    assert "direct_electrodes_2d__p0001" in result.stdout
+    assert "direct_electrodes__p0001" in result.stdout
     assert "numerical policy:" in result.stdout
     assert "plan-only: no simulation executed and no output written" in result.stdout
     assert not output.exists()
@@ -55,6 +55,6 @@ def test_canonical_launcher_confirmation_can_abort_before_writing(tmp_path: Path
         input_text="n\n",
     )
     assert result.returncode == 1, result.stderr
-    assert "Proceed? [Y/n]" in result.stdout
+    assert "Proceed? [y/N]" in result.stdout
     assert "proposal run aborted; no fixed experiments were executed" in result.stderr
     assert not output.exists()

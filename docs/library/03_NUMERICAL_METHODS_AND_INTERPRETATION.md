@@ -150,3 +150,12 @@ Turning off local refinement still anchors planar material boundaries, including
 thin feed insulation, so a cell-centred raster can represent the layer before
 the dual-face conductance and capacitance are assembled. Curved interfaces
 remain raster approximations and require a resolution study.
+
+### Regression gates
+
+The active pytest suite runs on pushes and pull requests. Proposal fixtures select
+the abstract experiment and dimension independently. Store fixtures use the
+current manifest schema and execution digest so they test result integrity and
+resume compatibility, rather than failing before those checks. Carboni and
+Abbrescia remain manual production proposal workflows. Historical Mariana
+presentation workflows are archived under `legacy/workflows`.

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_sim.proposal import run as proposal_run_module
 from mrpc_sim.shared.phase_space import NumericalPolicy
 from mrpc_sim.proposal.plan import ProposalPlan
@@ -43,12 +44,13 @@ def _plan() -> ProposalPlan:
 
 def _compatible_manifest(plan: ProposalPlan, revision: str) -> dict:
     return {
-        "schema_version": 6,
+        "schema_version": PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION,
         "proposal_id": plan.proposal_id,
         "dimension": "2D",
         "abstract_experiments": {},
         "created_utc": "2026-01-01T00:00:00+00:00",
         "implementation_revision": revision,
+        "simulation_input_digest": proposal_run_module.simulation_code_digest(),
         "numerical_policy": {
             "mesh": {},
             "time_integration": {},

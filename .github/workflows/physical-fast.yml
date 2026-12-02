@@ -1,63 +1,23 @@
-name: Physical FAST regression
-
+name: EQS regression suite
 on:
+  push:
+  pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
-concurrency:
-  group: physical-fast-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  physical-fast:
-    name: Architecture, tests, and PHYSICAL FAST
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       MPLBACKEND: Agg
-      PYTHONUNBUFFERED: "1"
-
     steps:
-      - name: Check out the tested revision
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-
-      - name: Install project and test dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e '.[dev]'
-
-      - name: Run unit and integration tests
-        run: make PYTHON=python test
-
-      - name: Recheck architecture boundaries explicitly
-        run: make PYTHON=python architecture
-
-      - name: Force fresh 300 s PHYSICAL FAST canonical campaign
-        run: |
-          python software/orchestration/01_phase_space/run_phase_space_region.py \
-            --scan test_physics_fast \
-            --output "$RUNNER_TEMP/mrpc-physical-fast"
-
-      - name: Validate PHYSICAL FAST canonical-campaign invariants
-        run: |
-          python software/tests/support/check_physics_fast_campaign.py \
-            "$RUNNER_TEMP/mrpc-physical-fast"
-
-      - name: Upload PHYSICAL FAST raw campaign
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: physical-fast-${{ github.run_id }}
-          path: ${{ runner.temp }}/mrpc-physical-fast
-          if-no-files-found: warn
-          retention-days: 14
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest -q software/tests

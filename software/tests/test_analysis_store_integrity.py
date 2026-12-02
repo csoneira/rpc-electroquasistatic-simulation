@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pytest
 
+from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_analysis.shared.store import (
     iter_stored_region_points,
     load_stored_point,
@@ -37,7 +38,7 @@ def _write_region(root, point_ids, *, status: str = "completed") -> None:
     (root / "region_manifest.json").write_text(
         json.dumps(
             {
-                "schema_version": 6,
+                "schema_version": PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION,
                 "point_order": list(point_ids),
                 "execution": {
                     "status": status,

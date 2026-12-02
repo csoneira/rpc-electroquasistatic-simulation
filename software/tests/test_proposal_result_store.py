@@ -9,6 +9,7 @@ import zipfile
 import numpy as np
 import pytest
 
+from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_analysis.shared.store import load_stored_region
 from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs
 from mrpc_sim.proposal.run import execute_proposal_to_store
@@ -205,7 +206,7 @@ def test_run_analysis_requires_completed_proposal_run_by_default(tmp_path):
     (tmp_path / "region_manifest.json").write_text(
         json.dumps(
             {
-                "schema_version": 6,
+                "schema_version": PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION,
                 "execution": {
                     "status": "running",
                     "completed_point_ids": [],
