@@ -99,3 +99,16 @@ The sparse linear solver reports the relative 2-norm residual and the normwise
 infinity-norm backward error. These describe the linear system solve. The
 transient EQS residual tests the time-discrete current balance, while the
 stationary residual omits the capacitive term and tests steady current balance.
+
+### Production planar verification
+
+Both production backends recover 3818.18 V immediately after a 6000 V step
+for a 1 mm perfectly insulating gas gap between two 2 mm glass plates
+(relative permittivity 7 and bulk resistivity 2.1e10 Ω cm). The series RC
+model gives a gas voltage approaching 6000 V with a time constant of
+approximately 0.02045 s. Tests compare every step through five time constants
+against the exact backward Euler recurrence for one, two, and five gap cells.
+They also require first-order convergence to the continuous exponential
+when the timestep is halved. A separate uniform irradiation test checks
+the stationary voltage against a scalar root with a known linear tabulated
+charge law. These benchmarks verify the ideal planar electrical limit.
