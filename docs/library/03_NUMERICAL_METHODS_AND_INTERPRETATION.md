@@ -112,3 +112,32 @@ They also require first-order convergence to the continuous exponential
 when the timestep is halved. A separate uniform irradiation test checks
 the stationary voltage against a scalar root with a known linear tabulated
 charge law. These benchmarks verify the ideal planar electrical limit.
+
+### Stationarity and floating charge
+
+The equilibrium stop policy can use a scaled current balance at every free
+node. Set `current_density_atol_A_m3` and/or `local_current_rtol`. The
+absolute current allowance is the density tolerance times that node's dual
+volume. The relative allowance is the relative tolerance times the sum of
+the magnitudes of incident conductive currents and deposited current. The
+implementation sums edge currents directly from voltage differences.
+In 2D the dual volume uses the model's extrusion depth. This gives
+consistent scaling for volume contributions and for equivalent planar
+extrusions. Deposited current on an interface is an area contribution,
+so a volume floor alone does not give a universal continuum error control
+for interface sources. Existing proposals can still use the legacy
+`residual_inf_A` option by leaving the scaled settings unset.
+
+These criteria test steady current balance at the applied voltage and flux.
+The observation window used for HV cutoff and post-cutoff stopping instead
+tests operational stability. A nonlinear transient step can satisfy its
+time-discrete equations while both steady-state criteria remain unmet.
+
+In a passive stationary solve, a free conductive component with no
+conductive connection to a prescribed node retains its total capacitive
+charge from the supplied seed or the electrostatic initial state. The solver
+adds a charge constraint per component and verifies the original current
+balance. It adds no conductivity. Irradiated cases start from the
+electrostatic state when no seed is supplied. If the active stationary
+Jacobian is still singular, transient continuation is required until the
+corresponding source-aware charge constraints are implemented.

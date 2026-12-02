@@ -47,6 +47,8 @@ class EquilibriumStop:
     min_time_s: float = 0.0
     max_time_s: float = 1e6
     consecutive_steps: int = 2
+    current_density_atol_A_m3: float | None = None
+    local_current_rtol: float = 0.0
 
     def __post_init__(self):
         if not np.isfinite(self.residual_inf_A) or self.residual_inf_A <= 0.0:
@@ -57,6 +59,13 @@ class EquilibriumStop:
             raise ValueError("max_time_s must be finite and positive")
         if self.min_time_s > self.max_time_s:
             raise ValueError("min_time_s must not exceed max_time_s")
+        if self.current_density_atol_A_m3 is not None and (
+            not np.isfinite(self.current_density_atol_A_m3)
+            or self.current_density_atol_A_m3 < 0
+        ):
+            raise ValueError("current_density_atol_A_m3 must be finite and non-negative")
+        if not np.isfinite(self.local_current_rtol) or not 0 <= self.local_current_rtol < 1:
+            raise ValueError("local_current_rtol must be finite and in [0, 1)")
         if self.consecutive_steps <= 0:
             raise ValueError("consecutive_steps must be positive")
 

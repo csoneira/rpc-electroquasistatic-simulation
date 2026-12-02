@@ -11,6 +11,8 @@ Step-1 physics contract.
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.sparse import bmat, csc_matrix, diags
+from scipy.sparse.csgraph import connected_components
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
 
@@ -77,6 +79,84 @@ def stationary_residual_inf_A(model, potential_V) -> float:
     return float(np.max(np.abs(F))) if F.size else 0.0
 
 
+def _solve_passive_floating_components(model, seed):
+    """Preserve the total capacitive charge of each unanchored G component."""
+    graph = model.Gff.copy()
+    graph.setdiag(0)
+    graph.eliminate_zeros()
+    component_count, labels = connected_components(graph, directed=False)
+    boundary = model.Gfb.copy()
+    boundary.eliminate_zeros()
+    anchored = np.zeros(component_count, dtype=bool)
+    anchored[labels[np.asarray(boundary.getnnz(axis=1)).ravel() > 0]] = True
+    floating = np.flatnonzero(~anchored)
+    if floating.size == 0:
+        return None
+
+    column_by_component = np.full(component_count, -1, dtype=int)
+    column_by_component[floating] = np.arange(floating.size)
+    columns = column_by_component[labels]
+    rows = np.flatnonzero(columns >= 0)
+    membership = csc_matrix(
+        (np.ones(rows.size), (rows, columns[rows])),
+        shape=(labels.size, floating.size),
+    )
+    # Summing the capacitive rows cancels internal pairwise charges.
+    charge = (membership.T @ model.Cff).tocsc()
+    scales = np.asarray(abs(charge).sum(axis=1)).ravel()
+    if np.any(scales <= 0):
+        raise RuntimeError("floating EQS component has no capacitive charge constraint")
+    charge = diags(1.0 / scales) @ charge
+    seed_free = seed[model.free_idx]
+    rhs = -(model.Gfb @ model.fixed_V)
+    # The multipliers act along the nullspace of G. With compatible passive
+    # boundary currents they vanish, leaving the original KCL equations.
+    g_scale = float(np.max(np.abs(model.Gff.diagonal()), initial=0.0))
+    if g_scale == 0.0:
+        g_scale = 1.0
+    matrix = bmat([[model.Gff / g_scale, membership], [charge, None]], format="csc")
+    report = solve_sparse_system(matrix, np.r_[rhs / g_scale, charge @ seed_free])
+    vf = report.solution[:labels.size]
+    residual = model.Gff @ vf - rhs
+    if not newton_current_balanced(model.Gff, vf, rhs, np.zeros_like(vf), residual):
+        raise RuntimeError("charge-constrained stationary EQS failed current balance")
+    if not np.allclose(charge @ vf, charge @ seed_free, rtol=0.0, atol=1e-8):
+        raise RuntimeError("charge-constrained stationary EQS failed charge conservation")
+    return StationaryEQSResult(
+        model.full_from_free(vf), 1, float(np.max(np.abs(residual), initial=0.0)),
+        linear_factorization_s=report.factorization_s, linear_solve_s=report.solve_s,
+        linear_relative_residual=report.relative_residual,
+    )
+
+
+def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol):
+    """Check stationarity against a local volume floor and edge-current scale."""
+    voltage = np.asarray(potential_V, dtype=float)
+    if not np.all(np.isfinite(voltage)):
+        return False
+    edges = model.G.tocoo()
+    off = (edges.row != edges.col) & (edges.data != 0)
+    rows, cols = edges.row[off], edges.col[off]
+    currents = -edges.data[off] * (voltage[rows] - voltage[cols])
+    net = np.bincount(rows, weights=currents, minlength=model.N)
+    scale = np.bincount(rows, weights=np.abs(currents), minlength=model.N)
+    deposited = model.deposition_result(voltage).current_A
+    residual = net - deposited
+
+    def widths(nodes):
+        half = np.diff(nodes) / 2
+        return np.r_[half, 0.0] + np.r_[0.0, half]
+
+    wx, wz = widths(model.x), widths(model.z)
+    if hasattr(model, "y"):
+        volume = wz[:, None, None] * widths(model.y)[None, :, None] * wx[None, None, :]
+    else:
+        volume = model.depth * wz[:, None] * wx[None, :]
+    tolerance = density_atol * volume.ravel() + rtol * (scale + np.abs(deposited))
+    free = model.free_idx
+    return bool(np.all(np.isfinite(residual[free]) & (np.abs(residual[free]) <= tolerance[free])))
+
+
 def solve_stationary_eqs(
     model,
     initial_potential_V=None,
@@ -122,6 +202,29 @@ def solve_stationary_eqs(
     linear_factorization_s = 0.0
     linear_solve_s = 0.0
     linear_relative_residual = 0.0
+
+    if model.free_idx.size == 0:
+        return StationaryEQSResult(model.full_from_free(np.empty(0)), 0, 0.0)
+
+    passive = (
+        getattr(model, "_flux_Hz_cm2", None) == 0.0
+        or cfg.get("rate_loading", {}).get("deposited_charge_model") == "zero"
+    )
+    if passive:
+        seed = model.initial_state() if initial_potential_V is None else np.asarray(
+            initial_potential_V, dtype=float
+        ).copy()
+        if seed.shape != (model.N,) or not np.all(np.isfinite(seed)):
+            raise ValueError("initial_potential_V must be finite and match the model")
+        seed[model.fixed_idx] = model.fixed_V
+        constrained = _solve_passive_floating_components(model, seed)
+        if constrained is not None:
+            return constrained
+
+    if initial_potential_V is None and not passive and hasattr(model, "initial_state"):
+        # The electrostatic seed exists even when the passive G matrix is
+        # singular. The active Jacobian may still anchor the floating modes.
+        initial_potential_V = model.initial_state()
 
     if initial_potential_V is None:
         initial_report = solve_sparse_system(

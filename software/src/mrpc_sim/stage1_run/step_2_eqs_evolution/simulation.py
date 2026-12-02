@@ -29,6 +29,7 @@ import numpy as np
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     StationaryEQSResult,
     solve_stationary_eqs,
+    scaled_stationary_current_balance,
     stationary_residual_inf_A,
 )
 from mrpc_sim.backends import backend_for_dimension
@@ -705,8 +706,20 @@ class SlowRPCSimulation:
                 progress(t / horizon_s if horizon_s else 1.0)
 
             if isinstance(physical_stop_policy, EquilibriumStop) and t >= physical_stop_policy.min_time_s:
-                residual = stationary_residual_inf_A(self.model, V)
-                equilibrium_hits = equilibrium_hits + 1 if residual <= physical_stop_policy.residual_inf_A else 0
+                density_atol = physical_stop_policy.current_density_atol_A_m3
+                rtol = physical_stop_policy.local_current_rtol
+                if density_atol is not None or rtol:
+                    balanced = scaled_stationary_current_balance(
+                        self.model, V,
+                        density_atol=0.0 if density_atol is None else density_atol,
+                        rtol=rtol,
+                    )
+                else:
+                    balanced = (
+                        stationary_residual_inf_A(self.model, V)
+                        <= physical_stop_policy.residual_inf_A
+                    )
+                equilibrium_hits = equilibrium_hits + 1 if balanced else 0
                 if equilibrium_hits >= physical_stop_policy.consecutive_steps:
                     stop_reason = "equilibrium_reached"
                     completed = True

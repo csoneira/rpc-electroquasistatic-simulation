@@ -180,6 +180,11 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
             min_time_s=float(raw.get("min_time_s", defaults.min_time_s)),
             max_time_s=float(raw.get("max_time_s", defaults.max_time_s)),
             consecutive_steps=int(raw.get("consecutive_steps", defaults.consecutive_steps)),
+            current_density_atol_A_m3=(
+                float(raw["current_density_atol_A_m3"])
+                if raw.get("current_density_atol_A_m3") is not None else None
+            ),
+            local_current_rtol=float(raw.get("local_current_rtol", defaults.local_current_rtol)),
         )
 
     if mode == "wall_clock":
