@@ -52,6 +52,8 @@ class AdaptiveTimeControl:
     shrink_factor: float
     max_gap_field_change_fraction: float
     grow_below_fraction: float
+    potential_atol_V: float
+    potential_rtol: float
 
     @classmethod
     def from_mapping(cls, block: Mapping[str, object]) -> "AdaptiveTimeControl":
@@ -65,6 +67,8 @@ class AdaptiveTimeControl:
                 block.get("max_gap_field_change_fraction", 0.01)
             ),
             grow_below_fraction=float(block.get("grow_below_fraction", 0.001)),
+            potential_atol_V=float(block.get("potential_atol_V", 1.0)),
+            potential_rtol=float(block.get("potential_rtol", 1e-3)),
         )
         if out.dt_min_s <= 0.0 or out.dt_initial_s <= 0.0 or out.dt_max_s <= 0.0:
             raise ValueError("adaptive timesteps must be positive")
@@ -78,6 +82,10 @@ class AdaptiveTimeControl:
             raise ValueError("max_gap_field_change_fraction must be positive")
         if out.grow_below_fraction < 0.0:
             raise ValueError("grow_below_fraction must be non-negative")
+        if not np.isfinite(out.potential_atol_V) or out.potential_atol_V <= 0.0:
+            raise ValueError("potential_atol_V must be finite and positive")
+        if not np.isfinite(out.potential_rtol) or out.potential_rtol < 0.0:
+            raise ValueError("potential_rtol must be finite and non-negative")
         return out
 
 
@@ -523,7 +531,7 @@ class SlowRPCSimulation:
             ):
                 targets.append(operation_schedule.events[next_operation].time_s)
             target = min(value for value in targets if value >= t - 1e-12)
-            dt_try = min(dt, target - t, horizon_s - t)
+            dt_try = min(max(dt, ctl.dt_min_s), ctl.dt_max_s, target - t)
             if dt_try <= 0.0:
                 if (
                     operation_schedule is not None
@@ -582,10 +590,10 @@ class SlowRPCSimulation:
                 field_elapsed = 0.0
                 try:
                     solve_started = perf_counter()
-                    candidate = self.model.implicit_step(
-                        V,
-                        dt_try,
-                    )
+                    full_step = self.model.implicit_step(V, dt_try)
+                    half_dt = 0.5 * dt_try
+                    midpoint = self.model.implicit_step(V, half_dt)
+                    candidate = self.model.implicit_step(midpoint, half_dt)
                     solve_elapsed = perf_counter() - solve_started
                 except RuntimeError as error:
                     solve_elapsed = perf_counter() - solve_started
@@ -609,10 +617,11 @@ class SlowRPCSimulation:
                 new_E = np.abs(self.model.gap_effective_fields(candidate))
                 field_elapsed = perf_counter() - field_started
                 change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
-                accepted_attempt = (
-                    change <= ctl.max_gap_field_change_fraction
-                    or dt_try <= ctl.dt_min_s * (1.0 + 1e-12)
+                error_scale = ctl.potential_atol_V + ctl.potential_rtol * np.maximum(
+                    np.abs(V), np.abs(candidate)
                 )
+                step_error = float(np.max(np.abs(candidate - full_step) / error_scale))
+                accepted_attempt = np.isfinite(step_error) and step_error <= 1.0
                 if timing_callback is not None:
                     timing_callback({
                         "event": "solver_attempt",
@@ -621,22 +630,30 @@ class SlowRPCSimulation:
                         "simulated_time_s": float(t),
                         "dt_s": float(dt_try),
                         "elapsed_s": perf_counter() - attempt_started,
-                        "status": "accepted" if accepted_attempt else "rejected_field_change",
+                        "status": "accepted" if accepted_attempt else "rejected_temporal_error",
                         "details": {
                             "implicit_solve_s": solve_elapsed,
                             "field_update_s": field_elapsed,
                             "relative_field_change": change,
                             "field_change_limit": ctl.max_gap_field_change_fraction,
+                            "normalized_temporal_error": step_error,
+                            "potential_atol_V": ctl.potential_atol_V,
+                            "potential_rtol": ctl.potential_rtol,
                             **getattr(self.model, "_last_step_timing", {}),
                         },
                     })
                 if accepted_attempt:
                     break
+                if dt_try <= ctl.dt_min_s * (1.0 + 1e-12):
+                    raise RuntimeError(
+                        f"temporal error tolerance exceeded at the minimum or event-limited "
+                        f"timestep: t={t:.9g} s, dt={dt_try:.9g} s, normalized error={step_error:.6g}"
+                    )
                 dt_try = max(ctl.dt_min_s, dt_try * ctl.shrink_factor)
 
             V = candidate
             previous_E = new_E
-            t += dt_try
+            t = target if dt_try == target - t else t + dt_try
             accepted_steps += 1
             record(t, dt_try, change)
             if (
@@ -701,7 +718,11 @@ class SlowRPCSimulation:
             if last_operation_time_s == t or hv_off_time_s == t:
                 dt = ctl.dt_initial_s
             else:
-                dt = min(ctl.dt_max_s, dt_try * ctl.growth_factor) if change < ctl.grow_below_fraction else dt_try
+                grow = (
+                    step_error <= 0.25
+                    and change <= min(ctl.grow_below_fraction, ctl.max_gap_field_change_fraction)
+                )
+                dt = min(ctl.dt_max_s, dt_try * ctl.growth_factor) if grow else dt_try
             if progress is not None:
                 progress(t / horizon_s if horizon_s else 1.0)
 

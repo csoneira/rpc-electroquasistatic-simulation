@@ -21,7 +21,7 @@ INITIAL_GAS_V = HV / (1 + 2 * GLASS_M / (7 * GAP_M))
 TAU_S = RHO_OHM_CM / 100 * EPS0 * (7 + 2 * GLASS_M / GAP_M)
 
 
-def planar_model(dimension, gap_cells, *, active=False):
+def planar_spec(dimension, gap_cells, *, active=False):
     cfg = load_config(ROOT / "configs/shared/physical/defaults/one_gap_rpc.json")
     cfg["geometry"].update(domain_mm=6.0, domain_y_mm=6.0, spacer_width_mm=0.0)
     cfg["world"] = {
@@ -48,10 +48,14 @@ def planar_model(dimension, gap_cells, *, active=False):
         "deposited_charge_model": "tabulated" if active else "zero",
         "tabulated": {"E_over_E0": [0.0, 1.0], "q_pC": [0.0, 30.0]},
     }
-    return build_model(WorldRPCSpec(
+    return WorldRPCSpec(
         cfg, "planar_benchmark", "Planar benchmark", RHO_OHM_CM,
         1000.0 if active else 0.0, "aligned", "disk", dimension,
-    ))
+    )
+
+
+def planar_model(dimension, gap_cells, *, active=False):
+    return build_model(planar_spec(dimension, gap_cells, active=active))
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])

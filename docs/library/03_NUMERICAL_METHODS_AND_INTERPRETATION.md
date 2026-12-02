@@ -168,3 +168,18 @@ matrix does not change the acceptance test. Stationary solver configuration is
 selected from the actual backend. The base-preconditioned 3D GMRES identifiers
 refer to transient matrices. Stationary solves accept direct or generic GMRES
 and report a configuration error for transient-only choices.
+
+### Adaptive temporal accuracy
+
+The driver compares one backward Euler step of duration h with two steps
+of duration h/2. Their difference estimates the leading local error of
+the two-half-step solution because backward Euler is first order. The
+driver accepts that solution only when the maximum nodal difference,
+divided by `potential_atol_V + potential_rtol * max(abs(V_old), abs(V_new))`,
+is at most one. The defaults are 1 V and 1e-3. Attempts record the
+normalized estimate in the timing log. Gap field variation is retained
+as a diagnostic and limits step growth. Scheduled changes are applied at
+their exact time after the preceding step completes under the old settings.
+An error above tolerance at the minimum or event-limited timestep terminates
+the run. Production driver tests verify first-order convergence in both
+dimensions, event alignment, rejection, and successful retry.
