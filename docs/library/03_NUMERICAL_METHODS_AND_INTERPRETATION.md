@@ -321,3 +321,37 @@ inside the original WORLD.
 PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/feed_dc_diagnostic.py --output results/spatial_verification/20261202/feed_dc_split_voltage.csv
 PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/spatial_verification.py --freeze-feed-interior --extend-exterior-mm 2 4 6 --output results/spatial_verification/20261202/exterior_frozen_feed.csv
 ```
+
+#### Active spacer stationary mesh check
+
+The active disk and fishing-line checks use the production 3D geometry,
+material assembly, deposition operator, and stationary solver at 1000 Hz/cm²
+and 2000 V/gap. The Lippmann–Riegler table gives zero charge over nearly all
+of this pilot's initial field range, so this numerical check deliberately
+uses the existing constant-charge closure with 45.0917 pC/event. This is a
+controlled nonzero-source forcing, not a detector-response prediction or a
+validation of that charge at a 0.2 mm gap. The passive stationary solution
+on the same mesh supplies the field reference for the rate-induced sag.
+
+| Spacer | Nodes, medium → fine | Active current | Passive-to-active mean field sag, medium → fine | Relative change in sag |
+|---|---:|---:|---:|---:|
+| Disk | 7,752 → 12,936 | 15.88 nA | 8.506 → 8.509 kV/cm | 0.044% |
+| Fishing line | 6,084 → 9,600 | 15.52 → 15.56 nA | 8.356 → 8.368 kV/cm | 0.147% |
+
+All six stationary solves converged in 2–3 Newton iterations. Their largest
+free-node current residual was below 4e-23 A. The active-area 10th, 50th and
+90th field percentiles changed by less than 0.007 kV/cm between the medium
+and fine levels. These results establish mesh stability for this
+small controlled forcing and geometry; they do not establish WORLD-size
+convergence, temporal accuracy, or physical spacer response. The tested
+spacer area changes slightly with mesh rasterization, which is why the active
+area and blocked area are retained in the output table.
+
+The default 10 nV stationary voltage-update tolerance stagnated on one medium
+mesh after the current residual had fallen below 3e-23 A. The benchmark uses
+an explicitly recorded 1 μV update tolerance, still far below its field
+observables, for every case to keep the comparison consistent.
+
+```sh
+PYTHONPATH=software/src:software/benchmarks OPENBLAS_NUM_THREADS=1 python3 software/benchmarks/active_spacer_verification.py --output results/spatial_verification/20261202/active_spacers.csv
+```

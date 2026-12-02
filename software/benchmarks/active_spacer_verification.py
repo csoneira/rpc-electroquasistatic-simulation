@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Active 3D spacer mesh check with controlled nonzero deposition.
+
+This benchmark uses the production geometry, 3D matrix assembly, deposition
+operator and stationary solver. It deliberately selects the constant-charge
+closure at 45.0917 pC/event so every unblocked patch has a nonzero source,
+independent of local field. This is a solver/geometry verification forcing,
+not a detector-response prediction.
+
+Run from the checkout with PYTHONPATH=software/src. The three mesh levels and
+spacer geometries are inherited from spatial_verification.py.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+
+from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import solve_stationary_eqs
+from spatial_verification import FACTORS, build_pilot_model, points
+
+
+Q_FIXED_PC = 45.0917
+STATIONARY_TOL_V = 1e-6
+
+
+def weighted_quantile(values: np.ndarray, weights: np.ndarray, quantiles) -> np.ndarray:
+    order = np.argsort(values)
+    values = np.asarray(values)[order]
+    weights = np.asarray(weights)[order]
+    cumulative = np.cumsum(weights)
+    if cumulative[-1] <= 0.0:
+        raise ValueError("weighted quantile requires positive total weight")
+    return np.interp(np.asarray(quantiles) * cumulative[-1], cumulative, values)
+
+
+def run_case(name, point, factor):
+    cfg = deepcopy(point.cfg)
+    cfg["rate_loading"].update(
+        deposited_charge_model="constant",
+        reference_charge={"source": "fixed_pC", "value_pC": Q_FIXED_PC},
+    )
+    controlled_point = replace(point, cfg=cfg)
+    model = build_pilot_model(controlled_point, factor, 0.0)
+    model.apply_operations(hv_scale=1.0, flux_scale=1.0)
+    initial = model.initial_state()
+    initial_deposition = model.deposition_result(initial)
+    blocked = model._deposition_geometry.blocked_columns.ravel()
+    initial_area = np.where(
+        blocked, 0.0, initial_deposition.kernel.source_area_m2
+    )
+    initial_field_kv_cm = np.abs(model.gap_effective_fields(initial)).ravel() / 1e5
+    # This is still a microvolt absolute Newton update tolerance. The default
+    # 10 nV criterion can stagnate on the weakly conducting exterior nodes
+    # even after the free-node current residual has fallen below 1e-22 A.
+    solution = solve_stationary_eqs(model, initial, tol_V=STATIONARY_TOL_V)
+    final = solution.potential_V
+    deposition = model.deposition_result(final)
+
+    area = np.where(blocked, 0.0, deposition.kernel.source_area_m2)
+    field_kv_cm = np.abs(model.gap_effective_fields(final)).ravel() / 1e5
+    active = area > 0.0
+    if not np.any(active):
+        raise RuntimeError(f"{name} mesh has no active gas patches")
+    if not np.any(blocked & (deposition.kernel.source_area_m2 > 0.0)):
+        raise RuntimeError(f"{name} mesh does not resolve its spacer footprint")
+
+    q = np.asarray(deposition.charge_C_per_event).ravel()
+    if not np.allclose(q[active], Q_FIXED_PC * 1e-12, rtol=0.0, atol=1e-25):
+        raise RuntimeError("controlled constant-charge source was not applied uniformly")
+
+    quantiles = weighted_quantile(field_kv_cm[active], area[active], (0.1, 0.5, 0.9))
+    initial_mean_field = float(np.average(initial_field_kv_cm, weights=initial_area))
+    stationary_mean_field = float(np.average(field_kv_cm, weights=area))
+    model.apply_operations(hv_scale=1.0, flux_scale=0.0)
+    passive_initial = model.initial_state()
+    passive_solution = solve_stationary_eqs(
+        model, passive_initial, tol_V=STATIONARY_TOL_V,
+    )
+    passive_deposition = model.deposition_result(passive_solution.potential_V)
+    passive_field_kv_cm = np.abs(
+        model.gap_effective_fields(passive_solution.potential_V)
+    ).ravel() / 1e5
+    passive_area = np.where(
+        blocked, 0.0, passive_deposition.kernel.source_area_m2,
+    )
+    passive_mean_field = float(np.average(passive_field_kv_cm, weights=passive_area))
+    return {
+        "geometry": name,
+        "mesh_factor": factor,
+        "nodes": model.N,
+        "charge_closure": "constant_fixed_forcing",
+        "charge_pC_per_event": Q_FIXED_PC,
+        "rate_Hz_cm2": model._nominal_flux_Hz_cm2,
+        "voltage_per_gap_V": float(np.max(model._nominal_fixed_V)),
+        "stationary_voltage_tolerance_V": STATIONARY_TOL_V,
+        "active_area_mm2": float(area.sum() * 1e6),
+        "blocked_area_mm2": float(np.sum(deposition.kernel.source_area_m2[blocked]) * 1e6),
+        "initial_deposited_current_A": float(np.abs(initial_deposition.current_A).sum() / 2),
+        "stationary_deposited_current_A": float(np.abs(deposition.current_A).sum() / 2),
+        "initial_mean_active_field_kV_cm": initial_mean_field,
+        "stationary_mean_active_field_kV_cm": stationary_mean_field,
+        "passive_stationary_mean_active_field_kV_cm": passive_mean_field,
+        "rate_induced_field_sag_kV_cm": passive_mean_field - stationary_mean_field,
+        "rate_induced_field_sag_percent": 100.0 * (passive_mean_field - stationary_mean_field) / passive_mean_field,
+        "initial_to_active_field_change_kV_cm": stationary_mean_field - initial_mean_field,
+        "max_potential_change_V": float(np.max(np.abs(final - initial))),
+        "field_p10_kV_cm": float(quantiles[0]),
+        "field_p50_kV_cm": float(quantiles[1]),
+        "field_p90_kV_cm": float(quantiles[2]),
+        "stationary_residual_inf_A": float(solution.residual_inf_A),
+        "newton_iterations": int(solution.iterations),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    rows = []
+    for name, point in points():
+        if name == "external_feed":
+            continue
+        for factor in FACTORS:
+            row = run_case(name, point, factor)
+            rows.append(row)
+            print(row, flush=True)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("w", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+
+
+if __name__ == "__main__":
+    main()
