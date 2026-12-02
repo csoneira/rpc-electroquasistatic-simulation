@@ -290,3 +290,34 @@ All 14 canonical planar Lippmann–Riegler 2D cases subsequently passed the
 scaled current and 10 s voltage-window cuts. The stored endpoints were
 independently checked. They span 26.98–51.36 s of simulated time, and the
 largest final-window excursion was 0.079 V.
+
+#### Finite lead currents and fixed-interior exterior sweep
+
+The follow-up benchmark solves the finite-conductance network using
+a split voltage V = Vref + δV. The ideal-conductor solution provides Vref.
+The full, uncontracted conductance matrix acts on δV. The right-hand side
+is minus the free-node edge-current balance of Vref. Branch currents
+use g[(Vref_i − Vref_j) + (δV_i − δV_j)]. Keeping the two differences
+separate avoids rounding away the lead drop. Disconnected passive components
+make no contribution to terminal leakage in this benchmark.
+
+The analytical lead-plus-leakage series circuit matches both terminal
+currents at conductance contrasts from 1e6 to 1e18. On the three external-feed
+meshes, the finite-lead currents are 6.8997–6.9066 fA. The largest free-node
+current imbalance is below 3e-28 A, and the supply and return agree within
+6e-28 A. This is a verified calculation for the pilot network. The production
+stationary API still returns a single absolute voltage array, which cannot
+represent the small corrections needed to reconstruct these currents.
+
+A frozen-interior sweep retains every original coordinate and material cell
+and adds mesh intervals only outside the original WORLD. At 2, 4 and 6 mm of
+padding, the mean active initial gap field is 0.05016, 0.04548 and
+0.04322 kV/cm, respectively. The 4-to-6 mm change is about 5%, while the
+terminal capacitance changes by 0.04%. The remaining field sensitivity is
+therefore attributable to the exterior extension rather than remeshing
+inside the original WORLD.
+
+```sh
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/feed_dc_diagnostic.py --output results/spatial_verification/20261202/feed_dc_split_voltage.csv
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/spatial_verification.py --freeze-feed-interior --extend-exterior-mm 2 4 6 --output results/spatial_verification/20261202/exterior_frozen_feed.csv
+```

@@ -16,6 +16,9 @@ from pathlib import Path
 import numpy as np
 
 from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.stage0_setup.rpc_world import build_rpc_world_setup
+from mrpc_sim.stage0_setup.simulation_domain import clip_world_setup_to_domain, config_for_domain
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import solve_stationary_eqs
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 
@@ -48,7 +51,32 @@ def points():
     yield "fishing_line", replace(direct, cfg=line_cfg, spacer_shape="fishing_line")
 
 
-def build_pilot_model(point, factor, exterior_padding_mm):
+class ExteriorExtensionModel(RPC3DSpatialModel):
+    """Use production material mapping and assembly on prescribed benchmark axes."""
+
+    def __init__(self, spec, setup, axes):
+        self.axes = axes
+        super().__init__(spec, setup)
+
+    def _build_x_axis(self, mesh_cfg):
+        return self.axes["x"]
+
+    def _build_y_axis(self, mesh_cfg):
+        return self.axes["y"]
+
+    def _build_z_axis(self, mesh_cfg):
+        return self.axes["z"]
+
+
+def _extend_axis(nodes, lower, upper):
+    left_count = int(np.ceil((nodes[0] - lower) / (nodes[1] - nodes[0])))
+    right_count = int(np.ceil((upper - nodes[-1]) / (nodes[-1] - nodes[-2])))
+    left = np.linspace(lower, nodes[0], left_count + 1)[:-1]
+    right = np.linspace(nodes[-1], upper, right_count + 1)[1:]
+    return np.concatenate((left, nodes, right))
+
+
+def build_pilot_model(point, factor, exterior_padding_mm, interior=None):
     cfg = deepcopy(point.cfg)
     mesh = cfg["temporal3d"]["mesh"]
     # Fixed geometric anchors remain intact. Only maximum interval spacings change.
@@ -67,11 +95,34 @@ def build_pilot_model(point, factor, exterior_padding_mm):
             cfg[block][f"{axis}_min_mm"] -= exterior_padding_mm
             cfg[block][f"{axis}_max_mm"] += exterior_padding_mm
     cfg["temporal3d"]["newton"]["capacitance_solver"] = "direct"
-    return build_model(replace(point, cfg=cfg))
+    if interior is None:
+        return build_model(replace(point, cfg=cfg))
+    cfg["temporal3d"]["newton"].update(
+        capacitance_solver="jacobi_cg", capacitance_cg_rtol=1e-10,
+    )
+    setup = build_rpc_world_setup(cfg, point.layout, point.spacer_shape, point.rho_ohm_cm / 100)
+    setup = clip_world_setup_to_domain(setup, cfg, dimension="3D")
+    cfg = config_for_domain(cfg, dimension="3D")
+    axes = {}
+    for axis in "xyz":
+        block = cfg["world3d" if axis == "y" else "world"]
+        lower, upper = [block[f"{axis}_{bound}_mm"] * 1e-3 for bound in ("min", "max")]
+        axes[axis] = _extend_axis(getattr(interior, axis), lower, upper)
+    model = ExteriorExtensionModel(replace(point, cfg=cfg), setup, axes)
+    # Check the embedded material raster as well as coordinates.
+    selections = []
+    for axis in "zyx":
+        original = getattr(interior, axis)
+        nodes = getattr(model, axis)
+        start = np.searchsorted(nodes, original[0])
+        assert np.array_equal(nodes[start:start + len(original)], original)
+        selections.append(slice(start, start + len(original) - 1))
+    assert np.array_equal(model.material_id_elem[tuple(selections)], interior.material_id_elem)
+    return model
 
 
-def measure(name, point, factor, exterior_padding_mm, *, measure_dc=True):
-    model = build_pilot_model(point, factor, exterior_padding_mm)
+def measure(name, point, factor, exterior_padding_mm, *, measure_dc=True, interior=None):
+    model = build_pilot_model(point, factor, exterior_padding_mm, interior=interior)
     v0 = model.initial_state()
     terminal = model.fixed_idx[model.fixed_V > 0]
     charge = (model.C @ v0)[terminal].sum()
@@ -85,7 +136,7 @@ def measure(name, point, factor, exterior_padding_mm, *, measure_dc=True):
         raise RuntimeError(f"{name} has no active gas area")
     row = {
         "geometry": name, "mesh_factor": factor, "exterior_padding_mm": exterior_padding_mm,
-        "nodes": model.N, "terminal_capacitance_F": charge / max(model.fixed_V),
+        "nodes": model.N, "interior_mesh_frozen": interior is not None, "terminal_capacitance_F": charge / max(model.fixed_V),
         "active_area_mm2": source_area.sum() * 1e6,
         "mean_active_field_kV_cm": np.average(field, weights=source_area) / 1e5,
         "initial_deposited_current_A": np.abs(deposition.current_A).sum() / 2,
@@ -110,7 +161,13 @@ def main():
         "--extend-exterior-mm", type=float, nargs="+", metavar="MM",
         help="evaluate only the given exterior paddings at the finest pilot spacing",
     )
+    parser.add_argument("--freeze-feed-interior", action="store_true",
+                        help="run only the feed and preserve the original WORLD mesh")
     args = parser.parse_args()
+    if args.freeze_feed_interior and not args.extend_exterior_mm:
+        parser.error("--freeze-feed-interior requires positive --extend-exterior-mm values")
+    if args.freeze_feed_interior and min(args.extend_exterior_mm) <= 0.0:
+        parser.error("frozen exterior extensions must be strictly positive")
     if args.extend_exterior_mm and any(not np.isfinite(v) or v < 0 for v in args.extend_exterior_mm):
         parser.error("exterior padding must be finite and non-negative")
     cases = (
@@ -121,8 +178,12 @@ def main():
     rows = []
     args.output.parent.mkdir(parents=True, exist_ok=True)
     for name, point in points():
+        if args.freeze_feed_interior and name != "external_feed":
+            continue
+        interior = build_pilot_model(point, FACTORS[-1], 0.0) if args.freeze_feed_interior else None
         for factor, padding in cases:
-            row = measure(name, point, factor, padding, measure_dc=not args.extend_exterior_mm)
+            row = measure(name, point, factor, padding, measure_dc=not args.extend_exterior_mm,
+                          interior=interior)
             rows.append(row)
             print(row, flush=True)
             with args.output.open("w", newline="") as stream:
