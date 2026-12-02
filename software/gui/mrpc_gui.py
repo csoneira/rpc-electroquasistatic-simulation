@@ -1053,6 +1053,10 @@ class MRPCGui(tk.Tk):
         self.show_domain_box_var = tk.BooleanVar(value=True)
         self.z_visual_scale_var = tk.DoubleVar(value=1.0)
         self.z_visual_scale_text = tk.StringVar(value="1×")
+        self.x_visual_scale_var = tk.DoubleVar(value=1.0)
+        self.x_visual_scale_text = tk.StringVar(value="1×")
+        self.y_visual_scale_var = tk.DoubleVar(value=1.0)
+        self.y_visual_scale_text = tk.StringVar(value="1×")
         self.domain_zoom_var = tk.DoubleVar(value=1.0)
         self.domain_center_vars = {
             axis: tk.DoubleVar(value=0.0) for axis in ("x", "y", "z")
@@ -1069,9 +1073,10 @@ class MRPCGui(tk.Tk):
         self.inspection_theta_text = tk.StringVar(value="0.0°")
         self.inspection_b_text = tk.StringVar(value="0.0 mm")
         self.inspection_b_entry_var = tk.StringVar(value="0.0")
-        interactive_toolbar = ttk.Frame(self.interactive_view)
-        interactive_toolbar.grid(row=0, column=0, sticky="w", padx=7, pady=4)
-        ttk.Button(interactive_toolbar, text="Save 3D screenshot", command=self._save_3d_screenshot).pack(side="left", padx=(0, 8))
+        toolbar_area = ttk.Frame(self.interactive_view)
+        toolbar_area.grid(row=0, column=0, sticky="w", padx=7, pady=4)
+        interactive_toolbar = ttk.Frame(toolbar_area)
+        interactive_toolbar.grid(row=0, column=0, sticky="w")
         ttk.Checkbutton(interactive_toolbar, text="Show mesh overlay", variable=self.show_mesh_var,
                         command=self._draw_interactive_preview).pack(side="left")
         self.make_2d_var = tk.BooleanVar(value=False)
@@ -1103,19 +1108,23 @@ class MRPCGui(tk.Tk):
             command=self._toggle_inspection_section,
         )
         self.inspection_plane_check.pack(side="left", padx=(8, 0))
-        ttk.Label(interactive_toolbar, text="Z scale (visual only)").pack(
-            side="left", padx=(12, 3)
-        )
-        self.z_visual_scale = tk.Scale(
-            interactive_toolbar, variable=self.z_visual_scale_var,
-            from_=1, to=50, resolution=1, orient="horizontal",
-            showvalue=False, length=130, command=self._z_visual_scale_changed,
-            highlightthickness=0,
-        )
-        self.z_visual_scale.pack(side="left")
-        ttk.Label(interactive_toolbar, textvariable=self.z_visual_scale_text, width=4).pack(
-            side="left", padx=(2, 0)
-        )
+        scale_row = ttk.Frame(toolbar_area)
+        scale_row.grid(row=1, column=0, sticky="w", pady=(5, 0))
+        ttk.Label(scale_row, text="Visual scale").pack(side="left", padx=(0, 8))
+        for axis, value, readout in (
+            ("X", self.x_visual_scale_var, self.x_visual_scale_text),
+            ("Y", self.y_visual_scale_var, self.y_visual_scale_text),
+            ("Z", self.z_visual_scale_var, self.z_visual_scale_text),
+        ):
+            ttk.Label(scale_row, text=axis).pack(side="left", padx=(8, 3))
+            tk.Scale(
+                scale_row, variable=value, from_=1, to=50, resolution=1,
+                orient="horizontal", showvalue=False, length=130,
+                command=self._visual_scale_changed, highlightthickness=0,
+            ).pack(side="left")
+            ttk.Label(scale_row, textvariable=readout, width=4).pack(
+                side="left", padx=(2, 0)
+            )
 
         self.domain_controls = ttk.LabelFrame(
             self.interactive_view, text="Simulation DOMAIN controls", padding=(6, 2)
@@ -1204,14 +1213,26 @@ class MRPCGui(tk.Tk):
         self.interactive_content.columnconfigure(0, weight=2)
         self.interactive_content.columnconfigure(1, weight=2)
         self.interactive_content.columnconfigure(2, weight=0)
-        self.interactive_canvas = tk.Canvas(self.interactive_content, background="white", highlightthickness=0)
+        self.world_view_frame = ttk.LabelFrame(self.interactive_content, text="WORLD")
+        self.world_view_frame.grid(row=0, column=0, sticky="nsew")
+        self.world_view_frame.rowconfigure(0, weight=1)
+        self.world_view_frame.columnconfigure(0, weight=1)
+        self.interactive_canvas = tk.Canvas(self.world_view_frame, background="white", highlightthickness=0)
         self.interactive_canvas.grid(row=0, column=0, sticky="nsew")
+        ttk.Button(
+            self.world_view_frame, text="Save WORLD screenshot",
+            command=self._save_3d_screenshot,
+        ).grid(row=1, column=0, sticky="w", padx=6, pady=4)
         self.domain_view_frame = ttk.LabelFrame(self.interactive_content, text="DOMAIN zoom")
         self.domain_view_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         self.domain_view_frame.rowconfigure(0, weight=1)
         self.domain_view_frame.columnconfigure(0, weight=1)
         self.domain_canvas = tk.Canvas(self.domain_view_frame, background="white", highlightthickness=0)
         self.domain_canvas.grid(row=0, column=0, sticky="nsew")
+        ttk.Button(
+            self.domain_view_frame, text="Save DOMAIN screenshot",
+            command=self._save_domain_screenshot,
+        ).grid(row=1, column=0, sticky="w", padx=6, pady=4)
         self.inspection_cut_frame = ttk.LabelFrame(
             self.interactive_content, text="2D cross-section within DOMAIN"
         )
@@ -1221,6 +1242,10 @@ class MRPCGui(tk.Tk):
             self.inspection_cut_frame, background="white", highlightthickness=0
         )
         self.inspection_cut_canvas.grid(row=0, column=0, sticky="nsew")
+        ttk.Button(
+            self.inspection_cut_frame, text="Save 2D screenshot",
+            command=self._save_inspection_screenshot,
+        ).grid(row=1, column=0, sticky="w", padx=6, pady=4)
         self.inspection_cut_frame.grid(row=0, column=2, sticky="nsew", padx=(6, 0))
         self.inspection_cut_frame.grid_remove()
         self.inspection_cut_canvas.bind(
@@ -1229,6 +1254,8 @@ class MRPCGui(tk.Tk):
         self.inspection_cut_polygons = None
         self.interactive_canvas.bind("<Configure>", lambda _event: self._draw_interactive_preview())
         self.domain_canvas.bind("<Configure>", lambda _event: self._draw_domain_preview())
+        self.domain_canvas.bind("<ButtonPress-1>", self._rotation_start)
+        self.domain_canvas.bind("<B1-Motion>", self._rotation_drag)
         self.domain_canvas.bind("<MouseWheel>", self._zoom_domain_preview)
         self.domain_canvas.bind("<Button-4>", self._zoom_domain_preview)
         self.domain_canvas.bind("<Button-5>", self._zoom_domain_preview)
@@ -2506,12 +2533,12 @@ class MRPCGui(tk.Tk):
         else:
             self.inspection_controls.grid_remove()
         for widget in (
-            self.interactive_canvas, self.domain_view_frame, self.inspection_cut_frame
+            self.world_view_frame, self.domain_view_frame, self.inspection_cut_frame
         ):
             widget.grid_remove()
         visible = []
         if self.show_global_view_var.get():
-            visible.append(self.interactive_canvas)
+            visible.append(self.world_view_frame)
         if self.show_domain_view_var.get():
             visible.append(self.domain_view_frame)
         if self.inspection_plane_var.get() and self.interactive_scene is not None:
@@ -2858,7 +2885,13 @@ class MRPCGui(tk.Tk):
             max_z = max(point[1] for point in all_points)
         else:
             min_u, max_u, min_z, max_z = domain_rect
-        span_u = max(max_u - min_u, 1e-12)
+        x_visual_scale = float(self.x_visual_scale_var.get())
+        theta = math.radians(self.inspection_theta_var.get())
+        u_visual_scale = math.hypot(
+            x_visual_scale * math.cos(theta),
+            self.y_visual_scale_var.get() * math.sin(theta),
+        )
+        span_u = max((max_u - min_u) * u_visual_scale, 1e-12)
         z_reference = 0.5 * (min_z + max_z)
         z_visual_scale = float(self.z_visual_scale_var.get())
         display_min_z = z_reference + z_visual_scale * (min_z - z_reference)
@@ -2878,7 +2911,7 @@ class MRPCGui(tk.Tk):
             u, z = point
             display_z = z_reference + z_visual_scale * (z - z_reference)
             return (
-                left + (u - min_u) * scale,
+                left + (u - min_u) * u_visual_scale * scale,
                 bottom - (display_z - display_min_z) * scale,
             )
 
@@ -2892,7 +2925,7 @@ class MRPCGui(tk.Tk):
             )
         canvas.create_text(
             width / 2, height - 10,
-            text=f"u = cos(θ)x − sin(θ)y [mm]     z [mm] (display × {z_visual_scale:g})",
+            text=f"u = cos(θ)x − sin(θ)y [mm] (×{u_visual_scale:g})     z [mm] (×{z_visual_scale:g})",
             fill="#374151", anchor="center",
         )
 
@@ -2900,6 +2933,47 @@ class MRPCGui(tk.Tk):
         if self.interactive_scene is None:
             messagebox.showwarning("No 3D view", "Build a 3D realization before saving a screenshot.")
             return
+        self._draw_interactive_preview()
+        self._save_canvas_screenshot(
+            self.interactive_canvas, "3D",
+            self._screenshot_camera_suffix(self.interactive_zoom),
+        )
+
+    def _save_domain_screenshot(self):
+        if not self.interactive_scene or self.interactive_scene.get("domain_bounds") is None:
+            messagebox.showwarning("No DOMAIN view", "Generate a realization before saving the DOMAIN view.")
+            return
+        self._draw_domain_preview()
+        self._save_canvas_screenshot(
+            self.domain_canvas, "DOMAIN",
+            "__DOMAIN" + self._screenshot_camera_suffix(self.domain_zoom_var.get()),
+        )
+
+    def _save_inspection_screenshot(self):
+        self._cancel_inspection_cut_redraw()
+        self._render_inspection_cut()
+        if not self.inspection_cut_polygons:
+            messagebox.showwarning("No 2D cross-section", "Choose a plane that intersects the geometry before saving.")
+            return
+        suffix = (
+            f"__2D__theta-{self.inspection_theta_var.get():.1f}deg"
+            f"__offset-{self.inspection_b_var.get():.1f}mm"
+            f"__x-stretch-{self.x_visual_scale_var.get():g}x"
+            f"__y-stretch-{self.y_visual_scale_var.get():g}x"
+            f"__z-stretch-{self.z_visual_scale_var.get():g}x"
+        )
+        self._save_canvas_screenshot(self.inspection_cut_canvas, "2D cross-section", suffix)
+
+    def _screenshot_camera_suffix(self, zoom):
+        return (
+            f"__zoom-{zoom:.2f}x__x-stretch-{self.x_visual_scale_var.get():g}x"
+            f"__y-stretch-{self.y_visual_scale_var.get():g}x"
+            f"__z-stretch-{self.z_visual_scale_var.get():g}x"
+            f"__azimuth-{self.interactive_azimuth:.1f}deg"
+            f"__elevation-{self.interactive_elevation:.1f}deg"
+        )
+
+    def _save_canvas_screenshot(self, canvas, view_label, view_suffix):
         selected = self._selected_experiment()
         if not selected:
             messagebox.showwarning("No abstract experiment", "Select an abstract experiment first.")
@@ -2911,29 +2985,23 @@ class MRPCGui(tk.Tk):
         def filename_part(value):
             return re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._-") or "unnamed"
 
-        zoom = self.interactive_zoom
-        z_visual_scale = float(self.z_visual_scale_var.get())
-        azimuth = self.interactive_azimuth
-        elevation = self.interactive_elevation
         filename = (
             f"{filename_part(proposal_label)}__{filename_part(experiment_label)}"
-            f"__zoom-{zoom:.2f}x__z-stretch-{z_visual_scale:g}x__azimuth-{azimuth:.1f}deg"
-            f"__elevation-{elevation:.1f}deg.eps"
+            f"{view_suffix}.eps"
         )
-        GUI_FIGURES.mkdir(parents=True, exist_ok=True)
         output = GUI_FIGURES / filename
         suffix = 2
         while output.exists():
             output = GUI_FIGURES / f"{Path(filename).stem}__{suffix}.eps"
             suffix += 1
-        self._draw_interactive_preview()
         try:
-            self.interactive_canvas.postscript(file=str(output), colormode="color")
-        except tk.TclError as exc:
+            GUI_FIGURES.mkdir(parents=True, exist_ok=True)
+            canvas.postscript(file=str(output), colormode="color")
+        except (OSError, tk.TclError) as exc:
             messagebox.showerror("Could not save screenshot", str(exc))
             return
-        self._log(f"Saved 3D screenshot: {output.relative_to(ROOT)}")
-        messagebox.showinfo("3D screenshot saved", f"Saved current view to:\n{output.relative_to(ROOT)}")
+        self._log(f"Saved {view_label} screenshot: {output.relative_to(ROOT)}")
+        messagebox.showinfo(f"{view_label} screenshot saved", f"Saved current view to:\n{output.relative_to(ROOT)}")
 
     def _rotation_drag(self, event):
         if self.interactive_scene is None:
@@ -2949,9 +3017,10 @@ class MRPCGui(tk.Tk):
         self._interactive_redraw_job = None
         self._draw_interactive_preview()
 
-    def _z_visual_scale_changed(self, value=None):
-        scale = float(value if value is not None else self.z_visual_scale_var.get())
-        self.z_visual_scale_text.set(f"{scale:g}×")
+    def _visual_scale_changed(self, _value=None):
+        self.x_visual_scale_text.set(f"{self.x_visual_scale_var.get():g}×")
+        self.y_visual_scale_text.set(f"{self.y_visual_scale_var.get():g}×")
+        self.z_visual_scale_text.set(f"{self.z_visual_scale_var.get():g}×")
         self._draw_interactive_preview()
         self._draw_inspection_cut()
 
@@ -3029,10 +3098,16 @@ class MRPCGui(tk.Tk):
         cos_az, sin_az = math.cos(azimuth), math.sin(azimuth)
         cos_el, sin_el = math.cos(elevation), math.sin(elevation)
         z_visual_scale = float(self.z_visual_scale_var.get())
+        x_visual_scale = float(self.x_visual_scale_var.get())
+        y_visual_scale = float(self.y_visual_scale_var.get())
+        x_reference = 0.5 * (scene["bounds"][0] + scene["bounds"][1])
+        y_reference = 0.5 * (scene["bounds"][2] + scene["bounds"][3])
         z_reference = 0.5 * (scene["bounds"][4] + scene["bounds"][5])
 
         def project(point):
             x, y, z = point
+            x = x_reference + x_visual_scale * (x - x_reference)
+            y = y_reference + y_visual_scale * (y - y_reference)
             z = z_reference + z_visual_scale * (z - z_reference)
             horizontal = cos_az * x - sin_az * y
             depth_axis = sin_az * x + cos_az * y
@@ -3125,23 +3200,28 @@ class MRPCGui(tk.Tk):
                 points = [screen(point) for point in line]
                 canvas.create_line(points[0][0], points[0][1], points[1][0], points[1][1],
                                    fill="#53657b", width=1)
-        if self.inspection_plane_var.get() and scene.get("slice_plane"):
-            plane_points = [screen(point) for point in scene["slice_plane"]]
-            canvas.create_polygon(*[coord for point in plane_points for coord in point[:2]],
-                                  fill="#ef4444", outline="#b91c1c", width=2,
-                                  stipple="gray50")
         inspection_label = ""
         if self.inspection_plane_var.get():
-            if not scene.get("slice_plane"):
+            plane = scene.get("slice_plane")
+            if not plane:
                 plane = self._inspection_plane_corners(
                     scene, self.inspection_theta_var.get(), self.inspection_b_var.get()
                 )
-                if plane:
-                    plane_points = [screen(point) for point in plane]
+            if plane:
+                inside = (
+                    self._clip_face_to_bounds(plane, domain_bounds)
+                    if domain_bounds is not None else []
+                )
+                for polygon, fill, outline in (
+                    (plane if not scene.get("domain_focus") else (), "#9ca3af", "#4b5563"),
+                    (inside, "#ef4444", "#b91c1c"),
+                ):
+                    if len(polygon) < 3:
+                        continue
+                    plane_points = [screen(point) for point in polygon]
                     canvas.create_polygon(
                         *[coord for point in plane_points for coord in point[:2]],
-                        fill="#9ca3af", outline="#4b5563", width=2,
-                        stipple="gray25",
+                        fill=fill, outline=outline, width=2, stipple="gray50",
                     )
             inspection_label = (
                 f" · inspection θ={self.inspection_theta_var.get():.1f}°"
@@ -3151,12 +3231,9 @@ class MRPCGui(tk.Tk):
         plane_label = scene.get("slice_plane_label")
         view_action = f" · {plane_label}" if plane_label else ""
         title_prefix = "DOMAIN zoom · " if scene.get("domain_focus") else ""
-        interaction_hint = (
-            "wheel to zoom · synced angle"
-            if scene.get("domain_focus") else "Drag to rotate · wheel to zoom"
-        )
+        interaction_hint = "Drag to rotate · wheel to zoom"
         canvas.create_text(width / 2, 13,
-                           text=f"{title_prefix}{interaction_hint} ({view_zoom:.1f}×) · Z display ×{z_visual_scale:g} · azimuth {self.interactive_azimuth:.0f}° · elevation {self.interactive_elevation:.0f}° · {nx} × {ny} × {nz} cells{view_action}{inspection_label}",
+                           text=f"{title_prefix}{interaction_hint} ({view_zoom:.1f}×) · X/Y/Z ×{x_visual_scale:g}/{y_visual_scale:g}/{z_visual_scale:g} · azimuth {self.interactive_azimuth:.0f}° · elevation {self.interactive_elevation:.0f}° · {nx} × {ny} × {nz} cells{view_action}{inspection_label}",
                            fill="#263445", anchor="center")
         if is_global_view:
             self._draw_domain_preview()

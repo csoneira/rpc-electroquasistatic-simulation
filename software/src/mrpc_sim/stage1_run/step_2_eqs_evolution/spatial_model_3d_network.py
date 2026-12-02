@@ -101,7 +101,9 @@ class RPC3DNetworkMixin:
 
     def _build_network(self):
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
-        preserve_interfaces = mesh_cfg.get("preserve_material_interfaces", False)
+        # Nodal averaging smears normal material jumps. Keep it available
+        # only for explicitly requested comparisons with historical runs.
+        preserve_interfaces = mesh_cfg.get("preserve_material_interfaces", True)
         if not isinstance(preserve_interfaces, bool):
             raise ValueError("temporal3d.mesh.preserve_material_interfaces must be a boolean")
         if preserve_interfaces:

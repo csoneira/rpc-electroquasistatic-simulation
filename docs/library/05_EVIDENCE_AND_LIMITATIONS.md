@@ -151,3 +151,23 @@ Report raw maxima cautiously near sharp idealized corners. Do not compute a phys
 7. State model-form limitations, especially dimensionality, local avalanche closure, omitted spacer charging, and source-circuit idealizations.
 
 For each publishable result, identify the fully resolved physical and computational conditions, source data, software version, and run record. These provide reproducibility provenance; they are not part of the scientific interpretation itself.
+
+## Physical fit for the 2 m RPC paint scan
+
+For the 63 voltage profiles that passed the stability cut, retain the steady sheet current balance as a physical baseline. With $D=V_{\rm nom}-V_{\rm HV}$, the model is $-D''=\rho_\square\Phi_{\rm SI}q_0 e^{-D/U}$, with a fitted contact drop $D_c e^{D_c/U}=C\Phi$ at each contact. Use $\Phi_{\rm SI}$ in Hz/m² in the sheet equation and the numerical rate $\Phi$ in Hz/cm² in the contact law.
+
+The fitted sheet loading ratios for bare paint, end pillars, and end plus center pillars were $1:0.253:0.062$, close to the squared feed distances $2^2:1^2:0.5^2$. The fitted charge scale was 6.05–6.19 pC, versus 3.064 pC from the simulation closure at 100 kV/cm, 0.3 mm, and 1013 mbar. The charge scale and $U$ are effective fit parameters. The full simulation evaluates charge from the gas gap field. Profile RMSE was 18.2, 15.2, and 8.3 V, respectively.
+
+Bare resistive paint is the closest scan case for the HV coating described by [Lopes et al. for LIP's autonomous cosmic ray RPC](https://iopscience.iop.org/article/10.1088/1748-0221/8/03/T03004). The published chamber has two 0.3 mm gaps and 1 m × 0.5 m glass plates. The 2 m single gap and raised silver contacts are simulation design choices.
+
+### 2026-12-02 — 2 m × 2 m RPC voltage sag report
+
+The [collaborator report](../debrief/2026-12-02-rpc-voltage-sag-summary.pdf) records the three electrode layouts, the 63 profiles that passed the voltage stability cut, and the physical fit. For 100 MΩ/□ paint at the interpolated HADES design rate of 700 Hz/cm², the estimated peak voltage drops are about 10% for bare paint, 6% for the silver frame, and 4% for the silver cross. The cross gives the smallest peak drop and the least variation along the RPC in the 2D model. A 3D calculation would improve the approximation and may slightly change the values. We expect the overall behaviour to remain the same.
+
+## EQS-01 — 3D material interfaces
+
+The 3D network now defaults to cell-based edge assembly. Each edge spans one mesh interval, and adjacent cells contribute capacitance and conductance in proportion to their transverse dual-face areas. This preserves a material jump normal to a mesh face. The previous default used volume-weighted nodal material averages in the current checkout. Even these weighted averages mix materials across a normal interface and can create artificial capacitance and conductance in a thin gas gap.
+
+The regression checks cover homogeneous edge coefficients, nonuniform transverse areas, glass–gas series coefficients, insulating gaps with one, two, and five cells, and equality of the 2D and extruded 3D operators for a potential invariant along the extrusion direction. The 2D solver uses its existing cell-based assembly.
+
+For historical reproduction, `temporal3d.mesh.preserve_material_interfaces: false` selects nodal averaging explicitly. Before using historical 3D results for quantitative claims, identify the assembly used and rerun affected cases with the corrected scheme. Detector-level transient, external feed, and spacer mesh convergence checks remain necessary for publication.

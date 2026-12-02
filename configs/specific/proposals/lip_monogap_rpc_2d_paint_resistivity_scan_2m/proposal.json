@@ -3,7 +3,7 @@
   "proposal_id": "lip_monogap_rpc_2d_paint_resistivity_extension_2m",
   "display_name": "LIP 2 m RPC paint resistivity extension",
   "description": "Add 1 MΩ/□ and 100 MΩ/□ paint sheet-resistance cases across seven irradiation rates for bare paint, a raised silver rail with end contacts, and a raised silver rail with end and center contacts. The existing 5 MΩ/□ scan is the baseline. The glass resistivity and chamber geometry match the preceding 2 m scan.",
-  "stop": {"mode": "fixed_time", "end_time_s": 20.0},
+  "stop": {"mode": "fixed_time", "end_time_s": 300.0},
   "fixed": {
     "rho_ohm_cm": 1300000000000.0,
     "layout": "aligned",
@@ -17,7 +17,7 @@
     "rate_Hz_cm2": [0.013, 0.1, 1.0, 10.0, 100.0, 1000.0, 50000.0],
     "surface_resistivity_ohm_square": [1000000.0, 100000000.0]
   },
-  "outputs": {},
+  "outputs": {"potential_history": true},
   "abstract_experiments": {
     "resistive_paint_2d_hv_slice": {
       "display_name": "Resistive paint — 2D x-z slice through HV feed",

@@ -5,7 +5,7 @@
   "description": "Compare copper, resistive paint, and raised silver rail contacts across cosmic, five round intermediate, and high irradiation rates in a 2 m square RPC. The gas gap is 0.3 mm and each glass plate is 0.6 mm thick.",
   "stop": {
     "mode": "fixed_time",
-    "end_time_s": 20.0
+    "end_time_s": 300.0
   },
   "fixed": {
     "rho_ohm_cm": 1300000000000.0,
@@ -27,7 +27,7 @@
       50000.0
     ]
   },
-  "outputs": {},
+  "outputs": {"potential_history": true},
   "abstract_experiments": {
     "copper_electrodes_2d_hv_slice": {
       "display_name": "Cu electrodes \u2014 2D x-z slice through HV feed",
