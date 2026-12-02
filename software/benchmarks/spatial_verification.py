@@ -48,7 +48,7 @@ def points():
     yield "fishing_line", replace(direct, cfg=line_cfg, spacer_shape="fishing_line")
 
 
-def measure(name, point, factor, exterior_padding_mm):
+def build_pilot_model(point, factor, exterior_padding_mm):
     cfg = deepcopy(point.cfg)
     mesh = cfg["temporal3d"]["mesh"]
     # Fixed geometric anchors remain intact. Only maximum interval spacings change.
@@ -67,7 +67,11 @@ def measure(name, point, factor, exterior_padding_mm):
             cfg[block][f"{axis}_min_mm"] -= exterior_padding_mm
             cfg[block][f"{axis}_max_mm"] += exterior_padding_mm
     cfg["temporal3d"]["newton"]["capacitance_solver"] = "direct"
-    model = build_model(replace(point, cfg=cfg))
+    return build_model(replace(point, cfg=cfg))
+
+
+def measure(name, point, factor, exterior_padding_mm, *, measure_dc=True):
+    model = build_pilot_model(point, factor, exterior_padding_mm)
     v0 = model.initial_state()
     terminal = model.fixed_idx[model.fixed_V > 0]
     charge = (model.C @ v0)[terminal].sum()
@@ -86,7 +90,7 @@ def measure(name, point, factor, exterior_padding_mm):
         "mean_active_field_kV_cm": np.average(field, weights=source_area) / 1e5,
         "initial_deposited_current_A": np.abs(deposition.current_A).sum() / 2,
     }
-    if name == "external_feed":
+    if name == "external_feed" and measure_dc:
         model.apply_operations(hv_scale=1, flux_scale=0)
         try:
             dc = solve_stationary_eqs(model, v0)
@@ -102,12 +106,23 @@ def measure(name, point, factor, exterior_padding_mm):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--extend-exterior-mm", type=float, nargs="+", metavar="MM",
+        help="evaluate only the given exterior paddings at the finest pilot spacing",
+    )
     args = parser.parse_args()
+    if args.extend_exterior_mm and any(not np.isfinite(v) or v < 0 for v in args.extend_exterior_mm):
+        parser.error("exterior padding must be finite and non-negative")
+    cases = (
+        [(FACTORS[-1], padding) for padding in args.extend_exterior_mm]
+        if args.extend_exterior_mm
+        else [*((factor, 0.0) for factor in FACTORS), (FACTORS[-1], 2.0)]
+    )
     rows = []
     args.output.parent.mkdir(parents=True, exist_ok=True)
     for name, point in points():
-        for factor, padding in [*((factor, 0.0) for factor in FACTORS), (FACTORS[-1], 2.0)]:
-            row = measure(name, point, factor, padding)
+        for factor, padding in cases:
+            row = measure(name, point, factor, padding, measure_dc=not args.extend_exterior_mm)
             rows.append(row)
             print(row, flush=True)
             with args.output.open("w", newline="") as stream:

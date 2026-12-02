@@ -257,3 +257,36 @@ to 97. This discrepancy points to the need to examine the conditioning
 and physical edge-current balance before reporting leakage. The field
 and capacitance differences also show that larger exterior domains and
 further mesh refinement are needed before drawing convergence conclusions.
+
+#### Exterior extension and feed DC diagnostic
+
+At the finest pilot spacing, increasing exterior padding from 2 to 4 mm
+changed the disk and fishing-line mean fields by −0.36% and −0.43% and
+their terminal capacitances by +2.67% and +2.68%. The external-feed
+capacitance changed by +0.21%, but its mean initial gap field still fell by
+9.40%. These figures describe sensitivity to the tested boundary locations.
+
+The feed diagnostic reconstructs branch currents as conductance times node
+voltage difference, then sums them with extended-precision arithmetic.
+The unchecked finite-lead LU on the terminal-connected subgraph had a
+relative matrix residual of 1.5e-15, yet its largest free-node branch-current
+imbalance was 9.5e-8 A and its terminal currents did not balance. Extended
+precision in summation cannot recover voltage differences already lost in
+the stored absolute potentials.
+
+In a separate ideal-conductor approximation, collapsing conductance edges
+above 1e-4, 1e-2, or 1 S selects the same 530 edges. Combining each such
+component into one node allows the terminal current to be evaluated on
+its boundary. This gives 6.900–6.907 fA over three meshes, with free-node
+imbalance below 3e-23 A. This is a reduced-model diagnostic, not validation
+of the finite-conductivity production leakage calculation.
+
+```sh
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/spatial_verification.py --extend-exterior-mm 4 --output results/spatial_verification/20261202/exterior_extension.csv
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/feed_dc_diagnostic.py --output results/spatial_verification/20261202/feed_dc_diagnostic.csv
+```
+
+All 14 canonical planar Lippmann–Riegler 2D cases subsequently passed the
+scaled current and 10 s voltage-window cuts. The stored endpoints were
+independently checked. They span 26.98–51.36 s of simulated time, and the
+largest final-window excursion was 0.079 V.
