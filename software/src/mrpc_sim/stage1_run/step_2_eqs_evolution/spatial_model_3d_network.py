@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.sparse import coo_matrix
 
+from mrpc_sim.shared.config import preserve_3d_material_interfaces
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
@@ -103,9 +104,7 @@ class RPC3DNetworkMixin:
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
         # Nodal averaging smears normal material jumps. Keep it available
         # only for explicitly requested comparisons with historical runs.
-        preserve_interfaces = mesh_cfg.get("preserve_material_interfaces", True)
-        if not isinstance(preserve_interfaces, bool):
-            raise ValueError("temporal3d.mesh.preserve_material_interfaces must be a boolean")
+        preserve_interfaces = preserve_3d_material_interfaces(mesh_cfg)
         if preserve_interfaces:
             sigma_x, sigma_y, sigma_z = self._cell_material_to_directional_edges(
                 self.sigma_elem

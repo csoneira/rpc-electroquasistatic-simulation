@@ -197,3 +197,41 @@ def test_layered_rpc_normal_resistance_and_capacitance_match_series_materials():
     np.testing.assert_allclose(
         capacitance_per_area, expected_capacitance_per_area, rtol=2e-15
     )
+
+
+def test_coarse_external_feed_mesh_retains_thin_insulation_by_default():
+    from copy import deepcopy
+    from dataclasses import replace
+    from pathlib import Path
+
+    from mrpc_sim.proposal.plan import build_proposal_plan
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+
+    root = Path(__file__).resolve().parents[2] / "configs/specific/proposals"
+    plan = build_proposal_plan(root, "active_rate_hv_turn_on", abstract_experiment_ids={"external_feed_with_spacers"})
+    point = plan.region.points[0]
+    cfg = deepcopy(point.cfg)
+    mesh = cfg["temporal3d"]["mesh"]
+    mesh.pop("preserve_material_interfaces", None)
+    mesh["refine_local_features"] = False
+    model = build_model(replace(point, cfg=cfg))
+    insulation = [r for r in model.world.regions if r.role == "connector_insulation"]
+    assert insulation
+    for region in insulation:
+        for nodes, limits in (
+            (model.x, (region.bounds.x_min_m, region.bounds.x_max_m)),
+            (model.z, (region.bounds.z_min_m, region.bounds.z_max_m)),
+        ):
+            for edge in limits:
+                assert np.min(np.abs(nodes - edge)) < 1e-12
+        assert np.any(model.material_id_elem == region.material_id)
+    assert np.all(np.isfinite(model.fixed_V))
+
+
+def test_geometry_and_network_share_interface_default_and_validation():
+    from mrpc_sim.shared.config import preserve_3d_material_interfaces
+
+    assert preserve_3d_material_interfaces({})
+    assert not preserve_3d_material_interfaces({"preserve_material_interfaces": False})
+    with pytest.raises(ValueError, match="must be a boolean"):
+        preserve_3d_material_interfaces({"preserve_material_interfaces": "false"})

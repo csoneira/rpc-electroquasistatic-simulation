@@ -7,6 +7,7 @@ import warnings
 import numpy as np
 from scipy.ndimage import label as label_components
 
+from mrpc_sim.shared.config import preserve_3d_material_interfaces
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
@@ -379,16 +380,6 @@ class RPC3DGeometryMixin:
         return bool(mesh_cfg.get("refine_local_features", True))
 
     @staticmethod
-    def _preserve_material_interfaces(mesh_cfg):
-        """Whether material boundaries must be explicit mesh faces."""
-        value = mesh_cfg.get("preserve_material_interfaces", False)
-        if not isinstance(value, bool):
-            raise WorldDefinitionError(
-                "temporal3d.mesh.preserve_material_interfaces must be a boolean"
-            )
-        return value
-
-    @staticmethod
     def _refined_interval(lower, upper, spacing):
         if spacing <= 0.0 or upper <= lower:
             return []
@@ -399,7 +390,7 @@ class RPC3DGeometryMixin:
         points = [self.world.bounds.x_min_m, self.world.bounds.x_max_m]
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
         refine_features = self._refine_local_features(mesh_cfg)
-        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
+        preserve_interfaces = preserve_3d_material_interfaces(mesh_cfg)
         # Finite HV routing is physical geometry, not an optional refinement
         # feature.  Its box boundaries must split the mesh even on deliberately
         # coarse meshes, otherwise cell-centre rasterization can erase a lead.
@@ -456,7 +447,7 @@ class RPC3DGeometryMixin:
         medium_half = float(mesh_cfg.get("spacer_medium_halfwidth_mm", 1.5)) * 1e-3
         spacer_spacing = self._spacer_refinement_mm()
         refine_features = self._refine_local_features(mesh_cfg)
-        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
+        preserve_interfaces = preserve_3d_material_interfaces(mesh_cfg)
         feature_x = []
         spacer_intervals = []
         disk_centers_x = []
@@ -526,7 +517,7 @@ class RPC3DGeometryMixin:
             points.extend((lower, upper))
         mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
         refine_features = self._refine_local_features(mesh_cfg)
-        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
+        preserve_interfaces = preserve_3d_material_interfaces(mesh_cfg)
         spacer_spacing = self._spacer_refinement_mm()
         if preserve_interfaces:
             points.extend(
@@ -592,7 +583,7 @@ class RPC3DGeometryMixin:
         step = float(mesh_cfg.get("dy_mm", 2.0)) * 1e-3
         feature_step = float(mesh_cfg.get("dy_feature_mm", step * 1e3)) * 1e-3
         refine_features = self._refine_local_features(mesh_cfg)
-        preserve_interfaces = self._preserve_material_interfaces(mesh_cfg)
+        preserve_interfaces = preserve_3d_material_interfaces(mesh_cfg)
         detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         critical = [self.y_min_m, self.y_max_m, -detector_y_half, 0.0, detector_y_half]
         geometry3d = self.cfg.get("geometry3d", {})

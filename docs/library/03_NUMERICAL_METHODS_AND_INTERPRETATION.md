@@ -141,3 +141,12 @@ balance. It adds no conductivity. Irradiated cases start from the
 electrostatic state when no seed is supplied. If the active stationary
 Jacobian is still singular, transient continuation is required until the
 corresponding source-aware charge constraints are implemented.
+
+### 3D geometry and material assembly
+
+Both 3D mesh construction and edge assembly use the same
+`temporal3d.mesh.preserve_material_interfaces` setting. It defaults to true.
+Turning off local refinement still anchors planar material boundaries, including
+thin feed insulation, so a cell-centred raster can represent the layer before
+the dual-face conductance and capacitance are assembled. Curved interfaces
+remain raster approximations and require a resolution study.

@@ -142,3 +142,11 @@ def with_overrides(config: dict[str, Any], **changes: Any) -> dict[str, Any]:
             node = node[key]
         node[parts[-1]] = value
     return out
+
+
+def preserve_3d_material_interfaces(mesh_cfg):
+    """Select the common interface contract for 3D geometry and assembly."""
+    value = mesh_cfg.get("preserve_material_interfaces", True)
+    if not isinstance(value, bool):
+        raise ValueError("temporal3d.mesh.preserve_material_interfaces must be a boolean")
+    return value
