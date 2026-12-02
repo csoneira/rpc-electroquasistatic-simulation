@@ -15,6 +15,28 @@ import numpy as np
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
 
 
+NEWTON_CURRENT_ATOL_A = 1e-12
+NEWTON_CURRENT_RTOL = 1e-8
+
+
+def newton_current_balanced(matrix, voltage, rhs, current, residual):
+    """Check nodal current balance with a local floating-point allowance."""
+    roundoff = 32 * np.finfo(float).eps * (
+        abs(matrix) @ np.abs(voltage) + np.abs(rhs) + np.abs(current)
+    )
+    tolerance = NEWTON_CURRENT_ATOL_A + NEWTON_CURRENT_RTOL * np.abs(current) + roundoff
+    return bool(np.all(np.isfinite(residual) & (np.abs(residual) <= tolerance)))
+
+
+def transient_newton_settings(cfg, temporal_key, tol, max_iter):
+    settings = cfg.get(temporal_key, {}).get("newton", {})
+    tol = float(settings.get("tol_V", 1e-7) if tol is None else tol)
+    max_iter = int(settings.get("max_iter", 20) if max_iter is None else max_iter)
+    if not np.isfinite(tol) or tol <= 0 or max_iter <= 0:
+        raise ValueError(f"{temporal_key}.newton requires positive tol_V and max_iter")
+    return tol, max_iter
+
+
 @dataclass(frozen=True)
 class StationaryEQSResult:
     """Result of the stationary nonlinear EQS solve ``G V = I_dep(V)``."""
@@ -121,12 +143,13 @@ def solve_stationary_eqs(
             raise ValueError("initial_potential_V must be finite")
         V[model.fixed_idx] = model.fixed_V
 
+    boundary_rhs = -(model.Gfb @ model.fixed_V)
     last_residual = float("inf")
     for iteration in range(1, max_iter + 1):
         vf = V[model.free_idx]
         deposition = model.deposition_result(V)
         I = deposition.current_A
-        F = model.Gff @ vf + model.Gfb @ model.fixed_V - I[model.free_idx]
+        F = model.Gff @ vf - boundary_rhs - I[model.free_idx]
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
         J = model.Gff + model._source_jac(V, deposition)
@@ -152,7 +175,9 @@ def solve_stationary_eqs(
         if np.any(~np.isfinite(delta)):
             raise RuntimeError("stationary EQS Newton step is non-finite")
 
-        if delta.size == 0 or float(np.max(np.abs(delta))) < tol_V:
+        if np.max(np.abs(delta), initial=0.0) <= tol_V and newton_current_balanced(
+            model.Gff, vf, boundary_rhs, I[model.free_idx], F
+        ):
             return StationaryEQSResult(
                 V.copy(), iteration, last_residual, linear_iterations,
                 linear_fallbacks, linear_factorization_s, linear_solve_s,
@@ -169,11 +194,11 @@ def solve_stationary_eqs(
             trial_deposition = model.deposition_result(trial)
             Ft = (
                 model.Gff @ trial[model.free_idx]
-                + model.Gfb @ model.fixed_V
+                - boundary_rhs
                 - trial_deposition.current_A[model.free_idx]
             )
             trial_residual = float(np.max(np.abs(Ft))) if Ft.size else 0.0
-            if trial_residual <= old or lam <= 1.0 / 8192.0:
+            if trial_residual <= old:
                 V = trial
                 last_residual = trial_residual
                 accepted = True
@@ -182,7 +207,10 @@ def solve_stationary_eqs(
 
         if not accepted:
             raise RuntimeError("stationary EQS Newton line search failed")
-        if float(np.max(np.abs(lam * delta))) < tol_V:
+        if np.max(np.abs(lam * delta), initial=0.0) <= tol_V and newton_current_balanced(
+            model.Gff, trial[model.free_idx], boundary_rhs,
+            trial_deposition.current_A[model.free_idx], Ft,
+        ):
             return StationaryEQSResult(
                 V.copy(), iteration, last_residual, linear_iterations,
                 linear_fallbacks, linear_factorization_s, linear_solve_s,

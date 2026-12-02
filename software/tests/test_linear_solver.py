@@ -124,7 +124,10 @@ def test_2d_transient_gmres_matches_direct_potential_field_and_deposition():
     )
     point = next(
         point for point in plan.region.points
-        if point.point_id == "planar_2d__p0012"
+        if point.point_id.startswith("planar__")
+        and point.dimension == "2D"
+        and point.rate_hz_cm2 == 500.0
+        and point.cfg["rate_loading"]["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
     )
     outcomes = {}
     models = {}
@@ -133,6 +136,8 @@ def test_2d_transient_gmres_matches_direct_potential_field_and_deposition():
         cfg["temporal2d"]["newton"].update(
             {
                 "linear_solver": method,
+                "tol_V": 1e-7,
+                "max_iter": 20,
                 "linear_preconditioner": "ilu",
                 "linear_rtol": 1e-8,
                 "linear_maxiter": 300,
@@ -143,7 +148,7 @@ def test_2d_transient_gmres_matches_direct_potential_field_and_deposition():
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
         initial = model.initial_state()
-        outcomes[method] = model.implicit_step(initial, 0.002, tol=1e-7, max_iter=20)
+        outcomes[method] = model.implicit_step(initial, 0.002)
         models[method] = model
 
     direct = outcomes["direct"]
@@ -175,14 +180,17 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
     )
     point = next(
         point for point in plan.region.points
-        if point.point_id == "planar_2d__p0012"
+        if point.point_id.startswith("planar__")
+        and point.dimension == "2D"
+        and point.rate_hz_cm2 == 500.0
+        and point.cfg["rate_loading"]["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
     )
     states = {}
     models = {}
     for solver in ("direct", "jacobi_cg"):
         cfg = deepcopy(point.cfg)
         cfg["temporal2d"]["newton"].update(
-            {"capacitance_solver": solver, "capacitance_cg_rtol": 1e-10}
+            {"capacitance_solver": solver, "capacitance_cg_rtol": 1e-11}
         )
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
@@ -201,7 +209,7 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
     timing = models["jacobi_cg"]._last_capacitance_solver_timing
     assert timing["capacitance_solver"] == "jacobi_cg"
     assert not timing["capacitance_direct_fallback"]
-    assert timing["capacitance_relative_residual"] < 1e-10
+    assert timing["capacitance_relative_residual"] < 1e-11
 
 
 def test_3d_base_preconditioned_gmres_matches_direct_physical_step():
@@ -291,3 +299,15 @@ def test_3d_base_ilu_gmres_matches_direct_physical_step():
     assert timing["nonlinear_krylov_iterations"] > 0
     assert timing["nonlinear_direct_fallbacks"] == 0
     assert timing["preconditioner_builds_this_step"] == 1
+
+
+def test_final_direct_solution_is_rejected_if_residual_is_large(monkeypatch):
+    from types import SimpleNamespace
+    from mrpc_sim.stage1_run.step_2_eqs_evolution import linear_solver
+
+    monkeypatch.setattr(
+        linear_solver, "splu",
+        lambda *args, **kwargs: SimpleNamespace(solve=lambda rhs: np.zeros_like(rhs)),
+    )
+    with pytest.raises(RuntimeError, match="did not converge"):
+        solve_sparse_system(csr_matrix([[2.0]]), np.array([1.0]))

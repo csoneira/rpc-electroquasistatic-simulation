@@ -28,6 +28,7 @@ class LinearSolveReport:
     solve_s: float
     relative_residual: float
     direct_factorization: object | None = None
+    backward_error_inf: float = 0.0
 
 
 def _symmetry_error(matrix) -> float:
@@ -217,11 +218,26 @@ def solve_sparse_system(
                 solve_s += perf_counter() - solve_start
                 info = int(info) if info else 1
 
-    residual = float(np.linalg.norm(matrix @ solution - rhs))
+    residual_vector = matrix @ solution - rhs
+    residual = float(np.linalg.norm(residual_vector))
+    denominator = (
+        np.max(np.asarray(abs(matrix).sum(axis=1)), initial=0.0)
+        * np.max(np.abs(solution), initial=0.0)
+        + np.max(np.abs(rhs), initial=0.0)
+    )
+    residual_inf = np.max(np.abs(residual_vector), initial=0.0)
+    backward_error = float(residual_inf / denominator) if denominator else float(residual_inf)
+
     relative_residual = residual / max(float(np.linalg.norm(rhs)), 1e-300)
     threshold = max(atol, rtol * float(np.linalg.norm(rhs)))
-    converged = np.isfinite(residual) and residual <= threshold * 1.05
-    if not converged and not fallback_to_direct:
+    converged = (
+        (info == 0 or used in {"direct", "direct_fallback"})
+        and np.all(np.isfinite(solution))
+        and np.isfinite(residual)
+        and np.isfinite(backward_error)
+        and residual <= threshold * 1.05
+    )
+    if not converged:
         raise RuntimeError(
             f"{requested} did not converge: info={info}, "
             f"relative residual={relative_residual:.6e}"
@@ -241,4 +257,5 @@ def solve_sparse_system(
         solve_s=float(solve_s),
         relative_residual=float(relative_residual),
         direct_factorization=direct_factorization,
+        backward_error_inf=backward_error,
     )

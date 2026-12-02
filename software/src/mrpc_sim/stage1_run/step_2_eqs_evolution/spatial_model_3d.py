@@ -22,6 +22,10 @@ from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_network import RPC3DNetworkMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_linear_solver import RPC3DLinearSolverMixin
+from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+    newton_current_balanced,
+    transient_newton_settings,
+)
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
 
 
@@ -187,7 +191,8 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         }
         return updated
 
-    def implicit_step(self, old, dt, tol=1e-7, max_iter=20):
+    def implicit_step(self, old, dt, tol=None, max_iter=None):
+        tol, max_iter = transient_newton_settings(self.cfg, "temporal3d", tol, max_iter)
         key = float(dt)
         result = np.asarray(old, dtype=float).copy()
         rhs = self.Cff @ result[self.free_idx] / key - self.Gfb @ self.fixed_V
@@ -399,16 +404,15 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 nonlinear_direct_fallbacks += int(solve_report.fallback_used)
                 nonlinear_linear_relative_residual = solve_report.relative_residual
             else:
-                factorization_started = perf_counter()
-                newton_factor = splu(jacobian, permc_spec="MMD_AT_PLUS_A")
-                factor_elapsed = perf_counter() - factorization_started
-                solve_started = perf_counter()
-                delta = newton_factor.solve(-residual)
-                triangular_solve_elapsed = perf_counter() - solve_started
-                nonlinear_factorization_s += factor_elapsed
-                nonlinear_triangular_solve_s += triangular_solve_elapsed
-                nonlinear_solve_s += factor_elapsed + triangular_solve_elapsed
-            if float(np.max(np.abs(delta))) <= tol:
+                solve_report = solve_sparse_system(jacobian, -residual, method="direct")
+                delta = solve_report.solution
+                nonlinear_factorization_s += solve_report.factorization_s
+                nonlinear_triangular_solve_s += solve_report.solve_s
+                nonlinear_solve_s += solve_report.solve_s
+                nonlinear_linear_relative_residual = solve_report.relative_residual
+            if np.max(np.abs(delta)) <= tol and newton_current_balanced(
+                base, result[self.free_idx], rhs, current_A[self.free_idx], residual
+            ):
                 self._last_step_timing.update({
                     "deposition_evaluation_s": deposition_evaluation_s,
                     "jacobian_assembly_s": jacobian_assembly_s,
@@ -448,31 +452,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 scale *= 0.5
             line_search_s += perf_counter() - line_search_started
             if not accepted:
-                residual_scale = max(
-                    1.0,
-                    float(np.max(np.abs(base @ result[self.free_idx]))),
-                    float(np.max(np.abs(rhs))),
-                    float(np.max(np.abs(current_A[self.free_idx]))),
-                )
-                if old_norm <= 1e-10 * residual_scale:
-                    self._last_step_timing.update({
-                        "deposition_evaluation_s": deposition_evaluation_s,
-                        "jacobian_assembly_s": jacobian_assembly_s,
-                        "nonlinear_linear_solve_s": nonlinear_solve_s,
-                        "nonlinear_factorization_s": nonlinear_factorization_s,
-                        "nonlinear_triangular_solve_s": nonlinear_triangular_solve_s,
-                        "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
-                        "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
-                        "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
-                        "preconditioner_factorization_s": preconditioner_factorization_s,
-                        "linear_solver": linear_solver,
-                        "line_search_s": line_search_s,
-                        "nonlinear_iterations": nonlinear_iterations,
-                    })
-                    result[self.fixed_idx] = self.fixed_V
-                    return result
                 raise RuntimeError("3D nonlinear EQS Newton line search failed")
-            if float(np.max(np.abs(scale * delta))) <= tol:
+            if np.max(np.abs(scale * delta)) <= tol and newton_current_balanced(
+                base, result[self.free_idx], rhs,
+                trial_current_A[self.free_idx], trial_residual,
+            ):
                 self._last_step_timing.update({
                     "deposition_evaluation_s": deposition_evaluation_s,
                     "jacobian_assembly_s": jacobian_assembly_s,

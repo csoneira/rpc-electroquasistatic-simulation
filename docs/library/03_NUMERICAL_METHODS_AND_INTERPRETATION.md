@@ -82,3 +82,20 @@ U=\tfrac12\mathbf V^T\mathbf C\mathbf V,\qquad
 This energy identity is a useful sign and stability check after accounting for boundary work. An isolated resistor-capacitor network has no absolute voltage reference: a common offset leaves branch differences unchanged, producing a constant-vector null mode. The physical circuit must provide a reference, or the model must state a gauge choice; an arbitrary numerical pin is not a substitute for circuit physics.
 
 Useful verification checks include passive relaxation, agreement with an independently calculated stationary limit using the same closure, current and charge balance, spatial and temporal refinement, high-contrast material tests, and comparison to an independent discretization. Agreement between solvers verifies numerical implementation only when both solve the same equations; it does not independently validate shared physical assumptions.
+
+### Newton convergence and solver diagnostics
+
+Transient Newton uses explicit call arguments, then the resolved dimension-specific
+`newton.tol_V` and `newton.max_iter`, then defaults of 1e-7 V and 20 iterations.
+The proposal manifest records the effective settings per point. Convergence also
+requires the absolute current imbalance at each free node to satisfy an absolute
+tolerance of 1e-12 A plus 1e-8 times the magnitude of the local deposition current
+and a floating-point allowance. For residual A·V − b − I, the allowance is
+32 times machine epsilon times |A|·|V| + |b| + |I|, evaluated row by row to
+account for cancellation. This is a nonlinear solve tolerance for the discrete
+equations. Its absolute current floor is mesh dependent.
+
+The sparse linear solver reports the relative 2-norm residual and the normwise
+infinity-norm backward error. These describe the linear system solve. The
+transient EQS residual tests the time-discrete current balance, while the
+stationary residual omits the capacitive term and tests steady current balance.
