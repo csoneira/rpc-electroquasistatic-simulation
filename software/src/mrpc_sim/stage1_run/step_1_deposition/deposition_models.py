@@ -313,6 +313,7 @@ def _evaluate_qe_backend(
     transport: str,
     mc_samples: int = 256,
     mc_seed: int = 1729,
+    structural_polarity: int | None = None,
 ) -> DepositionResult:
     E = np.asarray(E_V_m, dtype=float)
     if E.shape != geometry.source_shape:
@@ -327,14 +328,23 @@ def _evaluate_qe_backend(
     if np.any(~np.isfinite(flux_x)) or np.any(flux_x < 0.0):
         raise DepositionError("local flux must be finite and non-negative")
 
-    ratio = np.abs(E) / float(E0_V_m)
-    charge_C, dcharge_C = evaluate_charge_closure(ratio, cfg)
-    charge_C = np.asarray(charge_C, dtype=float).copy()
-    dcharge_C = np.asarray(dcharge_C, dtype=float).copy()
+    if structural_polarity is None:
+        ratio = np.abs(E) / float(E0_V_m)
+        charge_C, dcharge_C = evaluate_charge_closure(ratio, cfg)
+        charge_C = np.asarray(charge_C, dtype=float).copy()
+        dcharge_C = np.asarray(dcharge_C, dtype=float).copy()
+        sign = np.sign(E)
+    else:
+        if structural_polarity not in (-1, 1):
+            raise DepositionError("structural polarity must be -1 or +1")
+        # A unit amplitude on every enabled source exposes its transport
+        # connections even if the physical closure is zero at the seed.
+        charge_C = ((flux_x[None, :] > 0.0) & (geometry.patch_area_m2 > 0.0)).astype(float)
+        dcharge_C = np.zeros_like(charge_C)
+        sign = np.full(geometry.source_shape, structural_polarity)
     charge_C[geometry.blocked_columns] = 0.0
     dcharge_C[geometry.blocked_columns] = 0.0
 
-    sign = np.sign(E)
     kernel = _local_gap_species_kernel(
         geometry=geometry,
         field_sign=sign,
@@ -397,6 +407,7 @@ def evaluate_local_gap_column_deposition(
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
+    structural_polarity: int | None = None,
 ) -> DepositionResult:
     """Evaluate the historical local q(E), zero-spread compatibility backend."""
 
@@ -406,6 +417,7 @@ def evaluate_local_gap_column_deposition(
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,
+        structural_polarity=structural_polarity,
         backend_id=ZERO_SPREAD_BACKEND,
         electron_sigma_m=0.0,
         ion_sigma_m=0.0,
@@ -421,6 +433,7 @@ def evaluate_gaussian_species_spread_deposition(
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
+    structural_polarity: int | None = None,
 ) -> DepositionResult:
     """Evaluate q(E) with deterministic species spreading and spacer interception.
 
@@ -439,6 +452,7 @@ def evaluate_gaussian_species_spread_deposition(
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,
+        structural_polarity=structural_polarity,
         backend_id=GAUSSIAN_SPECIES_SPREAD_BACKEND,
         electron_sigma_m=electron_sigma_m,
         ion_sigma_m=ion_sigma_m,
@@ -454,6 +468,7 @@ def evaluate_lightweight_monte_carlo_deposition(
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
+    structural_polarity: int | None = None,
 ) -> DepositionResult:
     """Evaluate q(E) using a fixed-seed extremely lightweight transport MC.
 
@@ -478,6 +493,7 @@ def evaluate_lightweight_monte_carlo_deposition(
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,
+        structural_polarity=structural_polarity,
         backend_id=LIGHTWEIGHT_MONTE_CARLO_BACKEND,
         electron_sigma_m=electron_sigma_m,
         ion_sigma_m=ion_sigma_m,
@@ -495,6 +511,7 @@ def evaluate_gap_column_deposition(
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
+    structural_polarity: int | None = None,
 ) -> DepositionResult:
     """Dispatch the configured local-gap Step-1 K generator."""
 
@@ -505,6 +522,7 @@ def evaluate_gap_column_deposition(
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,
+        structural_polarity=structural_polarity,
     )
     if backend == ZERO_SPREAD_BACKEND:
         return evaluate_local_gap_column_deposition(**kwargs)

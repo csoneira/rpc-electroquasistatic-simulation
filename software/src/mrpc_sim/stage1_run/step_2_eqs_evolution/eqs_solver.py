@@ -79,7 +79,7 @@ def stationary_residual_inf_A(model, potential_V) -> float:
     return float(np.max(np.abs(F))) if F.size else 0.0
 
 
-def _floating_charge_constraints(model, kernel=None):
+def _floating_charge_constraints(model, structural_kernels=()):
     """Find floating conductive components with structurally zero net source."""
 
     graph = model.Gff.copy()
@@ -90,7 +90,7 @@ def _floating_charge_constraints(model, kernel=None):
     boundary.eliminate_zeros()
     anchored = np.zeros(component_count, dtype=bool)
     anchored[labels[np.asarray(boundary.getnnz(axis=1)).ravel() > 0]] = True
-    if kernel is not None:
+    for kernel in structural_kernels:
         # Project each independent deposition source onto conductive components.
         # Only a component with zero net source for every column conserves charge.
         free_row = np.full(model.N, -1, dtype=int)
@@ -294,7 +294,9 @@ def solve_stationary_eqs(
     first_deposition = model.deposition_result(V)
     kernel = getattr(first_deposition, "kernel", None)
     if not passive and kernel is not None:
-        constraints = _floating_charge_constraints(model, kernel)
+        constraints = _floating_charge_constraints(
+            model, model.deposition_connectivity_kernels(V),
+        )
         if constraints is not None:
             target_charge = constraints[1] @ V[model.free_idx]
 

@@ -84,3 +84,37 @@ def test_surface_current_tolerance_scales_with_receiver_area(depth):
     assert not scaled_stationary_current_balance(
         model, np.zeros(4), density_atol=0.0, rtol=0.0, surface_atol=0.7,
     )
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_below_threshold_receiver_is_not_classified_as_charge_conserving(dimension):
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+        _floating_charge_constraints,
+    )
+
+    model = planar_model(dimension, 2, active=True)
+    model.cfg["rate_loading"]["tabulated"] = {
+        "E_over_E0": [0.0, 0.8, 1.0], "q_pC": [0.0, 0.0, 30.0],
+    }
+    seed = model.initial_state()
+    assert model.deposition_result(seed).kernel.K_sigma_C_m2_per_event.nnz == 0
+    above = seed.copy()
+    nodes_per_plane = model.N // model.nz
+    upper_row = np.argmin(np.abs(model.z - 3e-3))
+    above[upper_row * nodes_per_plane:(upper_row + 1) * nodes_per_plane] += 2000.0
+    active = model.deposition_result(above)
+    receivers = np.flatnonzero(active.current_A)
+    assert receivers.size > 0
+    assert np.all(np.isin(receivers, model.free_idx))
+
+    # Remove conduction to isolate each node while retaining the actual
+    # production deposition and capacitance operators.
+    model.Gff = csc_matrix(model.Gff.shape)
+    model.Gfb = csc_matrix(model.Gfb.shape)
+    membership, _ = _floating_charge_constraints(
+        model, model.deposition_connectivity_kernels(seed),
+    )
+    constrained_nodes = model.free_idx[np.asarray(membership.getnnz(axis=1)).ravel() > 0]
+    assert not np.any(np.isin(receivers, constrained_nodes))
+    middle_row = np.argmin(np.abs(model.z - 2.5e-3))
+    assert middle_row * nodes_per_plane in constrained_nodes

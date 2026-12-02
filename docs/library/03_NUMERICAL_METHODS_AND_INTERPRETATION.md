@@ -143,7 +143,9 @@ adds a charge constraint per component and verifies the original current
 balance. It adds no conductivity. Irradiated cases start from the
 electrostatic state when no seed is supplied. In an irradiated solve, a floating component retains its seed charge if its
 area-weighted sum of deposition receiver coefficients is zero for every
-source column. This includes interior nodes of a perfectly insulating gas
+enabled source column under both field polarities. The connectivity check uses
+unit source amplitudes and the configured transport and receiver mapping. It
+is independent of the seed field and the physical charge closure. This includes interior nodes of a perfectly insulating gas
 gap subdivided into multiple intervals. The constrained Newton solve verifies
 the original current balance and the charge constraints. A stationary
 Jacobian that remains singular can still require transient continuation.

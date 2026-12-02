@@ -507,7 +507,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             fields[index] = (grid[upper] - grid[lower]) / self.gap
         return fields
 
-    def deposition_result(self, potential_V):
+    def deposition_result(self, potential_V, *, structural_polarity=None):
         fields = self.gap_effective_fields(potential_V).reshape(
             self.n_gaps, self.ny * self.nx
         )
@@ -517,6 +517,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             local_flux_Hz_cm2=np.full(self.ny * self.nx, self._flux_Hz_cm2),
             geometry=self._deposition_geometry,
             cfg=self.cfg,
+            structural_polarity=structural_polarity,
         )
         shape = (self.n_gaps, self.ny, self.nx)
         return replace(
@@ -526,6 +527,13 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             dcharge_dratio_C=result.dcharge_dratio_C.reshape(shape),
             dcurrent_density_dratio_A_cm2=result.dcurrent_density_dratio_A_cm2.reshape(shape),
             field_sign=result.field_sign.reshape(shape),
+        )
+
+    def deposition_connectivity_kernels(self, potential_V):
+        """Generate transport operators for both allowed field polarities."""
+        return tuple(
+            self.deposition_result(potential_V, structural_polarity=polarity).kernel
+            for polarity in (-1, 1)
         )
 
     def _local_deposition_terms(self, potential_V):

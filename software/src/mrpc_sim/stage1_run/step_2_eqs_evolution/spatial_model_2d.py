@@ -246,7 +246,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             ) / self.gap
         return out
 
-    def deposition_result(self, V):
+    def deposition_result(self, V, *, structural_polarity=None):
         """Run Step 1 and assemble all physical receivers into EQS I_dep."""
 
         result = evaluate_gap_column_deposition(
@@ -255,6 +255,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             local_flux_Hz_cm2=self.local_flux_Hz_cm2,
             geometry=self.deposition_geometry,
             cfg=self.cfg,
+            structural_polarity=structural_polarity,
         )
         return assemble_spacer_idep_to_eqs(
             result,
@@ -265,6 +266,13 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             gap_bounds_z_m=self.gap_bounds_z_m,
             spacer_shape=self.spacer_shape,
             depth_m=self.depth,
+        )
+
+    def deposition_connectivity_kernels(self, potential_V):
+        """Generate transport operators for both allowed field polarities."""
+        return tuple(
+            self.deposition_result(potential_V, structural_polarity=polarity).kernel
+            for polarity in (-1, 1)
         )
 
     def source_vector(self, V):
