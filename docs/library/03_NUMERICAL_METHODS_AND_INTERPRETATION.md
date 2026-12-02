@@ -229,3 +229,31 @@ also passed the scaled current criterion. The 2D reference with the
 Lippmann–Riegler closure at 100 Hz/cm² passed at 28.58 s with a 0.079 V
 window excursion. These checks cover planar cases and leave the spacer
 and external feed configurations for spatial verification.
+
+### Spatial verification pilot
+
+The 6 mm 3D external-feed, disk, and fishing-line pilots compare three
+target mesh spacings with geometry anchors fixed. The finest mesh is also
+compared with 2 mm of extra exterior space on each side. Reproduce the
+12 cases with:
+
+```sh
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/spatial_verification.py --output results/spatial_verification/20261202/pilot.csv
+```
+
+| Geometry | Mean active gap field, medium to fine | Mean active gap field, larger exterior | Terminal capacitance, medium to fine | Terminal capacitance, larger exterior |
+|---|---:|---:|---:|---:|
+| External feed | −2.21% | −10.71% | −0.19% | +1.26% |
+| Disk spacer | +2.74% | −2.92% | −2.46% | +20.02% |
+| Fishing line | +1.93% | −2.96% | −2.01% | +19.90% |
+
+These are initial electrostatic results immediately after the HV step.
+The mean excludes blocked source patches. The deposited current at this
+state was zero under the configured closure, so the pilot does not test
+nonzero deposited-current convergence. All four external-feed DC solves
+were rejected by the direct residual check. Backward errors were below
+3e-18 while residuals relative to the right-hand side ranged from 0.24
+to 97. This discrepancy points to the need to examine the conditioning
+and physical edge-current balance before reporting leakage. The field
+and capacitance differences also show that larger exterior domains and
+further mesh refinement are needed before drawing convergence conclusions.

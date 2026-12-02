@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Small 3D spatial verification studies using production proposal geometries.
+
+Run from the checkout with PYTHONPATH=software/src. The DC solve is a passive
+leakage calculation. The post-HV-step field and deposition are evaluated at
+the electrostatic initial state, before resistive relaxation or rate feedback.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import solve_stationary_eqs
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+
+ROOT = Path(__file__).resolve().parents[2]
+FACTORS = (1.0, 0.75, 0.5)
+
+
+def points():
+    plan = build_proposal_plan(
+        ROOT / "configs/specific/proposals", "active_rate_hv_turn_on", dimensions={"3D"}
+    )
+    direct, feed = plan.region.points
+    feed_cfg = deepcopy(feed.cfg)
+    feed_cfg["geometry"]["spacer_width_mm"] = 0.0
+    feed_cfg["geometry3d"]["spacer_geometry"] = "none"
+    yield "external_feed", replace(feed, cfg=feed_cfg, spacer_shape="disk")
+
+    disk_cfg = deepcopy(direct.cfg)
+    disk_cfg["geometry3d"].update(
+        spacer_geometry="disk", disk_spacer_diameter_mm=1.0,
+        disk_spacer_centers_xy_mm=[[3.0, 0.0]],
+    )
+    yield "disk", replace(direct, cfg=disk_cfg, spacer_shape="disk")
+    line_cfg = deepcopy(direct.cfg)
+    line_cfg["geometry"].update(
+        spacer_width_mm=0.2, spacer_center_offsets_mm_by_gap=[[0.0]],
+    )
+    line_cfg["geometry3d"].update(spacer_geometry="fishing_line", spacer_length_mm=6.0)
+    line_cfg.setdefault("temporal2d", {})["fishing_line_diameter_mm"] = 0.2
+    yield "fishing_line", replace(direct, cfg=line_cfg, spacer_shape="fishing_line")
+
+
+def measure(name, point, factor, exterior_padding_mm):
+    cfg = deepcopy(point.cfg)
+    mesh = cfg["temporal3d"]["mesh"]
+    # Fixed geometric anchors remain intact. Only maximum interval spacings change.
+    mesh.update({
+        "dx_mm": 2.0 * factor, "dx_background_mm": 2.0 * factor,
+        "dx_exterior_mm": 3.0 * factor, "dy_mm": 2.0 * factor,
+        "dy_feature_mm": 0.6 * factor, "dz_gap_mm": 0.1 * factor,
+        "dz_solid_mm": 1.0 * factor, "dz_exterior_mm": 1.5 * factor,
+        "spacer_fine_dx_mm": 0.1 * factor, "spacer_medium_dx_mm": 0.3 * factor,
+        "spacer_refinement_mm": 0.1 * factor,
+        "disk_spacer_refinement_mm": 0.3 * factor,
+        "refine_local_features": True,
+    })
+    for block, axes in (("world", "xz"), ("world3d", "y")):
+        for axis in axes:
+            cfg[block][f"{axis}_min_mm"] -= exterior_padding_mm
+            cfg[block][f"{axis}_max_mm"] += exterior_padding_mm
+    cfg["temporal3d"]["newton"]["capacitance_solver"] = "direct"
+    model = build_model(replace(point, cfg=cfg))
+    v0 = model.initial_state()
+    terminal = model.fixed_idx[model.fixed_V > 0]
+    charge = (model.C @ v0)[terminal].sum()
+    deposition = model.deposition_result(v0)
+    blocked = model._deposition_geometry.blocked_columns.ravel()
+    source_area = np.where(blocked, 0.0, deposition.kernel.source_area_m2)
+    if name != "external_feed" and not np.any(blocked & (deposition.kernel.source_area_m2 > 0)):
+        raise RuntimeError(f"{name} has no resolved spacer footprint")
+    field = np.abs(model.gap_effective_fields(v0)).ravel()
+    if not np.any(source_area > 0):
+        raise RuntimeError(f"{name} has no active gas area")
+    row = {
+        "geometry": name, "mesh_factor": factor, "exterior_padding_mm": exterior_padding_mm,
+        "nodes": model.N, "terminal_capacitance_F": charge / max(model.fixed_V),
+        "active_area_mm2": source_area.sum() * 1e6,
+        "mean_active_field_kV_cm": np.average(field, weights=source_area) / 1e5,
+        "initial_deposited_current_A": np.abs(deposition.current_A).sum() / 2,
+    }
+    if name == "external_feed":
+        model.apply_operations(hv_scale=1, flux_scale=0)
+        try:
+            dc = solve_stationary_eqs(model, v0)
+        except RuntimeError as error:
+            row["dc_status"] = str(error)
+        else:
+            row["dc_status"] = "completed"
+            row["terminal_leakage_A"] = (model.G @ dc.potential_V)[terminal].sum()
+            row["dc_current_residual_A"] = dc.residual_inf_A
+    return row
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    rows = []
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    for name, point in points():
+        for factor, padding in [*((factor, 0.0) for factor in FACTORS), (FACTORS[-1], 2.0)]:
+            row = measure(name, point, factor, padding)
+            rows.append(row)
+            print(row, flush=True)
+            with args.output.open("w", newline="") as stream:
+                fields = list(dict.fromkeys(key for result in rows for key in result))
+                writer = csv.DictWriter(stream, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(rows)
+
+
+if __name__ == "__main__":
+    main()
