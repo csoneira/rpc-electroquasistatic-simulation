@@ -202,3 +202,30 @@ The potential history is recorded for this check and can be inspected later.
 These are operational stopping tolerances. The finite window does not bound
 the distance to the asymptotic voltage in the presence of slower modes.
 The settings have not yet been assessed in production reruns.
+
+### Nonlinear irradiated transient and stationary policy
+
+A planar rate-step regression compares the production transient against an
+independent scalar integration of the series stack. For gap voltage Vg,
+applied voltage Vhv, plate resistance-area product R, and relaxation time
+tau, the equation is tau dVg/dt = Vhv − Vg − R j(Vg). The tabulated charge
+slope changes during the transient. Tightening the step-doubling voltage
+tolerance from 2 V to 0.02 V reduces the maximum errors at the sampled times
+by more than a factor of two for both gas voltage and deposited current in
+both dimensions.
+
+The direct stationary solve reads `temporal2d.stationary` or
+`temporal3d.stationary` according to the active backend. It defaults to
+direct linear solves, a voltage tolerance of 1e-8 V, and 60 Newton
+iterations. Explicit arguments override these settings. Transient
+`newton` settings apply only to time stepping. Stationary GMRES is available
+via the stationary block. Its preconditioner applies to the stationary
+Jacobian rather than a timestep-dependent matrix.
+
+The canonical planar Lippmann–Riegler 3D rerun reached the combined cut in
+all 14 cases over 31.1–59.4 s of simulated time. The largest saved final
+10 s excursion was 0.062 V. An independent check of the stored endpoints
+also passed the scaled current criterion. The 2D reference with the
+Lippmann–Riegler closure at 100 Hz/cm² passed at 28.58 s with a 0.079 V
+window excursion. These checks cover planar cases and leave the spacer
+and external feed configurations for spatial verification.

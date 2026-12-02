@@ -41,9 +41,25 @@ def _describe_stop_policy(stop_policy) -> str:
     if isinstance(stop_policy, FixedTimeStop):
         return f"fixed time {stop_policy.end_time_s:g} s per fixed experiment"
     if isinstance(stop_policy, EquilibriumStop):
+        scales = (
+            (stop_policy.current_density_atol_A_m3, "A/m³ volume"),
+            (stop_policy.surface_current_atol_A_m2, "A/m² surface"),
+            (stop_policy.local_current_rtol or None, "relative"),
+        )
+        scaled = ", ".join(f"{value:.3g} {unit}" for value, unit in scales if value is not None)
+        current = (
+            f"scaled current balance: {scaled}"
+            if scaled else f"||G V - I_dep(V)||_inf <= {stop_policy.residual_inf_A:.3g} A"
+        )
+        stability = ""
+        if stop_policy.stability_window_s is not None:
+            stability = (
+                f"; node voltage excursion <= {stop_policy.stability_atol_V:g} V"
+                f" over {stop_policy.stability_window_s:g} s"
+            )
         return (
             "equilibrium "
-            f"(||G V - I_dep(V)||_inf <= {stop_policy.residual_inf_A:.3g} A, "
+            f"({current}{stability}; "
             f"min {stop_policy.min_time_s:g} s, max {stop_policy.max_time_s:g} s, "
             f"{stop_policy.consecutive_steps} consecutive accepted steps)"
         )
