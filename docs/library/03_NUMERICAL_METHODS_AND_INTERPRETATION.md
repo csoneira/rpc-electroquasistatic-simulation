@@ -159,3 +159,12 @@ current manifest schema and execution digest so they test result integrity and
 resume compatibility, rather than failing before those checks. Carboni and
 Abbrescia remain manual production proposal workflows. Historical Mariana
 presentation workflows are archived under `legacy/workflows`.
+
+### Cached direct solutions
+
+Both backends verify cached capacitance and passive-step solutions against the
+original matrix and right-hand side. Reusing an LU factor or equilibrating the
+matrix does not change the acceptance test. Stationary solver configuration is
+selected from the actual backend. The base-preconditioned 3D GMRES identifiers
+refer to transient matrices. Stationary solves accept direct or generic GMRES
+and report a configuration error for transient-only choices.

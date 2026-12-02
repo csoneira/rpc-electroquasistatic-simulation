@@ -43,6 +43,8 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
     are derived from WORLD region roles rather than used to construct physics.
     """
 
+    dimension = "2D"
+
     def __init__(
         self,
         x_nodes_m,

@@ -26,10 +26,14 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     newton_current_balanced,
     transient_newton_settings,
 )
-from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
+from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
+    solve_sparse_system, verify_linear_solution,
+)
 
 
 class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolverMixin):
+    dimension = "3D"
+
     def __init__(self, spec, setup):
         constructor_started = perf_counter()
         self._build_timing = {}
@@ -234,7 +238,13 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 "factorization_cache_size": len(self._step_factorizations),
             }
             solve_started = perf_counter()
-            result[self.free_idx] = factor.solve(rhs)
+            solution = factor.solve(rhs)
+            relative, backward = verify_linear_solution(
+                base, rhs, solution, context="3D passive implicit step",
+            )
+            result[self.free_idx] = solution
+            self._last_step_timing.update(linear_relative_residual=relative,
+                                          linear_backward_error_inf=backward)
             self._last_step_timing["linear_solve_s"] = perf_counter() - solve_started
             result[self.fixed_idx] = self.fixed_V
             if not np.all(np.isfinite(result)):

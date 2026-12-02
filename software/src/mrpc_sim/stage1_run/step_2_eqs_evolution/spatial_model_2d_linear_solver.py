@@ -12,7 +12,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     transient_newton_settings,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
-    solve_sparse_system,
+    solve_sparse_system, verify_linear_solution,
 )
 
 
@@ -41,23 +41,27 @@ class RPC2DLinearSolverMixin:
     def _solve_capacitance(self, rhs):
         """Solve the fixed capacitance system and retain solver telemetry."""
 
+        cfg = self.cfg.get("temporal2d", {}).get("newton", {})
+        rtol = float(cfg.get("capacitance_cg_rtol", 1e-10))
         if self._capacitance_solver == "jacobi_cg":
             if self._factorized_capacitance is not None:
                 solve_started = perf_counter()
                 result = self._factorized_capacitance.solve(rhs)
+                relative, backward = verify_linear_solution(self.Cff, rhs, result, rtol=rtol, context="cached 2D capacitance fallback")
                 self._last_capacitance_solver_timing = {
+                    "capacitance_relative_residual": relative,
+                    "capacitance_backward_error_inf": backward,
                     "capacitance_solver": "direct_fallback_cached",
                     "capacitance_direct_fallback": True,
                     "capacitance_solve_s": perf_counter() - solve_started,
                 }
                 return result
-            cfg = self.cfg.get("temporal2d", {}).get("newton", {})
             report = solve_sparse_system(
                 self.Cff,
                 rhs,
                 method="cg",
                 preconditioner="jacobi",
-                rtol=float(cfg.get("capacitance_cg_rtol", 1e-10)),
+                rtol=rtol,
                 maxiter=int(cfg.get("capacitance_cg_maxiter", 2000)),
                 assume_spd=True,
                 fallback_to_direct=True,
@@ -76,7 +80,10 @@ class RPC2DLinearSolverMixin:
 
         solve_started = perf_counter()
         result = self._factorized_capacitance.solve(rhs)
+        relative, backward = verify_linear_solution(self.Cff, rhs, result, context="2D capacitance")
         self._last_capacitance_solver_timing = {
+            "capacitance_relative_residual": relative,
+            "capacitance_backward_error_inf": backward,
             "capacitance_solver": "direct",
             "capacitance_solve_s": perf_counter() - solve_started,
             "capacitance_direct_fallback": False,
@@ -122,7 +129,13 @@ class RPC2DLinearSolverMixin:
         # containing highly conductive external HV routing.
         if not np.any(self.local_flux_Hz_cm2):
             solve_started = perf_counter()
-            V[self.free_idx] = self._step_factorization.solve(rhs_const)
+            solution = self._step_factorization.solve(rhs_const)
+            relative, backward = verify_linear_solution(
+                base, rhs_const, solution, context="2D passive implicit step",
+            )
+            V[self.free_idx] = solution
+            self._last_step_timing.update(linear_relative_residual=relative,
+                                          linear_backward_error_inf=backward)
             self._last_step_timing["linear_solve_s"] = perf_counter() - solve_started
             V[self.fixed_idx] = self.fixed_V
             return V

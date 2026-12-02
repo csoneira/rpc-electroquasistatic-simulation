@@ -185,14 +185,17 @@ def solve_stationary_eqs(
         raise ValueError("max_line_search_steps must be positive")
 
     cfg = getattr(model, "cfg", {})
-    temporal_key = "temporal3d" if "temporal3d" in cfg else "temporal2d"
+    temporal_key = f"temporal{getattr(model, 'dimension', '2D').lower()}"
     solver_cfg = cfg.get(temporal_key, {}).get("newton", {})
     linear_method = str(solver_cfg.get("linear_solver", "direct")).lower()
-    if linear_method == "base_preconditioned_gmres":
-        linear_method = "gmres"
-    linear_preconditioner = str(
-        solver_cfg.get("linear_preconditioner", "jacobi")
-    ).lower()
+    linear_preconditioner = str(solver_cfg.get("linear_preconditioner", "jacobi")).lower()
+    if linear_method in {"base_preconditioned_gmres", "base_ilu_gmres"}:
+        raise ValueError(
+            f"{temporal_key}.newton.linear_solver={linear_method!r} is transient-only; "
+            "use 'direct' or 'gmres' for a stationary solve"
+        )
+    if linear_method not in {"direct", "gmres"}:
+        raise ValueError(f"{temporal_key}.newton.linear_solver must be direct or gmres for stationary EQS")
     linear_rtol = float(solver_cfg.get("linear_rtol", solver_cfg.get("gmres_rtol", 1e-8)))
     linear_maxiter = solver_cfg.get("linear_maxiter", solver_cfg.get("gmres_maxiter"))
     if linear_maxiter is not None:

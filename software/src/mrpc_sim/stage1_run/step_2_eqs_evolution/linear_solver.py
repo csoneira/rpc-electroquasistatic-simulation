@@ -66,6 +66,35 @@ def _make_preconditioner(matrix, kind: str):
     return operator, perf_counter() - started
 
 
+def verify_linear_solution(matrix, rhs, solution, *, rtol=1e-8, atol=0.0, context="direct"):
+    """Validate a solution in original coordinates, including cached LU solves."""
+    if not np.isfinite(rtol) or rtol <= 0 or not np.isfinite(atol) or atol < 0:
+        raise ValueError("linear solution verification requires finite tolerances")
+    residual_vector = matrix @ solution - rhs
+    residual = float(np.linalg.norm(residual_vector))
+    denominator = (
+        np.max(np.asarray(abs(matrix).sum(axis=1)), initial=0.0)
+        * np.max(np.abs(solution), initial=0.0)
+        + np.max(np.abs(rhs), initial=0.0)
+    )
+    residual_inf = np.max(np.abs(residual_vector), initial=0.0)
+    backward_error = float(residual_inf / denominator) if denominator else float(residual_inf)
+
+    relative_residual = residual / max(float(np.linalg.norm(rhs)), 1e-300)
+    threshold = max(atol, rtol * float(np.linalg.norm(rhs)))
+    if (
+        not np.all(np.isfinite(solution))
+        or not np.isfinite(residual)
+        or not np.isfinite(backward_error)
+        or residual > threshold * 1.05
+    ):
+        raise RuntimeError(
+            f"{context} did not converge: relative residual={relative_residual:.6e}, "
+            f"backward error={backward_error:.6e}"
+        )
+    return relative_residual, backward_error
+
+
 def solve_sparse_system(
     matrix,
     rhs,
@@ -218,30 +247,12 @@ def solve_sparse_system(
                 solve_s += perf_counter() - solve_start
                 info = int(info) if info else 1
 
-    residual_vector = matrix @ solution - rhs
-    residual = float(np.linalg.norm(residual_vector))
-    denominator = (
-        np.max(np.asarray(abs(matrix).sum(axis=1)), initial=0.0)
-        * np.max(np.abs(solution), initial=0.0)
-        + np.max(np.abs(rhs), initial=0.0)
+    if info != 0 and used not in {"direct", "direct_fallback"}:
+        raise RuntimeError(f"{requested} did not converge: info={info}")
+    relative_residual, backward_error = verify_linear_solution(
+        matrix, rhs, solution, rtol=rtol, atol=atol, context=used,
     )
-    residual_inf = np.max(np.abs(residual_vector), initial=0.0)
-    backward_error = float(residual_inf / denominator) if denominator else float(residual_inf)
-
-    relative_residual = residual / max(float(np.linalg.norm(rhs)), 1e-300)
-    threshold = max(atol, rtol * float(np.linalg.norm(rhs)))
-    converged = (
-        (info == 0 or used in {"direct", "direct_fallback"})
-        and np.all(np.isfinite(solution))
-        and np.isfinite(residual)
-        and np.isfinite(backward_error)
-        and residual <= threshold * 1.05
-    )
-    if not converged:
-        raise RuntimeError(
-            f"{requested} did not converge: info={info}, "
-            f"relative residual={relative_residual:.6e}"
-        )
+    converged = True
     return LinearSolveReport(
         solution=np.asarray(solution, dtype=float),
         requested_method=requested,

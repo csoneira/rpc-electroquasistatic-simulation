@@ -9,7 +9,9 @@ import numpy as np
 from scipy.sparse import diags
 from scipy.sparse.linalg import splu
 
-from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
+from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
+    solve_sparse_system, verify_linear_solution,
+)
 
 
 class _DiagonallyScaledFactor:
@@ -37,6 +39,7 @@ class RPC3DLinearSolverMixin:
         newton_cfg = self.cfg.get("temporal3d", {}).get("newton", {})
         solver = str(newton_cfg.get("capacitance_solver", "direct")).lower()
         cg_elapsed_s = 0.0
+        rtol = float(newton_cfg.get("capacitance_cg_rtol", 1e-10))
         if solver not in {"direct", "jacobi_cg"}:
             raise ValueError(
                 "temporal3d.newton.capacitance_solver must be 'direct' or 'jacobi_cg'"
@@ -45,15 +48,17 @@ class RPC3DLinearSolverMixin:
             started = perf_counter()
             solution = self._factorized_capacitance.solve(rhs)
             solve_elapsed = perf_counter() - started
+            relative, backward = verify_linear_solution(self.Cff, rhs, solution, rtol=rtol, context="cached 3D capacitance fallback")
             self._capacitance_factorization_s = 0.0
             self._last_capacitance_solver_timing = {
+                "capacitance_linear_residual": relative,
+                "capacitance_backward_error_inf": backward,
                 "capacitance_solver": "direct_fallback_cached",
                 "capacitance_cg_iterations": 0,
                 "capacitance_direct_fallback": True,
             }
             return solution, solve_elapsed
         if solver == "jacobi_cg":
-            rtol = float(newton_cfg.get("capacitance_cg_rtol", 1e-10))
             maxiter = int(newton_cfg.get("capacitance_cg_maxiter", 2000))
             if not np.isfinite(rtol) or rtol <= 0.0:
                 raise ValueError(
@@ -98,6 +103,10 @@ class RPC3DLinearSolverMixin:
         started = perf_counter()
         solution = self._factorized_capacitance.solve(rhs)
         solve_elapsed = perf_counter() - started
+        relative, backward = verify_linear_solution(self.Cff, rhs, solution, context="3D capacitance")
+        self._last_capacitance_solver_timing.update(
+            capacitance_linear_residual=relative, capacitance_backward_error_inf=backward,
+        )
         self._last_capacitance_solver_timing["capacitance_direct_fallback"] = (
             solver == "jacobi_cg"
         )
