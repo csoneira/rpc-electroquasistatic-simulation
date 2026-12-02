@@ -211,7 +211,7 @@ class SlowRPCSimulation:
             operation_hv_scale = operation_flux_scale = 1.0
 
         def apply_model_operations(hv_scale, flux_scale, potential_V, *, trigger, time_s):
-            nonlocal dt
+            nonlocal dt, equilibrium_hits
             operation_started = perf_counter()
             updated = self.model.apply_operations(
                 hv_scale=hv_scale,
@@ -231,6 +231,7 @@ class SlowRPCSimulation:
             # carrying forward a grown pre-event step.
             if trigger != "initial":
                 dt = ctl.dt_initial_s
+                equilibrium_hits = 0
             return updated
 
         if operation_schedule is not None:
@@ -726,13 +727,19 @@ class SlowRPCSimulation:
             if progress is not None:
                 progress(t / horizon_s if horizon_s else 1.0)
 
-            if isinstance(physical_stop_policy, EquilibriumStop) and t >= physical_stop_policy.min_time_s:
+            if (
+                isinstance(physical_stop_policy, EquilibriumStop)
+                and t >= physical_stop_policy.min_time_s
+                and t != last_operation_time_s and t != hv_off_time_s
+            ):
                 density_atol = physical_stop_policy.current_density_atol_A_m3
+                surface_atol = physical_stop_policy.surface_current_atol_A_m2
                 rtol = physical_stop_policy.local_current_rtol
-                if density_atol is not None or rtol:
+                if density_atol is not None or surface_atol is not None or rtol:
                     balanced = scaled_stationary_current_balance(
                         self.model, V,
                         density_atol=0.0 if density_atol is None else density_atol,
+                        surface_atol=0.0 if surface_atol is None else surface_atol,
                         rtol=rtol,
                     )
                 else:
@@ -741,7 +748,11 @@ class SlowRPCSimulation:
                         <= physical_stop_policy.residual_inf_A
                     )
                 equilibrium_hits = equilibrium_hits + 1 if balanced else 0
-                if equilibrium_hits >= physical_stop_policy.consecutive_steps:
+                pending_operation = (
+                    operation_schedule is not None
+                    and next_operation < len(operation_schedule.events)
+                )
+                if equilibrium_hits >= physical_stop_policy.consecutive_steps and not pending_operation:
                     stop_reason = "equilibrium_reached"
                     completed = True
                     break

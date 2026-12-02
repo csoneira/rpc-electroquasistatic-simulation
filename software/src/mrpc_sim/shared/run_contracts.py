@@ -49,6 +49,7 @@ class EquilibriumStop:
     consecutive_steps: int = 2
     current_density_atol_A_m3: float | None = None
     local_current_rtol: float = 0.0
+    surface_current_atol_A_m2: float | None = None
 
     def __post_init__(self):
         if not np.isfinite(self.residual_inf_A) or self.residual_inf_A <= 0.0:
@@ -64,6 +65,11 @@ class EquilibriumStop:
             or self.current_density_atol_A_m3 < 0
         ):
             raise ValueError("current_density_atol_A_m3 must be finite and non-negative")
+        if self.surface_current_atol_A_m2 is not None and (
+            not np.isfinite(self.surface_current_atol_A_m2)
+            or self.surface_current_atol_A_m2 < 0
+        ):
+            raise ValueError("surface_current_atol_A_m2 must be finite and non-negative")
         if not np.isfinite(self.local_current_rtol) or not 0 <= self.local_current_rtol < 1:
             raise ValueError("local_current_rtol must be finite and in [0, 1)")
         if self.consecutive_steps <= 0:

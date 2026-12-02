@@ -124,8 +124,11 @@ implementation sums edge currents directly from voltage differences.
 In 2D the dual volume uses the model's extrusion depth. This gives
 consistent scaling for volume contributions and for equivalent planar
 extrusions. Deposited current on an interface is an area contribution,
-so a volume floor alone does not give a universal continuum error control
-for interface sources. Existing proposals can still use the legacy
+so the stop policy also accepts `surface_current_atol_A_m2`. This tolerance
+is multiplied by the area of the assembled receiving patches at the node.
+The volume, surface, and relative allowances are added in amperes. Applied
+HV or flux changes reset the count of consecutive balanced steps, and the
+equilibrium stop waits for all scheduled operations. Existing proposals can still use the legacy
 `residual_inf_A` option by leaving the scaled settings unset.
 
 These criteria test steady current balance at the applied voltage and flux.
@@ -138,9 +141,12 @@ conductive connection to a prescribed node retains its total capacitive
 charge from the supplied seed or the electrostatic initial state. The solver
 adds a charge constraint per component and verifies the original current
 balance. It adds no conductivity. Irradiated cases start from the
-electrostatic state when no seed is supplied. If the active stationary
-Jacobian is still singular, transient continuation is required until the
-corresponding source-aware charge constraints are implemented.
+electrostatic state when no seed is supplied. In an irradiated solve, a floating component retains its seed charge if its
+area-weighted sum of deposition receiver coefficients is zero for every
+source column. This includes interior nodes of a perfectly insulating gas
+gap subdivided into multiple intervals. The constrained Newton solve verifies
+the original current balance and the charge constraints. A stationary
+Jacobian that remains singular can still require transient continuation.
 
 ### 3D geometry and material assembly
 

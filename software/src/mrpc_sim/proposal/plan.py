@@ -185,6 +185,10 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
                 if raw.get("current_density_atol_A_m3") is not None else None
             ),
             local_current_rtol=float(raw.get("local_current_rtol", defaults.local_current_rtol)),
+            surface_current_atol_A_m2=(
+                float(raw["surface_current_atol_A_m2"])
+                if raw.get("surface_current_atol_A_m2") is not None else None
+            ),
         )
 
     if mode == "wall_clock":

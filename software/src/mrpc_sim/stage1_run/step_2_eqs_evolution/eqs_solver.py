@@ -79,8 +79,9 @@ def stationary_residual_inf_A(model, potential_V) -> float:
     return float(np.max(np.abs(F))) if F.size else 0.0
 
 
-def _solve_passive_floating_components(model, seed):
-    """Preserve the total capacitive charge of each unanchored G component."""
+def _floating_charge_constraints(model, kernel=None):
+    """Find floating conductive components with structurally zero net source."""
+
     graph = model.Gff.copy()
     graph.setdiag(0)
     graph.eliminate_zeros()
@@ -89,6 +90,23 @@ def _solve_passive_floating_components(model, seed):
     boundary.eliminate_zeros()
     anchored = np.zeros(component_count, dtype=bool)
     anchored[labels[np.asarray(boundary.getnnz(axis=1)).ravel() > 0]] = True
+    if kernel is not None:
+        # Project each independent deposition source onto conductive components.
+        # Only a component with zero net source for every column conserves charge.
+        free_row = np.full(model.N, -1, dtype=int)
+        free_row[model.free_idx] = np.arange(labels.size)
+        assembled = kernel.receiver_nodes >= 0
+        receiver_rows = np.flatnonzero(assembled)
+        receiver_free = free_row[kernel.receiver_nodes[receiver_rows]]
+        keep = receiver_free >= 0
+        receiver_rows, receiver_free = receiver_rows[keep], receiver_free[keep]
+        projector = csc_matrix(
+            (kernel.receiver_area_m2[receiver_rows], (labels[receiver_free], receiver_rows)),
+            shape=(component_count, kernel.receiver_nodes.size),
+        )
+        net_source = projector @ kernel.K_sigma_C_m2_per_event
+        net_source.eliminate_zeros()
+        anchored |= np.asarray(net_source.getnnz(axis=1)).ravel() > 0
     floating = np.flatnonzero(~anchored)
     if floating.size == 0:
         return None
@@ -107,16 +125,28 @@ def _solve_passive_floating_components(model, seed):
     if np.any(scales <= 0):
         raise RuntimeError("floating EQS component has no capacitive charge constraint")
     charge = diags(1.0 / scales) @ charge
+    return membership, charge
+
+
+def _augment_charge_constraints(matrix, rhs, constraints, charge_rhs):
+    membership, charge = constraints
+    scale = float(np.max(np.abs(matrix.diagonal()), initial=0.0)) or 1.0
+    augmented = bmat([[matrix / scale, membership], [charge, None]], format="csc")
+    return augmented, np.r_[rhs / scale, charge_rhs]
+
+
+def _solve_passive_floating_components(model, seed):
+    constraints = _floating_charge_constraints(model)
+    if constraints is None:
+        return None
+    _, charge = constraints
     seed_free = seed[model.free_idx]
     rhs = -(model.Gfb @ model.fixed_V)
-    # The multipliers act along the nullspace of G. With compatible passive
-    # boundary currents they vanish, leaving the original KCL equations.
-    g_scale = float(np.max(np.abs(model.Gff.diagonal()), initial=0.0))
-    if g_scale == 0.0:
-        g_scale = 1.0
-    matrix = bmat([[model.Gff / g_scale, membership], [charge, None]], format="csc")
-    report = solve_sparse_system(matrix, np.r_[rhs / g_scale, charge @ seed_free])
-    vf = report.solution[:labels.size]
+    matrix, augmented_rhs = _augment_charge_constraints(
+        model.Gff, rhs, constraints, charge @ seed_free,
+    )
+    report = solve_sparse_system(matrix, augmented_rhs)
+    vf = report.solution[:seed_free.size]
     residual = model.Gff @ vf - rhs
     if not newton_current_balanced(model.Gff, vf, rhs, np.zeros_like(vf), residual):
         raise RuntimeError("charge-constrained stationary EQS failed current balance")
@@ -129,7 +159,7 @@ def _solve_passive_floating_components(model, seed):
     )
 
 
-def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol):
+def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol, surface_atol=0.0):
     """Check stationarity against a local volume floor and edge-current scale."""
     voltage = np.asarray(potential_V, dtype=float)
     if not np.all(np.isfinite(voltage)):
@@ -140,7 +170,8 @@ def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol)
     currents = -edges.data[off] * (voltage[rows] - voltage[cols])
     net = np.bincount(rows, weights=currents, minlength=model.N)
     scale = np.bincount(rows, weights=np.abs(currents), minlength=model.N)
-    deposited = model.deposition_result(voltage).current_A
+    deposition = model.deposition_result(voltage)
+    deposited = deposition.current_A
     residual = net - deposited
 
     def widths(nodes):
@@ -153,6 +184,15 @@ def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol)
     else:
         volume = model.depth * wz[:, None] * wx[None, :]
     tolerance = density_atol * volume.ravel() + rtol * (scale + np.abs(deposited))
+    if surface_atol:
+        kernel = deposition.kernel
+        present = np.asarray(kernel.K_sigma_C_m2_per_event.getnnz(axis=1)).ravel() > 0
+        present &= kernel.receiver_nodes >= 0
+        area = np.bincount(
+            kernel.receiver_nodes[present], weights=kernel.receiver_area_m2[present],
+            minlength=model.N,
+        )
+        tolerance += surface_atol * area
     free = model.free_idx
     return bool(np.all(np.isfinite(residual[free]) & (np.abs(residual[free]) <= tolerance[free])))
 
@@ -249,19 +289,38 @@ def solve_stationary_eqs(
             raise ValueError("initial_potential_V must be finite")
         V[model.fixed_idx] = model.fixed_V
 
+    constraints = None
+    target_charge = None
+    first_deposition = model.deposition_result(V)
+    kernel = getattr(first_deposition, "kernel", None)
+    if not passive and kernel is not None:
+        constraints = _floating_charge_constraints(model, kernel)
+        if constraints is not None:
+            target_charge = constraints[1] @ V[model.free_idx]
+
+    def charge_conserved(voltage):
+        return constraints is None or np.allclose(
+            constraints[1] @ voltage, target_charge, rtol=0.0, atol=1e-8,
+        )
+
     boundary_rhs = -(model.Gfb @ model.fixed_V)
     last_residual = float("inf")
     for iteration in range(1, max_iter + 1):
         vf = V[model.free_idx]
-        deposition = model.deposition_result(V)
+        deposition = first_deposition if iteration == 1 else model.deposition_result(V)
         I = deposition.current_A
         F = model.Gff @ vf - boundary_rhs - I[model.free_idx]
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
         J = model.Gff + model._source_jac(V, deposition)
+        matrix, rhs = J, -F
+        if constraints is not None:
+            matrix, rhs = _augment_charge_constraints(
+                J, -F, constraints, target_charge - constraints[1] @ vf,
+            )
         linear_report = solve_sparse_system(
-            J,
-            -F,
+            matrix,
+            rhs,
             method=linear_method,
             preconditioner=linear_preconditioner,
             rtol=linear_rtol,
@@ -272,7 +331,7 @@ def solve_stationary_eqs(
             assume_spd=False,
             fallback_to_direct=True,
         )
-        delta = linear_report.solution
+        delta = linear_report.solution[:vf.size]
         linear_iterations += linear_report.iterations
         linear_fallbacks += int(linear_report.fallback_used)
         linear_factorization_s += linear_report.factorization_s
@@ -283,7 +342,7 @@ def solve_stationary_eqs(
 
         if np.max(np.abs(delta), initial=0.0) <= tol_V and newton_current_balanced(
             model.Gff, vf, boundary_rhs, I[model.free_idx], F
-        ):
+        ) and charge_conserved(vf):
             return StationaryEQSResult(
                 V.copy(), iteration, last_residual, linear_iterations,
                 linear_fallbacks, linear_factorization_s, linear_solve_s,
@@ -316,7 +375,7 @@ def solve_stationary_eqs(
         if np.max(np.abs(lam * delta), initial=0.0) <= tol_V and newton_current_balanced(
             model.Gff, trial[model.free_idx], boundary_rhs,
             trial_deposition.current_A[model.free_idx], Ft,
-        ):
+        ) and charge_conserved(trial[model.free_idx]):
             return StationaryEQSResult(
                 V.copy(), iteration, last_residual, linear_iterations,
                 linear_fallbacks, linear_factorization_s, linear_solve_s,
