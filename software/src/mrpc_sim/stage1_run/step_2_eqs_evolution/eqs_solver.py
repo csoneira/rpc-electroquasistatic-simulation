@@ -201,9 +201,9 @@ def solve_stationary_eqs(
     model,
     initial_potential_V=None,
     *,
-    tol_V: float = 1e-8,
-    max_iter: int = 60,
-    max_line_search_steps: int = 14,
+    tol_V: float | None = None,
+    max_iter: int | None = None,
+    max_line_search_steps: int | None = None,
 ) -> StationaryEQSResult:
     """Solve the stationary production EQS problem with canonical Newton logic.
 
@@ -217,6 +217,15 @@ def solve_stationary_eqs(
     deposition contract.
     """
 
+    cfg = getattr(model, "cfg", {})
+    temporal_key = f"temporal{getattr(model, 'dimension', '2D').lower()}"
+    solver_cfg = cfg.get(temporal_key, {}).get("stationary", {})
+    tol_V = float(solver_cfg.get("tol_V", 1e-8) if tol_V is None else tol_V)
+    max_iter = int(solver_cfg.get("max_iter", 60) if max_iter is None else max_iter)
+    max_line_search_steps = int(
+        solver_cfg.get("max_line_search_steps", 14)
+        if max_line_search_steps is None else max_line_search_steps
+    )
     if tol_V <= 0.0 or not np.isfinite(tol_V):
         raise ValueError("tol_V must be finite and positive")
     if max_iter <= 0:
@@ -224,18 +233,15 @@ def solve_stationary_eqs(
     if max_line_search_steps <= 0:
         raise ValueError("max_line_search_steps must be positive")
 
-    cfg = getattr(model, "cfg", {})
-    temporal_key = f"temporal{getattr(model, 'dimension', '2D').lower()}"
-    solver_cfg = cfg.get(temporal_key, {}).get("newton", {})
     linear_method = str(solver_cfg.get("linear_solver", "direct")).lower()
     linear_preconditioner = str(solver_cfg.get("linear_preconditioner", "jacobi")).lower()
     if linear_method in {"base_preconditioned_gmres", "base_ilu_gmres"}:
         raise ValueError(
-            f"{temporal_key}.newton.linear_solver={linear_method!r} is transient-only; "
+            f"{temporal_key}.stationary.linear_solver={linear_method!r} is transient-only; "
             "use 'direct' or 'gmres' for a stationary solve"
         )
     if linear_method not in {"direct", "gmres"}:
-        raise ValueError(f"{temporal_key}.newton.linear_solver must be direct or gmres for stationary EQS")
+        raise ValueError(f"{temporal_key}.stationary.linear_solver must be direct or gmres for stationary EQS")
     linear_rtol = float(solver_cfg.get("linear_rtol", solver_cfg.get("gmres_rtol", 1e-8)))
     linear_maxiter = solver_cfg.get("linear_maxiter", solver_cfg.get("gmres_maxiter"))
     if linear_maxiter is not None:

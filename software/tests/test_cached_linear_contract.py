@@ -36,8 +36,18 @@ def test_cached_passive_step_bad_solution_is_rejected(dimension, monkeypatch):
 
 def test_stationary_selects_active_backend_config_and_rejects_transient_alias():
     model = planar_model("2D", 1, active=True)
-    model.cfg["temporal3d"]["newton"] = {"linear_solver": "base_ilu_gmres"}
-    solve_stationary_eqs(model)
+    model.cfg["temporal3d"]["stationary"] = {"linear_solver": "base_ilu_gmres"}
     model.cfg["temporal2d"]["newton"] = {"linear_solver": "base_ilu_gmres"}
+    solve_stationary_eqs(model)
+    model.cfg["temporal2d"]["stationary"] = {"linear_solver": "base_ilu_gmres"}
     with pytest.raises(ValueError, match="temporal2d.*transient-only"):
         solve_stationary_eqs(model)
+
+
+
+def test_stationary_policy_respects_config_and_explicit_iteration_override():
+    model = planar_model("2D", 1, active=True)
+    model.cfg["temporal2d"]["stationary"] = {"max_iter": 1}
+    with pytest.raises(RuntimeError, match="did not converge after 1 iterations"):
+        solve_stationary_eqs(model)
+    assert solve_stationary_eqs(model, max_iter=10).iterations > 1

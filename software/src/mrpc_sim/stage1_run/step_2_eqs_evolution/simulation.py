@@ -903,7 +903,10 @@ class SlowRPCSimulation:
             })
         return result
 
-    def solve_stationary(self, initial_potential_V=None, *, tol_V: float = 1e-8, max_iter: int = 60) -> StationarySimulationResult:
+    def solve_stationary(
+        self, initial_potential_V=None, *,
+        tol_V: float | None = None, max_iter: int | None = None,
+    ) -> StationarySimulationResult:
         """Solve the canonical stationary nonlinear EQS problem directly."""
 
         solved: StationaryEQSResult = solve_stationary_eqs(
