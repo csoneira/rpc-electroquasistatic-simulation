@@ -98,9 +98,13 @@ class AdaptiveTimeControl:
     potential_rtol: float
     gap_field_atol_V_m: float | None = None
     gap_field_rtol: float = 0.0
+    enforce_max_gap_field_change: bool = False
 
     @classmethod
     def from_mapping(cls, block: Mapping[str, object]) -> "AdaptiveTimeControl":
+        hard_limit = block.get("enforce_max_gap_field_change", False)
+        if not isinstance(hard_limit, bool):
+            raise ValueError("enforce_max_gap_field_change must be a boolean")
         out = cls(
             dt_min_s=float(block.get("dt_min_s", 0.002)),
             dt_initial_s=float(block.get("dt_initial_s", 0.002)),
@@ -115,6 +119,7 @@ class AdaptiveTimeControl:
             potential_rtol=float(block.get("potential_rtol", 1e-3)),
             gap_field_atol_V_m=(None if block.get("gap_field_atol_V_m") is None else float(block["gap_field_atol_V_m"])),
             gap_field_rtol=float(block.get("gap_field_rtol", 0.0)),
+            enforce_max_gap_field_change=hard_limit,
         )
         if not all(np.isfinite(value) for value in (
             out.dt_min_s, out.dt_initial_s, out.dt_max_s, out.growth_factor,
@@ -149,6 +154,21 @@ class AdaptiveTimeControl:
         return out
 
 
+def _active_gap_mask(model, shape):
+    geometry = getattr(model, "_deposition_geometry", None)
+    if geometry is None:
+        geometry = model.deposition_geometry
+    return ~np.asarray(geometry.blocked_columns, dtype=bool).reshape(shape)
+
+
+def _signed_gap_field_change(model, old, new):
+    """Maximum signed active-gap excursion, normalized by nominal field."""
+    before = np.asarray(model.gap_effective_fields(old))
+    after = np.asarray(model.gap_effective_fields(new))
+    active = _active_gap_mask(model, after.shape)
+    return float(np.max(np.abs(after[active] - before[active]), initial=0.0) / model.E0)
+
+
 def _normalized_gap_field_error(model, old, full, candidate, control):
     """Step-doubling error in signed effective gap fields on active patches."""
     if control.gap_field_atol_V_m is None:
@@ -156,10 +176,7 @@ def _normalized_gap_field_error(model, old, full, candidate, control):
     before = np.asarray(model.gap_effective_fields(old))
     coarse = np.asarray(model.gap_effective_fields(full))
     fine = np.asarray(model.gap_effective_fields(candidate))
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = model.deposition_geometry
-    active = ~np.asarray(geometry.blocked_columns, dtype=bool).reshape(fine.shape)
+    active = _active_gap_mask(model, fine.shape)
     scale = control.gap_field_atol_V_m + control.gap_field_rtol * np.maximum(
         np.abs(before[active]), np.abs(fine[active])
     )
@@ -328,11 +345,11 @@ class SlowRPCSimulation:
                 equilibrium_hits = 0
             return updated
 
-        if operation_schedule is not None:
-            if not hasattr(self.model, "apply_operations"):
-                raise TypeError(
-                    "time-dependent operations are unsupported by this solver backend"
-                )
+        if operation_schedule is not None and not hasattr(self.model, "apply_operations"):
+            raise TypeError("time-dependent operations are unsupported by this solver backend")
+        # A run without an explicit schedule means nominal operating conditions,
+        # even if this facade was previously used for an HV/flux-off run.
+        if hasattr(self.model, "apply_operations"):
             apply_model_operations(
                 operation_hv_scale,
                 operation_flux_scale,
@@ -731,9 +748,25 @@ class SlowRPCSimulation:
                 potential_error = float(np.max(np.abs(candidate - full_step) / error_scale))
                 field_error = _normalized_gap_field_error(self.model, V, full_step, candidate, ctl)
                 step_error = max(potential_error, field_error)
-                accepted_attempt = (
+                temporal_ok = (
                     np.isfinite(potential_error) and np.isfinite(field_error)
                     and step_error <= 1.0
+                )
+                signed_change = (
+                    _signed_gap_field_change(self.model, V, candidate)
+                    if ctl.enforce_max_gap_field_change else None
+                )
+                field_change_ok = (
+                    signed_change is None or (
+                        np.isfinite(signed_change)
+                        and signed_change <= ctl.max_gap_field_change_fraction
+                    )
+                )
+                accepted_attempt = temporal_ok and field_change_ok
+                attempt_status = (
+                    "accepted" if accepted_attempt else
+                    "rejected_temporal_error" if not temporal_ok else
+                    "rejected_field_change"
                 )
                 if timing_callback is not None:
                     timing_callback({
@@ -743,12 +776,14 @@ class SlowRPCSimulation:
                         "simulated_time_s": float(t),
                         "dt_s": float(dt_try),
                         "elapsed_s": perf_counter() - attempt_started,
-                        "status": "accepted" if accepted_attempt else "rejected_temporal_error",
+                        "status": attempt_status,
                         "details": {
                             "implicit_solve_s": solve_elapsed,
                             "field_update_s": field_elapsed,
                             "relative_field_change": change,
                             "field_change_limit": ctl.max_gap_field_change_fraction,
+                            "signed_active_field_change": signed_change,
+                            "enforce_max_gap_field_change": ctl.enforce_max_gap_field_change,
                             "normalized_temporal_error": step_error,
                             "normalized_potential_error": potential_error,
                             "normalized_gap_field_error": field_error,
@@ -762,6 +797,12 @@ class SlowRPCSimulation:
                 if accepted_attempt:
                     break
                 if dt_try <= ctl.dt_min_s * (1.0 + 1e-12):
+                    if temporal_ok and not field_change_ok:
+                        raise RuntimeError(
+                            f"hard gap-field change limit exceeded at the minimum or event-limited "
+                            f"timestep: t={t:.9g} s, dt={dt_try:.9g} s, "
+                            f"change={signed_change:.6g}, limit={ctl.max_gap_field_change_fraction:.6g}"
+                        )
                     raise RuntimeError(
                         f"temporal error tolerance exceeded at the minimum or event-limited "
                         f"timestep: t={t:.9g} s, dt={dt_try:.9g} s, normalized error={step_error:.6g}"

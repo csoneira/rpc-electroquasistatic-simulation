@@ -39,6 +39,24 @@ def transient_newton_settings(cfg, temporal_key, tol, max_iter):
     return tol, max_iter
 
 
+class StationarySolveError(RuntimeError):
+    """Stationary numerical failure; does not assert global nonexistence of a root."""
+
+    def __init__(self, reason, *, iteration=None, residual_inf_A=None,
+                 locally_unanchored_components=0, component_net_residual_inf_A=None):
+        self.reason = reason
+        self.iteration = iteration
+        self.residual_inf_A = residual_inf_A
+        self.locally_unanchored_components = locally_unanchored_components
+        self.component_net_residual_inf_A = component_net_residual_inf_A
+        super().__init__(
+            f"stationary EQS {reason}; iteration={iteration}, "
+            f"residual_inf_A={residual_inf_A}, "
+            f"locally_unanchored_components={locally_unanchored_components}, "
+            f"component_net_residual_inf_A={component_net_residual_inf_A}"
+        )
+
+
 @dataclass(frozen=True)
 class StationaryEQSResult:
     """Result of the stationary nonlinear EQS solve ``G V = I_dep(V)``."""
@@ -79,9 +97,7 @@ def stationary_residual_inf_A(model, potential_V) -> float:
     return float(np.max(np.abs(F))) if F.size else 0.0
 
 
-def _floating_charge_constraints(model, structural_kernels=()):
-    """Find floating conductive components with structurally zero net source."""
-
+def _conductive_components(model):
     graph = model.Gff.copy()
     graph.setdiag(0)
     graph.eliminate_zeros()
@@ -90,6 +106,13 @@ def _floating_charge_constraints(model, structural_kernels=()):
     boundary.eliminate_zeros()
     anchored = np.zeros(component_count, dtype=bool)
     anchored[labels[np.asarray(boundary.getnnz(axis=1)).ravel() > 0]] = True
+    return labels, anchored
+
+
+def _floating_charge_constraints(model, structural_kernels=()):
+    """Find floating conductive components with structurally zero net source."""
+    labels, anchored = _conductive_components(model)
+    component_count = anchored.size
     for kernel in structural_kernels:
         # Project each independent deposition source onto conductive components.
         # Only a component with zero net source for every column conserves charge.
@@ -128,6 +151,45 @@ def _floating_charge_constraints(model, structural_kernels=()):
     return membership, charge
 
 
+def _unconstrained_floating_membership(model, constraints):
+    """Conductively floating components not covered by conservation constraints."""
+    labels, anchored = _conductive_components(model)
+    floating = ~anchored
+    if constraints is not None:
+        constrained_rows = np.asarray(constraints[0].getnnz(axis=1)).ravel() > 0
+        floating[labels[constrained_rows]] = False
+    ids = np.flatnonzero(floating)
+    if not ids.size:
+        return None
+    component_to_col = np.full(floating.size, -1, dtype=int)
+    component_to_col[ids] = np.arange(ids.size)
+    cols = component_to_col[labels]
+    rows = np.flatnonzero(cols >= 0)
+    return csc_matrix((np.ones(rows.size), (rows, cols[rows])),
+                      shape=(labels.size, ids.size))
+
+
+def _check_local_stationary_modes(membership, source_jacobian, residual, iteration):
+    if membership is None:
+        return
+    # The sum of conductive equations of a floating component vanishes
+    # identically. If the differential net deposition also vanishes, its
+    # Newton equation has an exact left null row. An iterative solver can
+    # otherwise return a zero correction for a singular homogeneous system.
+    projected = (membership.T @ source_jacobian).tocsr()
+    projected.eliminate_zeros()
+    degenerate = np.asarray(projected.getnnz(axis=1)).ravel() == 0
+    if np.any(degenerate):
+        component_residual = np.asarray(membership.T @ residual).ravel()
+        raise StationarySolveError(
+            "locally unanchored Jacobian (net deposition derivative is zero)",
+            iteration=iteration,
+            residual_inf_A=float(np.max(np.abs(residual), initial=0.0)),
+            locally_unanchored_components=int(np.count_nonzero(degenerate)),
+            component_net_residual_inf_A=float(np.max(np.abs(component_residual[degenerate]))),
+        )
+
+
 def _augment_charge_constraints(matrix, rhs, constraints, charge_rhs):
     membership, charge = constraints
     scale = float(np.max(np.abs(matrix.diagonal()), initial=0.0)) or 1.0
@@ -145,7 +207,11 @@ def _solve_passive_floating_components(model, seed):
     matrix, augmented_rhs = _augment_charge_constraints(
         model.Gff, rhs, constraints, charge @ seed_free,
     )
-    report = solve_sparse_system(matrix, augmented_rhs)
+    try:
+        report = solve_sparse_system(matrix, augmented_rhs)
+    except RuntimeError as error:
+        raise StationarySolveError("passive charge-constrained linear solve failed",
+                                   iteration=1) from error
     vf = report.solution[:seed_free.size]
     residual = model.Gff @ vf - rhs
     if not newton_current_balanced(model.Gff, vf, rhs, np.zeros_like(vf), residual):
@@ -311,6 +377,7 @@ def solve_stationary_eqs(
             constraints[1] @ voltage, target_charge, rtol=0.0, atol=1e-8,
         )
 
+    floating_membership = _unconstrained_floating_membership(model, constraints)
     boundary_rhs = -(model.Gfb @ model.fixed_V)
     last_residual = float("inf")
     for iteration in range(1, max_iter + 1):
@@ -320,25 +387,33 @@ def solve_stationary_eqs(
         F = model.Gff @ vf - boundary_rhs - I[model.free_idx]
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
-        J = model.Gff + model._source_jac(V, deposition)
+        source_jacobian = model._source_jac(V, deposition)
+        _check_local_stationary_modes(floating_membership, source_jacobian, F, iteration)
+        J = model.Gff + source_jacobian
         matrix, rhs = J, -F
         if constraints is not None:
             matrix, rhs = _augment_charge_constraints(
                 J, -F, constraints, target_charge - constraints[1] @ vf,
             )
-        linear_report = solve_sparse_system(
-            matrix,
-            rhs,
-            method=linear_method,
-            preconditioner=linear_preconditioner,
-            rtol=linear_rtol,
-            maxiter=linear_maxiter,
-            restart=int(solver_cfg.get("linear_restart", 40)),
-            # A deposition Jacobian can be nonlocal, nonsymmetric, and
-            # indefinite; never classify this Newton system as CG-safe.
-            assume_spd=False,
-            fallback_to_direct=True,
-        )
+        try:
+            linear_report = solve_sparse_system(
+                matrix,
+                rhs,
+                method=linear_method,
+                preconditioner=linear_preconditioner,
+                rtol=linear_rtol,
+                maxiter=linear_maxiter,
+                restart=int(solver_cfg.get("linear_restart", 40)),
+                # A deposition Jacobian can be nonlocal, nonsymmetric, and
+                # indefinite; never classify this Newton system as CG-safe.
+                assume_spd=False,
+                fallback_to_direct=True,
+            )
+        except RuntimeError as error:
+            raise StationarySolveError(
+                "Newton linear solve failed", iteration=iteration,
+                residual_inf_A=last_residual,
+            ) from error
         delta = linear_report.solution[:vf.size]
         linear_iterations += linear_report.iterations
         linear_fallbacks += int(linear_report.fallback_used)

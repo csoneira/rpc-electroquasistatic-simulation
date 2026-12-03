@@ -117,3 +117,22 @@ obstructed transport paths and receiver surfaces are not yet modeled.
 Legacy node-mask behavior is unchanged. Fishing-line diameters must now
 be finite, positive and no larger than the gas gap for every contact
 position. An oversized line is no longer silently clipped.
+
+
+### Operating-state and stationary solver safeguards
+
+A new unscheduled transient explicitly starts at nominal HV and flux, even
+when reusing a facade that previously switched them off. An optional
+`enforce_max_gap_field_change: true` adaptive control rejects ordinary steps
+whose maximum signed active-gap change divided by the nominal field exceeds
+`max_gap_field_change_fraction`. It is independent of truncation error and
+does not reject ideal scheduled voltage jumps.
+
+The stationary solver now detects exact locally unanchored floating-component
+Newton equations before calling a direct or iterative solver. Such a component
+has no conductive path to fixed nodes, no global structural charge constraint,
+and zero differential net deposition at the current iterate. The exception
+reports the component net residual and iteration; it does not claim global
+nonexistence or nonuniqueness of nonlinear equilibria. Other linear solver
+failures retain their original causes. No artificial conductance or additional
+charge constraint is introduced.

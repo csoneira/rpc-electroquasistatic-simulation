@@ -523,3 +523,89 @@ def test_fishing_line_diameter_equal_to_gap_is_legal(contact):
     spacers = [r for r in setup.active_world.regions if r.role == "spacer"]
     assert spacers
     assert spacers[0].geometry["radius_m"] == pytest.approx(0.0005)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_unscheduled_run_restores_nominal_conditions_after_previous_run(dimension):
+    sim = _simulation(dimension, 0.001, voltage_atol=100.0, active=True)
+    schedule = OperationSchedule((), initial_hv_scale=0.0, initial_flux_scale=0.0)
+    off = sim.run_transient(end_time_s=0.002, operation_schedule=schedule)
+    assert not np.any(off.V)
+    nominal = sim.run_transient(end_time_s=0.002)
+    fresh = _simulation(dimension, 0.001, voltage_atol=100.0, active=True)
+    reference = fresh.run_transient(end_time_s=0.002)
+    np.testing.assert_allclose(nominal.V, reference.V, rtol=1e-11, atol=1e-9)
+    assert sim.model._flux_Hz_cm2 == sim.spec.rate_hz_cm2
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_hard_field_change_limit_rejects_and_retries(dimension):
+    sim = _simulation(dimension, 0.004, voltage_atol=1e6, fixed=False)
+    sim.spec.cfg[f"temporal{dimension.lower()}"]["adaptive_time"].update(
+        enforce_max_gap_field_change=True, max_gap_field_change_fraction=0.01,
+    )
+    rows = []
+    result = sim.run_transient(end_time_s=0.004, timing_callback=rows.append)
+    attempts = [row for row in rows if row["event"] == "solver_attempt"]
+    assert result.completed
+    assert attempts[0]["status"] == "rejected_field_change"
+    assert all(row["details"]["signed_active_field_change"] <= 0.01
+               for row in attempts if row["status"] == "accepted")
+
+
+def test_hard_field_change_limit_at_minimum_step():
+    sim = _simulation("2D", 0.004, voltage_atol=1e6)
+    sim.spec.cfg["temporal2d"]["adaptive_time"].update(
+        enforce_max_gap_field_change=True, max_gap_field_change_fraction=1e-6,
+    )
+    with pytest.raises(RuntimeError, match="hard gap-field change limit exceeded"):
+        sim.run_transient(end_time_s=0.004)
+
+
+def test_hard_field_change_limit_does_not_reject_hv_jump():
+    sim = _simulation("2D", 0.001, voltage_atol=1e6)
+    sim.spec.cfg["temporal2d"]["adaptive_time"].update(
+        enforce_max_gap_field_change=True, max_gap_field_change_fraction=1e-6,
+    )
+    schedule = OperationSchedule((OperationEvent(0.002, hv_scale=1.0),), initial_hv_scale=0.0)
+    result = sim.run_transient(end_time_s=0.002, operation_schedule=schedule)
+    assert result.completed
+    assert result.accepted_dt_s[-1] == 0
+    assert result.max_gap_field_change_fraction[-1] > 1e-6
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("closure", ["threshold", "constant", "clamped"])
+@pytest.mark.parametrize("linear_solver", ["direct", "gmres"])
+def test_stationary_locally_unanchored_modes_are_not_silently_accepted(dimension, closure, linear_solver):
+    from scipy.sparse import csc_matrix
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+        StationarySolveError, solve_stationary_eqs,
+    )
+    spec = planar_spec(dimension, 2, active=True)
+    spec.cfg[f"temporal{dimension.lower()}"]["stationary"] = {"linear_solver": linear_solver}
+    if closure == "threshold":
+        spec.cfg["rate_loading"]["tabulated"] = {
+            "E_over_E0": [0.0, 0.8, 1.0], "q_pC": [0.0, 0.0, 30.0],
+        }
+    elif closure == "constant":
+        spec.cfg["rate_loading"].update(
+            deposited_charge_model="constant",
+            reference_charge={"source": "fixed_pC", "value_pC": 20.0},
+        )
+    else:
+        spec.cfg["rate_loading"]["tabulated"] = {
+            "E_over_E0": [0.0, 0.1], "q_pC": [0.0, 20.0],
+        }
+    model = simulation.build_model(spec)
+    seed = model.initial_state()
+    model.Gff = csc_matrix(model.Gff.shape)
+    model.Gfb = csc_matrix(model.Gfb.shape)
+    with pytest.raises(StationarySolveError, match="locally unanchored Jacobian") as error:
+        solve_stationary_eqs(model, seed)
+    assert error.value.iteration == 1
+    assert error.value.locally_unanchored_components > 0
+    if closure == "threshold":
+        assert error.value.component_net_residual_inf_A == 0.0
+    else:
+        assert error.value.component_net_residual_inf_A > 0.0
