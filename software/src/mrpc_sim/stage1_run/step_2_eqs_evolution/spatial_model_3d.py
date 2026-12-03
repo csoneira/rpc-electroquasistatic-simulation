@@ -551,7 +551,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         derivative = np.asarray(derivative, dtype=float).reshape(geometry.source_shape).copy()
         charge[geometry.blocked_columns] = 0.0
         field_sign = np.sign(field)
-        derivative[geometry.blocked_columns | (field_sign == 0.0)] = 0.0
+        derivative[geometry.blocked_columns | ((field_sign == 0.0) & (charge != 0.0))] = 0.0
         return field_sign, charge, derivative
 
     def _local_deposition_current(self, terms):
@@ -594,9 +594,9 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             derivative = np.asarray(deposition.dcharge_dratio_C).reshape(
                 self._deposition_geometry.source_shape
             ).copy()
-            derivative[np.asarray(deposition.field_sign).reshape(
-                self._deposition_geometry.source_shape
-            ) == 0.0] = 0.0
+            sign = np.asarray(deposition.field_sign).reshape(self._deposition_geometry.source_shape)
+            charge = np.asarray(deposition.charge_C_per_event).reshape(self._deposition_geometry.source_shape)
+            derivative[(sign == 0.0) & (charge != 0.0)] = 0.0
         else:
             derivative = self._local_deposition_terms(potential_V)[2]
         return self._local_source_jacobian(derivative)

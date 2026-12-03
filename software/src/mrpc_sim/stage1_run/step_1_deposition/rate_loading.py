@@ -122,6 +122,11 @@ def _tabulated_charge(
         0.0,
         deriv,
     )
+    # The origin has only a right derivative in the magnitude coordinate.
+    # When q(0)=0 this is also the derivative of the signed zero-spread law
+    # at E=0. Preserve legacy endpoint conventions at all other boundaries.
+    if x[0] == 0.0 and q[0] == 0.0:
+        deriv = np.where(E_over_E0 == 0.0, slopes[0], deriv)
     return values, deriv
 
 
@@ -268,6 +273,8 @@ def _tabulated_qeg_lut_charge(
             0.0,
             derivative,
         )
+        if curve_field[0] == 0.0 and curve_charge[0] == 0.0:
+            derivative = np.where(field_requested == 0.0, slopes[0], derivative)
         return values, derivative * nominal_field_kV_cm
 
     def evaluate_pressure(pressure):

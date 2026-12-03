@@ -45,7 +45,7 @@ def _active_lead(lead):
 def test_active_stationary_lead_preserves_current_below_voltage_resolution(lead):
     solver = SplitEQSSolver(_active_lead(lead))
     seed = SplitVoltageState.from_reference([2000., 2000., 0.])
-    result = solver.solve_stationary(seed, current_atol_A=1e-30, current_rtol=1e-10)
+    result = solver.solve_stationary(seed, current_atol_A=1e-30, current_rtol=1e-12)
     expected = 2000. / (1. / lead + 1e12)
     np.testing.assert_allclose(result.reaction_A[[0,2]], [expected, -expected], rtol=1e-10)
     assert result.max_normalized_current_error <= 1.0
@@ -92,3 +92,41 @@ def test_split_state_is_immutable_and_does_not_alias_seed():
     assert state.reference_V[0] == 1.
     with pytest.raises(ValueError):
         state.correction_V[0] = 1.
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_continuous_zero_spread_jacobian_at_zero_signed_field(dimension):
+    model = planar_model(dimension, 1, active=True)
+    model.apply_operations(hv_scale=0.0, flux_scale=1.0)
+    state = model.initial_state()
+    assert not np.any(state)
+    dep = model.deposition_result(state)
+    assert not np.any(dep.current_A)
+    assert not np.any(dep.field_sign)
+    jacobian = model._source_jac(state, dep)
+    assert jacobian.nnz > 0
+    direction = np.linspace(-1., 1., model.free_idx.size)
+    perturbation = np.zeros(model.N)
+    perturbation[model.free_idx] = direction
+    h = 1e-3
+    plus = model.deposition_result(h * perturbation).current_A[model.free_idx]
+    minus = model.deposition_result(-h * perturbation).current_A[model.free_idx]
+    np.testing.assert_allclose(jacobian @ direction, -(plus-minus)/(2*h),
+                               rtol=1e-10, atol=1e-20)
+    if dimension == "3D":
+        terms = model._local_deposition_terms(state)
+        np.testing.assert_allclose(model._local_source_jacobian(terms[2]).toarray(),
+                                   jacobian.toarray(), rtol=1e-12, atol=1e-25)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_discontinuous_constant_charge_does_not_invent_zero_field_slope(dimension):
+    model = planar_model(dimension, 1, active=True)
+    model.cfg["rate_loading"].update(
+        deposited_charge_model="constant",
+        reference_charge={"source": "fixed_pC", "value_pC": 20.0},
+    )
+    model.apply_operations(hv_scale=0., flux_scale=1.)
+    state = model.initial_state()
+    assert not np.any(model.deposition_result(state).current_A)
+    assert model._source_jac(state).nnz == 0

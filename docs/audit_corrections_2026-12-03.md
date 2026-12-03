@@ -179,3 +179,15 @@ or a badly conditioned network can still cause failure. This API is not yet
 integrated into adaptive stepping, operation jumps, or persistent production
 states. Rounded exports must not be used to reconstruct high-contrast currents.
 Analytical active lead and RC tests cover conductance contrasts up to 1e18.
+
+
+### Continuous signed zero-field derivative
+
+For a continuous closure with q(0)=0, the zero-spread signed current
+sign(E)*q(abs(E)) has a derivative at zero given by the right derivative of
+the magnitude law. The tabulated origin slope and the zero-spread derivative
+operator now preserve this derivative while the actual current and polarity
+remain zero. Both production backends are verified by centered finite
+differences. Constant charge and discontinuous thresholds are not smoothed;
+finite-spread transport can have different directional derivatives and is
+unchanged. This is a Jacobian correction, not a change to the physical law.

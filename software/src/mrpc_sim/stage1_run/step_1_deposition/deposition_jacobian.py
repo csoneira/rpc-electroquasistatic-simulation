@@ -41,6 +41,11 @@ def deposition_residual_jacobian(
         raise DepositionError("dcurrent_dratio_A_per_source has incompatible shape")
 
     sign = np.asarray(result.field_sign, dtype=float).reshape(-1)
+    if result.kernel.backend_id == "local_gap_column_qE_zero_spread":
+        charge = np.asarray(result.charge_C_per_event).reshape(-1)
+        derivative = np.asarray(result.dcharge_dratio_C).reshape(-1)
+        sign = np.where((sign == 0.0) & (charge == 0.0)
+                        & (derivative != 0.0), 1.0, sign)
     scale = sign / (float(E0_V_m) * float(gap_m))
     source = np.arange(n_sources, dtype=int)
     lower = geometry.lower_nodes.reshape(-1)

@@ -362,9 +362,18 @@ def _evaluate_qe_backend(
         mc_seed=mc_seed,
     )
 
+    # At zero signed field, q(|E|) sign(E) has a common derivative from
+    # either side if q(0)=0 and zero-spread transport is used. Use the
+    # positive orientation for the derivative operator only; the physical
+    # kernel and field_sign remain exactly zero. Finite-spread ion/electron
+    # receivers may differ on the two sides, so retain their convention.
+    derivative_sign = sign
+    if transport == "zero":
+        derivative_sign = np.where((sign == 0.0) & (charge_C == 0.0)
+                                   & (dcharge_C != 0.0), 1.0, sign)
     derivative_kernel = _local_gap_species_kernel(
         geometry=geometry,
-        field_sign=sign,
+        field_sign=derivative_sign,
         amplitude_C_per_event=dcharge_C,
         backend_id=f"{backend_id}:dq_dratio",
         electron_sigma_m=electron_sigma_m,
