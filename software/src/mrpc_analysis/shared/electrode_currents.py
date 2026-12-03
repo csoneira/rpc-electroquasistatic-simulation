@@ -23,6 +23,20 @@ import numpy as np
 from mrpc_sim.shared.physics import EPS0
 
 
+def terminal_groups(model):
+    """Return return-side and HV-side nodes for the two-terminal RPC contract.
+
+    Use nominal prescribed voltages so the groups remain identifiable when HV
+    is switched off. Do not infer terminals from mesh row or index order.
+    """
+    nodes = np.asarray(model.fixed_idx, dtype=int)
+    nominal = np.asarray(model._nominal_fixed_V, dtype=float)
+    values = np.unique(nominal)
+    if values.size != 2:
+        raise ValueError("two-terminal current diagnostics require two nominal voltage levels")
+    return nodes[nominal == values[0]], nodes[nominal == values[1]]
+
+
 def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
     """Return the full backward-Euler Dirichlet reaction-current balance.
 
@@ -44,14 +58,13 @@ def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
         raise ValueError("V_old and V_new must be full nodal state vectors")
 
     dVdt = (V_new - V_old) / dt_s
-    I_dep, _ = model.source_vector(V_new)
+    I_dep = model.deposition_result(V_new).current_A
 
     I_disp = np.asarray(model.C @ dVdt, dtype=float)
     I_cond = np.asarray(model.G @ V_new, dtype=float)
     residual = I_disp + I_cond - I_dep
 
-    bottom = np.asarray(model.fixed_idx[: model.nx], dtype=int)
-    top = np.asarray(model.fixed_idx[model.nx :], dtype=int)
+    bottom, top = terminal_groups(model)
 
     return {
         "reaction_vector_A": residual,
@@ -105,6 +118,10 @@ def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
     if not np.isfinite(dt_s) or dt_s <= 0.0:
         raise ValueError("dt_s must be finite and positive")
 
+    bottom, top = terminal_groups(model)
+    if (not np.array_equal(bottom, np.arange(model.nx))
+            or not np.array_equal(top, np.arange(model.N - model.nx, model.N))):
+        raise ValueError("direct boundary flux check requires fully biased outer mesh rows")
     old = model.potential_grid(V_old)
     new = model.potential_grid(V_new)
     I_dep, _ = model.source_vector(V_new)

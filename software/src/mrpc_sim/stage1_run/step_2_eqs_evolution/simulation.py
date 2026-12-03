@@ -461,25 +461,9 @@ class SlowRPCSimulation:
                 or t - last_operation_time_s < cutoff.window_s
             ):
                 return
-            reference_time = t - cutoff.window_s
-            reference_index = bisect_right(times, reference_time) - 1
-            if reference_index < 0:
-                return
-            if np.isclose(times[reference_index], reference_time, rtol=0.0, atol=1e-12):
-                reference_V = potentials[reference_index]
-            else:
-                next_index = reference_index + 1
-                if next_index >= len(times):
-                    return
-                span = times[next_index] - times[reference_index]
-                if span <= 0.0:
-                    return
-                fraction = (reference_time - times[reference_index]) / span
-                reference_V = (
-                    potentials[reference_index] * (1.0 - fraction)
-                    + potentials[next_index] * fraction
-                )
-            max_delta_V = float(np.max(np.abs(V - reference_V)))
+            max_delta_V = _potential_window_span_V(
+                times, potentials, t - cutoff.window_s
+            )
             nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
             voltage_scale = (
                 float(np.max(np.abs(nominal_fixed)))
@@ -527,27 +511,12 @@ class SlowRPCSimulation:
                 or operation_hv_scale > 0.0
                 or operation_flux_scale > 0.0
                 or t - hv_off_time_s < max(cutoff.window_s, cutoff.min_time_s)
+                or t - last_operation_time_s < cutoff.window_s
             ):
                 return False
-            reference_time = t - cutoff.window_s
-            reference_index = bisect_right(times, reference_time) - 1
-            if reference_index < 0:
-                return False
-            if np.isclose(times[reference_index], reference_time, rtol=0.0, atol=1e-12):
-                reference_V = potentials[reference_index]
-            else:
-                next_index = reference_index + 1
-                if next_index >= len(times):
-                    return False
-                span = times[next_index] - times[reference_index]
-                if span <= 0.0:
-                    return False
-                fraction = (reference_time - times[reference_index]) / span
-                reference_V = (
-                    potentials[reference_index] * (1.0 - fraction)
-                    + potentials[next_index] * fraction
-                )
-            max_delta_V = float(np.max(np.abs(V - reference_V)))
+            max_delta_V = _potential_window_span_V(
+                times, potentials, t - cutoff.window_s
+            )
             nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
             voltage_scale = (
                 float(np.max(np.abs(nominal_fixed)))
@@ -633,8 +602,8 @@ class SlowRPCSimulation:
                         "trigger": "scheduled",
                     })
                     next_operation += 1
-                    save_due_snapshots()
                     check_equilibrium_hv_off()
+                    save_due_snapshots()
                     continue
                 save_due_snapshots()
                 continue
@@ -752,7 +721,6 @@ class SlowRPCSimulation:
                     and event.flux_scale is None
                 ):
                     next_operation += 1
-                    save_due_snapshots()
                     event = None
                 if event is None:
                     pass
@@ -786,12 +754,13 @@ class SlowRPCSimulation:
                         "trigger": "scheduled",
                     })
                     next_operation += 1
-            save_due_snapshots()
             if isinstance(physical_stop_policy, StepCountStop) and accepted_steps >= physical_stop_policy.max_steps:
+                save_due_snapshots()
                 stop_reason = "step_count_reached"
                 completed = True
                 break
             check_equilibrium_hv_off()
+            save_due_snapshots()
 
             if check_equilibrium_stop_after_hv_off():
                 stop_reason = "equilibrium_after_hv_off"

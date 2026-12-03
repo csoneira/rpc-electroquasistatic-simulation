@@ -98,7 +98,8 @@ class RPC2DLinearSolverMixin:
         max_iter=None,
     ):
         tol, max_iter = transient_newton_settings(self.cfg, "temporal2d", tol, max_iter)
-        factorization_rebuilt = self._step_factorization_dt != float(dt)
+        passive = not np.any(self.local_flux_Hz_cm2)
+        factorization_rebuilt = passive and self._step_factorization_dt != float(dt)
         factorization_s = 0.0
         if factorization_rebuilt:
             factorization_started = perf_counter()
@@ -127,7 +128,7 @@ class RPC2DLinearSolverMixin:
         # EQS step is exactly linear. Solving that system directly avoids a
         # needless Newton iteration and is especially important for WORLDs
         # containing highly conductive external HV routing.
-        if not np.any(self.local_flux_Hz_cm2):
+        if passive:
             solve_started = perf_counter()
             solution = self._step_factorization.solve(rhs_const)
             relative, backward = verify_linear_solution(

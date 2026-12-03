@@ -22,6 +22,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 from .charge_closure_report import write_point_charge_closure_product
 from .operating_state import final_scales, history_scales, restore_scales
+from .electrode_currents import terminal_groups
 
 
 DERIVED_SCHEMA_VERSION = 2
@@ -80,18 +81,17 @@ def _electrical_diagnostics(
     if V.shape != (model.N,) or np.any(~np.isfinite(V)):
         raise ValueError("stored potential has incompatible shape or non-finite values")
     residual = stationary_residual_inf_A(model, V)
+    # Stationary reaction excludes displacement current. A transient terminal
+    # current requires the actual accepted substep states (or integrated charge).
+    reaction_vector = np.asarray(model.G @ V, dtype=float) - deposition.current_A
     if dimension == "2D":
         gap_j = np.asarray(deposition.gap_current_density_A_cm2, dtype=float)
         gap_currents = np.sum(
-            gap_j * 1.0e4 * model.wx[None, :] * model.depth, axis=1
+            gap_j * 1.0e4 * model.deposition_geometry.patch_area_m2, axis=1
         )
-        gv = np.asarray(model.G @ V, dtype=float)
-        bottom_nodes = np.asarray([model.node(0, i) for i in range(model.nx)])
-        top_nodes = np.asarray(
-            [model.node(model.nz - 1, i) for i in range(model.nx)]
-        )
-        bottom_A = float(np.sum(gv[bottom_nodes]))
-        top_A = float(np.sum(gv[top_nodes]))
+        bottom_nodes, top_nodes = terminal_groups(model)
+        bottom_A = float(np.sum(reaction_vector[bottom_nodes]))
+        top_A = float(np.sum(reaction_vector[top_nodes]))
         gap_scale = max(float(np.max(np.abs(gap_currents))), 1e-30)
         electrode_scale = max(abs(bottom_A), abs(top_A), 1e-30)
         mean_gap_abs_A = max(float(np.mean(np.abs(gap_currents))), 1e-30)
@@ -106,7 +106,7 @@ def _electrical_diagnostics(
                 (np.max(gap_currents) - np.min(gap_currents)) / mean_gap_abs_A
             ),
         }
-    reaction = np.asarray(model.G @ V, dtype=float)[model.fixed_idx]
+    reaction = reaction_vector[model.fixed_idx]
     return {
         "stationary_residual_inf_A": residual,
         "net_deposition_current_A": float(np.sum(deposition.current_A)),

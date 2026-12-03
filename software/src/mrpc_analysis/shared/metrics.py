@@ -11,44 +11,71 @@ be declared through the point's RecordingPolicy before execution.
 import numpy as np
 import pandas as pd
 
-from mrpc_sim.stage1_run.step_1_deposition.rate_loading import deposited_charge_per_event_C
+from .operating_state import final_scales, history_scales, restore_scales
+
+
+def _source_weights(model, shape):
+    geometry = getattr(model, "_deposition_geometry", None)
+    if geometry is None:
+        geometry = model.deposition_geometry
+    return np.where(geometry.blocked_columns, 0.0, geometry.patch_area_m2).reshape(shape)
+
+
+def _weighted_summary(values, weights):
+    """Spatial mean, median, standard deviation and extrema on physical patches."""
+    values, weights = np.asarray(values), np.asarray(weights)
+    valid = weights > 0.0
+    values, weights = values[valid], weights[valid]
+    if not values.size:
+        raise ValueError("no active area for spatial statistics")
+    mean = np.average(values, weights=weights)
+    order = np.argsort(values)
+    sorted_weights = weights[order]
+    coordinates = (np.cumsum(sorted_weights) - 0.5 * sorted_weights) / sorted_weights.sum()
+    return (float(mean),
+            float(np.interp(0.5, coordinates, values[order])),
+            float(np.sqrt(np.average((values - mean)**2, weights=weights))),
+            float(values.min()), float(values.max()))
 
 
 def field_state_metrics(model, potential_V) -> dict[str, object]:
     """Return study-level effective-gap-field metrics for one solved state."""
 
     effective = np.abs(model.gap_effective_fields(potential_V)) / 1e5
-    active = ~model.blocked_columns
-    _, jmap = model.source_vector(potential_V)
+    weights = _source_weights(model, effective.shape)
+    active = weights > 0.0
+    jmap = model.deposition_result(potential_V).gap_current_density_A_cm2
+    mean, median, std, minimum, maximum = _weighted_summary(effective, weights)
     return {
         "effective_E_kVcm": effective,
         "active": active,
-        "mean_E_kVcm": float(np.mean(effective[active])),
-        "median_E_kVcm": float(np.median(effective[active])),
-        "std_E_kVcm": float(np.std(effective[active])),
-        "min_E_kVcm": float(np.min(effective[active])),
-        "max_E_kVcm": float(np.max(effective[active])),
-        "mean_abs_loading_j_nAcm2": float(np.mean(np.abs(jmap[active])) / 1e-9),
+        "mean_E_kVcm": mean,
+        "median_E_kVcm": median,
+        "std_E_kVcm": std,
+        "min_E_kVcm": minimum,
+        "max_E_kVcm": maximum,
+        "mean_abs_loading_j_nAcm2": float(np.average(np.abs(jmap), weights=weights) / 1e-9),
     }
 
 
 def passive_current_metrics(model, potential_V) -> dict[str, float]:
     """Return bulk gas/spacer passive-current summaries for one solved state."""
 
-    Ex, Ez, _ = model.field_elements(potential_V)
-    passive_j = model.sigma_elem * np.hypot(Ex, Ez)
-    gas_j = passive_j[model.gas_elem]
-    spacer_j = passive_j[model.spacer_elem]
-    return {
-        "mean_passive_gas_j_A_m2": float(np.mean(gas_j)) if gas_j.size else 0.0,
-        "max_passive_gas_j_A_m2": float(np.max(gas_j)) if gas_j.size else 0.0,
-        "mean_passive_spacer_j_A_m2": (
-            float(np.mean(spacer_j)) if spacer_j.size else 0.0
-        ),
-        "max_passive_spacer_j_A_m2": (
-            float(np.max(spacer_j)) if spacer_j.size else 0.0
-        ),
-    }
+    passive_j = model.sigma_elem * model.field_elements(potential_V)[-1]
+    if hasattr(model, "y"):
+        volumes = model.dz[:, None, None] * model.dy[None, :, None] * model.dx[None, None, :]
+        masks = (model.role_elem == "gas_gap", model.role_elem == "spacer")
+    else:
+        volumes = model.depth * model.dz[:, None] * model.dx[None, :]
+        masks = (model.gas_elem, model.spacer_elem)
+    out = {}
+    for name, mask in zip(("gas", "spacer"), masks):
+        values = passive_j[mask]
+        out[f"mean_passive_{name}_j_A_m2"] = (
+            float(np.average(values, weights=volumes[mask])) if values.size else 0.0
+        )
+        out[f"max_passive_{name}_j_A_m2"] = float(values.max()) if values.size else 0.0
+    return out
 
 
 def temporal_history_dataframe(result) -> pd.DataFrame:
@@ -61,40 +88,47 @@ def temporal_history_dataframe(result) -> pd.DataFrame:
         )
 
     model = result.model
-    active = ~model.blocked_columns
-    local_flux = model.local_flux_Hz_cm2
-    source_widths = model.deposition_wx
-    weighted_mean_flux = float(
-        np.sum(local_flux * source_widths) / np.sum(source_widths)
-    )
-
+    schedule = result.operation_schedule.as_dict() if result.operation_schedule is not None else None
+    events = result.applied_operation_events
+    operations = history_scales(schedule, events, result.times_s, result.accepted_dt_s)
+    if len(operations) != len(result.potential_history_V):
+        raise ValueError("potential history and recorded operating states have different lengths")
     rows: list[dict[str, object]] = []
-    for i, (time_s, potential_V) in enumerate(
-        zip(result.times_s, result.potential_history_V)
-    ):
-        E_abs_V_m = np.abs(model.gap_effective_fields(potential_V))
-        E_kV_cm = E_abs_V_m / 1e5
-        q_dep = deposited_charge_per_event_C(E_abs_V_m / model.E0, model.cfg)
-        j = model.deposition_result(potential_V).gap_current_density_A_cm2
-        rows.append(
-            {
+    try:
+        for i, (time_s, potential_V, operation) in enumerate(
+            zip(result.times_s, result.potential_history_V, operations)
+        ):
+            restore_scales(model, operation)
+            fields = np.abs(model.gap_effective_fields(potential_V)) / 1e5
+            weights = _source_weights(model, fields.shape)
+            deposition = model.deposition_result(potential_V)
+            mean, median, std, minimum, maximum = _weighted_summary(fields, weights)
+            flux = float(model._flux_Hz_cm2)
+            if hasattr(model, "local_flux_Hz_cm2"):
+                local_flux = model.local_flux_Hz_cm2
+                source_widths = model.deposition_wx
+                weighted_mean_flux = float(np.average(local_flux, weights=source_widths))
+                peak_flux = float(np.max(local_flux))
+            else:
+                local_flux = flux
+                weighted_mean_flux = peak_flux = flux
+            rows.append({
                 "time_s": float(time_s),
-                "mean_effective_gap_E_kVcm": float(np.mean(E_kV_cm[active])),
-                "median_effective_gap_E_kVcm": float(np.median(E_kV_cm[active])),
-                "std_effective_gap_E_kVcm": float(np.std(E_kV_cm[active])),
-                "min_effective_gap_E_kVcm": float(np.min(E_kV_cm[active])),
-                "max_effective_gap_E_kVcm": float(np.max(E_kV_cm[active])),
-                "incident_flux_Hz_cm2": float(model.flux_Hz_cm2),
-                "irradiation_profile": model.irradiation_profile_name,
-                "irradiation_normalization": model.irradiation_normalization,
+                "mean_effective_gap_E_kVcm": mean,
+                "median_effective_gap_E_kVcm": median,
+                "std_effective_gap_E_kVcm": std,
+                "min_effective_gap_E_kVcm": minimum,
+                "max_effective_gap_E_kVcm": maximum,
+                "incident_flux_Hz_cm2": flux,
+                "irradiation_profile": getattr(model, "irradiation_profile_name", "uniform"),
+                "irradiation_normalization": getattr(model, "irradiation_normalization", "uniform"),
                 "incident_flux_weighted_mean_Hz_cm2": weighted_mean_flux,
-                "incident_flux_peak_Hz_cm2": float(np.max(local_flux)),
-                "mean_q_dep_pC": float(np.mean(q_dep[active]) * 1e12),
-                "mean_abs_j_nAcm2": float(np.mean(np.abs(j[active])) / 1e-9),
+                "incident_flux_peak_Hz_cm2": peak_flux,
+                "mean_q_dep_pC": float(np.average(deposition.charge_C_per_event, weights=weights) * 1e12),
+                "mean_abs_j_nAcm2": float(np.average(np.abs(deposition.gap_current_density_A_cm2), weights=weights) / 1e-9),
                 "accepted_dt_s": float(result.accepted_dt_s[i]),
-                "max_gap_field_change_fraction": float(
-                    result.max_gap_field_change_fraction[i]
-                ),
-            }
-        )
+                "max_gap_field_change_fraction": float(result.max_gap_field_change_fraction[i]),
+            })
+    finally:
+        restore_scales(model, final_scales(schedule, events))
     return pd.DataFrame(rows)

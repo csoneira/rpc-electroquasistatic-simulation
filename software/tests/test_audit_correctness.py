@@ -100,3 +100,78 @@ def test_closure_coverage_excludes_exterior(dimension):
     fields = _flat_finite_fields(model, model.initial_state())
     assert fields.size == np.count_nonzero(~geometry.blocked_columns)
     assert np.any(geometry.blocked_columns)
+
+
+def test_weighted_statistics_on_nonuniform_patches():
+    from mrpc_analysis.shared.metrics import _weighted_summary
+    mean, median, std, minimum, maximum = _weighted_summary(
+        np.array([10.0, 20.0, 1000.0]), np.array([9.0, 1.0, 0.0])
+    )
+    assert mean == pytest.approx(11.0)
+    assert std == pytest.approx(3.0)
+    assert (minimum, maximum) == (10.0, 20.0)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_temporal_dataframe_restores_actual_flux(dimension):
+    from mrpc_analysis.shared.metrics import temporal_history_dataframe
+    sim = _simulation(dimension, 0.001, voltage_atol=100.0, active=True)
+    schedule = OperationSchedule((
+        OperationEvent(0.002, flux_scale=1.0),
+        OperationEvent(0.004, flux_scale=0.0),
+    ), initial_flux_scale=0.0)
+    result = sim.run_transient(
+        end_time_s=0.006, operation_schedule=schedule,
+        recording_policy=RecordingPolicy.full_state_history(),
+    )
+    history = temporal_history_dataframe(result)
+    on = history[history.time_s == 0.002]
+    assert list(on.incident_flux_Hz_cm2) == [0.0, 1000.0]
+    assert on.mean_abs_j_nAcm2.iloc[0] == 0.0
+    assert on.mean_abs_j_nAcm2.iloc[1] > 0.0
+    assert sim.model._flux_Hz_cm2 == 0.0
+
+
+def test_embedded_electrodes_use_prescribed_nodes():
+    from mrpc_analysis.shared.electrode_currents import terminal_groups, backward_euler_reaction
+    spec = planar_spec("2D", 1)
+    spec.cfg["world"].update(z_min_mm=-1.0, z_max_mm=6.0)
+    model = simulation.build_model(spec)
+    bottom, top = terminal_groups(model)
+    assert np.all(bottom >= model.nx)
+    assert np.all(top < model.N - model.nx)
+    voltage = model.initial_state()
+    state = model.implicit_step(voltage, 0.001)
+    currents = backward_euler_reaction(model, voltage, state, 0.001)
+    assert currents["I_plus_A"] == pytest.approx(currents["reaction_vector_A"][top].sum())
+    assert currents["I_minus_A"] == pytest.approx(currents["reaction_vector_A"][bottom].sum())
+
+
+def test_equilibrium_cutoff_snapshot_is_post_event():
+    from mrpc_sim.shared.operations import PotentialEquilibriumCriterion
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    schedule = OperationSchedule((), equilibrium_hv_off=PotentialEquilibriumCriterion(
+        window_s=0.001, relative_tolerance=0.9,
+    ))
+    result = sim.run_transient(
+        end_time_s=0.002, operation_schedule=schedule,
+        recording_policy=RecordingPolicy.full_state_history(snapshot_times_s=(0.001,)),
+    )
+    assert result.applied_operation_events[0]["time_s"] == pytest.approx(0.001)
+    indices = np.flatnonzero(result.times_s == 0.001)
+    assert len(indices) == 2
+    np.testing.assert_array_equal(result.snapshots[0.001], result.potential_history_V[indices[-1]])
+
+
+def test_exhausted_initial_wall_budget_does_not_advance(monkeypatch):
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    def unexpected_step(*args):
+        raise AssertionError("solver ran after budget was exhausted")
+    monkeypatch.setattr(sim.model, "implicit_step", unexpected_step)
+    result = sim.run_transient(
+        stop_policy=WallClockStop(1.0, 0.01),
+        wall_time_before_transient_s=2.0,
+    )
+    assert result.stop_reason == "wall_clock_limit_reached"
+    assert result.end_time_s == 0.0
+    assert result.resume_checkpoint is not None
