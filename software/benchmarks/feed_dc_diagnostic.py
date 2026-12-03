@@ -21,63 +21,9 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_
 from spatial_verification import FACTORS, build_pilot_model, points
 
 
-def edge_balance(n, u, v, weights, voltage, correction=None):
-    """Sum pair currents using extended precision for the arithmetic."""
-    potential = np.asarray(voltage, dtype=np.longdouble)
-    difference = potential[u] - potential[v]
-    if correction is not None:
-        delta = np.asarray(correction, dtype=np.longdouble)
-        difference += delta[u] - delta[v]
-    current = np.asarray(weights, dtype=np.longdouble) * difference
-    balances = np.zeros(n, dtype=np.longdouble)
-    np.add.at(balances, u, current)
-    np.add.at(balances, v, -current)
-    return balances
-
-
-def measures(balances, fixed, fixed_voltage):
-    free = np.ones(balances.size, dtype=bool)
-    free[fixed] = False
-    return {
-        "max_free_edge_imbalance_A": float(np.max(np.abs(balances[free]), initial=0.0)),
-        "positive_terminal_A": float(balances[fixed[fixed_voltage > 0]].sum()),
-        "return_terminal_A": float(balances[fixed[fixed_voltage <= 0]].sum()),
-    }
-
-
-def terminal_connected_free(n, u, v, fixed):
-    graph = coo_matrix((np.ones(u.size), (u, v)), shape=(n, n))
-    _, component = connected_components(graph, directed=False)
-    anchored = np.flatnonzero(np.isin(component, component[fixed]))
-    return np.setdiff1d(anchored, fixed)
-
-
-def laplacian(n, a, b, values):
-    return coo_matrix((np.r_[values, values, -values, -values],
-                       (np.r_[a, b, a, b], np.r_[a, b, b, a])),
-                      shape=(n, n)).tocsc()
-
-
-def solve_finite_lead(n, u, v, weights, fixed, fixed_voltage, reference):
-    """Solve for a voltage correction while retaining the reference separately."""
-    free = terminal_connected_free(n, u, v, fixed)
-    if not np.array_equal(reference[fixed], fixed_voltage):
-        raise ValueError("the reference must satisfy the prescribed voltages")
-    matrix = laplacian(n, u, v, weights)[free, :][:, free]
-    rhs = -np.asarray(edge_balance(n, u, v, weights, reference)[free], dtype=float)
-    report = solve_sparse_system(matrix, rhs)
-    correction = np.zeros(n)
-    correction[free] = report.solution
-    balance = edge_balance(n, u, v, weights, reference, correction)
-    result = measures(balance, fixed, fixed_voltage)
-    supply, returned = result["positive_terminal_A"], result["return_terminal_A"]
-    current_scale = max(abs(supply), abs(returned), 1e-30)
-    if max(result["max_free_edge_imbalance_A"], abs(supply + returned)) > 1e-6 * current_scale:
-        raise RuntimeError(f"finite-lead solution failed branch-current balance: {result}")
-    return result | {
-        "linear_relative_residual": report.relative_residual,
-        "max_voltage_correction_V": float(np.max(np.abs(correction))),
-    }
+from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import (
+    edge_balance, measures, terminal_connected_free, laplacian, solve_finite_lead,
+)
 
 
 def series_leakage_benchmark():

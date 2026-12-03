@@ -464,3 +464,17 @@ difference. All reported active solves converged with residuals below
 the detector refinement and exterior sweeps. The P10 difference is
 sensitive to detector resolution. The finest detector mesh and the
 refined exterior were assessed in separate sweeps.
+
+### High-contrast passive DC current API
+
+The production Step-2 module `passive_dc.py` exposes a separate
+`solve_passive_dc_currents(model, reference_V)` API for zero irradiation.
+It operates on the original finite-conductance edges, retains reference and
+correction separately, returns oriented edge currents and nodal/terminal
+currents, and checks local and terminal current conservation. The reference
+must satisfy the prescribed terminal potentials. Disconnected components
+carry zero DC current; their potentials are arbitrary, not charge-conserving
+states. This API is not a transient initializer, does not alter the existing
+stationary voltage API, and does not yet serialize split states. The spatial
+benchmark uses the same numerical core. Analytical series cases at contrasts
+up to 1e18 are included in pytest.
