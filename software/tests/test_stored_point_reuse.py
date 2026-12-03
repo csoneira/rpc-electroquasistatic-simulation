@@ -10,6 +10,8 @@ from mrpc_sim.shared.config import load_shared_default_config
 from mrpc_sim.storage.fingerprint import world_point_physical_fingerprint
 from mrpc_sim.storage.result_store import stored_world_point_is_reusable
 from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.payload_integrity import point_payload_checksums
+from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 
 
@@ -29,7 +31,7 @@ def _write_store(tmp_path, point: WorldRPCSpec, policy: RecordingPolicy) -> None
     (tmp_path / "manifest.json").write_text(
         json.dumps(
             {
-                "schema_version": 2,
+                "schema_version": FIXED_EXPERIMENT_STORE_SCHEMA_VERSION,
                 "point": {
                     "type": "WorldRPCSpec",
                     "physical_fingerprint": world_point_physical_fingerprint(point),
@@ -43,7 +45,8 @@ def _write_store(tmp_path, point: WorldRPCSpec, policy: RecordingPolicy) -> None
         ),
         encoding="utf-8",
     )
-    np.savez_compressed(tmp_path / "final_state.npz", potential_V=np.zeros(1))
+    np.savez_compressed(tmp_path / "final_state.npz", potential_V=np.zeros(4),
+                        x_nodes_m=np.array([0., 1.]), z_nodes_m=np.array([0., 1.]))
     diagnostics = {
         "time_s": np.array([0.0]),
         "accepted_dt_s": np.array([0.0]),
@@ -58,7 +61,7 @@ def _write_store(tmp_path, point: WorldRPCSpec, policy: RecordingPolicy) -> None
         policy.record_current_density_history,
         policy.record_stationary_residual_history,
     )):
-        history["potential_V"] = np.zeros((1, 1))
+        history["potential_V"] = np.zeros((1, 4))
     if history:
         history["time_s"] = np.array([0.0])
         np.savez_compressed(tmp_path / "history.npz", **history)
@@ -67,8 +70,13 @@ def _write_store(tmp_path, point: WorldRPCSpec, policy: RecordingPolicy) -> None
         np.savez_compressed(
             tmp_path / "snapshots.npz",
             time_s=np.asarray(policy.snapshot_times_s),
-            potential_V=np.zeros((len(policy.snapshot_times_s), 1)),
+            potential_V=np.zeros((len(policy.snapshot_times_s), 4)),
         )
+
+    manifest_path = tmp_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["payload_sha256"] = point_payload_checksums(tmp_path)
+    manifest_path.write_text(json.dumps(manifest))
 
 
 def test_stored_point_reuse_requires_same_physics_and_requested_outputs(tmp_path):
@@ -92,3 +100,14 @@ def test_stored_point_reuse_requires_same_physics_and_requested_outputs(tmp_path
         point,
         RecordingPolicy.final_only(),
     )
+
+
+def test_reuse_rejects_modified_final_payload(tmp_path):
+    point = _point(load_shared_default_config())
+    policy = RecordingPolicy.final_only()
+    _write_store(tmp_path, point, policy)
+    assert stored_world_point_is_reusable(tmp_path, point, policy)
+    path = tmp_path / "final_state.npz"
+    with path.open("ab") as stream:
+        stream.write(b"unexpected data")
+    assert not stored_world_point_is_reusable(tmp_path, point, policy)

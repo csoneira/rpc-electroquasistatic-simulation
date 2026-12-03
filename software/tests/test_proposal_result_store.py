@@ -225,3 +225,34 @@ def test_run_analysis_requires_completed_proposal_run_by_default(tmp_path):
     partial = load_stored_region(tmp_path, require_complete=False)
     assert partial.points == ()
     assert partial.manifest["execution"]["status"] == "running"
+
+
+def test_interrupted_replacement_invalidates_previous_point_manifest(tmp_path, monkeypatch):
+    from mrpc_sim.storage.result_store import save_point_result
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+
+    plan = _tiny_plan()
+    run = execute_proposal_to_store(plan, tmp_path)
+    directory = run.fixed_experiment_directories[0]
+    result = execute_point(plan.region.points[0], plan.stop_policy)
+
+    def interrupted(*args, **kwargs):
+        raise OSError("injected write failure")
+
+    monkeypatch.setattr(np, "savez_compressed", interrupted)
+    with pytest.raises(OSError, match="injected write failure"):
+        save_point_result(result, directory)
+    assert not (directory / "manifest.json").exists()
+
+
+def test_analysis_rejects_checksum_mismatch(tmp_path):
+    from mrpc_analysis.shared.store import load_stored_point
+
+    run = execute_proposal_to_store(_tiny_plan(), tmp_path)
+    directory = run.fixed_experiment_directories[0]
+    manifest = json.loads((directory / "manifest.json").read_text())
+    assert {"final_state.npz", "diagnostics.npz"} <= manifest["payload_sha256"].keys()
+    with (directory / "final_state.npz").open("ab") as stream:
+        stream.write(b"unexpected data")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        load_stored_point(directory)

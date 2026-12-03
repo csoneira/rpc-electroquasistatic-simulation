@@ -150,11 +150,15 @@ def _evaluate_state(model, potential_V, dimension: str):
     return arrays, deposition
 
 
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+
+
 def derive_point_outputs(point_directory: str | Path) -> Path:
     """Derive final and requested temporal observables for one raw point."""
 
     point_directory = Path(point_directory)
     manifest = json.loads((point_directory / "manifest.json").read_text())
+    verify_point_payloads(point_directory, manifest)
     if not manifest.get("execution", {}).get("completed"):
         raise ValueError(f"cannot analyze incomplete point {point_directory}")
     spec = _spec_from_manifest(manifest)

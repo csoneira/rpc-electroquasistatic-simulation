@@ -20,6 +20,9 @@ from mrpc_sim.shared.storage_contracts import (
 )
 
 
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+
+
 STORE_SCHEMA_VERSION = PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 POINT_STORE_SCHEMA_VERSIONS = SUPPORTED_FIXED_EXPERIMENT_STORE_SCHEMA_VERSIONS
 
@@ -108,6 +111,12 @@ def load_stored_point(
             f"unsupported point-store schema {schema_version!r}; "
             f"supported point schemas are {sorted(POINT_STORE_SCHEMA_VERSIONS)}"
         )
+    selected_payloads = {"final_state.npz", "diagnostics.npz"}
+    if load_history:
+        selected_payloads.add("history.npz")
+    if load_snapshots:
+        selected_payloads.add("snapshots.npz")
+    verify_point_payloads(directory, manifest, selected=selected_payloads)
     final_state = _load_npz(directory / "final_state.npz", final_state_fields)
     raw_diagnostics = _load_npz(directory / "diagnostics.npz")
     analysis_directory = (

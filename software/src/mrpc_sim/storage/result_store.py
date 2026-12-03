@@ -9,6 +9,8 @@ module does not compute study metrics or plots.
 
 from dataclasses import asdict, replace
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.recording import RecordingPolicy
 from mrpc_sim.shared.results import SimulationResult
 from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
+from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads
 
 SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 
@@ -47,8 +50,9 @@ def load_final_state_seed(
         raise FileNotFoundError(f"missing final-state seed files in {directory}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     source_point = manifest.get("point", {})
-    if manifest.get("schema_version") != SCHEMA_VERSION:
+    if manifest.get("schema_version") not in {2, SCHEMA_VERSION}:
         raise ValueError(f"unsupported final-state seed schema in {directory}")
+    verify_point_payloads(directory, manifest, selected={"final_state.npz"})
     if source_point.get("type") != "WorldRPCSpec":
         raise ValueError(f"final-state seed is not a WORLD point: {directory}")
     if not manifest.get("execution", {}).get("completed"):
@@ -168,6 +172,9 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     # A point directory must describe exactly this execution. Remove optional
     # payloads from an older, richer run before writing the new result so a
     # final-only rerun cannot expose stale temporal data downstream.
+    # Invalidate any previous commit marker before mutating payloads.
+    # Interrupted replacement must never be treated as a completed point.
+    (directory / "manifest.json").unlink(missing_ok=True)
     history_path.unlink(missing_ok=True)
     snapshots_path.unlink(missing_ok=True)
     checkpoint_path.unlink(missing_ok=True)
@@ -238,11 +245,22 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
             encoding="utf-8",
         )
 
-    # Publish the manifest last: it is the commit marker for this point store.
-    (directory / "manifest.json").write_text(
-        json.dumps(manifest, indent=2, sort_keys=True),
-        encoding="utf-8",
-    )
+    # Publish the checksum-bearing commit marker atomically, after payloads.
+    manifest["payload_sha256"] = point_payload_checksums(directory)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=directory,
+            prefix=".manifest-", suffix=".tmp", delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            json.dump(manifest, stream, indent=2, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, directory / "manifest.json")
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return directory
 
 
@@ -280,6 +298,7 @@ def stored_world_point_is_reusable(
 
     try:
         manifest = load_manifest(directory)
+        verify_point_payloads(directory, manifest)
         point_manifest = manifest["point"]
         execution = manifest["execution"]
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
@@ -303,6 +322,20 @@ def stored_world_point_is_reusable(
         operation_schedule.as_dict() if operation_schedule is not None else None
     )
     if execution.get("operation_schedule") != expected_operations:
+        return False
+
+    try:
+        with np.load(final_path, allow_pickle=False) as final:
+            potential = np.asarray(final["potential_V"], dtype=float)
+            axes = [np.asarray(final[f"{axis}_nodes_m"], dtype=float)
+                    for axis in ("xyz" if point.dimension.upper() == "3D" else "xz")]
+            if (potential.ndim != 1 or not np.all(np.isfinite(potential))
+                    or any(axis.ndim != 1 or axis.size < 2
+                           or not np.all(np.isfinite(axis))
+                           or np.any(np.diff(axis) <= 0) for axis in axes)
+                    or potential.size != np.prod([axis.size for axis in axes])):
+                return False
+    except (OSError, ValueError, KeyError, TypeError):
         return False
 
     history_keys: set[str] = set()
@@ -367,6 +400,7 @@ def load_wall_clock_resume_state(
         return None
     try:
         manifest = load_manifest(directory)
+        verify_point_payloads(directory, manifest)
         execution = manifest["execution"]
         point_manifest = manifest["point"]
         controller = json.loads(checkpoint_path.read_text(encoding="utf-8"))
