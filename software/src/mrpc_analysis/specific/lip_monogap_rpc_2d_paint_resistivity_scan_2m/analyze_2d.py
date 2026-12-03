@@ -20,6 +20,10 @@ FIT_ANALYSIS_DIR = Path(__file__).resolve().parents[1] / "lip_monogap_rpc_2d_ele
 sys.path.insert(0, str(FIT_ANALYSIS_DIR))
 from fit_potential_shapes import analyze_profiles
 from plot_rate_resistivity_surface import analyze as analyze_rate_resistivity_surface
+try:
+    from .reference_rate import load_paint_profiles, write_reference_analysis
+except ImportError:
+    from reference_rate import load_paint_profiles, write_reference_analysis
 
 
 SETUPS = {
@@ -32,40 +36,7 @@ RATES = (0.013, 0.1, 1.0, 10.0, 100.0, 1000.0, 50000.0)
 
 
 def _profiles_from_run(run_dir: Path) -> list[dict]:
-    profiles = []
-    for manifest_path in sorted((run_dir / "points").glob("*/manifest.json")):
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        point, execution = manifest["point"], manifest["execution"]
-        if not execution.get("completed"):
-            raise RuntimeError(f"incomplete point: {manifest_path.parent.name}")
-        setup_id = point["point_id"].split("__p", 1)[0]
-        if setup_id not in SETUPS:
-            continue
-        cfg = point["cfg"]
-        electrode = cfg["geometry3d"]["electrode_model"]
-        rho = float(electrode["surface_resistivity_ohm_square"])
-        with np.load(manifest_path.parent / "final_state.npz", allow_pickle=False) as state:
-            x = np.asarray(state["x_nodes_m"], dtype=float)
-            z = np.asarray(state["z_nodes_m"], dtype=float)
-            potential = np.asarray(state["potential_V"], dtype=float).reshape(len(z), len(x))
-        geometry, world = cfg["geometry"], cfg["world"]
-        origin_z = float(world.get("detector_origin_z_mm", 0.0)) * 1e-3
-        top_glass = origin_z + (int(geometry["n_gaps"]) + 1) * float(geometry["glass_thickness_mm"]) * 1e-3
-        top_film = top_glass + float(electrode.get("layer_thickness_mm", 0.0)) * 1e-3
-        iz0, iz1 = int(np.argmin(abs(z - top_glass))), int(np.argmin(abs(z - top_film)))
-        lo, hi = sorted((iz0, iz1))
-        profile = np.mean(potential[lo:hi + 1, :], axis=0)
-        x_min = float(world.get("detector_origin_x_mm", 0.0))
-        x_max = x_min + float(geometry["domain_mm"])
-        mask = (x * 1e3 >= x_min - 1e-9) & (x * 1e3 <= x_max + 1e-9)
-        profiles.append({
-            "point_id": point["point_id"], "setup_id": setup_id,
-            "rate_Hz_cm2": float(point.get("rate_hz_cm2", point.get("rate_Hz_cm2"))),
-            "surface_resistivity_ohm_square": rho,
-            "x_mm": x[mask] * 1e3, "voltage_V": profile[mask],
-            "nominal_voltage_V": float(cfg["electrical"]["voltage_per_gap_V"]),
-        })
-    return profiles
+    return load_paint_profiles(run_dir)
 
 
 def _baseline_profiles(path: Path) -> list[dict]:
@@ -217,6 +188,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="completed resistivity-extension run")
     parser.add_argument("--baseline-profiles", type=Path, help="5 MΩ/□ profiles CSV from the preceding rate scan")
+    parser.add_argument("--reference-rate", type=float, default=70.0)
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[5]
     baseline_csv = args.baseline_profiles or (
@@ -234,6 +206,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     combined_csv = out / "hv_electrode_potential_profiles_all_resistivities.csv"
     _write_profiles_csv(combined_csv, profiles)
+    reference_report = write_reference_analysis(profiles, out / f"reference_rate_{args.reference_rate:g}_Hz_cm2", args.reference_rate)
+    print(reference_report)
     _plot_profiles(out / "hv_electrode_potential_vs_x_3x3_resistivity_rate_scan.png", profiles)
     surface_paths = analyze_rate_resistivity_surface(
         combined_csv, out, [baseline_csv.resolve().parents[2], args.run.resolve()]

@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, LogNorm
 from matplotlib.cm import ScalarMappable
 import numpy as np
+from mrpc_analysis.shared.hv_coating_profile import top_hv_coating_profile
 
 try:
     from .fit_potential_shapes import analyze_profiles as analyze_potential_shapes
@@ -63,12 +64,7 @@ def _load_point(point_dir: Path) -> dict:
     film_m = float(electrode.get("layer_thickness_mm", 0.0)) * 1e-3
     detector_top_m = origin_z_m + (n_gaps + 1) * glass_m + n_gaps * gap_m
 
-    top_film_bottom = int(np.argmin(np.abs(z_m - detector_top_m)))
-    top_film_top = int(np.argmin(np.abs(z_m - (detector_top_m + film_m))))
-    if top_film_top < top_film_bottom:
-        top_film_bottom, top_film_top = top_film_top, top_film_bottom
-    hv_profile = np.mean(potential[top_film_bottom:top_film_top + 1, :], axis=0)
-    in_detector = (x_m >= origin_x_m - 1e-12) & (x_m <= origin_x_m + width_x_m + 1e-12)
+    hv_x_mm, hv_profile = top_hv_coating_profile(cfg, x_m, z_m, potential)
     setup_id = point["point_id"].split("__p", 1)[0]
     rate = float(point.get("rate_hz_cm2", point.get("rate_Hz_cm2", 0.0)))
     return {
@@ -81,8 +77,8 @@ def _load_point(point_dir: Path) -> dict:
         "x_mm": x_m * 1e3,
         "z_mm": z_m * 1e3,
         "potential_V": potential,
-        "hv_x_mm": x_m[in_detector] * 1e3,
-        "hv_potential_V": hv_profile[in_detector],
+        "hv_x_mm": hv_x_mm,
+        "hv_potential_V": hv_profile,
         "nominal_voltage_V": float(cfg["electrical"]["voltage_per_gap_V"]),
         "nominal_gap_field_V_per_mm": (
             float(cfg["electrical"]["voltage_per_gap_V"])
