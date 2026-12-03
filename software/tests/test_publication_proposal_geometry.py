@@ -73,3 +73,23 @@ def test_dfh_3d_proposal_defines_distinct_disk_centers_in_every_gap():
     staggered_last = np.asarray(centers["staggered"][-1])
     assert np.array_equal(aligned_first, aligned_last)
     assert not np.array_equal(staggered_first, staggered_last)
+
+
+def test_hades_proposal_is_separate_and_has_nine_direct_points():
+    import csv
+
+    plan = build_proposal_plan(ROOT / "configs/specific/proposals",
+                               "lip_monogap_rpc_2d_hades_70", dimensions={"2D"})
+    points = plan.region.points
+    assert len(points) == 9
+    assert all(p.rate_hz_cm2 == 70 for p in points)
+    assert len({p.point_id.split("__p")[0] for p in points}) == 3
+    assert all(p.cfg["temporal2d"]["newton"]["potential_representation"] == "split" for p in points)
+    with (ROOT / "results/hades_reference_70_hz_cm2/direct/comparison.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert {row["point_id"] for row in rows} == {p.point_id for p in points}
+    for row in rows:
+        assert row["stop_reason"] == "equilibrium_reached"
+        assert float(row["last_10s_potential_excursion_V"]) <= 0.1
+        assert np.isclose(float(row["absolute_coating_drop_V"]) - float(row["interpolated_drop_V"]),
+                          float(row["difference_from_interpolation_V"]), atol=1e-12, rtol=0)

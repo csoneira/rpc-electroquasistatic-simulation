@@ -1,0 +1,9 @@
+{
+  "_extends": "../lip_monogap_rpc_2d_paint_resistivity_scan_2m/setups/computational/hv_feed_slice_2d.json",
+  "temporal2d": {
+    "newton": {
+      "potential_representation": "split",
+      "split_reference_min_conductance_S": 10000.0
+    }
+  }
+}

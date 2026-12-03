@@ -53,3 +53,21 @@ conductances were observed below 1 S or above 100,000 S. A 10,000 S
 coordinate threshold lies in that separation. A trial at 70 Hz/cm² on
 the 1 MΩ/□ end-contact rail passed the physical current certificate in
 three iterations, including at a 0.01 s step.
+
+## Dedicated HADES proposal and results
+
+The new `lip_monogap_rpc_2d_hades_70` proposal resolves nine original
+geometry/closure combinations at exactly 70 Hz/cm². The ordinary
+absolute start and ordinary seeded start rejected the first Newton
+trajectory. Split coordinates reached equilibrium for all three bare
+paint cases, then the first rail failed until the finite metallic lead
+used an equipotential numerical reference. The verified run used the
+same archived bracket-seed preparation and existing equilibrium
+policy on all nine points. All nine reached the cut after 5.36–7.69 s
+wall time per point. Peak drops, field reductions, signed terminal
+currents, residuals, elapsed time and point manifests are archived
+under `results/hades_reference_70_hz_cm2/direct/`. No original rate
+scan was changed.
+
+The proposal and archive checks passed 3 targeted tests. The full suite
+passed 301 tests with zero failures after adding the dedicated proposal.

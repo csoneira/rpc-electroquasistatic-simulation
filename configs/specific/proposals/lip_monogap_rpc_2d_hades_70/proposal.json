@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "proposal_id": "lip_monogap_rpc_2d_hades_70",
+  "display_name": "LIP 2 m RPC at 70 Hz/cm²",
+  "description": "Dedicated 70 Hz/cm² equilibrium comparison using the saved 2 m campaign geometry.",
+  "stop": {
+    "mode": "equilibrium",
+    "current_density_atol_A_m3": 0.0001,
+    "surface_current_atol_A_m2": 1e-08,
+    "local_current_rtol": 0.001,
+    "stability_window_s": 10.0,
+    "stability_atol_V": 0.1,
+    "min_time_s": 1.0,
+    "max_time_s": 10000.0,
+    "consecutive_steps": 3
+  },
+  "fixed": {
+    "rho_ohm_cm": 1300000000000.0,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 0.3,
+    "glass_thickness_mm": 0.6,
+    "voltage_per_gap_V": 3000.0,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut",
+    "rate_Hz_cm2": 70.0
+  },
+  "axes": {
+    "surface_resistivity_ohm_square": [
+      1000000.0,
+      5000000.0,
+      100000000.0
+    ]
+  },
+  "outputs": {
+    "potential_history": true
+  },
+  "abstract_experiments": {
+    "resistive_paint_2d_hv_slice": {
+      "display_name": "Resistive paint — 2D x-z slice through HV feed",
+      "physical_setup": "../lip_monogap_rpc_2d_paint_resistivity_scan_2m/setups/physical/resistive_paint.json",
+      "computational_setup": "split_hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "resistive_paint_2d_hv_slice"
+    },
+    "paint_silver_frame_2d_hv_slice": {
+      "display_name": "Raised silver rail with end contact pillars — 2D x-z slice through HV feed",
+      "physical_setup": "../lip_monogap_rpc_2d_paint_resistivity_scan_2m/setups/physical/resistive_paint_suspended_frame.json",
+      "computational_setup": "split_hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "paint_silver_frame_2d_hv_slice"
+    },
+    "paint_silver_frame_cross_2d_hv_slice": {
+      "display_name": "Raised silver rail with end and center contact pillars — 2D x-z slice through HV feed",
+      "physical_setup": "../lip_monogap_rpc_2d_paint_resistivity_scan_2m/setups/physical/resistive_paint_suspended_frame_cross.json",
+      "computational_setup": "split_hv_feed_slice_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "paint_silver_frame_cross_2d_hv_slice"
+    }
+  }
+}

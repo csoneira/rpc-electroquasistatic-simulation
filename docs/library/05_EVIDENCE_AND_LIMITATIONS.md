@@ -189,3 +189,25 @@ final-state seeds. The table estimates coating voltage drop and carries
 no independent stationary or gas-gap field certificate at 70 Hz/cm².
 The original 700 Hz/cm² report remains a historical record.
 [Archived analysis and provenance](../../results/hades_reference_70_hz_cm2/)
+
+### Dedicated 70 Hz/cm² runs
+
+All nine configurations passed the same scaled current and 10 s voltage
+stability criterion, with the same method for preparing initial
+conditions from the archived 10 and 100 Hz/cm² states. The feeds retain
+their prescribed voltages while the free nodes evolve at 70 Hz/cm².
+The direct peak absolute coating drops are:
+
+| Sheet resistance (MΩ/□) | Bare paint (V) | Silver rail, end contacts (V) | Silver rail, end and center contacts (V) |
+|---:|---:|---:|---:|
+| 1 | 3.79373 | 0.94382 | 0.23550 |
+| 5 | 17.75509 | 4.64087 | 1.17255 |
+| 100 | 152.23089 | 65.12109 | 21.30677 |
+
+The largest difference from linear interpolation is +18.72530 V for
+100 MΩ/□ bare paint. The comparison CSV reports the area-weighted
+effective gas-gap field relative to the nominal 100 kV/cm, the distinct
+coating span, deposited and terminal currents, and residuals. Currents
+refer to the model's 2D extrusion depth. The stability criterion defines
+operational equilibrium within its observation window.
+[Direct numerical evidence](../../results/hades_reference_70_hz_cm2/direct/)
