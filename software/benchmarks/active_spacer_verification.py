@@ -38,7 +38,7 @@ def weighted_quantile(values: np.ndarray, weights: np.ndarray, quantiles) -> np.
     return np.interp(np.asarray(quantiles) * cumulative[-1], cumulative, values)
 
 
-def build_controlled_model(point, factor, padding=0.0, interior=None):
+def build_controlled_model(point, factor, padding=0.0, interior=None, spacing=3.0):
     cfg = deepcopy(point.cfg)
     cfg["rate_loading"].update(
         deposited_charge_model="constant",
@@ -46,10 +46,10 @@ def build_controlled_model(point, factor, padding=0.0, interior=None):
     )
     controlled_point = replace(point, cfg=cfg)
     return build_pilot_model(controlled_point, factor, padding, interior=interior,
-                             exterior_spacing_mm=3.0)
+                             exterior_spacing_mm=spacing)
 
 
-def run_case(name, model, factor, padding=0.0):
+def run_case(name, model, factor, padding=0.0, spacing=3.0):
     model.apply_operations(hv_scale=1.0, flux_scale=1.0)
     initial = model.initial_state()
     initial_deposition = model.deposition_result(initial)
@@ -97,7 +97,7 @@ def run_case(name, model, factor, padding=0.0):
         "geometry": name,
         "mesh_factor": factor,
         "exterior_padding_mm": padding,
-        "max_added_spacing_mm": 3.0 if padding else 0.0,
+        "max_added_spacing_mm": spacing if padding else 0.0,
         "nodes": model.N,
         "charge_closure": "constant_fixed_forcing",
         "charge_pC_per_event": Q_FIXED_PC,
@@ -128,7 +128,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--exterior-mm", type=float, nargs="+",
                         help="extend the coarse mesh with these exterior paddings in mm")
+    parser.add_argument("--exterior-spacing-mm", type=float, default=3.0)
     args = parser.parse_args()
+    if not np.isfinite(args.exterior_spacing_mm) or args.exterior_spacing_mm <= 0:
+        parser.error("exterior spacing must be finite and positive")
     if args.exterior_mm and any(not np.isfinite(p) or p <= 0 for p in args.exterior_mm):
         parser.error("exterior padding must be finite and positive")
     rows = []
@@ -143,9 +146,9 @@ def main():
             interior = None
             cases = [(factor, 0.0) for factor in FACTORS]
         for factor, padding in cases:
-            model = (build_controlled_model(point, factor, padding, interior)
+            model = (build_controlled_model(point, factor, padding, interior, args.exterior_spacing_mm)
                      if padding or interior is None else interior)
-            row = run_case(name, model, factor, padding)
+            row = run_case(name, model, factor, padding, args.exterior_spacing_mm)
             rows.append(row)
             print(row, flush=True)
             args.output.parent.mkdir(parents=True, exist_ok=True)

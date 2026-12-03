@@ -382,3 +382,29 @@ The 4 to 6 mm comparison also coarsens those added intervals from about
 2 mm to 3 mm. The resulting sub-percent changes measure sensitivity to
 this combined change. Separate exterior mesh refinement is needed to
 quantify the boundary placement error alone.
+
+#### Separate checks of boundary placement and exterior spacing
+
+At a fixed 2 mm exterior spacing, moving the boundary from 4 to 6 mm
+changed the steady mean sag by at most 2.7e-6 kV/cm across the two
+spacers. The initial mean gap field changed by about 0.009 kV/cm.
+This comparison holds the original mesh and the 4 mm of added cells
+fixed. The earlier approximately 0.45% change in steady sag therefore
+does not persist when exterior spacing is held fixed.
+
+```sh
+export PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1
+python3 software/benchmarks/active_spacer_verification.py --exterior-mm 4 6 --exterior-spacing-mm 2 --output results/spatial_verification/20261203/active_spacers_spacing_2mm.csv
+python3 software/benchmarks/active_spacer_verification.py --exterior-mm 6 --exterior-spacing-mm 1 --output results/spatial_verification/20261203/active_spacers_spacing_1mm.csv
+```
+
+At fixed 6 mm padding, halving the exterior spacing from 2 to 1 mm
+increased mean steady sag from 8.00956 to 8.06276 kV/cm for the disk
+and from 7.84341 to 7.89469 kV/cm for the fishing line. These changes
+are 0.66% and 0.65%. Across the two spacers, the steady 10th, 50th
+and 90th percentiles shifted by at most 0.017, 0.019 and 0.134 kV/cm,
+respectively. The initial mean field rose by 0.114 and 0.106 kV/cm.
+All stationary current residuals were below 5.5e-23 A. The measured
+spacing dependence is larger than the boundary dependence at 2 mm
+spacing. Further refinement would be needed to bound the remaining
+spacing error.

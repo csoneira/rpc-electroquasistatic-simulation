@@ -69,8 +69,11 @@ class ExteriorExtensionModel(RPC3DSpatialModel):
 
 
 def _extend_axis(nodes, lower, upper, spacing=None):
-    left_count = int(np.ceil((nodes[0] - lower) / (spacing or (nodes[1] - nodes[0]))))
-    right_count = int(np.ceil((upper - nodes[-1]) / (spacing or (nodes[-1] - nodes[-2]))))
+    left_ratio = (nodes[0] - lower) / (spacing or (nodes[1] - nodes[0]))
+    right_ratio = (upper - nodes[-1]) / (spacing or (nodes[-1] - nodes[-2]))
+    # Avoid an extra interval when roundoff puts an integer ratio above its value.
+    left_count = int(np.ceil(left_ratio - 1e-12))
+    right_count = int(np.ceil(right_ratio - 1e-12))
     left = np.linspace(lower, nodes[0], left_count + 1)[:-1]
     right = np.linspace(nodes[-1], upper, right_count + 1)[1:]
     return np.concatenate((left, nodes, right))
