@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import (
-    configured_charge_closure_id, evaluate_charge_closure,
+    configured_charge_closure_id, evaluate_active_charge_closure,
 )
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import (
     DepositionError, DepositionResult, LocalGapColumnGeometry,
@@ -330,7 +330,7 @@ def _evaluate_qe_backend(
 
     if structural_polarity is None:
         ratio = np.abs(E) / float(E0_V_m)
-        charge_C, dcharge_C = evaluate_charge_closure(ratio, cfg)
+        charge_C, dcharge_C = evaluate_active_charge_closure(ratio, cfg, geometry.blocked_columns)
         charge_C = np.asarray(charge_C, dtype=float).copy()
         dcharge_C = np.asarray(dcharge_C, dtype=float).copy()
         sign = np.sign(E)

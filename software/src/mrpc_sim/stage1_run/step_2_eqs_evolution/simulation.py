@@ -93,6 +93,8 @@ class AdaptiveTimeControl:
     grow_below_fraction: float
     potential_atol_V: float
     potential_rtol: float
+    gap_field_atol_V_m: float | None = None
+    gap_field_rtol: float = 0.0
 
     @classmethod
     def from_mapping(cls, block: Mapping[str, object]) -> "AdaptiveTimeControl":
@@ -108,6 +110,8 @@ class AdaptiveTimeControl:
             grow_below_fraction=float(block.get("grow_below_fraction", 0.001)),
             potential_atol_V=float(block.get("potential_atol_V", 1.0)),
             potential_rtol=float(block.get("potential_rtol", 1e-3)),
+            gap_field_atol_V_m=(None if block.get("gap_field_atol_V_m") is None else float(block["gap_field_atol_V_m"])),
+            gap_field_rtol=float(block.get("gap_field_rtol", 0.0)),
         )
         if not all(np.isfinite(value) for value in (
             out.dt_min_s, out.dt_initial_s, out.dt_max_s, out.growth_factor,
@@ -131,7 +135,32 @@ class AdaptiveTimeControl:
             raise ValueError("potential_atol_V must be finite and positive")
         if not np.isfinite(out.potential_rtol) or out.potential_rtol < 0.0:
             raise ValueError("potential_rtol must be finite and non-negative")
+        if out.gap_field_atol_V_m is not None and (
+            not np.isfinite(out.gap_field_atol_V_m) or out.gap_field_atol_V_m <= 0.0
+        ):
+            raise ValueError("gap_field_atol_V_m must be finite and positive")
+        if not np.isfinite(out.gap_field_rtol) or out.gap_field_rtol < 0.0:
+            raise ValueError("gap_field_rtol must be finite and non-negative")
+        if out.gap_field_atol_V_m is None and out.gap_field_rtol != 0.0:
+            raise ValueError("gap_field_rtol requires gap_field_atol_V_m")
         return out
+
+
+def _normalized_gap_field_error(model, old, full, candidate, control):
+    """Step-doubling error in signed effective gap fields on active patches."""
+    if control.gap_field_atol_V_m is None:
+        return 0.0
+    before = np.asarray(model.gap_effective_fields(old))
+    coarse = np.asarray(model.gap_effective_fields(full))
+    fine = np.asarray(model.gap_effective_fields(candidate))
+    geometry = getattr(model, "_deposition_geometry", None)
+    if geometry is None:
+        geometry = model.deposition_geometry
+    active = ~np.asarray(geometry.blocked_columns, dtype=bool).reshape(fine.shape)
+    scale = control.gap_field_atol_V_m + control.gap_field_rtol * np.maximum(
+        np.abs(before[active]), np.abs(fine[active])
+    )
+    return float(np.max(np.abs(fine[active] - coarse[active]) / scale, initial=0.0))
 
 
 @dataclass(frozen=True)
@@ -303,7 +332,8 @@ class SlowRPCSimulation:
             requested_snapshots.extend(float(t) for t in checkpoints)
         requested_snapshots = sorted(set(requested_snapshots))
         if requested_snapshots and (
-            requested_snapshots[0] < 0.0 or requested_snapshots[-1] > horizon_s + 1e-12
+            not all(np.isfinite(value) for value in requested_snapshots)
+            or requested_snapshots[0] < 0.0 or requested_snapshots[-1] > horizon_s + 1e-12
         ):
             raise ValueError("snapshot/checkpoint times must lie inside the simulated interval")
 
@@ -311,7 +341,10 @@ class SlowRPCSimulation:
         ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
         dt = ctl.dt_initial_s
         initialization_started = perf_counter()
-        if initial_potential_V is None:
+        if resume_state is not None:
+            # The checkpoint already contains the physical initial condition.
+            V = None
+        elif initial_potential_V is None:
             V = self.model.initial_state()
             initial_state_source = "model_default"
         else:
@@ -671,8 +704,13 @@ class SlowRPCSimulation:
                 error_scale = ctl.potential_atol_V + ctl.potential_rtol * np.maximum(
                     np.abs(V), np.abs(candidate)
                 )
-                step_error = float(np.max(np.abs(candidate - full_step) / error_scale))
-                accepted_attempt = np.isfinite(step_error) and step_error <= 1.0
+                potential_error = float(np.max(np.abs(candidate - full_step) / error_scale))
+                field_error = _normalized_gap_field_error(self.model, V, full_step, candidate, ctl)
+                step_error = max(potential_error, field_error)
+                accepted_attempt = (
+                    np.isfinite(potential_error) and np.isfinite(field_error)
+                    and step_error <= 1.0
+                )
                 if timing_callback is not None:
                     timing_callback({
                         "event": "solver_attempt",
@@ -688,6 +726,10 @@ class SlowRPCSimulation:
                             "relative_field_change": change,
                             "field_change_limit": ctl.max_gap_field_change_fraction,
                             "normalized_temporal_error": step_error,
+                            "normalized_potential_error": potential_error,
+                            "normalized_gap_field_error": field_error,
+                            "gap_field_atol_V_m": ctl.gap_field_atol_V_m,
+                            "gap_field_rtol": ctl.gap_field_rtol,
                             "potential_atol_V": ctl.potential_atol_V,
                             "potential_rtol": ctl.potential_rtol,
                             **_step_doubling_timing(advances),

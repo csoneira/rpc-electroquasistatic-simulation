@@ -230,3 +230,60 @@ def test_default_charge_catalog_is_checkout_relative(tmp_path, monkeypatch):
     fake.write_text("{}")
     monkeypatch.chdir(tmp_path)
     assert default_charge_closure_registry_path() == CHARGE_CLOSURE_CATALOG
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_gap_field_error_control_rejects_voltage_acceptable_step(dimension):
+    loose = _simulation(dimension, 0.004, voltage_atol=1e6, fixed=False)
+    reference = loose.run_transient(end_time_s=0.004)
+    assert reference.supersteps == 1
+    tight = _simulation(dimension, 0.004, voltage_atol=1e6, fixed=False)
+    tight.spec.cfg[f"temporal{dimension.lower()}"]["adaptive_time"].update(
+        gap_field_atol_V_m=1000.0, gap_field_rtol=0.0,
+    )
+    rows = []
+    result = tight.run_transient(end_time_s=0.004, timing_callback=rows.append)
+    attempts = [row for row in rows if row["event"] == "solver_attempt"]
+    assert attempts[0]["details"]["normalized_potential_error"] < 1.0
+    assert attempts[0]["details"]["normalized_gap_field_error"] > 1.0
+    assert result.supersteps > 1
+    assert all(row["details"]["normalized_gap_field_error"] <= 1.0
+               for row in attempts if row["status"] == "accepted")
+
+
+@pytest.mark.parametrize("setting", [
+    {"gap_field_atol_V_m": 0.0}, {"gap_field_atol_V_m": float("nan")},
+    {"gap_field_rtol": 0.1}, {"gap_field_rtol": -0.1},
+])
+def test_invalid_gap_field_error_controls(setting):
+    with pytest.raises(ValueError, match="gap_field"):
+        simulation.AdaptiveTimeControl.from_mapping(setting)
+
+
+def test_masked_charge_closure_never_evaluates_inactive_fields():
+    from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
+    cfg = {"rate_loading": {"deposited_charge_model": "tabulated",
+                            "tabulated": {"E_over_E0": [0.0, 1.0], "q_pC": [0.0, 20.0]}}}
+    charge, derivative = evaluate_active_charge_closure(
+        np.array([[0.5, np.nan, np.inf]]), cfg, np.array([[False, True, True]])
+    )
+    np.testing.assert_allclose(charge, [[10e-12, 0.0, 0.0]])
+    np.testing.assert_allclose(derivative, [[20e-12, 0.0, 0.0]])
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_active_charge_closure(np.array([np.nan]), cfg, np.array([False]))
+
+
+def test_resume_does_not_recompute_initial_state(monkeypatch):
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    partial = sim.run_transient(stop_policy=WallClockStop(1.0, 0.003),
+                               wall_time_before_transient_s=2.0)
+    restarted = _simulation("2D", 0.001, voltage_atol=100.0)
+    def unexpected():
+        raise AssertionError("checkpoint restart must not recompute the initial state")
+    monkeypatch.setattr(restarted.model, "initial_state", unexpected)
+    result = restarted.run_transient(end_time_s=0.003, resume_state={
+        "controller": partial.resume_checkpoint, "potential_V": partial.V,
+        "times_s": partial.times_s, "accepted_dt_s": partial.accepted_dt_s,
+        "max_gap_field_change_fraction": partial.max_gap_field_change_fraction,
+    })
+    assert result.completed

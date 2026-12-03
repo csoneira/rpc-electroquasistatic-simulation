@@ -284,3 +284,17 @@ def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
             f"[{fields[0]:g}, {fields[-1]:g}] kV/cm; runtime policy is {mode}"
         )
     return tuple(messages)
+
+
+def evaluate_active_charge_closure(E_over_E0, cfg: dict, blocked_columns):
+    """Evaluate the physical closure only at active source locations."""
+    ratio = np.asarray(E_over_E0, dtype=float)
+    blocked = np.asarray(blocked_columns, dtype=bool)
+    if ratio.shape != blocked.shape:
+        raise ValueError("charge-closure field and blocked mask must share shape")
+    charge = np.zeros_like(ratio)
+    derivative = np.zeros_like(ratio)
+    active = ~blocked
+    if np.any(active):
+        charge[active], derivative[active] = evaluate_charge_closure(ratio[active], cfg)
+    return charge, derivative

@@ -98,8 +98,10 @@ def _tabulated_charge(
             "rate_loading.tabulated requires equally sized E_over_E0 and "
             "q_pC arrays with at least two points"
         )
-    if np.any(np.diff(x) <= 0.0):
-        raise ValueError("rate_loading.tabulated.E_over_E0 must increase strictly")
+    if not np.all(np.isfinite(x)) or not np.all(np.isfinite(q)):
+        raise ValueError("rate_loading.tabulated coordinates and charges must be finite")
+    if np.any(x < 0.0) or np.any(np.diff(x) <= 0.0):
+        raise ValueError("rate_loading.tabulated.E_over_E0 must be non-negative and increase strictly")
     if np.any(q < 0.0):
         raise ValueError("rate_loading.tabulated.q_pC must be non-negative")
     if low_policy not in {"clamp", "zero"}:
@@ -354,6 +356,8 @@ def deposited_charge_and_derivative_C(
     """Return q_dep and dq_dep/d(E/E0) for the configured charge closure."""
 
     ratio = _as_array(E_over_E0)
+    if np.any(~np.isfinite(ratio)):
+        raise ValueError("charge-closure field ratios must be finite")
     model_name = cfg.get("rate_loading", {}).get(
         "deposited_charge_model",
         "constant",

@@ -16,7 +16,7 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     evaluate_local_gap_column_deposition,
     validate_deposition_geometry_compatibility,
 )
-from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_charge_closure
+from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
@@ -540,7 +540,9 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         """Evaluate q(E) terms for the supported local zero-spread 3D source."""
         geometry = self._deposition_geometry
         field = self.gap_effective_fields(potential_V).reshape(geometry.source_shape)
-        charge, derivative = evaluate_charge_closure(np.abs(field) / self.E0, self.cfg)
+        charge, derivative = evaluate_active_charge_closure(
+            np.abs(field) / self.E0, self.cfg, geometry.blocked_columns
+        )
         charge = np.asarray(charge, dtype=float).reshape(geometry.source_shape).copy()
         derivative = np.asarray(derivative, dtype=float).reshape(geometry.source_shape).copy()
         charge[geometry.blocked_columns] = 0.0
