@@ -175,3 +175,58 @@ def test_exhausted_initial_wall_budget_does_not_advance(monkeypatch):
     assert result.stop_reason == "wall_clock_limit_reached"
     assert result.end_time_s == 0.0
     assert result.resume_checkpoint is not None
+
+
+def test_analysis_refuses_changed_simulation_inputs(tmp_path, monkeypatch):
+    from mrpc_analysis.shared import derived_point
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    result = sim.run_transient(end_time_s=0.001)
+    point = tmp_path / "run" / "points" / "p0"
+    save_point_result(result, point)
+    monkeypatch.setattr(derived_point, "simulation_code_digest", lambda: "different")
+    with pytest.raises(RuntimeError, match="simulation input digest differs"):
+        derive_point_outputs(point)
+    with pytest.warns(RuntimeWarning, match="reinterpreting"):
+        output = derive_point_outputs(point, allow_changed_simulation_inputs=True)
+    import json
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["input_provenance"]["status"] == "reinterpretation"
+
+
+def test_region_summary_uses_active_source_area(tmp_path):
+    from mrpc_analysis.shared.region_summary import summarize_stored_point
+    from mrpc_analysis.shared.store import load_stored_point
+    spec = planar_spec("3D", 2)
+    spec.cfg["world3d"].update(y_min_mm=-5.0, y_max_mm=5.0)
+    sim = simulation.SlowRPCSimulation(spec)
+    result = sim.run_transient(end_time_s=0.001)
+    point = tmp_path / "run" / "points" / "p0"
+    save_point_result(result, point)
+    derive_point_outputs(point)
+    stored = load_stored_point(point)
+    weights = stored.derived_state["active_source_area_m2"]
+    fields = stored.derived_state["gap_effective_fields_V_m"]
+    assert np.any(weights == 0.0)
+    assert weights.sum() == pytest.approx(36e-6)
+    assert summarize_stored_point(stored)["effective_gap_E_mean_kVcm"] == pytest.approx(
+        np.average(np.abs(fields), weights=weights) / 1e5
+    )
+
+
+def test_configuration_inheritance_cycle(tmp_path):
+    from mrpc_sim.shared.config import load_config
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text('{"_extends": "b.json"}')
+    b.write_text('{"_extends": "a.json"}')
+    with pytest.raises(ValueError, match="cyclic configuration inheritance"):
+        load_config(a)
+
+
+def test_default_charge_catalog_is_checkout_relative(tmp_path, monkeypatch):
+    from mrpc_sim.stage1_run.step_1_deposition.charge_closures import default_charge_closure_registry_path
+    from mrpc_sim.stage1_run.step_1_deposition.closure_inputs import CHARGE_CLOSURE_CATALOG
+    fake = tmp_path / "configs/shared/charge_closures/catalog.json"
+    fake.parent.mkdir(parents=True)
+    fake.write_text("{}")
+    monkeypatch.chdir(tmp_path)
+    assert default_charge_closure_registry_path() == CHARGE_CLOSURE_CATALOG

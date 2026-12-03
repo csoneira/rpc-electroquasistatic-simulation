@@ -11,11 +11,13 @@ store. It never advances the transient solver.
 import json
 from pathlib import Path
 from typing import Any
+import warnings
 
 import numpy as np
 
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.shared.phase_space import WorldRPCSpec
+from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
 )
@@ -23,12 +25,14 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 from .charge_closure_report import write_point_charge_closure_product
 from .operating_state import final_scales, history_scales, restore_scales
 from .electrode_currents import terminal_groups
+from .metrics import _source_weights
 
 
-DERIVED_SCHEMA_VERSION = 2
+DERIVED_SCHEMA_VERSION = 3
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",
+        "active_source_area_m2",
         "gap_current_density_A_cm2",
         "deposition_current_A",
         "receiver_current_A",
@@ -132,6 +136,9 @@ def _evaluate_state(model, potential_V, dimension: str):
         ),
         "receiver_nodes": np.asarray(deposition.kernel.receiver_nodes, dtype=int),
     }
+    arrays["active_source_area_m2"] = _source_weights(
+        model, arrays["gap_effective_fields_V_m"].shape
+    )
     fields = model.field_elements(V)
     if dimension == "2D":
         ex, ez, emag = fields
@@ -154,7 +161,43 @@ def _evaluate_state(model, potential_V, dimension: str):
 from mrpc_sim.shared.payload_integrity import verify_point_payloads
 
 
-def derive_point_outputs(point_directory: str | Path) -> Path:
+def _check_input_provenance(point_directory, manifest, allow_changed_simulation_inputs):
+    """Check producing inputs before rebuilding a historical model."""
+    region_path = point_directory.parent.parent / "region_manifest.json"
+    region_digest = None
+    if region_path.is_file():
+        region_digest = json.loads(region_path.read_text(encoding="utf-8")).get(
+            "simulation_input_digest"
+        )
+    point_digest = manifest.get("simulation_input_digest")
+    current_digest = simulation_code_digest()
+    if point_digest and region_digest and point_digest != region_digest:
+        raise RuntimeError("point and region simulation input digests disagree")
+    producing_digest = point_digest or region_digest
+    if producing_digest is None:
+        status = "unverified"
+        warnings.warn("historical point has no simulation input digest", RuntimeWarning, stacklevel=2)
+    elif producing_digest == current_digest:
+        status = "matched"
+    else:
+        status = "reinterpretation"
+        if not allow_changed_simulation_inputs:
+            raise RuntimeError(
+                "simulation input digest differs from the producing run; "
+                "use the producing revision or explicitly allow reinterpretation"
+            )
+        warnings.warn("reinterpreting stored potential with changed simulation inputs",
+                      RuntimeWarning, stacklevel=2)
+    return {
+        "status": status,
+        "producing_simulation_input_digest": producing_digest,
+        "analysis_simulation_input_digest": current_digest,
+    }
+
+
+def derive_point_outputs(
+    point_directory: str | Path, *, allow_changed_simulation_inputs: bool = False
+) -> Path:
     """Derive final and requested temporal observables for one raw point."""
 
     point_directory = Path(point_directory)
@@ -162,6 +205,9 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
     verify_point_payloads(point_directory, manifest)
     if not manifest.get("execution", {}).get("completed"):
         raise ValueError(f"cannot analyze incomplete point {point_directory}")
+    provenance = _check_input_provenance(
+        point_directory, manifest, allow_changed_simulation_inputs
+    )
     spec = _spec_from_manifest(manifest)
     model = build_model(spec)
     backend = backend_for_dimension(spec.dimension)
@@ -267,6 +313,7 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
         json.dumps(
             {
                 "schema_version": DERIVED_SCHEMA_VERSION,
+                "input_provenance": provenance,
                 "point_id": spec.point_id,
                 "physical_fingerprint": manifest["point"].get(
                     "physical_fingerprint"
@@ -294,7 +341,9 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
     return output
 
 
-def derive_proposal_run_outputs(run_directory: str | Path) -> tuple[Path, ...]:
+def derive_proposal_run_outputs(
+    run_directory: str | Path, *, allow_changed_simulation_inputs: bool = False
+) -> tuple[Path, ...]:
     """Build the common derived products for a completed proposal run."""
 
     run_directory = Path(run_directory)
@@ -306,5 +355,7 @@ def derive_proposal_run_outputs(run_directory: str | Path) -> tuple[Path, ...]:
     outputs = []
     for point_id in region_manifest["point_order"]:
         point_directory = run_directory / "points" / str(point_id)
-        outputs.append(derive_point_outputs(point_directory))
+        outputs.append(derive_point_outputs(
+            point_directory, allow_changed_simulation_inputs=allow_changed_simulation_inputs
+        ))
     return tuple(outputs)

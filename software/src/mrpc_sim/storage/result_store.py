@@ -19,6 +19,7 @@ import numpy as np
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.backends.serialization import jsonable
 from mrpc_sim.storage.fingerprint import world_point_physical_fingerprint
+from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.recording import RecordingPolicy
 from mrpc_sim.shared.results import SimulationResult
@@ -184,6 +185,7 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
+        "simulation_input_digest": simulation_code_digest(),
         "point": _spec_manifest(result.spec),
         "execution": {
             "completed": bool(result.completed),

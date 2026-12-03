@@ -60,10 +60,16 @@ def main() -> None:
         default=None,
         help="analysis output directory; default: <run>/analysis/final-state",
     )
+    parser.add_argument(
+        "--allow-changed-simulation-inputs", action="store_true",
+        help="explicitly reinterpret historical potentials using changed simulation inputs",
+    )
     args = parser.parse_args()
 
     run_directory = args.run.resolve()
-    derived_outputs = derive_proposal_run_outputs(run_directory)
+    derived_outputs = derive_proposal_run_outputs(
+        run_directory, allow_changed_simulation_inputs=args.allow_changed_simulation_inputs
+    )
     charge_closure_pdf, charge_closure_csv = write_charge_closure_report(
         run_directory
     )

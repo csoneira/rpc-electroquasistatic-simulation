@@ -50,13 +50,19 @@ def _deep_merge(base: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]
 
 
 def load_config(path: str | Path) -> dict[str, Any]:
-    path = Path(path)
+    return _load_config(Path(path).resolve(), ())
+
+
+def _load_config(path: Path, ancestors: tuple[Path, ...]) -> dict[str, Any]:
+    if path in ancestors:
+        chain = " -> ".join(str(item) for item in (*ancestors, path))
+        raise ValueError(f"cyclic configuration inheritance: {chain}")
     with path.open("r", encoding="utf-8") as f:
         config = json.load(f)
     parent = config.pop("_extends", None)
     if parent is None:
         return config
-    base = load_config(path.parent / parent)
+    base = _load_config((path.parent / parent).resolve(), (*ancestors, path))
     merged = _deep_merge(base, config)
     # Variable declarations belong to this concrete setup. Inheriting them
     # would silently make a child setup sweepable in fields that it intended

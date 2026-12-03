@@ -1,0 +1,53 @@
+# EQS source-audit corrections (2026-12-03)
+
+The corrections in this branch preserve the existing EQS equations and the
+configured physical charge closures. They address source-level implementation
+defects identified against commit `322e0f6410cbe76d3d6c034eb00b927d57295975`.
+
+## Corrected
+
+- Physical RPC transverse geometry is independent of the exterior WORLD and
+  DOMAIN bounds. The mesh clips physical geometry instead of changing it.
+- Restart restores operating setpoints without repeating a physical HV jump.
+- Derived deposition and stationary residuals replay the actual applied
+  operations. Positive-duration rows are pre-event; zero-duration event rows
+  are post-event. Dynamic-cutoff snapshots use the post-event state.
+- Common field/current statistics use active source patch areas; bulk-current
+  means use cell volumes. Closure coverage excludes inactive sources.
+- Two-terminal diagnostics use nominal prescribed-node groups, not mesh rows.
+  Stationary reactions exclude displacement current; transient reactions
+  require the accepted substep states. High-contrast accuracy is not established
+  by this diagnostic.
+- Automatic HV cutoff uses the full voltage excursion in its observation window.
+- Wall budgets are checked before attempts and between retries; an individual
+  sparse solve is still not interruptible.
+- Active 2D steps no longer factor an unused passive matrix.
+- Invalid adaptive controls, conflicting 3D prescribed voltages, cyclic setup
+  inheritance and mismatched charge-catalog search paths are rejected.
+- Common analysis checks producing simulation input digests. Historical
+  reinterpretation requires the explicit `--allow-changed-simulation-inputs`
+  option and is labeled in the analysis manifest. Mesh/material equality
+  remains mandatory. Old points without provenance are marked unverified.
+
+## Remaining research and numerical verification
+
+The following are not resolved by these corrections:
+
+- High-contrast active-current accuracy and a robust passive split-voltage
+  reference for every relevant detector topology.
+- Stationary Jacobian singularities when structural deposition connectivity
+  exists but the differential source Jacobian vanishes.
+- Fractional source-patch/spacer intersection areas and mesh convergence.
+- Trajectory-resolved avalanche closure near curved spacers.
+- Gas-gap-field temporal error control and physical tolerance calibration.
+- Closure discontinuities and physical low-field turnoff behavior.
+- Exact transient terminal reaction averages from accepted half steps.
+- Fishing-line diameter/contact validation and migration of its physical key.
+- Runtime input-cache invalidation, package resources, and complete initial
+  state/archived dataset provenance.
+
+Existing numerical datasets were not modified. Re-run affected geometry and
+checkpointed campaigns using the corrected code. Re-derive historical
+observables only with verified producing inputs, or label reinterpretations
+explicitly. Do not treat successful regression tests as proof of quantitative
+spatial convergence or experimental validity.

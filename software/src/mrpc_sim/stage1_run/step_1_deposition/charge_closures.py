@@ -43,15 +43,7 @@ class ChargeClosureSpec:
 
 
 def default_charge_closure_registry_path() -> Path:
-    cwd_candidate = (
-        Path.cwd()
-        / "configs"
-        / "shared"
-        / "charge_closures"
-        / "catalog.json"
-    )
-    if cwd_candidate.is_file():
-        return cwd_candidate
+    # The catalog and numerical tables must resolve from the same checkout.
     return (
         Path(__file__).resolve().parents[5]
         / "configs"
