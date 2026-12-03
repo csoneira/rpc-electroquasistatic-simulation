@@ -97,3 +97,12 @@ even at identical voltages. Unlabeled terminals retain the historical
 nominal-voltage grouping. The analytical two-branch check produces
 +10 A and +20 A at equal voltage with a −30 A return, and verifies
 checkpoint label matching. The isolated suite passed 303 tests.
+
+## Installed scientific resources
+
+A wheel bundles the canonical configuration tree from the checkout.
+Defaults, material catalogs and charge tables resolve through a shared
+resource locator. Simulation fingerprints work with bundled inputs.
+From outside the checkout, the installed wheel resolved the catalogs
+and initialized a 924-node planar proposal point. Resource and digest
+tests passed, and the isolated full suite passed 304 tests.

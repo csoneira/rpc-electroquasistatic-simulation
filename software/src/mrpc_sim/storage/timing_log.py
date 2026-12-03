@@ -274,14 +274,25 @@ def simulation_code_digest(repo_root: str | Path | None = None) -> str:
     The effective per-point configuration is fingerprinted separately. Include
     uncommitted source edits, but exclude bytecode, editor backups and caches.
     """
-    repo_root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[4]
-    package = repo_root / "software/src/mrpc_sim"
-    closures = repo_root / "configs/shared/charge_closures"
-    fixed = (
-        repo_root / "software/orchestration/run_proposal.py",
-        repo_root / "configs/shared/physical/materials.json",
-        repo_root / "pyproject.toml",
-    )
+    if repo_root is None:
+        from mrpc_sim.shared.resources import project_configs_root
+
+        configs = project_configs_root()
+        package = Path(__file__).resolve().parents[1]
+        repo_root = (configs.parent if package.is_relative_to(configs.parent) else package)
+        fixed = (configs / "shared/physical/materials.json",)
+        if (repo_root / "pyproject.toml").is_file():
+            fixed += (repo_root / "pyproject.toml", repo_root / "software/orchestration/run_proposal.py")
+    else:
+        repo_root = Path(repo_root)
+        configs = repo_root / "configs"
+        package = repo_root / "software/src/mrpc_sim"
+        fixed = (
+            repo_root / "software/orchestration/run_proposal.py",
+            configs / "shared/physical/materials.json",
+            repo_root / "pyproject.toml",
+        )
+    closures = configs / "shared/charge_closures"
     paths = [
         *package.rglob("*.py"),
         *(path for path in closures.rglob("*") if path.suffix in {".csv", ".json"}),

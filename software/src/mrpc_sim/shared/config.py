@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from pathlib import Path
+from mrpc_sim.shared.resources import project_configs_root
 from typing import Any
 
 
@@ -127,8 +128,7 @@ def load_config_pair(
 def load_shared_default_config() -> dict[str, Any]:
     """Load the shared physical and computational defaults for model use."""
 
-    repository = Path(__file__).resolve().parents[4]
-    shared = repository / "configs" / "shared"
+    shared = project_configs_root() / "shared"
     return load_config_pair(
         shared / "physical" / "defaults" / "default.json",
         shared / "computational" / "defaults" / "default.json",

@@ -6,16 +6,12 @@ import csv
 from functools import lru_cache
 import json
 from pathlib import Path
+from mrpc_sim.shared.resources import project_configs_root
 
 import numpy as np
 
 
-CHARGE_CLOSURE_ROOT = (
-    Path(__file__).resolve().parents[5]
-    / "configs"
-    / "shared"
-    / "charge_closures"
-)
+CHARGE_CLOSURE_ROOT = project_configs_root() / "shared/charge_closures"
 CHARGE_CLOSURE_CATALOG = CHARGE_CLOSURE_ROOT / "catalog.json"
 
 

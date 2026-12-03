@@ -10,6 +10,7 @@ C and G. Detector-specific construction belongs in higher-level factories.
 from dataclasses import dataclass
 import json
 from pathlib import Path
+from mrpc_sim.shared.resources import project_configs_root
 from typing import Mapping
 
 import numpy as np
@@ -60,13 +61,7 @@ def load_project_eqs_materials() -> dict[str, EQSMaterial2D]:
     simulation point in :mod:`mrpc_sim.stage0_setup.rpc_world`.
     """
 
-    catalog_path = (
-        Path(__file__).resolve().parents[4]
-        / "configs"
-        / "shared"
-        / "physical"
-        / "materials.json"
-    )
+    catalog_path = project_configs_root() / "shared/physical/materials.json"
     try:
         with catalog_path.open("r", encoding="utf-8") as handle:
             payload = json.load(handle)

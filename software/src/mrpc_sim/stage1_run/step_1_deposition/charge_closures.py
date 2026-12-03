@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import json
 from pathlib import Path
+from mrpc_sim.shared.resources import project_configs_root
 from typing import Any
 
 import numpy as np
@@ -43,14 +44,7 @@ class ChargeClosureSpec:
 
 
 def default_charge_closure_registry_path() -> Path:
-    # The catalog and numerical tables must resolve from the same checkout.
-    return (
-        Path(__file__).resolve().parents[5]
-        / "configs"
-        / "shared"
-        / "charge_closures"
-        / "catalog.json"
-    )
+    return project_configs_root() / "shared/charge_closures/catalog.json"
 
 
 def _load_payload(path: str | Path | None = None) -> dict[str, Any]:
