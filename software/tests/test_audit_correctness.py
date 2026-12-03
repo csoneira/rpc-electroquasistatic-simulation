@@ -287,3 +287,44 @@ def test_resume_does_not_recompute_initial_state(monkeypatch):
         "max_gap_field_change_fraction": partial.max_gap_field_change_fraction,
     })
     assert result.completed
+
+
+@pytest.mark.parametrize("factor", [1.0, 0.5])
+def test_fractional_3d_disk_source_area_and_current(factor):
+    from dataclasses import replace
+    spec = planar_spec("3D", 2, active=True)
+    spec.cfg["geometry3d"].update(
+        spacer_geometry="disk", disk_spacer_diameter_mm=1.3,
+        disk_spacer_centers_xy_mm=[[2.7, 0.1]],
+    )
+    spec.cfg["temporal3d"]["mesh"].update(
+        dx_mm=2*factor, dy_mm=2*factor, deposition_patch_rule="fractional",
+    )
+    spec.cfg["rate_loading"].update(
+        deposited_charge_model="constant",
+        reference_charge={"source": "fixed_pC", "value_pC": 20.0},
+    )
+    model = simulation.build_model(spec)
+    geometry = model._deposition_geometry
+    expected_area = (36.0 - np.pi*0.65**2)*1e-6
+    assert geometry.patch_area_m2.sum() == pytest.approx(expected_area, rel=1e-9)
+    voltage = model.initial_state()
+    deposition = model.deposition_result(voltage)
+    expected_current = expected_area * spec.rate_hz_cm2 * 1e4 * 20e-12
+    assert np.abs(deposition.current_A).sum()/2 == pytest.approx(expected_current, rel=1e-9)
+    np.testing.assert_allclose(
+        model._local_deposition_current(model._local_deposition_terms(voltage)),
+        deposition.current_A, rtol=1e-12, atol=1e-25,
+    )
+
+
+def test_projected_area_uses_union_not_sum():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.projected_area import active_patch_areas
+    # Overlapping rectangles cover 3 m^2, not the sum of their individual areas.
+    area = active_patch_areas([0, 1, 2], [0, 1, 2],
+                             rectangles=[(0, 2, 0, 1), (0, 1, 0, 2)])
+    assert area.sum() == pytest.approx(1.0)
+    # Duplicate disk shadows must be counted only once.
+    area = active_patch_areas([-2, 0, 2], [-2, 0, 2],
+                             disks=[(0, 0, 1), (0, 0, 1)])
+    assert area.sum() == pytest.approx(16-np.pi, rel=1e-10)

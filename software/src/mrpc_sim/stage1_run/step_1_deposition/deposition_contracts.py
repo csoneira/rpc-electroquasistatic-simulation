@@ -368,6 +368,7 @@ class LocalGapColumnGeometry:
     x_m: np.ndarray | None = None
     spacer_side_area_m2: float | None = None
     surface_id_prefix: str = "rpc_detector_0"
+    fractional_patch_area_m2: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         lower = np.asarray(self.lower_nodes, dtype=int)
@@ -421,6 +422,14 @@ class LocalGapColumnGeometry:
         object.__setattr__(self, "x_m", x)
         object.__setattr__(self, "spacer_side_area_m2", spacer_area)
         object.__setattr__(self, "surface_id_prefix", prefix)
+        if self.fractional_patch_area_m2 is not None:
+            areas = np.asarray(self.fractional_patch_area_m2, dtype=float)
+            full = np.broadcast_to(widths[None, :] * float(self.depth_m), lower.shape)
+            if (areas.shape != lower.shape or np.any(~np.isfinite(areas))
+                    or np.any(areas < 0.0) or np.any(areas > full)
+                    or not np.array_equal(blocked, areas == 0.0)):
+                raise DepositionError("invalid fractional gas-facing patch areas")
+            object.__setattr__(self, "fractional_patch_area_m2", areas.copy())
 
     @property
     def source_shape(self) -> tuple[int, int]:
@@ -428,6 +437,8 @@ class LocalGapColumnGeometry:
 
     @property
     def patch_area_m2(self) -> np.ndarray:
+        if self.fractional_patch_area_m2 is not None:
+            return self.fractional_patch_area_m2.copy()
         return np.broadcast_to(
             self.dual_width_x_m[None, :] * float(self.depth_m),
             self.source_shape,

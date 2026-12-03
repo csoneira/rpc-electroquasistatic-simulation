@@ -13,6 +13,7 @@ from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world_mesh import EQSMaterial2D
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import LocalGapColumnGeometry
+from .projected_area import active_patch_areas, clipped_dual_edges
 
 
 class RPC3DGeometryMixin:
@@ -315,6 +316,46 @@ class RPC3DGeometryMixin:
                     )
 
         patch_area = np.where(active, wy_patch[:, None] * wx_patch[None, :], 0.0)
+        rule = self.cfg.get("temporal3d", {}).get("mesh", {}).get(
+            "deposition_patch_rule", "node_mask"
+        )
+        if rule not in {"node_mask", "fractional"}:
+            raise WorldDefinitionError("deposition_patch_rule must be node_mask or fractional")
+        fractional_areas = None
+        if rule == "fractional":
+            x_edges = clipped_dual_edges(self.x, detector_x0, detector_x1)
+            y_edges = clipped_dual_edges(self.y, -detector_y_half, detector_y_half)
+            fractional_areas = np.empty(blocked_xy.shape)
+            for gap_index in range(self.n_gaps):
+                rectangles = []
+                for region in self.world.regions:
+                    if region.role not in {"spacer", "side_closure"}:
+                        continue
+                    if region.metadata.get("gap_index", gap_index) != gap_index:
+                        continue
+                    bounds = region.bounds
+                    x0, x1 = bounds.x_min_m, bounds.x_max_m
+                    # A vertical trajectory is obstructed anywhere along the
+                    # gas gap, hence the maximum x projection of the x-z shape.
+                    if region.geometry.get("type") == "circle":
+                        cx = float(region.geometry["center_x_m"])
+                        cz = float(region.geometry["center_z_m"])
+                        radius = float(region.geometry["radius_m"])
+                        offset = max(bounds.z_min_m-cz, cz-bounds.z_max_m, 0.0)
+                        half = np.sqrt(max(0.0, radius*radius-offset*offset))
+                        x0, x1 = max(x0, cx-half), min(x1, cx+half)
+                    center_y = self._region_y_center(region)
+                    half_y = self._region_y_half_width(region)
+                    if x1 > x0 and half_y > 0.0:
+                        rectangles.append((x0, x1, center_y-half_y, center_y+half_y))
+                disks = []
+                if disk_cfg.get("spacer_geometry") == "disk":
+                    radius = 0.5 * float(disk_cfg["disk_spacer_diameter_mm"]) * 1e-3
+                    disks = [(cx, cy, radius) for cx, cy in self._disk_spacer_centers_m(gap_index)]
+                area = active_patch_areas(x_edges, y_edges, rectangles, disks)
+                # Clip only roundoff: both rules use the same nominal dual patches.
+                fractional_areas[gap_index] = np.minimum(area, patch_area)
+            blocked_xy = fractional_areas == 0.0
         lower_nodes = np.empty((self.n_gaps, self.ny * self.nx), dtype=int)
         upper_nodes = np.empty_like(lower_nodes)
         for gap_index, (lo, hi) in enumerate(self.gap_rows):
@@ -334,6 +375,10 @@ class RPC3DGeometryMixin:
             n_eqs_nodes=self.N,
             x_m=None,
             surface_id_prefix="rpc_detector_0",
+            fractional_patch_area_m2=(
+                None if fractional_areas is None
+                else fractional_areas.reshape(self.n_gaps, self.ny * self.nx)
+            ),
         )
 
     @staticmethod

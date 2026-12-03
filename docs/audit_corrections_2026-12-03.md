@@ -51,3 +51,24 @@ checkpointed campaigns using the corrected code. Re-derive historical
 observables only with verified producing inputs, or label reinterpretations
 explicitly. Do not treat successful regression tests as proof of quantitative
 spatial convergence or experimental validity.
+
+
+## Follow-up numerical improvements
+
+The optional adaptive controls `gap_field_atol_V_m` (positive, in V/m)
+and `gap_field_rtol` (nonnegative) enable signed active-gap-field
+step-doubling error acceptance in addition to the nodal-potential criterion.
+Both normalized errors must be at most one. Without the absolute field
+tolerance, the existing potential-only criterion is unchanged.
+Charge-closure evaluations now exclude inactive sources before any table
+support checks, and checkpoint restart avoids unused electrostatic solves.
+
+For 3D zero-spread deposition, set
+`temporal3d.mesh.deposition_patch_rule = "fractional"` to integrate the
+projected gas area on each nodal dual patch after subtracting the union
+of circular disk and extruded spacer/side-closure shadows.
+The legacy `"node_mask"` remains the default. The fractional rule is
+a geometric quadrature correction: it still uses one effective gap field
+per patch, retains the existing material raster, and does not model
+electron trajectories or finite lateral spreading. Test area convergence
+and local fields independently before selecting it for production.
