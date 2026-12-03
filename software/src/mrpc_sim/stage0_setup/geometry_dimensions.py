@@ -20,3 +20,16 @@ def detector_domain_y_mm(cfg: Mapping[str, object]) -> float:
     if not isfinite(value) or value <= 0.0:
         raise ValueError("geometry.domain_y_mm must be finite and positive")
     return value
+
+def fishing_line_diameter_mm(cfg):
+    """Resolve the physical diameter and the legacy temporal2d alias."""
+    physical = cfg["geometry"].get("fishing_line_diameter_mm")
+    legacy = cfg.get("temporal2d", {}).get("fishing_line_diameter_mm")
+    if physical is not None and legacy is not None and float(physical) != float(legacy):
+        raise ValueError("conflicting geometry.fishing_line_diameter_mm and "
+                         "temporal2d.fishing_line_diameter_mm")
+    if physical is not None:
+        return float(physical)
+    if legacy is not None:
+        return float(legacy)
+    return float(cfg["geometry"]["gap_mm"])

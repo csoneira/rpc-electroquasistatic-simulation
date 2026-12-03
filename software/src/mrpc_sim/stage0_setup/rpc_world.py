@@ -14,7 +14,7 @@ from typing import Mapping
 import numpy as np
 
 from mrpc_sim.stage0_setup.geometry2d import spacer_centers_by_gap_mm
-from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
+from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm, fishing_line_diameter_mm
 from mrpc_sim.stage0_setup.mesh2d import build_temporal_2d_x_mesh, build_temporal_2d_z_mesh
 from mrpc_sim.stage0_setup.world import (
     RPC_OBJECT_ID,
@@ -372,9 +372,7 @@ def build_rpc_world_setup(
         np.asarray(values, dtype=float) * 1e-3
         for values in spacer_centers_by_gap_mm(cfg, layout)
     ]
-    line_diameter_m = float(
-        cfg["temporal2d"].get("fishing_line_diameter_mm", g["gap_mm"])
-    ) * 1e-3
+    line_diameter_m = fishing_line_diameter_mm(cfg) * 1e-3
     if spacer_shape == "fishing_line":
         if not np.isfinite(line_diameter_m) or line_diameter_m <= 0.0:
             raise WorldDefinitionError("fishing-line diameter must be finite and positive")

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage0_setup.geometry2d import all_spacer_centers_mm
 
 
@@ -103,12 +104,7 @@ def build_temporal_2d_x_mesh(
                 ]
             )
     elif spacer_shape == "fishing_line":
-        radius = 0.5 * float(
-            cfg["temporal2d"].get(
-                "fishing_line_diameter_mm",
-                g["gap_mm"],
-            )
-        )
+        radius = 0.5 * fishing_line_diameter_mm(cfg)
         for center in centers_mm:
             feature_mm.extend(
                 [

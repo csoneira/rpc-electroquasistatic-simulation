@@ -71,3 +71,11 @@ scan was changed.
 
 The proposal and archive checks passed 3 targeted tests. The full suite
 passed 301 tests with zero failures after adding the dedicated proposal.
+
+## Physical fishing-line diameter
+
+New proposal parameters default to `geometry.fishing_line_diameter_mm`.
+WORLD, 2D meshing, solver geometry and spacer pitch validation use the
+same resolver. Legacy temporal2d definitions remain accepted and
+conflicting values are rejected. The geometry tests passed 85 targeted
+checks, and the isolated full suite passed 301 tests.

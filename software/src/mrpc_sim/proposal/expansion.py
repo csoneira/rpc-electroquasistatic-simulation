@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.shared.config import load_config, load_config_pair, load_setup_variables
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import load_charge_closure_registry
 from mrpc_sim.stage1_run.step_1_deposition.irradiation import IRRADIATION_PROFILES
@@ -36,7 +37,7 @@ CONFIG_PARAMETER_PATHS = {
     "disk_core_epsilon_r": ("electrical", "disk_core_epsilon_r"),
     "disk_core_sigma_S_m": ("electrical", "disk_core_sigma_S_m"),
     "fishing_line_diameter_mm": (
-        "temporal2d",
+        "geometry",
         "fishing_line_diameter_mm",
     ),
     "deposited_charge_model": (
@@ -514,9 +515,7 @@ def config_for_point(
         half_distance_mm = 0.5 * distance_mm
         shape = str(parameters.get("spacer_shape", "fishing_line"))
         if shape == "fishing_line":
-            spacer_radius_mm = 0.5 * float(
-                cfg["temporal2d"]["fishing_line_diameter_mm"]
-            )
+            spacer_radius_mm = 0.5 * fishing_line_diameter_mm(cfg)
         else:
             spacer_radius_mm = 0.5 * float(cfg["geometry"]["spacer_width_mm"])
         half_domain_mm = 0.5 * float(cfg["geometry"]["domain_mm"])

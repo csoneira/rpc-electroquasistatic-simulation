@@ -685,3 +685,17 @@ def test_atomic_derived_manifest_failure_invalidates_prior_output(tmp_path, monk
     assert not list(output.glob(".manifest-*.tmp"))
     with pytest.warns(RuntimeWarning, match="stale or unverified"):
         assert not load_stored_point(point).derived_state
+
+
+def test_physical_fishing_line_diameter_and_legacy_conflict():
+    from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
+
+    cfg = {"geometry": {"gap_mm": 1.0, "fishing_line_diameter_mm": 0.8}}
+    assert fishing_line_diameter_mm(cfg) == 0.8
+    cfg["temporal2d"] = {"fishing_line_diameter_mm": 0.8}
+    assert fishing_line_diameter_mm(cfg) == 0.8
+    cfg["temporal2d"]["fishing_line_diameter_mm"] = 0.9
+    with pytest.raises(ValueError, match="conflicting"):
+        fishing_line_diameter_mm(cfg)
+    del cfg["geometry"]["fishing_line_diameter_mm"]
+    assert fishing_line_diameter_mm(cfg) == 0.9

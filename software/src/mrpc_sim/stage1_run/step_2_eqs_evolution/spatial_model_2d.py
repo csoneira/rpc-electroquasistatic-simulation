@@ -5,6 +5,7 @@ from time import perf_counter
 
 import numpy as np
 
+from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     evaluate_gap_column_deposition,
@@ -86,9 +87,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         self.glass_t = float(g["glass_thickness_mm"]) * 1e-3
         self.spacer_width = float(g["spacer_width_mm"]) * 1e-3
         t2 = cfg["temporal2d"]
-        self.fishing_line_diameter = float(
-            t2.get("fishing_line_diameter_mm", g["gap_mm"])
-        ) * 1e-3
+        self.fishing_line_diameter = fishing_line_diameter_mm(cfg) * 1e-3
         self.domain = float(g["domain_mm"]) * 1e-3
         self.epsr_glass = float(e["epsilon_r_glass"])
         self.epsr_gas = float(e["epsilon_r_gas"])
