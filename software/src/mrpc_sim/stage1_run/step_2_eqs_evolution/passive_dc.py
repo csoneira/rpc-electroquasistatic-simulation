@@ -77,14 +77,19 @@ def solve_split_voltage_currents(n, u, v, weights, fixed, fixed_voltage, referen
     their voltage is set to an arbitrary constant, not a physical charge state.
     The reference is solely a numerical coordinate choice.
     """
-    u, v, fixed = (np.asarray(a, dtype=int) for a in (u, v, fixed))
+    indices = tuple(np.asarray(a) for a in (u, v, fixed))
+    if any(a.size and a.dtype.kind not in "iu" for a in indices):
+        raise ValueError("passive DC node indices must be integers")
+    # Check bounds before casting so out-of-range unsigned indices cannot wrap.
+    if any(np.any((a < 0) | (a >= n)) for a in indices):
+        raise ValueError("passive DC node indices are out of range")
+    u, v, fixed = (a.astype(np.intp, copy=False) for a in indices)
     weights, fixed_voltage, reference = (np.asarray(a, dtype=float)
                                          for a in (weights, fixed_voltage, reference))
     if (u.ndim != 1 or v.shape != u.shape or weights.shape != u.shape
             or fixed.ndim != 1 or fixed_voltage.shape != fixed.shape
             or reference.shape != (n,) or not fixed.size
             or np.unique(fixed).size != fixed.size
-            or any(np.any((a < 0) | (a >= n)) for a in (u, v, fixed))
             or np.any(u == v) or np.any(weights <= 0)
             or not all(np.all(np.isfinite(a)) for a in (weights, fixed_voltage, reference))
             or not np.isfinite(current_rtol) or not 0 < current_rtol < 1

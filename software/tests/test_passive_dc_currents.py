@@ -39,3 +39,11 @@ def test_current_only_api_rejects_active_model():
     model = SimpleNamespace(_flux_Hz_cm2=1.)
     with pytest.raises(ValueError, match="zero irradiation"):
         solve_passive_dc_currents(model, np.zeros(3))
+
+
+def test_split_voltage_rejects_fractional_node_indices():
+    with pytest.raises(ValueError, match="indices must be integers"):
+        solve_split_voltage_currents(
+            3, [0.5, 1], [1, 2], [1e-6, 1e-12],
+            [0, 2], [2000., 0.], [2000., 2000., 0.],
+        )
