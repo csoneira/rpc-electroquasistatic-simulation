@@ -62,18 +62,29 @@ class SplitEQSResult:
 
 
 @dataclass(frozen=True)
+class ContinuationAttempt:
+    time_s: float
+    status: str
+    iterations: int | None
+    residual_inf_A: float | None
+    locally_unanchored_components: int = 0
+
+
+@dataclass(frozen=True)
 class StationaryContinuationResult:
     stationary: SplitEQSResult
     continuation_steps: int
     continuation_time_s: float
+    history: tuple[ContinuationAttempt, ...] = ()
 
 
 class StationaryContinuationError(RuntimeError):
     """Bounded transient continuation did not establish a stationary root."""
 
-    def __init__(self, reason, steps, dt):
+    def __init__(self, reason, steps, dt, *, history=()):
         self.continuation_steps = steps
         self.continuation_time_s = steps * dt
+        self.history = tuple(history)
         super().__init__(f"{reason}; steps={steps}, continuation_time_s={steps*dt:.9g}")
 
 
@@ -162,25 +173,53 @@ class SplitEQSSolver:
                 or not isinstance(max_steps, (int, np.integer)) or max_steps < 1):
             raise ValueError("continuation requires a positive finite timestep and integer step budget")
         state = seed
+        history = []
         for steps in range(max_steps + 1):
             try:
                 stationary = self.solve_stationary(state, **kwargs)
-                return StationaryContinuationResult(stationary, steps, steps * dt_s)
+                history.append(ContinuationAttempt(
+                    steps * dt_s, "stationary_certified", stationary.iterations,
+                    stationary.free_residual_inf_A,
+                ))
+                return StationaryContinuationResult(stationary, steps, steps * dt_s, tuple(history))
             except StationarySolveError as error:
+                history.append(ContinuationAttempt(
+                    steps * dt_s, error.reason, error.iteration, error.residual_inf_A,
+                    error.locally_unanchored_components,
+                ))
                 if not error.locally_unanchored_components:
-                    raise
+                    raise StationaryContinuationError(
+                        f"stationary continuation numerical failure: {error}",
+                        steps, dt_s, history=history,
+                    ) from error
                 if steps == max_steps:
                     raise StationaryContinuationError(
-                        "stationary continuation exhausted its step budget", steps, dt_s
+                        "stationary continuation exhausted its step budget", steps, dt_s,
+                        history=history,
                     ) from error
                 previous_failure = error
-            advanced = self.step(state, dt_s, **kwargs).state
-            if np.array_equal(advanced.correction_V, state.correction_V):
+            except RuntimeError as error:
+                raise StationaryContinuationError(
+                    f"stationary continuation numerical failure: {error}",
+                    steps, dt_s, history=history,
+                ) from error
+            try:
+                step = self.step(state, dt_s, **kwargs)
+            except RuntimeError as error:
+                raise StationaryContinuationError(
+                    f"stationary continuation transient advance failed: {error}",
+                    steps, dt_s, history=history,
+                ) from error
+            history.append(ContinuationAttempt(
+                (steps + 1) * dt_s, "transient_advanced", step.iterations,
+                step.free_residual_inf_A,
+            ))
+            if np.array_equal(step.state.correction_V, state.correction_V):
                 raise StationaryContinuationError(
                     "stationary continuation stagnated on a locally unanchored branch",
-                    steps + 1, dt_s,
+                    steps + 1, dt_s, history=history,
                 ) from previous_failure
-            state = advanced
+            state = step.state
 
     def step(self, old, dt, **kwargs):
         if not np.isfinite(dt) or dt <= 0.0:

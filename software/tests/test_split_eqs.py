@@ -219,3 +219,17 @@ def test_split_production_checkpoint_preserves_both_voltage_arrays(dimension, tm
     full = execute_point(point, stop, recording_policy=policy, operation_schedule=schedule)
     for name in ("potential_reference_V", "potential_correction_V", "times_s"):
         np.testing.assert_array_equal(getattr(resumed, name), getattr(full, name))
+
+
+def test_production_stationary_continuation_exposes_certificate():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
+    from test_planar_eqs_verification import planar_spec
+
+    run = SlowRPCSimulation(planar_spec("2D", 2, active=True))
+    with pytest.raises(ValueError, match="specify both"):
+        run.solve_stationary(continuation_dt_s=0.005)
+    result = run.solve_stationary(continuation_dt_s=0.005, continuation_max_steps=10)
+    certificate = result.continuation
+    assert certificate.history[-1].status == "stationary_certified"
+    assert certificate.stationary.max_normalized_current_error <= 1
+    assert result.residual_inf_A == certificate.stationary.free_residual_inf_A

@@ -41,7 +41,7 @@ from mrpc_sim.shared.run_contracts import (
     EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
 )
 from mrpc_sim.shared.results import SimulationResult
-from .split_eqs import SplitEQSSolver, SplitVoltageState
+from .split_eqs import SplitEQSSolver, SplitVoltageState, StationaryContinuationResult
 from .terminal_reactions import TerminalReactionRecorder
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
@@ -193,6 +193,7 @@ class StationarySimulationResult:
     potential_V: np.ndarray
     iterations: int
     residual_inf_A: float
+    continuation: StationaryContinuationResult | None = None
 
     @property
     def V(self) -> np.ndarray:
@@ -1097,22 +1098,46 @@ class SlowRPCSimulation:
     def solve_stationary(
         self, initial_potential_V=None, *,
         tol_V: float | None = None, max_iter: int | None = None,
+        continuation_dt_s: float | None = None, continuation_max_steps: int | None = None,
     ) -> StationarySimulationResult:
-        """Solve the canonical stationary nonlinear EQS problem directly."""
+        """Evaluate the stationary root with optional bounded split continuation."""
 
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
-        solved: StationaryEQSResult = solve_stationary_eqs(
-            self.model, initial_potential_V, tol_V=tol_V, max_iter=max_iter
-        )
+        continuation = None
+        if continuation_dt_s is None and continuation_max_steps is None:
+            solved: StationaryEQSResult = solve_stationary_eqs(
+                self.model, initial_potential_V, tol_V=tol_V, max_iter=max_iter
+            )
+            voltage, iterations, residual = solved.potential_V, solved.iterations, solved.residual_inf_A
+        else:
+            if continuation_dt_s is None or continuation_max_steps is None:
+                raise ValueError("specify both continuation_dt_s and continuation_max_steps")
+            seed = initial_potential_V
+            if seed is None:
+                seed = self.model.initial_state()
+            if not isinstance(seed, SplitVoltageState):
+                ref = np.asarray(seed, dtype=float).copy()
+                if ref.shape != (self.model.N,):
+                    raise ValueError("stationary continuation seed has incompatible shape")
+                ref[self.model.fixed_idx] = self.model.fixed_V
+                seed = SplitVoltageState.from_reference(ref)
+            controls = {}
+            if tol_V is not None:
+                controls["voltage_atol_V"] = tol_V
+            if max_iter is not None:
+                controls["max_iter"] = max_iter
+            continuation = SplitEQSSolver(self.model).continue_stationary(
+                seed, dt_s=continuation_dt_s, max_steps=continuation_max_steps, **controls,
+            )
+            stationary = continuation.stationary
+            voltage = stationary.state.rounded_potential_V()
+            iterations, residual = stationary.iterations, stationary.free_residual_inf_A
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed during execution; result cannot be certified")
         return StationarySimulationResult(
-            spec=self.spec,
-            model=self.model,
-            potential_V=solved.potential_V.copy(),
-            iterations=solved.iterations,
-            residual_inf_A=solved.residual_inf_A,
+            spec=self.spec, model=self.model, potential_V=voltage.copy(),
+            iterations=iterations, residual_inf_A=residual, continuation=continuation,
         )
 
 

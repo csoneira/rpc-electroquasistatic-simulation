@@ -29,3 +29,15 @@ absolute-potential format. Historical plotting arrays remain rounded views.
 The targeted split suite passed 19 tests. The full suite passed 298 tests
 and zero failures. The new tests compare both split arrays bitwise after
 an interruption and scheduled HV change in 2D and 3D.
+
+## Production stationary continuation
+
+`SlowRPCSimulation.solve_stationary` accepts
+`continuation_dt_s` and `continuation_max_steps` together to select
+bounded split continuation. The result retains the split current
+certificate and the sequence of stationary attempts and transient steps.
+Failure reports distinguish a locally unanchored Jacobian, stagnation,
+budget exhaustion and numerical failure. The direct stationary default
+is unchanged. The targeted suite passed 20 tests. The full suite passed
+298 tests in the isolated implementation checkout, which excludes one
+checkout-dependent local artifact test.
