@@ -41,3 +41,15 @@ budget exhaustion and numerical failure. The direct stationary default
 is unchanged. The targeted suite passed 20 tests. The full suite passed
 298 tests in the isolated implementation checkout, which excludes one
 checkout-dependent local artifact test.
+
+## Split reference for metallic leads
+
+An optional `newton.split_reference_min_conductance_S` selects
+equipotential reference coordinates on high-conductance components.
+The original initial voltage is retained exactly in the split pair and
+the network retains every finite conductance. Unequal fixed voltages in
+one reference component are an error. For the HADES rail slice,
+conductances were observed below 1 S or above 100,000 S. A 10,000 S
+coordinate threshold lies in that separation. A trial at 70 Hz/cm² on
+the 1 MΩ/□ end-contact rail passed the physical current certificate in
+three iterations, including at a 0.01 s step.

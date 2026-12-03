@@ -10,7 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.sparse import triu
+from scipy.sparse import coo_matrix, triu
+from scipy.sparse.csgraph import connected_components
 
 from .eqs_solver import (
     _floating_charge_constraints, _unconstrained_floating_membership,
@@ -47,6 +48,37 @@ class SplitVoltageState:
         ref = self.reference_V.astype(np.longdouble)
         corr = self.correction_V.astype(np.longdouble)
         return (ref[upper] - ref[lower]) + (corr[upper] - corr[lower])
+
+
+def equipotential_reference_state(model, voltage, min_conductance_S):
+    """Choose flat reference coordinates on highly conductive components.
+
+    Retain the supplied voltage in the correction, and solve with all of the
+    original finite conductances. A component containing unequal prescribed
+    voltages cannot use a flat reference.
+    """
+    if not np.isfinite(min_conductance_S) or min_conductance_S <= 0:
+        raise ValueError("split reference conductance threshold must be finite and positive")
+    voltage = np.asarray(voltage, dtype=float)
+    if voltage.shape != (model.N,) or not np.array_equal(voltage[model.fixed_idx], model.fixed_V):
+        raise ValueError("split reference requires a compatible voltage with fixed terminals")
+    edges = triu(model.G, k=1, format="coo")
+    keep = -edges.data >= min_conductance_S
+    graph = coo_matrix((np.ones(np.count_nonzero(keep)), (edges.row[keep], edges.col[keep])),
+                       shape=edges.shape)
+    _, labels = connected_components(graph, directed=False)
+    _, representatives = np.unique(labels, return_index=True)
+    reference = voltage[representatives].copy()
+    prescribed = {}
+    for group, value in zip(labels[model.fixed_idx], model.fixed_V):
+        if prescribed.setdefault(group, value) != value:
+            raise ValueError("split reference would group unequal prescribed voltages")
+        reference[group] = value
+    reference = reference[labels]
+    state = SplitVoltageState(reference, voltage - reference)
+    if not np.array_equal(state.rounded_potential_V(), voltage):
+        raise ValueError("split reference cannot represent the supplied initial voltage exactly")
+    return state
 
 
 @dataclass(frozen=True)

@@ -233,3 +233,16 @@ def test_production_stationary_continuation_exposes_certificate():
     assert certificate.history[-1].status == "stationary_certified"
     assert certificate.stationary.max_normalized_current_error <= 1
     assert result.residual_inf_A == certificate.stationary.free_residual_inf_A
+
+
+def test_equipotential_reference_preserves_initial_voltage_and_finite_lead():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import equipotential_reference_state
+
+    model = _active_lead(1e6)
+    initial = np.array([2000., 2000. - 1e-8, 0.])
+    state = equipotential_reference_state(model, initial, 1.)
+    np.testing.assert_array_equal(state.rounded_potential_V(), initial)
+    assert state.reference_V[0] == state.reference_V[1]
+    result = SplitEQSSolver(model).solve_stationary(state)
+    assert result.state.correction_V[1] != 0
+    assert result.max_normalized_current_error <= 1

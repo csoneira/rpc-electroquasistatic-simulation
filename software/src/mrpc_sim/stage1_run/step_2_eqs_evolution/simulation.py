@@ -41,7 +41,10 @@ from mrpc_sim.shared.run_contracts import (
     EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
 )
 from mrpc_sim.shared.results import SimulationResult
-from .split_eqs import SplitEQSSolver, SplitVoltageState, StationaryContinuationResult
+from .split_eqs import (
+    SplitEQSSolver, SplitVoltageState, StationaryContinuationResult,
+    equipotential_reference_state,
+)
 from .terminal_reactions import TerminalReactionRecorder
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
@@ -448,7 +451,11 @@ class SlowRPCSimulation:
         if representation == "split":
             split_solver = SplitEQSSolver(self.model)
             if resume_state is None:
-                split_state = SplitVoltageState.from_reference(V)
+                threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
+                split_state = (
+                    SplitVoltageState.from_reference(V) if threshold is None
+                    else equipotential_reference_state(self.model, V, float(threshold))
+                )
             else:
                 split_state = SplitVoltageState(
                     resume_state["potential_reference_V"], resume_state["potential_correction_V"],
