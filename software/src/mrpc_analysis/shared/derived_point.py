@@ -92,7 +92,8 @@ def _electrical_diagnostics(
     # current requires the actual accepted substep states (or integrated charge).
     reaction_vector = laplacian_edge_balance(model.G, V) - deposition.current_A
     edge_residual = float(np.max(np.abs(reaction_vector[model.free_idx]), initial=0.0))
-    cond, dep = TerminalReactionOperator(model).stationary_terms(
+    operator = TerminalReactionOperator(model)
+    cond, dep = operator.stationary_terms(
         V, deposition_current_A=deposition.current_A
     )
     grouped_reaction = cond - dep
@@ -102,7 +103,8 @@ def _electrical_diagnostics(
             gap_j * 1.0e4 * model.deposition_geometry.patch_area_m2, axis=1
         )
         terminal_groups(model)
-        bottom_A, top_A = map(float, grouped_reaction)
+        bottom_A, top_A = (float(grouped_reaction[operator.levels == level].sum())
+                           for level in np.unique(operator.levels))
         gap_scale = max(float(np.max(np.abs(gap_currents))), 1e-30)
         electrode_scale = max(abs(bottom_A), abs(top_A), 1e-30)
         mean_gap_abs_A = max(float(np.mean(np.abs(gap_currents))), 1e-30)

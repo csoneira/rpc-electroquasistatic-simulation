@@ -22,7 +22,7 @@ from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.recording import RecordingPolicy
 from mrpc_sim.shared.operations import final_operation_scales
 from mrpc_sim.shared.results import SimulationResult
-from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TERMINAL_HISTORY_KEYS
+from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TERMINAL_HISTORY_KEYS, TERMINAL_ID_KEY
 from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads, sha256_file
 from mrpc_sim.shared.atomic_json import atomic_write_json
@@ -284,6 +284,8 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
         if history is None or not TERMINAL_HISTORY_KEYS <= history.keys():
             raise ValueError("requested terminal reaction history is missing")
         diagnostics.update({name: history[name] for name in TERMINAL_HISTORY_KEYS})
+        if TERMINAL_ID_KEY in history:
+            diagnostics[TERMINAL_ID_KEY] = history[TERMINAL_ID_KEY]
     np.savez_compressed(directory / "diagnostics.npz", **diagnostics)
 
     history = {}
@@ -509,7 +511,7 @@ def load_wall_clock_resume_state(
                 "max_gap_field_change_fraction"
             ],
             "potential_history_V": potential_history,
-            "terminal_reaction_history": {key: diagnostics[key] for key in TERMINAL_HISTORY_KEYS if key in diagnostics},
+            "terminal_reaction_history": {key: diagnostics[key] for key in TERMINAL_HISTORY_KEYS | {TERMINAL_ID_KEY} if key in diagnostics},
             "snapshots": snapshots,
         }
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):

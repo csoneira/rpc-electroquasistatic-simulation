@@ -87,3 +87,13 @@ and Git revision, together with the resolved adaptive controller and
 solver policy. Proposal manifests also retain the launch environment.
 The targeted storage and execution suite passed 10 tests. The full
 suite passed 303 tests with zero failures.
+
+## Terminal identifiers
+
+WORLD Dirichlet points and surfaces may declare a `terminal_id` in
+their boundary condition. The 2D and 3D assembly retains it per fixed
+node. Current and charge histories preserve separately named circuits
+even at identical voltages. Unlabeled terminals retain the historical
+nominal-voltage grouping. The analytical two-branch check produces
++10 A and +20 A at equal voltage with a −30 A return, and verifies
+checkpoint label matching. The isolated suite passed 303 tests.

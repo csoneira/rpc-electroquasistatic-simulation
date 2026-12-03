@@ -192,6 +192,17 @@ class WorldRegion2D:
         )
 
 
+def register_terminal_id(identifiers, node, boundary):
+    """Assign the explicit circuit terminal for a prescribed mesh node."""
+    label = boundary.get("terminal_id")
+    if label is None:
+        return
+    if not isinstance(label, str) or not label.strip():
+        raise WorldDefinitionError("Dirichlet terminal_id must be a non-empty string")
+    if identifiers.setdefault(node, label) != label:
+        raise WorldDefinitionError("conflicting terminal IDs on one WORLD mesh node")
+
+
 @dataclass(frozen=True)
 class WorldSurface2D:
     """Axis-aligned zero-thickness physical surface living inside WORLD.

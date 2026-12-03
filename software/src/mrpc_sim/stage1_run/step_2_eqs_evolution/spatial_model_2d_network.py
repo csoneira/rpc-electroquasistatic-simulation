@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.sparse import coo_matrix, csc_matrix
 
+from mrpc_sim.stage0_setup.world import register_terminal_id
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 
@@ -77,6 +78,7 @@ class RPC2DNetworkMixin:
 
     def _setup_fixed(self):
         fixed: dict[int, float] = {}
+        terminal_ids = {}
         for surface in self.world.surfaces:
             bc = surface.boundary_condition
             if bc.get("type") != "dirichlet":
@@ -114,6 +116,7 @@ class RPC2DNetworkMixin:
                         "conflicting Dirichlet values on one WORLD mesh node"
                     )
                 fixed[node] = value
+                register_terminal_id(terminal_ids, node, bc)
 
         for point in self.world.points:
             bc = point.boundary_condition
@@ -135,6 +138,7 @@ class RPC2DNetworkMixin:
                     "conflicting Dirichlet values on one WORLD mesh node"
                 )
             fixed[node] = value
+            register_terminal_id(terminal_ids, node, bc)
 
         if not fixed:
             raise WorldDefinitionError(
@@ -143,6 +147,7 @@ class RPC2DNetworkMixin:
         self.fixed_idx = np.asarray(sorted(fixed), dtype=int)
         self.fixed_V = np.asarray([fixed[i] for i in self.fixed_idx], dtype=float)
         self._nominal_fixed_V = self.fixed_V.copy()
+        self.fixed_terminal_ids = tuple(terminal_ids.get(i) for i in self.fixed_idx)
         self._nominal_flux_Hz_cm2 = self._flux_Hz_cm2
         mask = np.ones(self.N, bool)
         mask[self.fixed_idx] = False

@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.sparse import coo_matrix
 
+from mrpc_sim.stage0_setup.world import register_terminal_id
 from mrpc_sim.shared.config import preserve_3d_material_interfaces
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
@@ -178,11 +179,13 @@ class RPC3DNetworkMixin:
 
     def _setup_fixed_values(self):
         fixed = {}
+        terminal_ids = {}
 
-        def prescribe(node, value):
+        def prescribe(node, value, boundary):
             if node in fixed and not np.isclose(fixed[node], value, rtol=0.0, atol=1e-12):
                 raise WorldDefinitionError("conflicting Dirichlet values on one 3D WORLD mesh node")
             fixed[node] = value
+            register_terminal_id(terminal_ids, node, boundary)
 
         detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         detector_j = np.flatnonzero(np.abs(self.y) <= detector_y_half + 1e-12)
@@ -200,13 +203,13 @@ class RPC3DNetworkMixin:
                 ii = np.flatnonzero((self.x >= surface.span_min_m - 1e-12) & (self.x <= surface.span_max_m + 1e-12))
                 for j in detector_j:
                     for i in ii:
-                        prescribe(self.node(k, j, int(i)), value)
+                        prescribe(self.node(k, j, int(i)), value, bc)
             else:
                 i = int(np.argmin(abs(self.x - surface.coordinate_m)))
                 kk = np.flatnonzero((self.z >= surface.span_min_m - 1e-12) & (self.z <= surface.span_max_m + 1e-12))
                 for j in detector_j:
                     for k in kk:
-                        prescribe(self.node(int(k), j, i), value)
+                        prescribe(self.node(int(k), j, i), value, bc)
         point_y = float(self.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.0)) * 1e-3
         j_point = int(np.argmin(abs(self.y - point_y)))
         for point in self.world.points:
@@ -228,12 +231,13 @@ class RPC3DNetworkMixin:
                 raise WorldDefinitionError(
                     f"HV terminal voltage on {point.point_id!r} must be finite"
                 )
-            prescribe(self.node(k, j_point, i), value)
+            prescribe(self.node(k, j_point, i), value, point.boundary_condition)
         if not fixed:
             raise WorldDefinitionError("3D EQS WORLD requires at least one Dirichlet surface or point")
         self.fixed_idx = np.asarray(sorted(fixed), dtype=int)
         self.fixed_V = np.asarray([fixed[index] for index in self.fixed_idx])
         self._nominal_fixed_V = self.fixed_V.copy()
+        self.fixed_terminal_ids = tuple(terminal_ids.get(i) for i in self.fixed_idx)
         free = np.ones(self.N, dtype=bool)
         free[self.fixed_idx] = False
         self.free_idx = np.flatnonzero(free)

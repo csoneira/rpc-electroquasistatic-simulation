@@ -1,8 +1,7 @@
 """Discrete terminal charge accounting for the accepted EQS trajectory.
 
-Terminal groups are defined by equal nominal Dirichlet voltage, not by mesh
-row or independently connected external circuits. An ideal HV jump has a
-finite transferred charge but no finite instantaneous current.
+Terminal groups use explicit WORLD terminal IDs when supplied and nominal
+Dirichlet voltage as the legacy fallback. An ideal HV jump transfers charge.
 """
 from __future__ import annotations
 
@@ -11,6 +10,7 @@ import numpy as np
 from .split_eqs import SplitVoltageState
 
 
+TERMINAL_ID_KEY = "terminal_id"
 TERMINAL_HISTORY_KEYS = frozenset({
     "terminal_nominal_voltage_V", "terminal_charge_C", "terminal_mean_current_A",
 })
@@ -23,7 +23,27 @@ class TerminalReactionOperator:
         self.model = model
         fixed = np.asarray(model.fixed_idx, dtype=int)
         self.fixed = fixed
-        self.levels, self.groups = np.unique(model._nominal_fixed_V, return_inverse=True)
+        nominal = np.asarray(model._nominal_fixed_V, dtype=float)
+        labels = getattr(model, "fixed_terminal_ids", (None,) * len(fixed))
+        self.terminal_ids = None
+        if not any(label is not None for label in labels):
+            self.levels, self.groups = np.unique(nominal, return_inverse=True)
+        else:
+            group_voltages = {}
+            keys = [(label is not None, label if label is not None else float(value))
+                    for label, value in zip(labels, nominal)]
+            for key, value in zip(keys, nominal):
+                if group_voltages.setdefault(key, value) != value:
+                    raise ValueError(f"terminal {key[1]!r} has unequal prescribed voltages")
+            ordered = sorted(group_voltages, key=lambda key: (group_voltages[key], str(key)))
+            lookup = {key: i for i, key in enumerate(ordered)}
+            self.groups = np.array([lookup[key] for key in keys], dtype=int)
+            self.levels = np.array([group_voltages[key] for key in ordered])
+            self.terminal_ids = np.array([
+                key[1] if key[0] else f"nominal_voltage:{key[1]:.17g}" for key in ordered
+            ])
+            if np.unique(self.terminal_ids).size != self.terminal_ids.size:
+                raise ValueError("explicit terminal ID collides with an implicit voltage label")
         group_at_node = np.full(model.N, -1, dtype=int)
         group_at_node[fixed] = self.groups
         self.edges = {}
@@ -125,6 +145,11 @@ class TerminalReactionRecorder(TerminalReactionOperator):
     def restore(self, history, dts):
         if not TERMINAL_HISTORY_KEYS <= history.keys():
             raise ValueError("checkpoint is missing terminal reaction history")
+        ids = history.get(TERMINAL_ID_KEY)
+        if (ids is None) != (self.terminal_ids is None) or (
+            ids is not None and not np.array_equal(ids, self.terminal_ids)
+        ):
+            raise ValueError("checkpoint terminal identifiers are incompatible")
         levels = np.asarray(history["terminal_nominal_voltage_V"])
         charges = np.asarray(history["terminal_charge_C"], dtype=float)
         currents = np.asarray(history["terminal_mean_current_A"], dtype=float)
@@ -145,6 +170,7 @@ class TerminalReactionRecorder(TerminalReactionOperator):
 
     def arrays(self):
         return {
+            **({TERMINAL_ID_KEY: self.terminal_ids.copy()} if self.terminal_ids is not None else {}),
             "terminal_nominal_voltage_V": self.levels.copy(),
             "terminal_charge_C": np.asarray(self.charges, dtype=float).reshape(-1, len(self.levels)),
             "terminal_mean_current_A": np.asarray(self.currents, dtype=float).reshape(-1, len(self.levels)),
