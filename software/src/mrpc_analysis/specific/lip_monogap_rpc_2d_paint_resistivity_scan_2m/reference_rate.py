@@ -33,6 +33,7 @@ def load_paint_profiles(run_dir):
     """Read physical coating profiles from completed, nominal-HV raw points."""
     profiles = []
     for path in sorted((Path(run_dir) / "points").glob("*/manifest.json")):
+        manifest_digest = sha256_file(path)
         manifest = json.loads(path.read_text(encoding="utf-8"))
         point, execution = manifest["point"], manifest["execution"]
         setup = point["point_id"].split("__p", 1)[0]
@@ -53,10 +54,12 @@ def load_paint_profiles(run_dir):
             x, z = state["x_nodes_m"], state["z_nodes_m"]
             values = state["potential_V"].reshape(len(z), len(x))
             x_mm, profile = top_hv_coating_profile(cfg, x, z, values)
+        if sha256_file(path) != manifest_digest:
+            raise RuntimeError(f"raw point changed during profile extraction: {path.parent}")
         profiles.append({
             "point_id": point["point_id"],
             "setup_id": setup,
-            "rate_Hz_cm2": float(point["rate_hz_cm2"]),
+            "rate_Hz_cm2": float(point.get("rate_hz_cm2", point.get("rate_Hz_cm2"))),
             "surface_resistivity_ohm_square": float(
                 cfg["geometry3d"]["electrode_model"]["surface_resistivity_ohm_square"]
             ),
@@ -65,7 +68,7 @@ def load_paint_profiles(run_dir):
             "end_time_s": float(execution["end_time_s"]),
             "initial_state_source": execution.get("initial_state_source", "unknown"),
             "source_manifest": str(path.resolve()),
-            "source_manifest_sha256": sha256_file(path),
+            "source_manifest_sha256": manifest_digest,
         })
     if not profiles:
         raise ValueError(f"no completed paint profiles found in {run_dir}")
@@ -185,18 +188,46 @@ def write_reference_analysis(profiles, output_dir, target_rate=HADES_RATE_HZ_CM2
     return output/"reference_rate_report.md"
 
 
-def latest_completed_runs(results_root):
-    """Select the latest completed baseline and extension by stored creation time."""
+def _has_reference_coverage(run, proposal, target):
+    """Exclude completed smoke runs or partial layout/resistance scans."""
+    expected_rhos = (5e6,) if proposal == PROPOSAL_IDS[0] else (1e6, 1e8)
+    coverage = {(setup, rho): set() for setup in SETUPS for rho in expected_rhos}
+    for path in (run/"points").glob("*/manifest.json"):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        point, execution = manifest["point"], manifest["execution"]
+        setup = point["point_id"].split("__p", 1)[0]
+        if setup not in SETUPS or not execution.get("completed"):
+            continue
+        rho = float(point["cfg"]["geometry3d"]["electrode_model"]["surface_resistivity_ohm_square"])
+        key = setup, rho
+        if key in coverage:
+            rate = float(point.get("rate_hz_cm2", point.get("rate_Hz_cm2")))
+            coverage[key].add(rate)
+    return all(target in rates or (any(r < target for r in rates) and any(r > target for r in rates))
+               for rates in coverage.values())
+
+
+def latest_completed_runs(results_root, target_rate=HADES_RATE_HZ_CM2):
+    """Select the latest completed campaigns with every required rate bracket."""
+    target = float(target_rate)
+    if not np.isfinite(target) or target <= 0:
+        raise ValueError("reference rate must be finite and positive")
     found = {name: [] for name in PROPOSAL_IDS}
     for path in Path(results_root).glob("*/*/region_manifest.json"):
         manifest = json.loads(path.read_text(encoding="utf-8"))
         proposal = manifest.get("proposal_id")
         if proposal in found and manifest.get("execution", {}).get("status") == "completed":
             found[proposal].append((manifest.get("created_utc", ""), str(path.parent), path.parent))
-    if any(not items for items in found.values()):
-        missing = [key for key, items in found.items() if not items]
-        raise ValueError(f"no completed local run found for {missing}; pass explicit run directories")
-    return [max(found[key])[2] for key in PROPOSAL_IDS]
+    selected = []
+    for proposal in PROPOSAL_IDS:
+        for _, _, run in sorted(found[proposal], reverse=True):
+            if _has_reference_coverage(run, proposal, target):
+                selected.append(run)
+                break
+        else:
+            raise ValueError(f"no completed local campaign with reference-rate coverage for {proposal}; "
+                             "pass explicit run directories")
+    return selected
 
 
 def main():
@@ -206,7 +237,7 @@ def main():
     parser.add_argument("--rate", type=float, default=HADES_RATE_HZ_CM2)
     parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
-    runs = args.runs or latest_completed_runs(args.results_root)
+    runs = args.runs or latest_completed_runs(args.results_root, args.rate)
     profiles = []
     for run in runs:
         print(f"Reading raw profiles: {run}")

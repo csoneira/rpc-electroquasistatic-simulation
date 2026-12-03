@@ -205,3 +205,19 @@ an arbitrary voltage on an undetermined branch, change the closure, or
 assert global uniqueness. Two-gap planar tests exercise recovery from a
 flat below-threshold source to an analytically determined active root;
 an undetermined flat branch remains a reported failure.
+
+
+### Paint-scan analysis and HADES context
+
+The December 2 evidence summary now uses the project-supplied HADES
+reference of 70 Hz/cm², not 700 Hz/cm². Historical values remain
+historical; bulk campaigns are local and have not been independently
+re-executed. The corrected reference analysis reads raw coating profiles,
+with the missing gas-gap thickness restored in the extension extractor
+and a shared thickness-weighted coating integration. The standalone
+reference report brackets 70 Hz/cm² by actual rates, records source
+manifest checksums and distinguishes absolute HV loss from spatial span.
+The observed interactive surface uses prescribed nominal HV rather than
+maximum sampled voltage, renders the selected absolute voltage geometry
+correctly, and reports actual saved durations instead of assuming 20 s.
+See docs/debrief/2026-12-03-hades-reference-rate.md.

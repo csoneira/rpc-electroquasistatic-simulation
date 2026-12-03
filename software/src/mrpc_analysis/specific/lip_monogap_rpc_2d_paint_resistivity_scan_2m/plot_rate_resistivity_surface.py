@@ -9,6 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
 
 ANALYSIS_DIR = Path(__file__).resolve().parents[1] / "lip_monogap_rpc_2d_electrode_rate_scan_2m"
 import sys
@@ -30,13 +31,28 @@ def _run_provenance(run_roots: list[Path]) -> dict[str, dict]:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             point = manifest["point"]
             point_id = point["point_id"]
+            if point_id.split("__p", 1)[0] not in SETUPS:
+                continue
+            if not manifest["execution"].get("completed"):
+                raise ValueError(f"incomplete point: {manifest_path.parent}")
             rho = float(point["cfg"]["geometry3d"]["electrode_model"][
                 "surface_resistivity_ohm_square"
             ])
             rate = float(point.get("rate_hz_cm2", point.get("rate_Hz_cm2")))
+            verify_point_payloads(manifest_path.parent, manifest, selected={"diagnostics.npz"})
             with np.load(manifest_path.parent / "diagnostics.npz", allow_pickle=False) as data:
-                final_field_change = float(data["max_gap_field_change_fraction"][-1])
-            records[(point_id, rho, rate)] = {
+                changes = np.asarray(data["max_gap_field_change_fraction"], dtype=float)
+                if "accepted_dt_s" in data:
+                    changes = changes[np.asarray(data["accepted_dt_s"]) > 0]
+                final_field_change = float(changes[-1]) if changes.size else None
+                if final_field_change is not None and not np.isfinite(final_field_change):
+                    raise ValueError(f"invalid final field-change diagnostic: {manifest_path.parent}")
+            key = (point_id, rho, rate)
+            if key in records:
+                raise ValueError(f"ambiguous run provenance for {key}")
+            records[key] = {
+                "nominal_voltage_V": float(point["cfg"]["electrical"]["voltage_per_gap_V"])
+                                     * int(point["cfg"]["geometry"]["n_gaps"]),
                 "initial_state_source": manifest["execution"].get(
                     "initial_state_source", "unknown"
                 ),
@@ -69,7 +85,17 @@ def analyze(profiles_csv: Path, output_dir: Path, run_roots: list[Path]) -> tupl
         ])
         x = np.linspace(float(x_source[0]), float(x_source[-1]), 81)
         voltage = np.interp(x, x_source, voltage_source)
-        nominal = float(np.max(voltage_source))
+        state = provenance.get((point_id, rho, rate), {})
+        csv_nominals = {float(row["nominal_voltage_V"]) for row in rows if row.get("nominal_voltage_V")}
+        if len(csv_nominals) > 1:
+            raise ValueError(f"inconsistent nominal voltage in profile {point_id}")
+        nominal = state.get("nominal_voltage_V", next(iter(csv_nominals), None))
+        if (nominal is None or not np.isfinite(nominal) or nominal <= 0
+                or (csv_nominals and not np.isclose(nominal, next(iter(csv_nominals)), rtol=0, atol=1e-8))):
+            raise ValueError(f"missing or incompatible prescribed nominal voltage for {point_id}; "
+                             "provide raw --run-root or an explicit nominal_voltage_V CSV column")
+        if np.any(np.diff(x_source) <= 0) or not np.all(np.isfinite(voltage_source)):
+            raise ValueError(f"invalid profile coordinates or potentials: {point_id}")
         label = f"{SETUPS[setup]} · {rho / 1e6:g} MΩ/□"
         key = f"{setup}|rho={rho:g}"
         entry = payload.setdefault(key, {
@@ -85,33 +111,35 @@ def analyze(profiles_csv: Path, output_dir: Path, run_roots: list[Path]) -> tupl
         entry["nominal_voltage_V"].append(nominal)
         entry["observed_drop_V"].append((nominal - voltage).tolist())
         entry["fitted_drop_V"].append(np.zeros_like(x).tolist())
-        state = provenance.get((point_id, rho, rate), {})
         state_rows.append({
             "point_id": point_id,
             "setup_id": setup,
             "surface_resistivity_ohm_square": rho,
             "rate_Hz_cm2": rate,
+            "nominal_voltage_V": nominal,
+            "initial_state_source": "unknown",
+            "end_time_s": None,
+            "supersteps": None,
+            "final_max_gap_field_change_fraction": None,
             **state,
         })
 
     output_dir.mkdir(parents=True, exist_ok=True)
     surface_path = output_dir / "potential_voltage_rate_resistivity_surface.html"
     note = (
-        "Observed profiles at the saved 20 s state; no fitted surface is overlaid. "
-        "Drag to rotate and scroll to zoom. Select layout/resistivity and toggle "
-        "potential drop or absolute potential. The 5 MΩ/□ cases were initialized "
-        "from saved final-state seeds; the 1 and 100 MΩ/□ cases started from the "
-        "model default. Some final-step field-change diagnostics remain nonzero, "
-        "so treat cross-resistivity comparisons as transient snapshots, not proven "
-        "equilibrium scaling."
+        "Observed saved final states; no fitted surface is overlaid. "
+        "Drop is measured from the prescribed nominal HV, including any contact loss. "
+        "Select layout/resistivity and toggle drop or absolute potential. "
+        "See the run-state CSV for actual durations and initial conditions. "
+        "Treat fixed-time snapshots as such, not as proven equilibrium scaling."
     )
-    _write_interactive_surface(surface_path, payload, note)
+    _write_interactive_surface(surface_path, payload, note, drop_label="Vnom − V (absolute coating drop)")
 
     states_path = output_dir / "potential_rate_resistivity_run_state.csv"
     with states_path.open("w", newline="", encoding="utf-8") as handle:
         fields = [
             "point_id", "setup_id", "surface_resistivity_ohm_square", "rate_Hz_cm2",
-            "initial_state_source", "end_time_s", "supersteps",
+            "nominal_voltage_V", "initial_state_source", "end_time_s", "supersteps",
             "final_max_gap_field_change_fraction",
         ]
         writer = csv.DictWriter(handle, fieldnames=fields)
@@ -125,23 +153,27 @@ def analyze(profiles_csv: Path, output_dir: Path, run_roots: list[Path]) -> tupl
         "",
         "## Run-state comparability",
         "",
-        "All points end at 20 s. The 5 MΩ/□ points were initialized from final-state seeds from a preceding 5 MΩ/□ run; the 1 and 100 MΩ/□ points started from the model default. Therefore the resistance axis also carries different initial-state histories. Several terminal field-change diagnostics are nonzero, so these data should not yet be used to claim a clean equilibrium dependence on sheet resistance.",
+        "Actual durations and initial-state sources are read from the raw manifests. Missing run metadata is marked unknown. A last-step field-change fraction alone is not an equilibrium certificate.",
         "",
-        "| Sheet resistance [MΩ/□] | Initial-state source | Median final-step field-change fraction | Maximum final-step fraction |",
-        "|---:|---|---:|---:|",
+        "| Sheet resistance [MΩ/□] | Initial-state source | Saved time(s) [s] | Median final-step field-change fraction | Maximum final-step fraction |",
+        "|---:|---|---|---:|---:|",
     ]
     for rho in sorted({row["surface_resistivity_ohm_square"] for row in state_rows}):
         group = [row for row in state_rows
                  if row["surface_resistivity_ohm_square"] == rho]
-        values = [row["final_max_gap_field_change_fraction"] for row in group]
+        values = [row["final_max_gap_field_change_fraction"] for row in group
+                  if row["final_max_gap_field_change_fraction"] is not None]
+        times = sorted({f"{row['end_time_s']:g}" if row["end_time_s"] is not None
+                        and np.isfinite(row["end_time_s"]) else "unknown" for row in group})
         sources = sorted({row["initial_state_source"] for row in group})
+        median = f"{np.median(values):.3g}" if values else "unknown"
+        maximum = f"{max(values):.3g}" if values else "unknown"
         report_lines.append(
-            f"| {rho / 1e6:g} | {', '.join(sources)} | "
-            f"{np.median(values):.3g} | {max(values):.3g} |"
+            f"| {rho / 1e6:g} | {', '.join(sources)} | {', '.join(times)} | {median} | {maximum} |"
         )
     report_lines.extend([
         "",
-        "The independent-rate/resistance amplitude power law in `joint_rate_resistivity_amplitude_power_law.csv` has log-space RMSE values above 0.9 for all three layouts. It is not a sufficiently accurate predictive surface. More flexible simultaneous fitting should wait until the resistance cases share a controlled initial condition and comparable convergence criteria.",
+        "Evaluate the separately generated amplitude-fit diagnostics before drawing scaling conclusions. This surface does not certify the quality of that fit or equilibrium across resistivity levels.",
         "",
         "## Files",
         "",

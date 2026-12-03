@@ -22,7 +22,8 @@ python3 -m mrpc_analysis.specific.lip_monogap_rpc_2d_paint_resistivity_scan_2m.r
 ```
 
 By default this selects the latest completed baseline and resistivity
-extension by their region manifests and prints the chosen directories.
+extension with all required layout/resistance rate brackets, excluding
+completed smoke runs, and prints the chosen directories.
 Pass the two raw run directories as positional arguments to select
 specific campaigns. The default reference is 70 Hz/cm²; `--rate` and
 `--output-dir` can override it.

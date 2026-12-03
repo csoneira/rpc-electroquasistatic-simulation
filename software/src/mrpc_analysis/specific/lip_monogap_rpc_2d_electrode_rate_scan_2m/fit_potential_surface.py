@@ -161,7 +161,8 @@ def _make_surface_payload(profiles: dict, fits: dict, setups: list[str]) -> dict
     return payload
 
 
-def _write_interactive_surface(path: Path, payload: dict, note: str | None = None) -> None:
+def _write_interactive_surface(path: Path, payload: dict, note: str | None = None,
+                               *, drop_label: str = "Vmax(profile) − V (spatial drop)") -> None:
     safe_payload = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     setup_options = "".join(
         f'<option value="{html.escape(key)}">{html.escape(value["label"])}</option>'
@@ -177,11 +178,11 @@ canvas{width:min(100%,1200px);height:720px;border:1px solid #b9c3cc;background:#
 .hint{color:#4d5964;font-size:.9rem}.key{display:inline-block;width:12px;height:12px;margin:0 5px 0 14px}
 </style></head><body><h1>HV electrode potential across position and irradiation rate</h1>
 <div class="bar"><label>Electrode layout <select id="layout">__OPTIONS__</select></label>
-<label>Vertical quantity <select id="quantity"><option value="drop">Vfeed − V (drop)</option><option value="voltage">Potential V</option></select></label>
+<label>Vertical quantity <select id="quantity"><option value="drop">__DROP_LABEL__</option><option value="voltage">Potential V</option></select></label>
 <label><input id="showData" type="checkbox" checked>Simulation surface</label>
 <label><input id="showFit" type="checkbox" checked>Joint fit wireframe</label>
-<span><i class="key" style="background:#3878a8"></i>lower potential drop
-<i class="key" style="background:#efb366"></i>higher potential drop</span></div>
+<span><i class="key" style="background:#3878a8"></i>lower displayed value
+<i class="key" style="background:#efb366"></i>higher displayed value</span></div>
 <canvas id="surface" width="1300" height="760"></canvas>
 <p class="hint">__NOTE__</p>
 <script>
@@ -196,7 +197,7 @@ function draw(){const d=DATA[document.getElementById('layout').value],W=canvas.w
  ctx.clearRect(0,0,W,H);const isVoltage=document.getElementById('quantity').value==='voltage';
  const observed=isVoltage?d.observed_drop_V.map((row,j)=>row.map(v=>d.nominal_voltage_V[j]-v)):d.observed_drop_V;
  const fitted=isVoltage?d.fitted_drop_V.map((row,j)=>row.map(v=>d.nominal_voltage_V[j]-v)):d.fitted_drop_V;
- const all=observed.flat(),zmin=isVoltage?Math.min(...all):0,zmax=isVoltage?Math.max(...all):Math.max(1,...all),zrange=Math.max(zmax-zmin,1e-9);
+ const all=observed.flat(),zmin=isVoltage?Math.min(...all):Math.min(0,...all),zmax=isVoltage?Math.max(...all):Math.max(1,...all),zrange=Math.max(zmax-zmin,1e-9);
  const lr=d.rates.map(Math.log10),r0=lr[0],rs=lr[lr.length-1]-r0||1;
  const project=(ix,ir,z)=>{let x=2*ix-1,y=2*(lr[ir]-r0)/rs-1,v=1.35*(z-zmin)/zrange;
   let a=x*Math.cos(az)-y*Math.sin(az),b=x*Math.sin(az)+y*Math.cos(az);
@@ -205,7 +206,7 @@ function draw(){const d=DATA[document.getElementById('layout').value],W=canvas.w
  let polys=[];const nr=d.rates.length,nx=d.x_mm.length;
  if(document.getElementById('showData').checked){for(let j=0;j<nr-1;j++)for(let i=0;i<nx-1;i++){
   const corners=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];
-  for(const tri of [[0,1,2],[0,2,3]]){let pts=tri.map(k=>{let [ii,jj]=corners[k];return project(ii/(nx-1),jj,d.observed_drop_V[jj][ii])});
+  for(const tri of [[0,1,2],[0,2,3]]){let pts=tri.map(k=>{let [ii,jj]=corners[k];return project(ii/(nx-1),jj,observed[jj][ii])});
   let mean=pts.reduce((s,p)=>s+p[2],0)/3,z=tri.reduce((s,k)=>{let[ii,jj]=corners[k];return s+observed[jj][ii]},0)/3;
    polys.push({pts,mean,z});}}}
  polys.sort((a,b)=>a.mean-b.mean);for(const p of polys){ctx.beginPath();ctx.moveTo(p.pts[0][0],p.pts[0][1]);for(let k=1;k<p.pts.length;k++)ctx.lineTo(p.pts[k][0],p.pts[k][1]);ctx.closePath();ctx.fillStyle=color((p.z-zmin)/zrange);ctx.globalAlpha=.78;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='rgba(45,65,80,.16)';ctx.lineWidth=.55;ctx.stroke()}
@@ -224,13 +225,14 @@ canvas.onpointermove=e=>{if(!drag)return;az+=(e.clientX-drag[0])*.008;el=Math.ma
 canvas.onpointerup=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.45,Math.min(2.8,zoom*(e.deltaY<0?1.08:.92)));draw()};draw();
 </script></body></html>'''
     note = note or (
-        "The default vertical axis is ΔV = V<sub>feed</sub> − V so the sag is visible; "
+        "The default vertical axis is ΔV = V<sub>max,profile</sub> − V, a spatial drop relative to each profile maximum; "
         "select Potential V to see absolute voltage. Drag to rotate; scroll to zoom. "
         "The joint model fit uses all positions and rates together. Paint resistivity "
         "is fixed at 5 MΩ/□ in this scan."
     )
     document = (document.replace("__OPTIONS__", setup_options)
                 .replace("__DATA__", safe_payload)
+                .replace("__DROP_LABEL__", html.escape(drop_label))
                 .replace("__NOTE__", note))
     path.write_text(document, encoding="utf-8")
 

@@ -125,7 +125,8 @@ def _write_voltage_map(output_dir: Path, points: list[dict]) -> Path:
     fig.colorbar(image, ax=axes.ravel().tolist(), label="Potential V [V]", shrink=0.92)
     fig.suptitle(
         f"2 m RPC · 2D x–z potential · common voltage scale · Z display stretch {Z_EXAGGERATION:g}×\n"
-        "Cosmic and high-rate endpoints · 0.3 mm gas gap · 0.6 mm glass per plate · final state at 20 s"
+        "Cosmic and high-rate endpoints · saved final states at "
+        + ", ".join(f"{time:g} s" for time in sorted({p["end_time_s"] for p in endpoint_points}))
     )
     output = output_dir / "voltage_field_2x4.png"
     fig.savefig(output, dpi=190)
@@ -174,7 +175,9 @@ def _write_hv_profiles(output_dir: Path, points: list[dict]) -> tuple[Path, Path
                     "setup_id": setup_id,
                     "x_mm": float(x_mm),
                     "HV_electrode_potential_V": float(value),
+                    "nominal_voltage_V": nominal_voltage_V,
                     "nominal_gap_field_V_per_mm": float(point["nominal_gap_field_V_per_mm"]),
+                    "absolute_coating_drop_percent": field_fall_percent,
                     "nominal_field_fall_percent": field_fall_percent,
                     "surface_resistivity_ohm_square": float(
                         point["surface_resistivity_ohm_square"]
@@ -192,7 +195,7 @@ def _write_hv_profiles(output_dir: Path, points: list[dict]) -> tuple[Path, Path
             functions=(voltage_to_field_fall_percent, field_fall_percent_to_voltage),
         )
         if column == len(SETUP_ORDER) - 1:
-            secondary.set_ylabel("Nominal field fall [%]")
+            secondary.set_ylabel("Absolute coating voltage drop [%]")
     colorbar = fig.colorbar(
         ScalarMappable(norm=norm, cmap=cmap), ax=axes.tolist(), pad=0.025,
         ticks=rates,
@@ -201,7 +204,7 @@ def _write_hv_profiles(output_dir: Path, points: list[dict]) -> tuple[Path, Path
     colorbar.set_ticklabels([f"{rate:.4g}" for rate in rates])
     fig.suptitle(
         "2 m RPC · HV-facing electrode potential versus x · seven rates in each geometry panel\n"
-        "Right axes show percentage fall from nominal gap field; panels share x and voltage scales"
+        "Right axes show absolute coating voltage drop from nominal HV; panels share x and voltage scales"
     )
     output = output_dir / "hv_electrode_potential_vs_x_1x4_seven_rates.png"
     fig.savefig(output, dpi=190)

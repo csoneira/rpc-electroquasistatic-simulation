@@ -63,7 +63,8 @@ def _baseline_profiles(path: Path) -> list[dict]:
 
 def _write_profiles_csv(path: Path, profiles: list[dict]) -> None:
     fields = ["point_id", "setup_id", "rate_Hz_cm2", "surface_resistivity_ohm_square",
-              "x_mm", "HV_electrode_potential_V", "nominal_field_fall_percent"]
+              "x_mm", "HV_electrode_potential_V", "nominal_voltage_V", "absolute_coating_drop_percent",
+              "nominal_field_fall_percent"]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -74,6 +75,9 @@ def _write_profiles_csv(path: Path, profiles: list[dict]) -> None:
                     "rate_Hz_cm2": item["rate_Hz_cm2"],
                     "surface_resistivity_ohm_square": item["surface_resistivity_ohm_square"],
                     "x_mm": float(x), "HV_electrode_potential_V": float(voltage),
+                    "nominal_voltage_V": item["nominal_voltage_V"],
+                    "absolute_coating_drop_percent": (item["nominal_voltage_V"] - float(voltage))
+                    / item["nominal_voltage_V"] * 100.0,
                     "nominal_field_fall_percent": (item["nominal_voltage_V"] - float(voltage))
                     / item["nominal_voltage_V"] * 100.0,
                 })
@@ -187,7 +191,8 @@ def _write_joint_report(path: Path, fits: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="completed resistivity-extension run")
-    parser.add_argument("--baseline-profiles", type=Path, help="5 MΩ/□ profiles CSV from the preceding rate scan")
+    parser.add_argument("--baseline-profiles", type=Path, help="legacy 5 MΩ/□ profiles CSV from the preceding rate scan")
+    parser.add_argument("--baseline-run", type=Path, help="raw 5 MΩ/□ run; preferred to legacy CSV")
     parser.add_argument("--reference-rate", type=float, default=70.0)
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[5]
@@ -196,11 +201,20 @@ def main() -> None:
         "lip_monogap_2m_seven_round_rates_seeded_20261126/analysis/electrode_comparison_2d/"
         "hv_electrode_potential_profiles.csv"
     )
-    profiles = _baseline_profiles(baseline_csv) + _profiles_from_run(args.run.resolve())
+    if args.baseline_run is not None and args.baseline_profiles is not None:
+        parser.error("choose either --baseline-run or --baseline-profiles")
+    baseline_root = args.baseline_run or baseline_csv.resolve().parents[2]
+    if args.baseline_run is not None or (args.baseline_profiles is None and (baseline_root/"points").is_dir()):
+        baseline = load_paint_profiles(baseline_root)
+    else:
+        print("Using legacy baseline CSV; prefer --baseline-run to re-extract both scans.")
+        baseline = _baseline_profiles(baseline_csv)
+    profiles = baseline + _profiles_from_run(args.run.resolve())
     expected = len(RESISTIVITIES) * len(SETUPS) * len(RATES)
     observed = {(p["surface_resistivity_ohm_square"], p["setup_id"], p["rate_Hz_cm2"])
                 for p in profiles}
-    if len(observed) != expected:
+    expected_keys = {(rho, setup, rate) for rho in RESISTIVITIES for setup in SETUPS for rate in RATES}
+    if len(profiles) != expected or observed != expected_keys:
         raise ValueError(f"expected {expected} unique paint/rate profiles, found {len(observed)}")
     out = args.run.resolve() / "analysis/paint_resistivity_scan"
     out.mkdir(parents=True, exist_ok=True)
@@ -210,7 +224,7 @@ def main() -> None:
     print(reference_report)
     _plot_profiles(out / "hv_electrode_potential_vs_x_3x3_resistivity_rate_scan.png", profiles)
     surface_paths = analyze_rate_resistivity_surface(
-        combined_csv, out, [baseline_csv.resolve().parents[2], args.run.resolve()]
+        combined_csv, out, [baseline_root, args.run.resolve()]
     )
     fit_dirs = []
     for rho in RESISTIVITIES:

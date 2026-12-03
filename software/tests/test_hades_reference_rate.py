@@ -55,3 +55,64 @@ def test_reference_exact_and_invalid_brackets():
         reference_rows([p], 700.)
     with pytest.raises(ValueError, match="duplicate"):
         reference_rows([p,p])
+
+
+def test_latest_reference_campaign_selection_skips_smoke_runs(tmp_path):
+    import json
+    from mrpc_analysis.specific.lip_monogap_rpc_2d_paint_resistivity_scan_2m.reference_rate import (
+        PROPOSAL_IDS, SETUPS, latest_completed_runs,
+    )
+    def run(proposal, label, rhos, rates, created):
+        root = tmp_path / proposal / label
+        root.mkdir(parents=True)
+        (root/"region_manifest.json").write_text(json.dumps({
+            "proposal_id": proposal, "created_utc": created, "execution": {"status": "completed"},
+        }))
+        i = 0
+        for rho in rhos:
+            for setup in SETUPS:
+                for rate in rates:
+                    pid = f"{setup}__p{i}"
+                    point = root/"points"/pid
+                    point.mkdir(parents=True)
+                    (point/"manifest.json").write_text(json.dumps({
+                        "point": {"point_id": pid, "rate_hz_cm2": rate, "cfg": {
+                            "geometry3d": {"electrode_model": {"surface_resistivity_ohm_square": rho}}
+                        }},
+                        "execution": {"completed": True},
+                    }))
+                    i += 1
+        return root
+    baseline = run(PROPOSAL_IDS[0], "full", [5e6], [10,100], "2026-12-01")
+    extension = run(PROPOSAL_IDS[1], "full", [1e6,1e8], [10,100], "2026-12-01")
+    run(PROPOSAL_IDS[1], "smoke", [1e6], [100], "2026-12-02")
+    assert latest_completed_runs(tmp_path) == [baseline, extension]
+
+
+def test_observed_surface_uses_absolute_drop_and_correct_voltage_geometry(tmp_path):
+    import csv
+    import json
+    import re
+    from mrpc_analysis.specific.lip_monogap_rpc_2d_paint_resistivity_scan_2m.plot_rate_resistivity_surface import analyze
+    path = tmp_path/"profiles.csv"
+    with path.open("w") as stream:
+        writer = csv.DictWriter(stream, fieldnames=[
+            "setup_id", "surface_resistivity_ohm_square", "rate_Hz_cm2", "point_id",
+            "x_mm", "HV_electrode_potential_V", "nominal_voltage_V",
+        ])
+        writer.writeheader()
+        for x, v in [(0, 2900), (1, 2800), (2, 2900)]:
+            writer.writerow(dict(setup_id="resistive_paint_2d_hv_slice",
+                                 surface_resistivity_ohm_square=1e8, rate_Hz_cm2=100,
+                                 point_id="p1", x_mm=x, HV_electrode_potential_V=v,
+                                 nominal_voltage_V=3000))
+    html_path, states, report = analyze(path, tmp_path, [])
+    html = html_path.read_text()
+    data = json.loads(re.search(r"const DATA=(.*?);\n", html).group(1))
+    group = next(iter(data.values()))
+    assert group["nominal_voltage_V"] == [3000.]
+    assert min(group["observed_drop_V"][0]) == 100.
+    assert "return project(ii/(nx-1),jj,observed[jj][ii])" in html
+    assert "Vnom − V (absolute coating drop)" in html
+    assert "unknown" in report.read_text()
+    assert "All points end at 20 s" not in report.read_text()
