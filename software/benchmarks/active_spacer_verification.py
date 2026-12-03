@@ -38,14 +38,18 @@ def weighted_quantile(values: np.ndarray, weights: np.ndarray, quantiles) -> np.
     return np.interp(np.asarray(quantiles) * cumulative[-1], cumulative, values)
 
 
-def run_case(name, point, factor):
+def build_controlled_model(point, factor, padding=0.0, interior=None):
     cfg = deepcopy(point.cfg)
     cfg["rate_loading"].update(
         deposited_charge_model="constant",
         reference_charge={"source": "fixed_pC", "value_pC": Q_FIXED_PC},
     )
     controlled_point = replace(point, cfg=cfg)
-    model = build_pilot_model(controlled_point, factor, 0.0)
+    return build_pilot_model(controlled_point, factor, padding, interior=interior,
+                             exterior_spacing_mm=3.0)
+
+
+def run_case(name, model, factor, padding=0.0):
     model.apply_operations(hv_scale=1.0, flux_scale=1.0)
     initial = model.initial_state()
     initial_deposition = model.deposition_result(initial)
@@ -92,6 +96,8 @@ def run_case(name, point, factor):
     return {
         "geometry": name,
         "mesh_factor": factor,
+        "exterior_padding_mm": padding,
+        "max_added_spacing_mm": 3.0 if padding else 0.0,
         "nodes": model.N,
         "charge_closure": "constant_fixed_forcing",
         "charge_pC_per_event": Q_FIXED_PC,
@@ -120,13 +126,26 @@ def run_case(name, point, factor):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--exterior-mm", type=float, nargs="+",
+                        help="extend the coarse mesh with these exterior paddings in mm")
     args = parser.parse_args()
+    if args.exterior_mm and any(not np.isfinite(p) or p <= 0 for p in args.exterior_mm):
+        parser.error("exterior padding must be finite and positive")
     rows = []
     for name, point in points():
         if name == "external_feed":
             continue
-        for factor in FACTORS:
-            row = run_case(name, point, factor)
+        if args.exterior_mm:
+            factor = FACTORS[0]
+            interior = build_controlled_model(point, factor)
+            cases = [(factor, p) for p in (0.0, *args.exterior_mm)]
+        else:
+            interior = None
+            cases = [(factor, 0.0) for factor in FACTORS]
+        for factor, padding in cases:
+            model = (build_controlled_model(point, factor, padding, interior)
+                     if padding or interior is None else interior)
+            row = run_case(name, model, factor, padding)
             rows.append(row)
             print(row, flush=True)
             args.output.parent.mkdir(parents=True, exist_ok=True)

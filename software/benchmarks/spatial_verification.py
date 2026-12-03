@@ -68,15 +68,15 @@ class ExteriorExtensionModel(RPC3DSpatialModel):
         return self.axes["z"]
 
 
-def _extend_axis(nodes, lower, upper):
-    left_count = int(np.ceil((nodes[0] - lower) / (nodes[1] - nodes[0])))
-    right_count = int(np.ceil((upper - nodes[-1]) / (nodes[-1] - nodes[-2])))
+def _extend_axis(nodes, lower, upper, spacing=None):
+    left_count = int(np.ceil((nodes[0] - lower) / (spacing or (nodes[1] - nodes[0]))))
+    right_count = int(np.ceil((upper - nodes[-1]) / (spacing or (nodes[-1] - nodes[-2]))))
     left = np.linspace(lower, nodes[0], left_count + 1)[:-1]
     right = np.linspace(nodes[-1], upper, right_count + 1)[1:]
     return np.concatenate((left, nodes, right))
 
 
-def build_pilot_model(point, factor, exterior_padding_mm, interior=None):
+def build_pilot_model(point, factor, exterior_padding_mm, interior=None, exterior_spacing_mm=None):
     cfg = deepcopy(point.cfg)
     mesh = cfg["temporal3d"]["mesh"]
     # Fixed geometric anchors remain intact. Only maximum interval spacings change.
@@ -107,7 +107,8 @@ def build_pilot_model(point, factor, exterior_padding_mm, interior=None):
     for axis in "xyz":
         block = cfg["world3d" if axis == "y" else "world"]
         lower, upper = [block[f"{axis}_{bound}_mm"] * 1e-3 for bound in ("min", "max")]
-        axes[axis] = _extend_axis(getattr(interior, axis), lower, upper)
+        axes[axis] = _extend_axis(getattr(interior, axis), lower, upper,
+                                  None if exterior_spacing_mm is None else exterior_spacing_mm * 1e-3)
     model = ExteriorExtensionModel(replace(point, cfg=cfg), setup, axes)
     # Check the embedded material raster as well as coordinates.
     selections = []

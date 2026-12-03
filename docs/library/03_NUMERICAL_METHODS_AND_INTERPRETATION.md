@@ -355,3 +355,30 @@ observables, for every case to keep the comparison consistent.
 ```sh
 PYTHONPATH=software/src:software/benchmarks OPENBLAS_NUM_THREADS=1 python3 software/benchmarks/active_spacer_verification.py --output results/spatial_verification/20261202/active_spacers.csv
 ```
+
+#### Active spacer sensitivity to WORLD size
+
+The exterior sweep starts from the coarse mesh for each spacer. It keeps
+all original mesh coordinates and material cells and adds intervals only
+outside the original WORLD. The applied voltage, incident flux, and fixed
+charge per event match the active spacer mesh check. Each run compares the
+irradiated stationary field with the zero-flux stationary field on that same
+mesh. The initial field is also recorded to track sensitivity at HV turn-on.
+
+```sh
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python3 software/benchmarks/active_spacer_verification.py --exterior-mm 2 4 6 --output results/spatial_verification/20261203/active_spacers_exterior.csv
+```
+
+| Spacer | Mean rate-induced sag at 0, 2, 4 and 6 mm padding (kV/cm) | Change from 4 to 6 mm |
+|---|---|---:|
+| Disk | 8.319, 8.010, 8.010, 7.973 | −0.45% |
+| Fishing line | 8.141, 7.844, 7.843, 7.809 | −0.44% |
+
+All eight cases converged with free-node current residuals below 7.4e-23 A.
+Active area and deposited current were constant to rounding. The largest
+extension reduced the sag by about 4% relative to the original WORLD.
+Added intervals were at most 3 mm to limit stationary factorization cost.
+The 4 to 6 mm comparison also coarsens those added intervals from about
+2 mm to 3 mm. The resulting sub-percent changes measure sensitivity to
+this combined change. Separate exterior mesh refinement is needed to
+quantify the boundary placement error alone.
