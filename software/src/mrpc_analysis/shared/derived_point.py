@@ -21,6 +21,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 from .charge_closure_report import write_point_charge_closure_product
+from .operating_state import final_scales, history_scales, restore_scales
 
 
 DERIVED_SCHEMA_VERSION = 2
@@ -185,6 +186,13 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
                 f"analysis reconstruction differs from the persisted {name} mesh/material array"
             )
 
+    execution = manifest["execution"]
+    schedule = execution.get("operation_schedule")
+    events = execution.get("applied_operation_events", ())
+    final_operation = final_scales(schedule, events)
+    restore_scales(model, final_operation)
+    if not np.allclose(potential[model.fixed_idx], model.fixed_V, rtol=0.0, atol=1e-8):
+        raise ValueError("stored final potential disagrees with applied HV")
     derived_state, deposition = _evaluate_state(model, potential, spec.dimension)
     diagnostics = {
         f"final_{name}": np.asarray(value, dtype=float)
@@ -207,15 +215,24 @@ def derive_point_outputs(point_directory: str | Path) -> Path:
             derived_history["gap_effective_fields_V_m"] = np.stack(
                 [model.gap_effective_fields(V) for V in history_V]
             )
-        if policy.get("record_current_density_history"):
-            derived_history["gap_current_density_A_cm2"] = np.stack(
-                [model.deposition_result(V).gap_current_density_A_cm2 for V in history_V]
-            )
-        if policy.get("record_stationary_residual_history"):
-            diagnostics["stationary_residual_inf_A"] = np.asarray(
-                [stationary_residual_inf_A(model, V) for V in history_V],
-                dtype=float,
-            )
+        if policy.get("record_current_density_history") or policy.get("record_stationary_residual_history"):
+            with np.load(point_directory / "diagnostics.npz", allow_pickle=False) as source:
+                steps = np.asarray(source["accepted_dt_s"], dtype=float)
+            scales = history_scales(schedule, events, times_s, steps)
+            currents, residuals = [], []
+            try:
+                for V, operation in zip(history_V, scales):
+                    restore_scales(model, operation)
+                    if policy.get("record_current_density_history"):
+                        currents.append(model.deposition_result(V).gap_current_density_A_cm2)
+                    if policy.get("record_stationary_residual_history"):
+                        residuals.append(stationary_residual_inf_A(model, V))
+            finally:
+                restore_scales(model, final_operation)
+            if policy.get("record_current_density_history"):
+                derived_history["gap_current_density_A_cm2"] = np.stack(currents)
+            if policy.get("record_stationary_residual_history"):
+                diagnostics["stationary_residual_inf_A"] = np.asarray(residuals, dtype=float)
         if derived_history:
             derived_history["time_s"] = times_s
 

@@ -587,8 +587,9 @@ class RPC3DGeometryMixin:
         detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         critical = [self.y_min_m, self.y_max_m, -detector_y_half, 0.0, detector_y_half]
         geometry3d = self.cfg.get("geometry3d", {})
-        spacer_length = float(geometry3d.get("spacer_length_mm", (self.y_max_m - self.y_min_m) * 1e3)) * 1e-3
-        spacer_length = min(spacer_length, self.y_max_m - self.y_min_m)
+        detector_length_mm = detector_domain_y_mm(self.cfg)
+        spacer_length = min(float(geometry3d.get("spacer_length_mm", detector_length_mm)),
+                            detector_length_mm) * 1e-3
         if refine_features:
             critical.extend((-0.5 * spacer_length, 0.5 * spacer_length))
         feed = self.cfg.get("hv_feed", {})
@@ -661,11 +662,14 @@ class RPC3DGeometryMixin:
                 block.get("housing_depth_mm", block.get("depth_mm", block.get("width_mm", 2.0)))
             ) * 1e-3
         if role == "spacer":
+            detector_length_mm = detector_domain_y_mm(self.cfg)
             length = float(self.cfg.get("geometry3d", {}).get(
-                "spacer_length_mm", (self.y_max_m - self.y_min_m) * 1e3
+                "spacer_length_mm", detector_length_mm
             )) * 1e-3
-            detector_length = detector_domain_y_mm(self.cfg) * 1e-3
-            return 0.5 * min(length, self.y_max_m - self.y_min_m, detector_length)
+            return 0.5 * min(length, detector_length_mm * 1e-3)
+        if region.object_id == "rpc_detector_0":
+            # DOMAIN/WORLD clipping must not change the physical detector width.
+            return 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         return 0.5 * (self.y_max_m - self.y_min_m)
 
     def _rasterize_materials(self):

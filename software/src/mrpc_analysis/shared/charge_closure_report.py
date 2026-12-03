@@ -61,9 +61,14 @@ def _bracketing_values(value: float, axis: np.ndarray) -> tuple[float, ...]:
 def _flat_finite_fields(model, potential_V) -> np.ndarray:
     raw = np.asarray(model.gap_effective_fields(potential_V), dtype=float)
     geometry = getattr(model, "_deposition_geometry", None)
+    if geometry is None:
+        geometry = getattr(model, "deposition_geometry", None)
     blocked = getattr(geometry, "blocked_columns", None)
-    if blocked is not None and np.shape(blocked) == raw.shape:
-        raw = raw[~np.asarray(blocked, dtype=bool)]
+    if blocked is not None:
+        blocked = np.asarray(blocked, dtype=bool)
+        if blocked.size != raw.size:
+            raise ValueError("deposition mask is incompatible with the gap field array")
+        raw = raw[~blocked.reshape(raw.shape)]
     values = np.abs(raw.reshape(-1))
     return values[np.isfinite(values)]
 

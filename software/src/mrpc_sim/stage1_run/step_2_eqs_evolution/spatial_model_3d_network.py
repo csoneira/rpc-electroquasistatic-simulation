@@ -178,6 +178,12 @@ class RPC3DNetworkMixin:
 
     def _setup_fixed_values(self):
         fixed = {}
+
+        def prescribe(node, value):
+            if node in fixed and not np.isclose(fixed[node], value, rtol=0.0, atol=1e-12):
+                raise WorldDefinitionError("conflicting Dirichlet values on one 3D WORLD mesh node")
+            fixed[node] = value
+
         detector_y_half = 0.5 * detector_domain_y_mm(self.cfg) * 1e-3
         detector_j = np.flatnonzero(np.abs(self.y) <= detector_y_half + 1e-12)
         for surface in self.world.surfaces:
@@ -194,13 +200,13 @@ class RPC3DNetworkMixin:
                 ii = np.flatnonzero((self.x >= surface.span_min_m - 1e-12) & (self.x <= surface.span_max_m + 1e-12))
                 for j in detector_j:
                     for i in ii:
-                        fixed[self.node(k, j, int(i))] = value
+                        prescribe(self.node(k, j, int(i)), value)
             else:
                 i = int(np.argmin(abs(self.x - surface.coordinate_m)))
                 kk = np.flatnonzero((self.z >= surface.span_min_m - 1e-12) & (self.z <= surface.span_max_m + 1e-12))
                 for j in detector_j:
                     for k in kk:
-                        fixed[self.node(int(k), j, i)] = value
+                        prescribe(self.node(int(k), j, i), value)
         point_y = float(self.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.0)) * 1e-3
         j_point = int(np.argmin(abs(self.y - point_y)))
         for point in self.world.points:
@@ -222,7 +228,7 @@ class RPC3DNetworkMixin:
                 raise WorldDefinitionError(
                     f"HV terminal voltage on {point.point_id!r} must be finite"
                 )
-            fixed[self.node(k, j_point, i)] = value
+            prescribe(self.node(k, j_point, i), value)
         if not fixed:
             raise WorldDefinitionError("3D EQS WORLD requires at least one Dirichlet surface or point")
         self.fixed_idx = np.asarray(sorted(fixed), dtype=int)

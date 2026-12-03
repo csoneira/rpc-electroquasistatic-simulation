@@ -109,6 +109,12 @@ class AdaptiveTimeControl:
             potential_atol_V=float(block.get("potential_atol_V", 1.0)),
             potential_rtol=float(block.get("potential_rtol", 1e-3)),
         )
+        if not all(np.isfinite(value) for value in (
+            out.dt_min_s, out.dt_initial_s, out.dt_max_s, out.growth_factor,
+            out.shrink_factor, out.max_gap_field_change_fraction,
+            out.grow_below_fraction,
+        )):
+            raise ValueError("adaptive time controls must be finite")
         if out.dt_min_s <= 0.0 or out.dt_initial_s <= 0.0 or out.dt_max_s <= 0.0:
             raise ValueError("adaptive timesteps must be positive")
         if out.dt_min_s > out.dt_max_s:
@@ -327,11 +333,16 @@ class SlowRPCSimulation:
             if operation_schedule is not None:
                 operation_hv_scale = float(controller["operation_hv_scale"])
                 operation_flux_scale = float(controller["operation_flux_scale"])
-                V = self.model.apply_operations(
+                # The saved state already incorporates every applied HV jump.
+                # Restore setpoints without introducing a second capacitive jump.
+                self.model.apply_operations(
                     hv_scale=operation_hv_scale,
                     flux_scale=operation_flux_scale,
-                    potential_V=V,
+                    potential_V=None,
                 )
+            if not np.allclose(V[self.model.fixed_idx], self.model.fixed_V,
+                               rtol=0.0, atol=1e-8):
+                raise ValueError("resume checkpoint does not match prescribed voltages")
             V[self.model.fixed_idx] = self.model.fixed_V
         if timing_callback is not None:
             timing_callback({
@@ -562,7 +573,7 @@ class SlowRPCSimulation:
         if progress is not None:
             progress(0.0)
 
-        while not completed and (t < horizon_s - 1e-12 or (
+        while not completed and stop_reason != "wall_clock_limit_reached" and (t < horizon_s - 1e-12 or (
             operation_schedule is not None
             and next_operation < len(operation_schedule.events)
             and operation_schedule.events[next_operation].time_s <= horizon_s + 1e-12
@@ -630,6 +641,15 @@ class SlowRPCSimulation:
 
             attempt_index = 0
             while True:
+                if (
+                    isinstance(stop_policy, WallClockStop)
+                    and wall_time_before_transient_s + perf_counter() - transient_started
+                    >= stop_policy.max_wall_time_s
+                ):
+                    stop_reason = "wall_clock_limit_reached"
+                    completed = False
+                    dt = dt_try
+                    break
                 attempt_index += 1
                 attempt_started = perf_counter()
                 solve_elapsed = 0.0
@@ -713,6 +733,8 @@ class SlowRPCSimulation:
                     )
                 dt_try = max(ctl.dt_min_s, dt_try * ctl.shrink_factor)
 
+            if stop_reason == "wall_clock_limit_reached":
+                break
             V = candidate
             previous_E = new_E
             t = target if dt_try == target - t else t + dt_try
