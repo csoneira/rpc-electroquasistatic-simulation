@@ -408,3 +408,31 @@ All stationary current residuals were below 5.5e-23 A. The measured
 spacing dependence is larger than the boundary dependence at 2 mm
 spacing. Further refinement would be needed to bound the remaining
 spacing error.
+
+#### Active spacers with field-dependent deposited charge
+
+The 3D benchmark uses the Lippmann–Riegler table at 0.2 mm, 1013 mbar,
+3600 V/gap and 1000 Hz/cm². A uniform planar stack with two 1 mm glass
+plates and insulating gas independently verifies the stationary balance
+(V_g + 2\rho t\Phi q(V_g/g) = V_{\mathrm{HV}}). The scalar reference
+interpolates the CSV directly. Both calculations give 3456.594696 V
+across the gas, with a maximum nodal-column difference below 1e-9 V.
+
+| Spacer | Deposited current, medium → fine (nA) | Mean sag, medium → fine (kV/cm) | Fine 10th percentile (kV/cm) |
+|---|---:|---:|---:|
+| Disk | 12.3898 → 12.3959 | 6.60781 → 6.60994 | 172.89965 |
+| Fishing line | 12.1676 → 12.1894 | 6.51765 → 6.52497 | 172.89571 |
+
+The fine-mesh sag difference is 0.085 kV/cm, larger than either
+medium-to-fine shift. The 10th-percentile difference is only 0.004 kV/cm,
+comparable to the refinement shift. All four active solves converged
+with residuals below 2.7e-19 A. Active stationary fields stayed below
+176 kV/cm, within the table's 0–200 kV/cm range. The lower total current
+for the fishing line accompanies a smaller active area and a slightly
+higher mean charge per event. These runs use the original WORLD and
+binary spacer mask. The earlier exterior sweep used constant forcing,
+so it does not bound exterior error for this closure.
+
+```sh
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python3 software/benchmarks/active_spacer_verification.py --field-dependent --output results/spatial_verification/20261203/active_spacers_tabulated.csv
+```

@@ -7,6 +7,9 @@ closure at 45.0917 pC/event so every unblocked patch has a nonzero source,
 independent of local field. This is a solver/geometry verification forcing,
 not a detector-response prediction.
 
+Use --field-dependent to verify the Lippmann–Riegler lookup against a
+planar scalar balance and compare both spacers at 3600 V/gap.
+
 Run from the checkout with PYTHONPATH=software/src. The three mesh levels and
 spacer geometries are inherited from spatial_verification.py.
 """
@@ -19,9 +22,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+from scipy.optimize import brentq
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import solve_stationary_eqs
-from spatial_verification import FACTORS, build_pilot_model, points
+from spatial_verification import ROOT, FACTORS, build_pilot_model, points
 
 
 Q_FIXED_PC = 45.0917
@@ -49,6 +53,43 @@ def build_controlled_model(point, factor, padding=0.0, interior=None, spacing=3.
                              exterior_spacing_mm=spacing)
 
 
+def build_tabulated_model(point, factor, *, planar=False):
+    cfg = deepcopy(point.cfg)
+    cfg["electrical"]["voltage_per_gap_V"] = 3600.0
+    cfg.setdefault("environment", {})["internal_pressure_mbar"] = 1013.0
+    if planar:
+        cfg["geometry"].update(domain_y_mm=6.0, spacer_width_mm=0.0)
+        cfg["geometry3d"]["spacer_geometry"] = "none"
+        cfg["world"].update(x_min_mm=0.0, x_max_mm=6.0, z_min_mm=0.0, z_max_mm=2.2)
+        cfg["world3d"].update(y_min_mm=-3.0, y_max_mm=3.0)
+        cfg["electrical"].update(sigma_gas_S_m=0.0,
+                                 plate_resistivity_ohm_cm=[point.rho_ohm_cm] * 2)
+    return build_pilot_model(replace(point, cfg=cfg), factor, 0.0)
+
+
+def verify_planar(point):
+    model = build_tabulated_model(point, FACTORS[0], planar=True)
+    model.apply_operations(hv_scale=1.0, flux_scale=1.0)
+    solution = solve_stationary_eqs(model, model.initial_state())
+    table = np.genfromtxt(
+        ROOT / "configs/shared/charge_closures/lippmann_riegler_qEg_lut.csv",
+        delimiter=",", skip_header=1,
+    )
+    curve = table[(table[:, 0] == 0.2) & (table[:, 1] == 1013.0)]
+    resistance_area = 2 * 1e-3 * point.rho_ohm_cm / 100
+    flux = model._nominal_flux_Hz_cm2 * 1e4
+    expected = brentq(
+        lambda v: v + resistance_area * flux * 1e-12
+        * np.interp(v / 20, curve[:, 2], curve[:, 3]) - 3600.0,
+        0.0, 3600.0,
+    )
+    observed = np.abs(model.gap_effective_fields(solution.potential_V)) * 0.2e-3
+    np.testing.assert_allclose(observed, expected, atol=1e-6, rtol=0)
+    print(f"Planar voltage {observed.mean():.9f} V, scalar reference {expected:.9f} V",
+          flush=True)
+    return expected, float(np.max(np.abs(observed - expected)))
+
+
 def run_case(name, model, factor, padding=0.0, spacing=3.0):
     model.apply_operations(hv_scale=1.0, flux_scale=1.0)
     initial = model.initial_state()
@@ -74,8 +115,12 @@ def run_case(name, model, factor, padding=0.0, spacing=3.0):
         raise RuntimeError(f"{name} mesh does not resolve its spacer footprint")
 
     q = np.asarray(deposition.charge_C_per_event).ravel()
-    if not np.allclose(q[active], Q_FIXED_PC * 1e-12, rtol=0.0, atol=1e-25):
+    closure = model.cfg["rate_loading"]["deposited_charge_model"]
+    if closure == "constant" and not np.allclose(q[active], Q_FIXED_PC * 1e-12, rtol=0.0, atol=1e-25):
         raise RuntimeError("controlled constant-charge source was not applied uniformly")
+
+    if closure != "constant" and (np.ptp(q[active]) <= 0 or np.max(field_kv_cm[active]) > 200):
+        raise RuntimeError("expected varying charge within the tabulated field range")
 
     quantiles = weighted_quantile(field_kv_cm[active], area[active], (0.1, 0.5, 0.9))
     initial_mean_field = float(np.average(initial_field_kv_cm, weights=initial_area))
@@ -99,8 +144,10 @@ def run_case(name, model, factor, padding=0.0, spacing=3.0):
         "exterior_padding_mm": padding,
         "max_added_spacing_mm": spacing if padding else 0.0,
         "nodes": model.N,
-        "charge_closure": "constant_fixed_forcing",
-        "charge_pC_per_event": Q_FIXED_PC,
+        "charge_closure": "constant_fixed_forcing" if closure == "constant" else closure,
+        **({"charge_pC_per_event": Q_FIXED_PC} if closure == "constant" else {}),
+        "mean_charge_pC_per_event": float(np.average(q, weights=area) * 1e12),
+        "max_active_field_kV_cm": float(np.max(field_kv_cm[active])),
         "rate_Hz_cm2": model._nominal_flux_Hz_cm2,
         "voltage_per_gap_V": float(np.max(model._nominal_fixed_V)),
         "stationary_voltage_tolerance_V": STATIONARY_TOL_V,
@@ -129,26 +176,38 @@ def main():
     parser.add_argument("--exterior-mm", type=float, nargs="+",
                         help="extend the coarse mesh with these exterior paddings in mm")
     parser.add_argument("--exterior-spacing-mm", type=float, default=3.0)
+    parser.add_argument("--field-dependent", action="store_true")
     args = parser.parse_args()
+    if args.field_dependent and args.exterior_mm:
+        parser.error("--field-dependent uses the original WORLD")
     if not np.isfinite(args.exterior_spacing_mm) or args.exterior_spacing_mm <= 0:
         parser.error("exterior spacing must be finite and positive")
     if args.exterior_mm and any(not np.isfinite(p) or p <= 0 for p in args.exterior_mm):
         parser.error("exterior padding must be finite and positive")
     rows = []
+    planar = None
     for name, point in points():
         if name == "external_feed":
             continue
+        if args.field_dependent and planar is None:
+            planar = verify_planar(point)
         if args.exterior_mm:
             factor = FACTORS[0]
             interior = build_controlled_model(point, factor)
             cases = [(factor, p) for p in (0.0, *args.exterior_mm)]
         else:
             interior = None
-            cases = [(factor, 0.0) for factor in FACTORS]
+            factors = FACTORS[1:] if args.field_dependent else FACTORS
+            cases = [(factor, 0.0) for factor in factors]
         for factor, padding in cases:
-            model = (build_controlled_model(point, factor, padding, interior, args.exterior_spacing_mm)
-                     if padding or interior is None else interior)
+            if args.field_dependent:
+                model = build_tabulated_model(point, factor)
+            else:
+                model = (build_controlled_model(point, factor, padding, interior, args.exterior_spacing_mm)
+                         if padding or interior is None else interior)
             row = run_case(name, model, factor, padding, args.exterior_spacing_mm)
+            if planar is not None:
+                row.update(planar_reference_V=planar[0], planar_max_error_V=planar[1])
             rows.append(row)
             print(row, flush=True)
             args.output.parent.mkdir(parents=True, exist_ok=True)
