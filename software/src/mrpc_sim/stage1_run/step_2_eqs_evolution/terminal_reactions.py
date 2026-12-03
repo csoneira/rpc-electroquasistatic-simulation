@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .split_eqs import SplitVoltageState
+
 
 TERMINAL_HISTORY_KEYS = frozenset({
     "terminal_nominal_voltage_V", "terminal_charge_C", "terminal_mean_current_A",
@@ -43,11 +45,19 @@ class TerminalReactionOperator:
 
     def _edge_sum(self, name, voltage, previous=None):
         u, v, weights, groups = self.edges[name]
-        voltage = np.asarray(voltage, dtype=np.longdouble)
-        drop = voltage[u] - voltage[v]
-        if previous is not None:
-            previous = np.asarray(previous, dtype=np.longdouble)
-            drop -= previous[u] - previous[v]
+        if isinstance(voltage, SplitVoltageState):
+            if previous is None:
+                drop = voltage.difference(u, v)
+            else:
+                ref = voltage.reference_V.astype(np.longdouble) - previous.reference_V
+                corr = voltage.correction_V.astype(np.longdouble) - previous.correction_V
+                drop = (ref[u] - ref[v]) + (corr[u] - corr[v])
+        else:
+            voltage = np.asarray(voltage, dtype=np.longdouble)
+            drop = voltage[u] - voltage[v]
+            if previous is not None:
+                previous = np.asarray(previous, dtype=np.longdouble)
+                drop -= previous[u] - previous[v]
         return self._sum(weights * drop, groups)
 
     def _deposition(self, voltage, current=None):
@@ -55,7 +65,14 @@ class TerminalReactionOperator:
         if current is None:
             if getattr(model, "_flux_Hz_cm2", None) == 0.0:
                 return np.zeros(len(self.levels), dtype=np.longdouble)
-            if hasattr(model, "_local_deposition_current") and hasattr(model, "_local_deposition_terms"):
+            if isinstance(voltage, SplitVoltageState):
+                geometry = getattr(model, "_deposition_geometry", None)
+                if geometry is None:
+                    geometry = model.deposition_geometry
+                fields = np.asarray(voltage.difference(geometry.upper_nodes, geometry.lower_nodes)
+                                    / model.gap, dtype=float)
+                current = model.deposition_from_gap_fields(fields).current_A
+            elif hasattr(model, "_local_deposition_current") and hasattr(model, "_local_deposition_terms"):
                 current = model._local_deposition_current(model._local_deposition_terms(voltage))
             else:
                 current = model.deposition_result(voltage).current_A

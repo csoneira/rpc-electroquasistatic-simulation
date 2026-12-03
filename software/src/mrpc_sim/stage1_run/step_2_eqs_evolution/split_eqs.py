@@ -140,6 +140,11 @@ class SplitEQSSolver:
             self.fields(state), structural_polarity=structural_polarity,
         )
 
+    def stationary_residual_inf_A(self, state):
+        conductive, _ = self.g.balance(self.g.drops(state))
+        residual = conductive - self._deposition(state).current_A
+        return float(np.max(np.abs(residual[self.free]), initial=0.0))
+
     def solve_stationary(self, seed, **kwargs):
         return self._solve(seed, dt=None, **kwargs)
 

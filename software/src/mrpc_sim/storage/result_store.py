@@ -264,6 +264,9 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     }
 
     final_state = {"potential_V": np.asarray(result.V, dtype=float)}
+    if result.potential_reference_V is not None:
+        final_state["potential_reference_V"] = result.potential_reference_V
+        final_state["potential_correction_V"] = result.potential_correction_V
     final_state.update(spatial_arrays)
     np.savez_compressed(directory / "final_state.npz", **final_state)
 
@@ -460,7 +463,7 @@ def load_wall_clock_resume_state(
             return None
         if execution.get("completed") or execution.get("stop_reason") != "wall_clock_limit_reached":
             return None
-        if controller.get("version") != 1:
+        if controller.get("version") not in {1, 2}:
             return None
         if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
             return None
@@ -473,6 +476,8 @@ def load_wall_clock_resume_state(
             return None
         with np.load(final_path, allow_pickle=False) as stored:
             potential = np.asarray(stored["potential_V"], dtype=float)
+            split = {key: np.asarray(stored[key], dtype=float)
+                     for key in ("potential_reference_V", "potential_correction_V")} if controller["version"] == 2 else {}
         with np.load(diagnostics_path, allow_pickle=False) as stored:
             diagnostics = {key: np.asarray(stored[key]).copy() for key in stored.files}
         history_path = directory / "history.npz"
@@ -493,6 +498,7 @@ def load_wall_clock_resume_state(
                 for index, time_s in enumerate(snapshot_times)
             }
         return {
+            **split,
             "controller": controller,
             "potential_V": potential,
             "times_s": diagnostics["time_s"],

@@ -181,3 +181,41 @@ def test_continuation_rejects_invalid_budget():
     for dt, steps in [(0., 1), (float("nan"), 1), (1., 0), (1., 2.5)]:
         with pytest.raises(ValueError, match="continuation requires"):
             solver.continue_stationary(seed, dt_s=dt, max_steps=steps)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_split_production_checkpoint_preserves_both_voltage_arrays(dimension, tmp_path, monkeypatch):
+    from mrpc_sim.shared.operations import OperationEvent, OperationSchedule
+    from mrpc_sim.stage1_run.step_2_eqs_evolution import simulation
+    from mrpc_sim.shared.recording import RecordingPolicy
+    from mrpc_sim.shared.run_contracts import FixedTimeStop, WallClockStop
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+    from mrpc_sim.storage.result_store import load_wall_clock_resume_state, save_point_result
+    from test_planar_eqs_verification import planar_spec
+
+    point = planar_spec(dimension, 2, active=True)
+    temporal = point.cfg[f"temporal{dimension.lower()}"]
+    temporal["newton"] = {"potential_representation": "split"}
+    temporal["adaptive_time"] = dict(dt_initial_s=1e-4, dt_min_s=1e-4, dt_max_s=1e-4)
+    policy = RecordingPolicy.final_only()
+    stop = FixedTimeStop(4e-4)
+    schedule = OperationSchedule((OperationEvent(1e-4, hv_scale=0.9),))
+    timer = [0.0]
+    monkeypatch.setattr(simulation, "perf_counter", lambda: timer[0])
+
+    def tick(event):
+        if event["event"] == "solver_attempt" and event["status"] == "accepted":
+            timer[0] = 2.0
+
+    partial = execute_point(point, WallClockStop(1, target_policy=stop),
+                            recording_policy=policy, operation_schedule=schedule,
+                            timing_callback=tick)
+    assert not partial.completed and 0 < partial.end_time_s < stop.end_time_s
+    save_point_result(partial, tmp_path)
+    checkpoint = load_wall_clock_resume_state(tmp_path, point, policy, schedule)
+    assert checkpoint["controller"]["version"] == 2
+    resumed = execute_point(point, stop, recording_policy=policy, resume_state=checkpoint,
+                            operation_schedule=schedule)
+    full = execute_point(point, stop, recording_policy=policy, operation_schedule=schedule)
+    for name in ("potential_reference_V", "potential_correction_V", "times_s"):
+        np.testing.assert_array_equal(getattr(resumed, name), getattr(full, name))

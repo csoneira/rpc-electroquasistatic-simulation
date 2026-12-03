@@ -41,6 +41,7 @@ from mrpc_sim.shared.run_contracts import (
     EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
 )
 from mrpc_sim.shared.results import SimulationResult
+from .split_eqs import SplitEQSSolver, SplitVoltageState
 from .terminal_reactions import TerminalReactionRecorder
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
@@ -317,17 +318,44 @@ class SlowRPCSimulation:
         else:
             operation_hv_scale = operation_flux_scale = 1.0
 
+        backend_policy = self.backend.numerical_policy(self.spec.cfg)
+        representation = backend_policy["solver"].get("potential_representation", "absolute")
+        if representation not in {"absolute", "split"}:
+            raise ValueError("potential_representation must be absolute or split")
+        split_solver = split_state = None
+
+        def gap_fields(voltage):
+            if split_state is not None:
+                return split_solver.fields(split_state)
+            return self.model.gap_effective_fields(voltage)
+
         terminal_recorder = None
         pending_event_charge = None
 
         def apply_model_operations(hv_scale, flux_scale, potential_V, *, trigger, time_s):
-            nonlocal dt, equilibrium_hits, pending_event_charge
+            nonlocal dt, equilibrium_hits, pending_event_charge, split_state, split_solver
             operation_started = perf_counter()
+            old_split = split_state
             updated = self.model.apply_operations(
                 hv_scale=hv_scale,
                 flux_scale=flux_scale,
-                potential_V=potential_V,
+                potential_V=(np.zeros(self.model.N) if old_split is not None else potential_V),
             )
+            if old_split is not None:
+                free, fixed = self.model.free_idx, self.model.fixed_idx
+                reference = old_split.reference_V.copy()
+                correction = old_split.correction_V.copy()
+                # TwoSum preserves the rounding remainder of the capacitive jump.
+                old_ref = reference[free]
+                jump = updated[free]
+                new_ref = old_ref + jump
+                part = new_ref - old_ref
+                correction[free] += (old_ref - (new_ref - part)) + (jump - part)
+                reference[free] = new_ref
+                reference[fixed] = self.model.fixed_V
+                split_state = SplitVoltageState(reference, correction)
+                split_solver = SplitEQSSolver(self.model)
+                updated = split_state.rounded_potential_V()
             if timing_callback is not None:
                 timing_callback({
                     "event": "operation_update",
@@ -341,7 +369,10 @@ class SlowRPCSimulation:
             # carrying forward a grown pre-event step.
             if trigger != "initial":
                 if terminal_recorder is not None:
-                    pending_event_charge = terminal_recorder.impulse(potential_V, updated)
+                    pending_event_charge = terminal_recorder.impulse(
+                        potential_V if old_split is None else old_split,
+                        updated if old_split is None else split_state,
+                    )
                 dt = ctl.dt_initial_s
                 equilibrium_hits = 0
             return updated
@@ -369,7 +400,6 @@ class SlowRPCSimulation:
         ):
             raise ValueError("snapshot/checkpoint times must lie inside the simulated interval")
 
-        backend_policy = self.backend.numerical_policy(self.spec.cfg)
         ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
         dt = ctl.dt_initial_s
         initialization_started = perf_counter()
@@ -414,6 +444,17 @@ class SlowRPCSimulation:
                                rtol=0.0, atol=1e-8):
                 raise ValueError("resume checkpoint does not match prescribed voltages")
             V[self.model.fixed_idx] = self.model.fixed_V
+        if representation == "split":
+            split_solver = SplitEQSSolver(self.model)
+            if resume_state is None:
+                split_state = SplitVoltageState.from_reference(V)
+            else:
+                split_state = SplitVoltageState(
+                    resume_state["potential_reference_V"], resume_state["potential_correction_V"],
+                )
+            split_solver._validate(split_state)
+        elif resume_state is not None and "potential_reference_V" in resume_state:
+            raise ValueError("split checkpoint requires split potential representation")
         if timing_callback is not None:
             timing_callback({
                 "event": "initialize_state",
@@ -426,7 +467,7 @@ class SlowRPCSimulation:
                 },
             })
 
-        previous_E = np.abs(self.model.gap_effective_fields(V))
+        previous_E = np.abs(gap_fields(V))
         if resume_state is None:
             snapshots: dict[float, np.ndarray] = {}
             times: list[float] = []
@@ -563,7 +604,7 @@ class SlowRPCSimulation:
             operation_hv_scale = 0.0
             hv_off_time_s = float(t)
             equilibrium_hv_off_triggered = True
-            event_E = np.abs(self.model.gap_effective_fields(V))
+            event_E = np.abs(gap_fields(V))
             event_change = float(
                 np.max(np.abs(event_E - previous_E)) / self.model.E0
             )
@@ -667,7 +708,7 @@ class SlowRPCSimulation:
                         trigger="scheduled",
                         time_s=t,
                     )
-                    event_E = np.abs(self.model.gap_effective_fields(V))
+                    event_E = np.abs(gap_fields(V))
                     event_change = float(
                         np.max(np.abs(event_E - previous_E)) / self.model.E0
                     )
@@ -706,6 +747,11 @@ class SlowRPCSimulation:
                 advances = []
 
                 def advance(state, step_dt, stage):
+                    if split_solver is not None:
+                        report = split_solver.step(state, step_dt)
+                        advances.append({"stage": stage, "dt_s": step_dt,
+                                         "solver": {"newton_iterations": report.iterations}})
+                        return report.state
                     if timing_callback is None:
                         return self.model.implicit_step(state, step_dt)
                     self.model._last_step_timing = {}
@@ -718,9 +764,10 @@ class SlowRPCSimulation:
 
                 try:
                     solve_started = perf_counter()
-                    full_step = advance(V, dt_try, "full")
+                    old_state = V if split_state is None else split_state
+                    full_step = advance(old_state, dt_try, "full")
                     half_dt = 0.5 * dt_try
-                    midpoint = advance(V, half_dt, "first_half")
+                    midpoint = advance(old_state, half_dt, "first_half")
                     candidate = advance(midpoint, half_dt, "second_half")
                     solve_elapsed = perf_counter() - solve_started
                 except RuntimeError as error:
@@ -745,22 +792,44 @@ class SlowRPCSimulation:
                     continue
 
                 field_started = perf_counter()
-                new_E = np.abs(self.model.gap_effective_fields(candidate))
+                if split_state is None:
+                    new_E = np.abs(self.model.gap_effective_fields(candidate))
+                    error_scale = ctl.potential_atol_V + ctl.potential_rtol * np.maximum(
+                        np.abs(V), np.abs(candidate)
+                    )
+                    potential_error = float(np.max(np.abs(candidate - full_step) / error_scale))
+                    field_error = _normalized_gap_field_error(self.model, V, full_step, candidate, ctl)
+                    signed_change = (_signed_gap_field_change(self.model, V, candidate)
+                                     if ctl.enforce_max_gap_field_change else None)
+                else:
+                    before = split_solver.fields(split_state)
+                    after = split_solver.fields(candidate)
+                    new_E = np.abs(after)
+                    active = _active_gap_mask(self.model, after.shape)
+                    g = split_solver.geometry
+                    difference = candidate.correction_V.astype(np.longdouble) - full_step.correction_V
+                    error_scale = ctl.potential_atol_V + ctl.potential_rtol * np.maximum(
+                        np.abs(split_state.reference_V.astype(np.longdouble) + split_state.correction_V),
+                        np.abs(candidate.reference_V.astype(np.longdouble) + candidate.correction_V),
+                    )
+                    potential_error = float(np.max(np.abs(difference) / error_scale))
+                    field_difference = (difference[g.upper_nodes] - difference[g.lower_nodes]) / self.model.gap
+                    field_error = 0.0
+                    if ctl.gap_field_atol_V_m is not None:
+                        field_scale = ctl.gap_field_atol_V_m + ctl.gap_field_rtol * np.maximum(
+                            np.abs(before), np.abs(after),
+                        )
+                        field_error = float(np.max(
+                            np.abs(field_difference[active]) / field_scale[active], initial=0,
+                        ))
+                    signed_change = (float(np.max(np.abs(after[active] - before[active]), initial=0) / self.model.E0)
+                                     if ctl.enforce_max_gap_field_change else None)
                 field_elapsed = perf_counter() - field_started
                 change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
-                error_scale = ctl.potential_atol_V + ctl.potential_rtol * np.maximum(
-                    np.abs(V), np.abs(candidate)
-                )
-                potential_error = float(np.max(np.abs(candidate - full_step) / error_scale))
-                field_error = _normalized_gap_field_error(self.model, V, full_step, candidate, ctl)
                 step_error = max(potential_error, field_error)
                 temporal_ok = (
                     np.isfinite(potential_error) and np.isfinite(field_error)
                     and step_error <= 1.0
-                )
-                signed_change = (
-                    _signed_gap_field_change(self.model, V, candidate)
-                    if ctl.enforce_max_gap_field_change else None
                 )
                 field_change_ok = (
                     signed_change is None or (
@@ -818,10 +887,14 @@ class SlowRPCSimulation:
             if stop_reason == "wall_clock_limit_reached":
                 break
             terminal_charge = (
-                terminal_recorder.accepted_charge(V, midpoint, candidate, dt_try)
+                terminal_recorder.accepted_charge(old_state, midpoint, candidate, dt_try)
                 if terminal_recorder is not None else None
             )
-            V = candidate
+            if split_state is None:
+                V = candidate
+            else:
+                split_state = candidate
+                V = split_state.rounded_potential_V()
             previous_E = new_E
             t = target if dt_try == target - t else t + dt_try
             accepted_steps += 1
@@ -856,7 +929,7 @@ class SlowRPCSimulation:
                         trigger="scheduled",
                         time_s=t,
                     )
-                    event_E = np.abs(self.model.gap_effective_fields(V))
+                    event_E = np.abs(gap_fields(V))
                     event_change = float(
                         np.max(np.abs(event_E - previous_E)) / self.model.E0
                     )
@@ -910,10 +983,12 @@ class SlowRPCSimulation:
                         density_atol=0.0 if density_atol is None else density_atol,
                         surface_atol=0.0 if surface_atol is None else surface_atol,
                         rtol=rtol,
+                        split_state=split_state,
                     )
                 else:
                     balanced = (
-                        stationary_residual_inf_A(self.model, V)
+                        (stationary_residual_inf_A(self.model, V) if split_state is None
+                         else split_solver.stationary_residual_inf_A(split_state))
                         <= physical_stop_policy.residual_inf_A
                     )
                 equilibrium_hits = equilibrium_hits + 1 if balanced else 0
@@ -965,7 +1040,7 @@ class SlowRPCSimulation:
         resume_checkpoint = None
         if isinstance(stop_policy, WallClockStop) and stop_reason == "wall_clock_limit_reached":
             resume_checkpoint = {
-                "version": 1,
+                "version": 2 if split_state is not None else 1,
                 "time_s": float(t),
                 "next_dt_s": float(dt),
                 "accepted_steps": int(accepted_steps),
@@ -987,6 +1062,8 @@ class SlowRPCSimulation:
             spec=self.spec,
             model=self.model,
             final_potential_V=V.copy(),
+            potential_reference_V=None if split_state is None else split_state.reference_V,
+            potential_correction_V=None if split_state is None else split_state.correction_V,
             snapshots=MappingProxyType({float(k): np.asarray(v, dtype=float).copy() for k, v in snapshots.items()}),
             times_s=np.asarray(times, dtype=float),
             accepted_dt_s=np.asarray(dts, dtype=float),

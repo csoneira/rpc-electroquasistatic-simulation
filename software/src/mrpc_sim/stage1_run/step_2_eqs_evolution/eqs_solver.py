@@ -225,7 +225,7 @@ def _solve_passive_floating_components(model, seed):
     )
 
 
-def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol, surface_atol=0.0):
+def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol, surface_atol=0.0, split_state=None):
     """Check stationarity against a local volume floor and edge-current scale."""
     voltage = np.asarray(potential_V, dtype=float)
     if not np.all(np.isfinite(voltage)):
@@ -234,9 +234,18 @@ def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol,
     off = (edges.row != edges.col) & (edges.data != 0)
     rows, cols = edges.row[off], edges.col[off]
     currents = -edges.data[off] * (voltage[rows] - voltage[cols])
+    if split_state is not None:
+        currents = np.asarray(-edges.data[off] * split_state.difference(rows, cols), dtype=float)
     net = np.bincount(rows, weights=currents, minlength=model.N)
     scale = np.bincount(rows, weights=np.abs(currents), minlength=model.N)
-    deposition = model.deposition_result(voltage)
+    if split_state is None:
+        deposition = model.deposition_result(voltage)
+    else:
+        geometry = getattr(model, "_deposition_geometry", None)
+        if geometry is None:
+            geometry = model.deposition_geometry
+        fields = split_state.difference(geometry.upper_nodes, geometry.lower_nodes) / model.gap
+        deposition = model.deposition_from_gap_fields(np.asarray(fields, dtype=float))
     deposited = deposition.current_A
     residual = net - deposited
 
