@@ -79,3 +79,11 @@ WORLD, 2D meshing, solver geometry and spacer pitch validation use the
 same resolver. Legacy temporal2d definitions remain accepted and
 conflicting values are rejected. The geometry tests passed 85 targeted
 checks, and the isolated full suite passed 301 tests.
+
+## Execution environment provenance
+
+Point manifests now retain the producing Python, NumPy, SciPy, platform
+and Git revision, together with the resolved adaptive controller and
+solver policy. Proposal manifests also retain the launch environment.
+The targeted storage and execution suite passed 10 tests. The full
+suite passed 303 tests with zero failures.

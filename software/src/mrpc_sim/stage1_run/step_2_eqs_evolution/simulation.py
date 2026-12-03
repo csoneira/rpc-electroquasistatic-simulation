@@ -19,7 +19,7 @@ its electromechanical diagnostics remain an optional, separate operation.
 """
 
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from time import perf_counter
 from types import MappingProxyType
 from typing import Mapping
@@ -41,6 +41,7 @@ from mrpc_sim.shared.run_contracts import (
     EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
 )
 from mrpc_sim.shared.results import SimulationResult
+from mrpc_sim.shared.execution_environment import execution_environment
 from .split_eqs import (
     SplitEQSSolver, SplitVoltageState, StationaryContinuationResult,
     equipotential_reference_state,
@@ -273,6 +274,7 @@ class SlowRPCSimulation:
         """
 
         transient_started = perf_counter()
+        environment = execution_environment()
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
         if stop_policy is None:
@@ -1089,6 +1091,15 @@ class SlowRPCSimulation:
             step3_status="idle",
             resume_checkpoint=resume_checkpoint,
             simulation_input_digest=self._simulation_input_digest,
+            execution_environment=environment,
+            effective_solver_settings={
+                "integration": asdict(ctl),
+                "backend": backend_policy,
+                "potential_representation": representation,
+                **({"split_newton": dict(current_atol_A=1e-18, current_rtol=1e-8,
+                                          voltage_atol_V=1e-8, max_iter=40, max_line_search=16)}
+                   if representation == "split" else {}),
+            },
             terminal_reaction_history=(terminal_recorder.arrays() if terminal_recorder is not None else None),
         )
         if timing_callback is not None:

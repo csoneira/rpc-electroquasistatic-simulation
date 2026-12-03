@@ -240,10 +240,12 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "simulation_input_digest": producing_digest,
+        "execution_environment": jsonable(result.execution_environment),
         "point": _spec_manifest(result.spec),
         "execution": {
             "completed": bool(result.completed),
             "stop_reason": result.stop_reason,
+            "effective_solver_settings": jsonable(result.effective_solver_settings),
             "end_time_s": float(result.end_time_s),
             "supersteps": int(result.supersteps),
             "step3_status": result.step3_status,

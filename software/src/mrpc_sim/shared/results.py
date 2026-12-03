@@ -38,6 +38,8 @@ class SimulationResult:
     terminal_reaction_history: Mapping[str, np.ndarray] | None = None
     initial_seed_provenance: Mapping[str, object] | None = None
 
+    execution_environment: Mapping[str, object] | None = None
+    effective_solver_settings: Mapping[str, object] | None = None
     potential_reference_V: np.ndarray | None = None
     potential_correction_V: np.ndarray | None = None
 

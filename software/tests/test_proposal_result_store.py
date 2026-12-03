@@ -256,3 +256,12 @@ def test_analysis_rejects_checksum_mismatch(tmp_path):
         stream.write(b"unexpected data")
     with pytest.raises(ValueError, match="checksum mismatch"):
         load_stored_point(directory)
+
+
+def test_execution_environment_records_runtime_versions():
+    from mrpc_sim.shared.execution_environment import execution_environment
+
+    environment = execution_environment(revision="fixture-revision")
+    assert set(environment) == {"python", "numpy", "scipy", "platform", "git_revision"}
+    assert all(environment.values())
+    assert environment["git_revision"] == "fixture-revision"

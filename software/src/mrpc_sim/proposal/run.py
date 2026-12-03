@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import shutil
-import subprocess
 from time import perf_counter
 from typing import Mapping
 
@@ -25,6 +24,7 @@ from mrpc_sim.storage.result_store import (
 )
 from mrpc_sim.proposal.plan import ProposalPlan
 from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.execution_environment import execution_environment, git_revision
 from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
@@ -46,20 +46,7 @@ class ProposalRunResult:
 def implementation_revision() -> str:
     """Return the current Git revision when running from a repository checkout."""
 
-    repo_root = Path(__file__).resolve().parents[4]
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=repo_root,
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
-    revision = completed.stdout.strip()
-    return revision or "unknown"
+    return git_revision()
 
 
 def _stop_policy_manifest(plan: ProposalPlan) -> dict[str, object]:
@@ -185,6 +172,7 @@ def _region_manifest(
         ),
         "created_utc": created_utc or now,
         "implementation_revision": revision,
+        "execution_environment": execution_environment(revision=revision),
         "simulation_input_digest": code_digest,
         "abstract_experiments": jsonable(
             (plan.region.metadata or {}).get("abstract_experiments", {})
