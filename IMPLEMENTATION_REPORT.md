@@ -106,3 +106,14 @@ resource locator. Simulation fingerprints work with bundled inputs.
 From outside the checkout, the installed wheel resolved the catalogs
 and initialized a 924-node planar proposal point. Resource and digest
 tests passed, and the isolated full suite passed 304 tests.
+
+## Disk-backed potential histories
+
+Set `storage.potential_history_buffer` to `disk` to append accepted
+potential rows into a temporary memory map. Publication keeps the
+existing checksummed NPZ schema. Restart streams the compressed history
+member into a temporary mapped file and copies it into the growing
+buffer a row at a time. Temporary disk capacity must cover both maps
+while restoring a checkpoint. The default remains `memory`.
+Targeted tests passed for growth, compression and bitwise-identical
+3D resume. The isolated full regression suite passed 306 tests.

@@ -48,6 +48,7 @@ from .split_eqs import (
 )
 from .terminal_reactions import TerminalReactionRecorder
 from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_sim.storage.potential_history import DiskPotentialHistory
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
 
 
@@ -477,13 +478,16 @@ class SlowRPCSimulation:
                 },
             })
 
+        history_buffer = self.spec.cfg.get("storage", {}).get("potential_history_buffer", "memory")
+        if history_buffer not in {"memory", "disk"}:
+            raise ValueError("storage.potential_history_buffer must be memory or disk")
+        potentials = DiskPotentialHistory(self.model.N) if history_buffer == "disk" else []
         previous_E = np.abs(gap_fields(V))
         if resume_state is None:
             snapshots: dict[float, np.ndarray] = {}
             times: list[float] = []
             dts: list[float] = []
             changes: list[float] = []
-            potentials: list[np.ndarray] = []
             t = 0.0
             next_operation = 0
             last_operation_time_s = 0.0
@@ -506,10 +510,9 @@ class SlowRPCSimulation:
                 resume_state["max_gap_field_change_fraction"], dtype=float
             ).tolist()
             history = resume_state.get("potential_history_V")
-            potentials = (
-                [row.copy() for row in np.asarray(history, dtype=float)]
-                if history is not None else []
-            )
+            if history is not None:
+                for row in history:
+                    potentials.append(row if history_buffer == "disk" else row.copy())
             t = float(controller["time_s"])
             dt = float(controller["next_dt_s"])
             next_operation = int(controller["next_operation_index"])
@@ -556,7 +559,7 @@ class SlowRPCSimulation:
                 recording_policy.record_current_density_history,
                 recording_policy.record_stationary_residual_history,
             )):
-                potentials.append(V.copy())
+                potentials.append(V if history_buffer == "disk" else V.copy())
             if timing_callback is not None:
                 timing_callback({
                     "event": "record_state",
@@ -1078,7 +1081,10 @@ class SlowRPCSimulation:
             times_s=np.asarray(times, dtype=float),
             accepted_dt_s=np.asarray(dts, dtype=float),
             max_gap_field_change_fraction=np.asarray(changes, dtype=float),
-            potential_history_V=np.stack(potentials, axis=0) if potentials else None,
+            potential_history_V=(
+                potentials.array() if history_buffer == "disk"
+                else (np.stack(potentials, axis=0) if potentials else None)
+            ),
             end_time_s=final_time_s,
             stop_reason=stop_reason,
             completed=bool(completed),

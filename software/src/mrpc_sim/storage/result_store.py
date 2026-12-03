@@ -24,6 +24,7 @@ from mrpc_sim.shared.operations import final_operation_scales
 from mrpc_sim.shared.results import SimulationResult
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TERMINAL_HISTORY_KEYS, TERMINAL_ID_KEY
 from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
+from mrpc_sim.storage.potential_history import load_history_memmap
 from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads, sha256_file
 from mrpc_sim.shared.atomic_json import atomic_write_json
 
@@ -485,12 +486,14 @@ def load_wall_clock_resume_state(
         with np.load(diagnostics_path, allow_pickle=False) as stored:
             diagnostics = {key: np.asarray(stored[key]).copy() for key in stored.files}
         history_path = directory / "history.npz"
+        potential_history = None
         if history_path.is_file():
-            with np.load(history_path, allow_pickle=False) as stored:
-                history = {key: np.asarray(stored[key]).copy() for key in stored.files}
-            potential_history = history.get("potential_V")
-        else:
-            potential_history = None
+            if point.cfg.get("storage", {}).get("potential_history_buffer") == "disk":
+                potential_history = load_history_memmap(history_path)
+            else:
+                with np.load(history_path, allow_pickle=False) as stored:
+                    if "potential_V" in stored:
+                        potential_history = stored["potential_V"]
         snapshots_path = directory / "snapshots.npz"
         snapshots: dict[float, np.ndarray] = {}
         if snapshots_path.is_file():
