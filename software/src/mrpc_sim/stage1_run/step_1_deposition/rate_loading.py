@@ -22,6 +22,7 @@ Custom charge models can be registered without modifying the EQS solver.
 """
 
 from collections.abc import Callable
+import warnings
 
 import numpy as np
 
@@ -122,6 +123,10 @@ def _tabulated_charge(
     return values, deriv
 
 
+class ChargeClosureDomainWarning(UserWarning):
+    """The numerical lookup extends beyond its tabulated coordinates."""
+
+
 def _tabulated_qeg_lut_charge(
     E_over_E0: np.ndarray,
     cfg: dict,
@@ -135,11 +140,24 @@ def _tabulated_qeg_lut_charge(
     tabulated field the value is zero, and above the last field it is clamped.
     Gap and pressure are linearly interpolated between tabulated coordinates
     and clamped outside their tabulated ranges. Singleton gap or pressure axes
-    therefore extend constantly. The returned derivative is with respect to
-    E/E0 and is used by the nonlinear solver.
+    therefore extend constantly. The optional out_of_support policy is warn
+    (default), error, or allow. It controls diagnostics, not the numerical
+    clamping rule. Low-field zero is the declared turnoff convention, including
+    during HV startup, and is not rejected by this policy. The returned
+    derivative is with respect to E/E0 and is used by the nonlinear solver.
     """
 
     table = cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {})
+    out_of_support = table.get("out_of_support", "warn")
+    if out_of_support not in {"allow", "warn", "error"}:
+        raise ValueError("tabulated_qEg_lut.out_of_support must be allow, warn, or error")
+
+    def outside(message):
+        if out_of_support == "error":
+            raise ValueError(message)
+        if out_of_support == "warn":
+            warnings.warn(message, ChargeClosureDomainWarning, stacklevel=2)
+
     table_file = table.get("table_file")
     if not isinstance(table_file, str) or not table_file.strip():
         table_file = charge_closure_table_file(closure_id)
@@ -192,8 +210,19 @@ def _tabulated_qeg_lut_charge(
     if pressure_requested is None:
         pressure_requested = table.get("pressure_mbar", 1013.0)
     pressure_requested = float(pressure_requested)
-    if pressure_requested <= 0.0:
-        raise ValueError("q(E,P,g) pressure_mbar must be positive")
+    if not np.isfinite(pressure_requested) or pressure_requested <= 0.0:
+        raise ValueError("q(E,P,g) pressure_mbar must be finite and positive")
+    if not np.isfinite(gap_mm) or not np.isfinite(voltage_per_gap_V):
+        raise ValueError("q(E,P,g) gap and voltage must be finite")
+
+    def report_axis(value, axis, name, unit):
+        if (value < axis[0] and not np.isclose(value, axis[0], rtol=0, atol=1e-12)
+                or value > axis[-1] and not np.isclose(value, axis[-1], rtol=0, atol=1e-12)):
+            outside(f"closure {closure_id}: {name} {value:g} {unit} outside table "
+                    f"[{axis[0]:g}, {axis[-1]:g}] {unit}; endpoint extension")
+
+    report_axis(gap_mm, gap_values, "gap", "mm")
+    report_axis(pressure_requested, pressure_values, "pressure", "mbar")
 
     def interpolate_axis(value, axis):
         if len(axis) == 1 or value <= axis[0]:
@@ -204,6 +233,24 @@ def _tabulated_qeg_lut_charge(
         lower = upper - 1
         weight = float((value - axis[lower]) / (axis[upper] - axis[lower]))
         return float(axis[lower]), float(axis[upper]), weight
+
+    # Only interpolation corners with positive weight constrain field support.
+    def used_coordinates(value, axis):
+        lo, hi, weight = interpolate_axis(value, axis)
+        if lo == hi or weight == 0:
+            return (lo,)
+        if weight == 1:
+            return (hi,)
+        return (lo, hi)
+
+    max_supported_field = min(
+        curves[(pressure, gap)][0][-1]
+        for pressure in used_coordinates(pressure_requested, pressure_values)
+        for gap in used_coordinates(gap_mm, gap_values)
+    )
+    if np.any(field_requested > max_supported_field + 1e-10):
+        outside(f"closure {closure_id}: requested field exceeds a contributing "
+                f"table curve's upper limit ({max_supported_field:g} kV/cm); endpoint extension")
 
     def evaluate_field_curve(pressure, gap):
         curve_field, curve_charge = curves[(float(pressure), float(gap))]

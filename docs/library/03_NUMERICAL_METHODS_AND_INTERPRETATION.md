@@ -505,3 +505,15 @@ resume require the current schema. A replacement invalidates the previous
 manifest before writing payloads and atomically publishes the new manifest
 last. This does not provide multi-writer locking or preserve the previous
 result if an overwrite is interrupted.
+
+### Runtime charge-table support policy
+
+Tabulated q(E,P,g) closures now accept `rate_loading.tabulated_qEg_lut.out_of_support`:
+`warn` (default), `allow` (explicit endpoint extension), or `error` (reject).
+The policy covers gap and pressure outside the tabulated range and actual
+field evaluations above the support of any contributing interpolation curve.
+Low-field zero remains the prescribed turnoff convention, including startup.
+Warn and allow produce exactly the same numerical charge and derivative as
+previously. Strict mode may reject intermediate nonlinear trial states;
+select it deliberately. These controls describe numerical table support,
+not experimental validity of the table or its preparation assumptions.
