@@ -268,23 +268,37 @@ class ExecutionTimingLog:
             raise
 
 
-def simulation_code_digest() -> str:
-    """Fingerprint code and shared physical inputs, including uncommitted edits."""
-    repo_root = Path(__file__).resolve().parents[4]
-    source_roots = (
-        repo_root / "software" / "src" / "mrpc_sim",
-        repo_root / "software" / "orchestration" / "run_proposal.py",
-        repo_root / "configs" / "shared" / "charge_closures",
-        repo_root / "configs" / "shared" / "physical" / "materials.json",
+def simulation_code_digest(repo_root: str | Path | None = None) -> str:
+    """Fingerprint simulation sources and shared inputs, not runtime artifacts.
+
+    The effective per-point configuration is fingerprinted separately. Include
+    uncommitted source edits, but exclude bytecode, editor backups and caches.
+    """
+    repo_root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[4]
+    package = repo_root / "software/src/mrpc_sim"
+    closures = repo_root / "configs/shared/charge_closures"
+    fixed = (
+        repo_root / "software/orchestration/run_proposal.py",
+        repo_root / "configs/shared/physical/materials.json",
+        repo_root / "pyproject.toml",
     )
+    paths = [
+        *package.rglob("*.py"),
+        *(path for path in closures.rglob("*") if path.suffix in {".csv", ".json"}),
+        *fixed,
+    ]
     digest = hashlib.sha256()
-    for root in source_roots:
-        paths = sorted(root.rglob("*") if root.is_dir() else (root,))
-        for path in paths:
-            if not path.is_file():
-                continue
-            digest.update(path.relative_to(repo_root).as_posix().encode("utf-8"))
-            digest.update(b"\0")
-            digest.update(path.read_bytes())
-            digest.update(b"\0")
+    digest.update(b"mrpc-simulation-inputs-v2\0")
+    for path in sorted(set(paths)):
+        relative = path.relative_to(repo_root)
+        if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
+            continue
+        if not path.is_file():
+            raise FileNotFoundError(f"missing simulation fingerprint input: {path}")
+        name = relative.as_posix().encode("utf-8")
+        data = path.read_bytes()
+        digest.update(len(name).to_bytes(8, "big"))
+        digest.update(name)
+        digest.update(len(data).to_bytes(8, "big"))
+        digest.update(data)
     return digest.hexdigest()
