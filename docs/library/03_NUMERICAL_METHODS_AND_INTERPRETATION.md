@@ -436,3 +436,31 @@ so it does not bound exterior error for this closure.
 ```sh
 PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python3 software/benchmarks/active_spacer_verification.py --field-dependent --output results/spatial_verification/20261203/active_spacers_tabulated.csv
 ```
+
+#### Boundary and exterior spacing with the field-dependent closure
+
+This sweep holds the coarse detector mesh fixed within each spacer
+geometry. It uses the same lookup table, 3600 V/gap and 1000 Hz/cm²
+as the preceding nonlinear benchmark. The coarse baseline is included
+because the preceding medium-to-fine sweep used different detector meshes.
+
+```sh
+export PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1
+python3 software/benchmarks/active_spacer_verification.py --field-dependent --exterior-mm 4 6 --exterior-spacing-mm 2 --output results/spatial_verification/20261203/tabulated_exterior_2mm.csv
+python3 software/benchmarks/active_spacer_verification.py --field-dependent --exterior-mm 6 --exterior-spacing-mm 1 --output results/spatial_verification/20261203/tabulated_exterior_1mm.csv
+```
+
+| Padding and exterior spacing | Disk minus line mean sag (kV/cm) | Disk minus line deposited current (nA) | Disk minus line field P10 (kV/cm) |
+|---|---:|---:|---:|
+| Original WORLD | 0.107497 | 0.258202 | 0.030622 |
+| 4 mm padding, 2 mm cells | 0.102185 | 0.264398 | 0.044271 |
+| 6 mm padding, 2 mm cells | 0.102185 | 0.264398 | 0.044270 |
+| 6 mm padding, 1 mm cells | 0.103048 | 0.263308 | 0.041858 |
+
+At 6 mm padding, refinement increased the individual sags by 0.0342
+and 0.0333 kV/cm, with a change of only 0.00086 kV/cm in their
+difference. All reported active solves converged with residuals below
+1e-22 A. The sign of the mean-sag difference is stable across both
+the detector refinement and exterior sweeps. The P10 difference is
+sensitive to detector resolution. The finest detector mesh and the
+refined exterior were assessed in separate sweeps.

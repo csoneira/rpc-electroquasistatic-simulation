@@ -53,7 +53,7 @@ def build_controlled_model(point, factor, padding=0.0, interior=None, spacing=3.
                              exterior_spacing_mm=spacing)
 
 
-def build_tabulated_model(point, factor, *, planar=False):
+def build_tabulated_model(point, factor, padding=0.0, interior=None, spacing=3.0, *, planar=False):
     cfg = deepcopy(point.cfg)
     cfg["electrical"]["voltage_per_gap_V"] = 3600.0
     cfg.setdefault("environment", {})["internal_pressure_mbar"] = 1013.0
@@ -64,7 +64,8 @@ def build_tabulated_model(point, factor, *, planar=False):
         cfg["world3d"].update(y_min_mm=-3.0, y_max_mm=3.0)
         cfg["electrical"].update(sigma_gas_S_m=0.0,
                                  plate_resistivity_ohm_cm=[point.rho_ohm_cm] * 2)
-    return build_pilot_model(replace(point, cfg=cfg), factor, 0.0)
+    return build_pilot_model(replace(point, cfg=cfg), factor, padding, interior=interior,
+                             exterior_spacing_mm=spacing)
 
 
 def verify_planar(point):
@@ -178,14 +179,13 @@ def main():
     parser.add_argument("--exterior-spacing-mm", type=float, default=3.0)
     parser.add_argument("--field-dependent", action="store_true")
     args = parser.parse_args()
-    if args.field_dependent and args.exterior_mm:
-        parser.error("--field-dependent uses the original WORLD")
     if not np.isfinite(args.exterior_spacing_mm) or args.exterior_spacing_mm <= 0:
         parser.error("exterior spacing must be finite and positive")
     if args.exterior_mm and any(not np.isfinite(p) or p <= 0 for p in args.exterior_mm):
         parser.error("exterior padding must be finite and positive")
     rows = []
     planar = None
+    build_model_for_case = build_tabulated_model if args.field_dependent else build_controlled_model
     for name, point in points():
         if name == "external_feed":
             continue
@@ -193,18 +193,15 @@ def main():
             planar = verify_planar(point)
         if args.exterior_mm:
             factor = FACTORS[0]
-            interior = build_controlled_model(point, factor)
+            interior = build_model_for_case(point, factor)
             cases = [(factor, p) for p in (0.0, *args.exterior_mm)]
         else:
             interior = None
             factors = FACTORS[1:] if args.field_dependent else FACTORS
             cases = [(factor, 0.0) for factor in factors]
         for factor, padding in cases:
-            if args.field_dependent:
-                model = build_tabulated_model(point, factor)
-            else:
-                model = (build_controlled_model(point, factor, padding, interior, args.exterior_spacing_mm)
-                         if padding or interior is None else interior)
+            model = (build_model_for_case(point, factor, padding, interior, args.exterior_spacing_mm)
+                     if padding or interior is None else interior)
             row = run_case(name, model, factor, padding, args.exterior_spacing_mm)
             if planar is not None:
                 row.update(planar_reference_V=planar[0], planar_max_error_V=planar[1])
