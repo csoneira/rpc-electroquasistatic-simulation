@@ -9,6 +9,7 @@ operate entirely downstream of a completed proposal run.
 
 from dataclasses import dataclass
 import json
+import warnings
 from pathlib import Path
 from typing import Mapping
 
@@ -20,7 +21,7 @@ from mrpc_sim.shared.storage_contracts import (
 )
 
 
-from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
 
 
 STORE_SCHEMA_VERSION = PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
@@ -122,16 +123,32 @@ def load_stored_point(
     analysis_directory = (
         directory.parent.parent / "analysis" / "common" / "points" / directory.name
     )
-    derived_state = (
-        _load_npz(analysis_directory / "derived_state.npz")
-        if (analysis_directory / "derived_state.npz").is_file()
-        else {}
-    )
-    derived_diagnostics = (
-        _load_npz(analysis_directory / "diagnostics.npz")
-        if (analysis_directory / "diagnostics.npz").is_file()
-        else {}
-    )
+    # A derived file is valid only for the precise raw point commit marker.
+    # Older, unlinked or partially replaced products are not silently reused.
+    analysis_manifest_path = analysis_directory / "manifest.json"
+    valid_derived = False
+    if analysis_manifest_path.is_file():
+        analysis_manifest = json.loads(analysis_manifest_path.read_text(encoding="utf-8"))
+        valid_derived = (
+            analysis_manifest.get("source_manifest_sha256") == sha256_file(directory / "manifest.json")
+        )
+    if not valid_derived and (analysis_directory / "derived_state.npz").is_file():
+        warnings.warn(f"stale or unverified derived products for {directory.name}; rerun common analysis",
+                      RuntimeWarning, stacklevel=2)
+    if valid_derived:
+        checksums = analysis_manifest.get("derived_payload_sha256", {})
+        allowed = {"derived_state.npz", "diagnostics.npz", "derived_history.npz"}
+        present = {name for name in allowed if (analysis_directory / name).is_file()}
+        if (not isinstance(checksums, dict) or set(checksums) != present
+                or not {"derived_state.npz", "diagnostics.npz"} <= present):
+            raise ValueError("derived payload inventory differs from manifest")
+        for name in sorted(present):
+            if name == "derived_history.npz" and not load_history:
+                continue
+            if sha256_file(analysis_directory / name) != checksums[name]:
+                raise ValueError(f"derived payload checksum mismatch: {name}")
+    derived_state = _load_npz(analysis_directory / "derived_state.npz") if valid_derived else {}
+    derived_diagnostics = _load_npz(analysis_directory / "diagnostics.npz") if valid_derived else {}
     if schema_version == 1:
         # Read older raw point stores while keeping their derived arrays
         # separate in the current analysis-facing object model.
@@ -167,7 +184,7 @@ def load_stored_point(
     derived_history_path = analysis_directory / "derived_history.npz"
     derived_history = (
         _load_npz(derived_history_path)
-        if load_history and derived_history_path.is_file()
+        if valid_derived and load_history and derived_history_path.is_file()
         else None
     )
     history = (

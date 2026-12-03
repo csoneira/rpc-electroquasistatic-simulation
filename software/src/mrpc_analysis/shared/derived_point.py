@@ -28,7 +28,7 @@ from .electrode_currents import terminal_groups
 from .metrics import _source_weights
 
 
-DERIVED_SCHEMA_VERSION = 3
+DERIVED_SCHEMA_VERSION = 4
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",
@@ -158,7 +158,7 @@ def _evaluate_state(model, potential_V, dimension: str):
     return arrays, deposition
 
 
-from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
 
 
 def _check_input_provenance(point_directory, manifest, allow_changed_simulation_inputs):
@@ -201,7 +201,9 @@ def derive_point_outputs(
     """Derive final and requested temporal observables for one raw point."""
 
     point_directory = Path(point_directory)
-    manifest = json.loads((point_directory / "manifest.json").read_text())
+    raw_manifest_path = point_directory / "manifest.json"
+    source_manifest_sha256 = sha256_file(raw_manifest_path)
+    manifest = json.loads(raw_manifest_path.read_text())
     verify_point_payloads(point_directory, manifest)
     if not manifest.get("execution", {}).get("completed"):
         raise ValueError(f"cannot analyze incomplete point {point_directory}")
@@ -292,6 +294,12 @@ def derive_point_outputs(
 
     output = point_analysis_directory(point_directory)
     output.mkdir(parents=True, exist_ok=True)
+    if sha256_file(raw_manifest_path) != source_manifest_sha256:
+        raise RuntimeError("raw point changed during analysis")
+    if simulation_code_digest() != provenance["analysis_simulation_input_digest"]:
+        raise RuntimeError("simulation inputs changed during analysis")
+    # Invalidate the prior derived commit marker before replacing any payload.
+    (output / "manifest.json").unlink(missing_ok=True)
     closure_metadata = write_point_charge_closure_product(
         output,
         model=model,
@@ -309,10 +317,19 @@ def derive_point_outputs(
         np.savez_compressed(history_output, **derived_history)
     else:
         history_output.unlink(missing_ok=True)
+    payload_names = ["derived_state.npz", "diagnostics.npz"]
+    if derived_history:
+        payload_names.append("derived_history.npz")
+    if sha256_file(raw_manifest_path) != source_manifest_sha256:
+        raise RuntimeError("raw point changed during analysis")
     (output / "manifest.json").write_text(
         json.dumps(
             {
                 "schema_version": DERIVED_SCHEMA_VERSION,
+                "source_manifest_sha256": source_manifest_sha256,
+                "derived_payload_sha256": {
+                    name: sha256_file(output / name) for name in payload_names
+                },
                 "input_provenance": provenance,
                 "point_id": spec.point_id,
                 "physical_fingerprint": manifest["point"].get(

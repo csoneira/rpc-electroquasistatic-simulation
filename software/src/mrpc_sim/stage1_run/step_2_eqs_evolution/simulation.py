@@ -41,6 +41,8 @@ from mrpc_sim.shared.run_contracts import (
     EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
 )
 from mrpc_sim.shared.results import SimulationResult
+from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
 
 
 def _potential_window_span_V(times, potentials, start_s):
@@ -183,6 +185,7 @@ class StationarySimulationResult:
 def build_model(spec: SimulationPointSpec) -> EQSSpatialModel:
     """Construct a model through the point's dimension-specific backend."""
 
+    clear_charge_closure_caches()
     return backend_for_dimension(spec.dimension).build_model(spec)
 
 
@@ -192,6 +195,7 @@ class SlowRPCSimulation:
     def __init__(self, spec: SimulationPointSpec):
         self.spec = spec
         self.backend = backend_for_dimension(spec.dimension)
+        self._simulation_input_digest = simulation_code_digest()
         self.model = build_model(spec)
 
     @classmethod
@@ -214,6 +218,8 @@ class SlowRPCSimulation:
         instance = cls.__new__(cls)
         instance.spec = spec
         instance.backend = backend
+        instance._simulation_input_digest = simulation_code_digest()
+        clear_charge_closure_caches()
         instance.model = backend.build_from_world_setup(spec, setup, mesh_nodes)
         return instance
 
@@ -243,6 +249,8 @@ class SlowRPCSimulation:
         """
 
         transient_started = perf_counter()
+        if simulation_code_digest() != self._simulation_input_digest:
+            raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
         if stop_policy is None:
             if end_time_s is None:
                 raise ValueError("either end_time_s or stop_policy is required")
@@ -905,6 +913,8 @@ class SlowRPCSimulation:
                 "stopped_at_hv_equilibrium": bool(stopped_at_hv_equilibrium),
                 "initial_state_source": initial_state_source,
             }
+        if simulation_code_digest() != self._simulation_input_digest:
+            raise RuntimeError("simulation inputs changed during execution; result cannot be certified")
         result = SimulationResult(
             spec=self.spec,
             model=self.model,
@@ -924,6 +934,7 @@ class SlowRPCSimulation:
             initial_state_source=initial_state_source,
             step3_status="idle",
             resume_checkpoint=resume_checkpoint,
+            simulation_input_digest=self._simulation_input_digest,
         )
         if timing_callback is not None:
             timing_callback({
@@ -942,9 +953,13 @@ class SlowRPCSimulation:
     ) -> StationarySimulationResult:
         """Solve the canonical stationary nonlinear EQS problem directly."""
 
+        if simulation_code_digest() != self._simulation_input_digest:
+            raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
         solved: StationaryEQSResult = solve_stationary_eqs(
             self.model, initial_potential_V, tol_V=tol_V, max_iter=max_iter
         )
+        if simulation_code_digest() != self._simulation_input_digest:
+            raise RuntimeError("simulation inputs changed during execution; result cannot be certified")
         return StationarySimulationResult(
             spec=self.spec,
             model=self.model,

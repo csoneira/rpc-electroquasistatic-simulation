@@ -328,3 +328,53 @@ def test_projected_area_uses_union_not_sum():
     area = active_patch_areas([-2, 0, 2], [-2, 0, 2],
                              disks=[(0, 0, 1), (0, 0, 1)])
     assert area.sum() == pytest.approx(16-np.pi, rel=1e-10)
+
+
+def test_stale_derived_products_not_loaded_after_point_rerun(tmp_path):
+    from mrpc_analysis.shared.store import load_stored_point
+    point = tmp_path / "run" / "points" / "p0"
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    save_point_result(sim.run_transient(end_time_s=0.001), point)
+    derive_point_outputs(point)
+    assert load_stored_point(point).derived_state
+    save_point_result(sim.run_transient(end_time_s=0.002), point)
+    with pytest.warns(RuntimeWarning, match="stale or unverified"):
+        stored = load_stored_point(point)
+    assert not stored.derived_state
+    assert not any(key.startswith("final_") for key in stored.diagnostics)
+    derive_point_outputs(point)
+    assert load_stored_point(point).derived_state
+
+
+def test_derived_payload_checksum_is_verified(tmp_path):
+    from mrpc_analysis.shared.store import load_stored_point
+    point = tmp_path / "run" / "points" / "p0"
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    save_point_result(sim.run_transient(end_time_s=0.001), point)
+    output = derive_point_outputs(point)
+    with (output / "derived_state.npz").open("ab") as stream:
+        stream.write(b"unexpected bytes")
+    with pytest.raises(ValueError, match="derived payload checksum mismatch"):
+        load_stored_point(point)
+
+
+def test_model_rebuild_refreshes_cached_numeric_closure_inputs(tmp_path, monkeypatch):
+    from mrpc_sim.stage1_run.step_1_deposition import closure_inputs
+    path = tmp_path / "probe.csv"
+    monkeypatch.setattr(closure_inputs, "CHARGE_CLOSURE_ROOT", tmp_path)
+    path.write_text("q\n1\n")
+    try:
+        simulation.build_model(planar_spec("2D", 1))
+        assert closure_inputs.load_numeric_charge_closure_input("probe.csv", ("q",))["q"][0] == 1
+        path.write_text("q\n2\n")
+        simulation.build_model(planar_spec("2D", 1))
+        assert closure_inputs.load_numeric_charge_closure_input("probe.csv", ("q",))["q"][0] == 2
+    finally:
+        closure_inputs._load_numeric_table_cached.cache_clear()
+
+
+def test_input_change_after_model_construction_is_rejected(monkeypatch):
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    monkeypatch.setattr(simulation, "simulation_code_digest", lambda: "changed")
+    with pytest.raises(RuntimeError, match="inputs changed after model construction"):
+        sim.run_transient(end_time_s=0.001)

@@ -34,6 +34,7 @@ class SimulationResult:
     initial_state_source: str = "model_default"
     step3_status: str = "idle"
     resume_checkpoint: Mapping[str, object] | None = None
+    simulation_input_digest: str | None = None
 
     @property
     def V(self) -> np.ndarray:

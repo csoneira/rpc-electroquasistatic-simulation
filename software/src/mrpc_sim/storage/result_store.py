@@ -159,6 +159,9 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     published too early.
     """
 
+    producing_digest = result.simulation_input_digest
+    if producing_digest is not None and producing_digest != simulation_code_digest():
+        raise RuntimeError("simulation inputs changed since execution; refusing to mislabel the result")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     history_path = directory / "history.npz"
@@ -185,7 +188,7 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
-        "simulation_input_digest": simulation_code_digest(),
+        "simulation_input_digest": producing_digest,
         "point": _spec_manifest(result.spec),
         "execution": {
             "completed": bool(result.completed),

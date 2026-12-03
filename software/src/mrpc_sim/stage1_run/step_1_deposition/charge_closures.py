@@ -298,3 +298,11 @@ def evaluate_active_charge_closure(E_over_E0, cfg: dict, blocked_columns):
     if np.any(active):
         charge[active], derivative[active] = evaluate_charge_closure(ratio[active], cfg)
     return charge, derivative
+
+
+def clear_charge_closure_caches():
+    """Refresh all prepared closure inputs at a model-construction boundary."""
+    from .closure_inputs import _load_catalog, _load_numeric_table_cached
+    load_charge_closure_registry.cache_clear()
+    _load_catalog.cache_clear()
+    _load_numeric_table_cached.cache_clear()

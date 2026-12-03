@@ -6,7 +6,7 @@ REQUIRED_PAYLOADS = frozenset({"final_state.npz", "diagnostics.npz"})
 OPTIONAL_PAYLOADS = frozenset({"history.npz", "snapshots.npz", "checkpoint.json"})
 
 
-def _sha256(path):
+def sha256_file(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -20,7 +20,7 @@ def point_payload_checksums(directory):
     present = {name for name in names if (directory / name).is_file()}
     if not REQUIRED_PAYLOADS <= present:
         raise ValueError("point store lacks required payloads")
-    return {name: _sha256(directory / name) for name in sorted(present)}
+    return {name: sha256_file(directory / name) for name in sorted(present)}
 
 
 def verify_point_payloads(directory, manifest, *, selected=None):
@@ -41,5 +41,5 @@ def verify_point_payloads(directory, manifest, *, selected=None):
         raise ValueError("point payload inventory differs from manifest")
     names = present if selected is None else present & set(selected)
     for name in sorted(names):
-        if _sha256(directory / name) != checksums[name]:
+        if sha256_file(directory / name) != checksums[name]:
             raise ValueError(f"point payload checksum mismatch: {name}")

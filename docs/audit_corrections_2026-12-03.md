@@ -72,3 +72,16 @@ a geometric quadrature correction: it still uses one effective gap field
 per patch, retains the existing material raster, and does not model
 electron trajectories or finite lateral spreading. Test area convergence
 and local fields independently before selecting it for production.
+
+
+### Additional reproducibility protections
+
+Model construction refreshes prepared closure caches. The simulation facade
+captures the input digest before model construction, checks it before and
+after execution, and persists the producing digest rather than a newly computed
+digest at save time. This protects normal single-process campaigns against
+changes between runs or execution and persistence; it is not a filesystem
+transaction against concurrent edits. Derived products now carry the hash of
+the raw point manifest plus checksums of their own numerical payloads.
+Stale or legacy unlinked analysis products must be re-derived, not silently
+reused after a point is rerun.
