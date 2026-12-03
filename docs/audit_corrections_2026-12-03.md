@@ -136,3 +136,15 @@ reports the component net residual and iteration; it does not claim global
 nonexistence or nonuniqueness of nonlinear equilibria. Other linear solver
 failures retain their original causes. No artificial conductance or additional
 charge constraint is introduced.
+
+
+### Seed compatibility and publication safeguards
+
+Final-state seeding now validates actual source endpoint HV and irradiation
+against target initial conditions, checks computational DOMAIN and mesh
+shape, and rejects mismatched prescribed voltages instead of silently
+changing them. Log-rate interpolation verifies both selected endpoints and
+persists their manifest checksums, operating scales, rates and weights.
+Raw, region and derived manifests use a shared atomic JSON writer with
+same-directory temporary files and failure cleanup. This protects commit
+markers against interrupted writes, not concurrent writers to one directory.

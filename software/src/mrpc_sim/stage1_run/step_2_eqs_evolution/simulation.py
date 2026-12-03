@@ -250,6 +250,7 @@ class SlowRPCSimulation:
         operation_schedule: OperationSchedule | None = None,
         initial_potential_V=None,
         initial_state_source: str = "provided",
+        initial_seed_provenance: Mapping[str, object] | None = None,
         resume_state: Mapping[str, object] | None = None,
         wall_time_before_transient_s: float = 0.0,
         checkpoints=None,
@@ -384,13 +385,18 @@ class SlowRPCSimulation:
                 raise ValueError("initial_potential_V has incompatible shape")
             if np.any(~np.isfinite(V)):
                 raise ValueError("initial_potential_V must be finite")
-            # The stored field is only a starting guess. Reapply the model's
-            # existing source-terminal Dirichlet values; all other nodes remain free.
+            if initial_state_source == "final_state_seed" and not np.allclose(
+                V[self.model.fixed_idx], self.model.fixed_V, rtol=0.0, atol=1e-8
+            ):
+                raise ValueError("final-state seed does not match prescribed voltages")
+            # An explicitly provided arbitrary starting guess may have its
+            # Dirichlet values reapplied; persisted seeds must already match.
             V[self.model.fixed_idx] = self.model.fixed_V
             initial_state_source = str(initial_state_source)
         if resume_state is not None:
             controller = resume_state["controller"]
             initial_state_source = str(controller.get("initial_state_source", "model_default"))
+            initial_seed_provenance = controller.get("initial_seed_provenance")
             V = np.asarray(resume_state["potential_V"], dtype=float).copy()
             if V.shape != (self.model.N,) or np.any(~np.isfinite(V)):
                 raise ValueError("resume checkpoint potential has incompatible shape or values")
@@ -973,6 +979,7 @@ class SlowRPCSimulation:
                 "applied_operation_events": list(applied_operation_events),
                 "stopped_at_hv_equilibrium": bool(stopped_at_hv_equilibrium),
                 "initial_state_source": initial_state_source,
+                "initial_seed_provenance": initial_seed_provenance,
             }
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed during execution; result cannot be certified")
@@ -993,6 +1000,7 @@ class SlowRPCSimulation:
             operation_schedule=operation_schedule,
             applied_operation_events=tuple(applied_operation_events),
             initial_state_source=initial_state_source,
+            initial_seed_provenance=initial_seed_provenance,
             step3_status="idle",
             resume_checkpoint=resume_checkpoint,
             simulation_input_digest=self._simulation_input_digest,
@@ -1040,6 +1048,7 @@ def execute_point(
     initial_potential_V=None,
     initial_mesh_nodes: Mapping[str, object] | None = None,
     initial_state_source: str = "provided",
+    initial_seed_provenance: Mapping[str, object] | None = None,
     resume_state: Mapping[str, object] | None = None,
     progress=None,
     timing_callback=None,
@@ -1087,6 +1096,7 @@ def execute_point(
         operation_schedule=operation_schedule,
         initial_potential_V=initial_potential_V,
         initial_state_source=initial_state_source,
+        initial_seed_provenance=initial_seed_provenance,
         resume_state=resume_state,
         wall_time_before_transient_s=perf_counter() - build_started,
         progress=progress,

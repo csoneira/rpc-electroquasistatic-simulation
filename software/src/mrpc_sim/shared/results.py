@@ -36,6 +36,7 @@ class SimulationResult:
     resume_checkpoint: Mapping[str, object] | None = None
     simulation_input_digest: str | None = None
     terminal_reaction_history: Mapping[str, np.ndarray] | None = None
+    initial_seed_provenance: Mapping[str, object] | None = None
 
     @property
     def V(self) -> np.ndarray:

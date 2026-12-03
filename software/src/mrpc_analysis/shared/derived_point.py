@@ -17,6 +17,7 @@ import numpy as np
 
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.shared.phase_space import WorldRPCSpec
+from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
@@ -322,9 +323,7 @@ def derive_point_outputs(
         payload_names.append("derived_history.npz")
     if sha256_file(raw_manifest_path) != source_manifest_sha256:
         raise RuntimeError("raw point changed during analysis")
-    (output / "manifest.json").write_text(
-        json.dumps(
-            {
+    atomic_write_json(output / "manifest.json", {
                 "schema_version": DERIVED_SCHEMA_VERSION,
                 "source_manifest_sha256": source_manifest_sha256,
                 "derived_payload_sha256": {
@@ -350,10 +349,6 @@ def derive_point_outputs(
                     ],
                 },
             },
-            indent=2,
-            sort_keys=True,
-        ),
-        encoding="utf-8",
     )
     return output
 

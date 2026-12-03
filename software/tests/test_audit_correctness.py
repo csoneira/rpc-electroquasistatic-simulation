@@ -609,3 +609,79 @@ def test_stationary_locally_unanchored_modes_are_not_silently_accepted(dimension
         assert error.value.component_net_residual_inf_A == 0.0
     else:
         assert error.value.component_net_residual_inf_A > 0.0
+
+
+@pytest.mark.parametrize("event", [OperationEvent(0.001, hv_scale=0.0),
+                                    OperationEvent(0.001, flux_scale=0.0)])
+def test_final_state_seed_requires_actual_matching_conditions(tmp_path, event):
+    from mrpc_sim.storage.result_store import load_final_state_seed
+    sim = _simulation("2D", 0.001, voltage_atol=100.0, active=True)
+    schedule = OperationSchedule((event,))
+    result = sim.run_transient(end_time_s=0.002, operation_schedule=schedule)
+    point = tmp_path / "source"
+    save_point_result(result, point)
+    with pytest.raises(ValueError, match="operating state"):
+        load_final_state_seed(point, sim.spec)
+    target_schedule = OperationSchedule(
+        (), initial_hv_scale=0.0 if event.hv_scale is not None else 1.0,
+        initial_flux_scale=0.0 if event.flux_scale is not None else 1.0,
+    )
+    seed = load_final_state_seed(point, sim.spec, operation_schedule=target_schedule)
+    resumed = _simulation("2D", 0.001, voltage_atol=100.0, active=True).run_transient(
+        end_time_s=0.001, operation_schedule=target_schedule,
+        initial_potential_V=seed["potential_V"], initial_state_source="final_state_seed",
+        initial_seed_provenance=seed["provenance"],
+    )
+    destination = tmp_path / "target"
+    save_point_result(resumed, destination)
+    import json
+    manifest = json.loads((destination / "manifest.json").read_text())
+    assert manifest["execution"]["initial_seed_provenance"] == seed["provenance"]
+
+
+def test_log_rate_seed_requires_matching_endpoint_operations(tmp_path):
+    from dataclasses import replace
+    from mrpc_sim.storage.result_store import load_final_state_seed_for_point
+    base = planar_spec("2D", 2, active=True)
+    for i, rate in enumerate([100.0, 10000.0]):
+        spec = replace(base, point_id=f"scan__p{i}", rate_hz_cm2=rate)
+        sim = simulation.SlowRPCSimulation(spec)
+        schedule = OperationSchedule((), initial_flux_scale=float(i))
+        result = sim.run_transient(end_time_s=0.001, operation_schedule=schedule)
+        save_point_result(result, tmp_path / "points" / spec.point_id)
+    target = replace(base, point_id="scan__p2", rate_hz_cm2=1000.0)
+    with pytest.raises(ValueError, match="operating state"):
+        load_final_state_seed_for_point(tmp_path, target)
+    # Replace the incompatible low-rate endpoint with a nominal-condition run.
+    spec = replace(base, point_id="scan__p0", rate_hz_cm2=100.0)
+    result = simulation.SlowRPCSimulation(spec).run_transient(end_time_s=0.001)
+    save_point_result(result, tmp_path / "points" / spec.point_id)
+    seed = load_final_state_seed_for_point(tmp_path, target)
+    assert seed["provenance"]["method"] == "log_rate_interpolation"
+    assert [row["weight"] for row in seed["provenance"]["source_points"]] == pytest.approx([0.5, 0.5])
+
+
+def test_final_state_seed_cannot_silently_change_boundary_voltage():
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    seed = np.zeros(sim.model.N)
+    with pytest.raises(ValueError, match="seed does not match prescribed voltages"):
+        sim.run_transient(end_time_s=0.001, initial_potential_V=seed,
+                          initial_state_source="final_state_seed")
+
+
+def test_atomic_derived_manifest_failure_invalidates_prior_output(tmp_path, monkeypatch):
+    from mrpc_sim.shared import atomic_json
+    from mrpc_analysis.shared.store import load_stored_point
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    point = tmp_path / "run" / "points" / "p0"
+    save_point_result(sim.run_transient(end_time_s=0.001), point)
+    output = derive_point_outputs(point)
+    def failed_replace(*args):
+        raise OSError("simulated publication failure")
+    monkeypatch.setattr(atomic_json.os, "replace", failed_replace)
+    with pytest.raises(OSError, match="publication failure"):
+        derive_point_outputs(point)
+    assert not (output / "manifest.json").exists()
+    assert not list(output.glob(".manifest-*.tmp"))
+    with pytest.warns(RuntimeWarning, match="stale or unverified"):
+        assert not load_stored_point(point).derived_state

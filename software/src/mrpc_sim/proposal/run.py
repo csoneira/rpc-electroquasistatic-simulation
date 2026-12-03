@@ -25,6 +25,7 @@ from mrpc_sim.storage.result_store import (
 )
 from mrpc_sim.proposal.plan import ProposalPlan
 from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
@@ -133,13 +134,7 @@ def proposal_run_matches_plan(
 def _write_region_manifest(root: Path, manifest: Mapping[str, object]) -> None:
     """Atomically replace the proposal-run manifest."""
 
-    target = root / "region_manifest.json"
-    temporary = root / ".region_manifest.json.tmp"
-    temporary.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True),
-        encoding="utf-8",
-    )
-    temporary.replace(target)
+    atomic_write_json(root / "region_manifest.json", manifest)
 
 
 def _operation_manifest(plan: ProposalPlan):
@@ -273,7 +268,7 @@ def execute_proposal_to_store(
             raise ValueError("final-state seeding currently supports 2D proposal points only")
         for point in plan.region.points:
             seed_states[point.point_id] = load_final_state_seed_for_point(
-                seed_root, point
+                seed_root, point, operation_schedule=_point_operation(plan, point.point_id)
             )
 
     root = Path(output_directory).expanduser().resolve()
@@ -393,6 +388,7 @@ def execute_proposal_to_store(
                             "z_nodes_m": seed["z_nodes_m"],
                         },
                         "initial_state_source": "final_state_seed",
+                        "initial_seed_provenance": seed["provenance"],
                     }
                 )
             if resume_state is not None:

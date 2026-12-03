@@ -159,3 +159,17 @@ def operation_schedule_from_definition(
         equilibrium_hv_off=equilibrium_hv_off,
         equilibrium_stop_after_hv_off=equilibrium_stop_after_hv_off,
     )
+
+
+def final_operation_scales(schedule, applied_events=()):
+    """Recover actual final setpoints, never the unapplied planned events."""
+    if applied_events:
+        last = applied_events[-1]
+        scales = float(last["hv_scale"]), float(last["flux_scale"])
+    else:
+        schedule = schedule or {}
+        scales = (float(schedule.get("initial_hv_scale", 1.0)),
+                  float(schedule.get("initial_flux_scale", 1.0)))
+    if any(not isfinite(scale) or scale < 0.0 for scale in scales):
+        raise ValueError("stored operating scales must be finite and non-negative")
+    return scales

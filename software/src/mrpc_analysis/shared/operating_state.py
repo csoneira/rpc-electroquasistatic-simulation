@@ -4,12 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 
-def final_scales(schedule, events):
-    if events:
-        return float(events[-1]["hv_scale"]), float(events[-1]["flux_scale"])
-    schedule = schedule or {}
-    return (float(schedule.get("initial_hv_scale", 1.0)),
-            float(schedule.get("initial_flux_scale", 1.0)))
+from mrpc_sim.shared.operations import final_operation_scales as final_scales
 
 
 def history_scales(schedule, events, times, accepted_dt):

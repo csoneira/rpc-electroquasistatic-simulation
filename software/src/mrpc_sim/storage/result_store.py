@@ -9,8 +9,6 @@ module does not compute study metrics or plots.
 
 from dataclasses import asdict, replace
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -22,10 +20,12 @@ from mrpc_sim.storage.fingerprint import world_point_physical_fingerprint
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.recording import RecordingPolicy
+from mrpc_sim.shared.operations import final_operation_scales
 from mrpc_sim.shared.results import SimulationResult
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TERMINAL_HISTORY_KEYS
 from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
-from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads
+from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads, sha256_file
+from mrpc_sim.shared.atomic_json import atomic_write_json
 
 SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 
@@ -41,15 +41,18 @@ def _stored_domain_matches(point_manifest: dict[str, Any], point: WorldRPCSpec) 
 
 
 def load_final_state_seed(
-    directory: str | Path, point: WorldRPCSpec
-) -> dict[str, np.ndarray]:
-    """Load a completed, physically matching point as an initial potential seed."""
+    directory: str | Path, point: WorldRPCSpec, *, operation_schedule=None
+) -> dict[str, Any]:
+    """Load a completed 2D point with compatible actual operating conditions."""
+    if str(point.dimension).upper() != "2D":
+        raise ValueError("final-state seed currently supports 2D only")
 
     directory = Path(directory)
     manifest_path = directory / "manifest.json"
     state_path = directory / "final_state.npz"
     if not manifest_path.is_file() or not state_path.is_file():
         raise FileNotFoundError(f"missing final-state seed files in {directory}")
+    source_manifest_sha256 = sha256_file(manifest_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     source_point = manifest.get("point", {})
     if manifest.get("schema_version") not in {2, SCHEMA_VERSION}:
@@ -63,6 +66,20 @@ def load_final_state_seed(
         raise ValueError(
             f"final-state seed does not match the physical point {point.point_id!r}"
         )
+    if not _stored_domain_matches(source_point, point):
+        raise ValueError("final-state seed uses a different computational DOMAIN")
+    execution = manifest.get("execution", {})
+    source_scales = final_operation_scales(
+        execution.get("operation_schedule"), execution.get("applied_operation_events", ())
+    )
+    target_scales = final_operation_scales(operation_schedule.as_dict() if operation_schedule else None)
+    if (not np.isclose(source_scales[0], target_scales[0], rtol=0.0, atol=1e-12)
+            or not np.isclose(source_scales[1] * point.rate_hz_cm2,
+                              target_scales[1] * point.rate_hz_cm2, rtol=1e-12, atol=0.0)):
+        raise ValueError(
+            f"final-state seed operating state does not match target initial conditions: "
+            f"source HV/flux scales={source_scales}, target={target_scales}"
+        )
     with np.load(state_path, allow_pickle=False) as stored:
         required = {"potential_V", "x_nodes_m", "z_nodes_m"}
         if not required <= set(stored.files):
@@ -70,12 +87,33 @@ def load_final_state_seed(
         seed = {key: np.asarray(stored[key], dtype=float).copy() for key in required}
     if any(np.any(~np.isfinite(values)) for values in seed.values()):
         raise ValueError(f"final-state seed contains non-finite values: {directory}")
+    axes = [seed["x_nodes_m"], seed["z_nodes_m"]]
+    if (any(axis.ndim != 1 or len(axis) < 2 or np.any(np.diff(axis) <= 0) for axis in axes)
+            or seed["potential_V"].shape != (axes[0].size * axes[1].size,)):
+        raise ValueError("final-state seed mesh/potential shapes are incompatible")
+    if sha256_file(manifest_path) != source_manifest_sha256:
+        raise RuntimeError("final-state seed changed while loading")
+    seed["provenance"] = {
+        "method": "exact",
+        "source_points": [{
+            "point_id": source_point.get("point_id", directory.name),
+            "directory": str(directory.resolve()),
+            "manifest_sha256": source_manifest_sha256,
+            "simulation_input_digest": manifest.get("simulation_input_digest"),
+            "nominal_rate_Hz_cm2": float(point.rate_hz_cm2),
+            "hv_scale": source_scales[0],
+            "flux_scale": source_scales[1],
+            "weight": 1.0,
+        }],
+        "target_initial_hv_scale": target_scales[0],
+        "target_initial_flux_scale": target_scales[1],
+    }
     return seed
 
 
 def load_final_state_seed_for_point(
-    run_directory: str | Path, point: WorldRPCSpec
-) -> dict[str, np.ndarray]:
+    run_directory: str | Path, point: WorldRPCSpec, *, operation_schedule=None
+) -> dict[str, Any]:
     """Load an exact seed or interpolate matching endpoint seeds in log-rate."""
 
     run_directory = Path(run_directory)
@@ -87,12 +125,12 @@ def load_final_state_seed_for_point(
         if source_manifest.get("point", {}).get(
             "physical_fingerprint"
         ) == world_point_physical_fingerprint(point):
-            return load_final_state_seed(source_point_dir, point)
+            return load_final_state_seed(source_point_dir, point, operation_schedule=operation_schedule)
 
     if point.rate_hz_cm2 <= 0.0:
         raise ValueError("log-rate initial-state interpolation requires positive rates")
     point_setup_id = point.point_id.rsplit("__p", 1)[0]
-    candidates: list[tuple[float, dict[str, np.ndarray]]] = []
+    candidates: list[tuple[float, Path]] = []
     for candidate_dir in sorted((run_directory / "points").iterdir()):
         if not candidate_dir.is_dir() or not candidate_dir.name.startswith(
             point_setup_id + "__p"
@@ -106,24 +144,25 @@ def load_final_state_seed_for_point(
         if candidate_manifest.get("type") != "WorldRPCSpec":
             continue
         candidate_rate = float(candidate_manifest.get("rate_hz_cm2", 0.0))
-        if candidate_rate <= 0.0:
+        if not np.isfinite(candidate_rate) or candidate_rate <= 0.0:
             continue
         candidate_point = replace(point, rate_hz_cm2=candidate_rate)
         if candidate_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(
             candidate_point
         ):
             continue
-        candidates.append(
-            (
-                candidate_rate,
-                load_final_state_seed(candidate_dir, candidate_point),
-            )
-        )
+        candidates.append((candidate_rate, candidate_dir))
 
     candidates.sort(key=lambda item: item[0])
-    exact = [seed for rate, seed in candidates if np.isclose(rate, point.rate_hz_cm2)]
+    if len({rate for rate, _ in candidates}) != len(candidates):
+        raise ValueError("ambiguous final-state seed: duplicate nominal rates")
+    def load_candidate(rate, directory):
+        return load_final_state_seed(directory, replace(point, rate_hz_cm2=rate),
+                                     operation_schedule=operation_schedule)
+
+    exact = [(rate, directory) for rate, directory in candidates if rate == point.rate_hz_cm2]
     if exact:
-        return exact[0]
+        return load_candidate(*exact[0])
     lower = [(rate, seed) for rate, seed in candidates if rate < point.rate_hz_cm2]
     upper = [(rate, seed) for rate, seed in candidates if rate > point.rate_hz_cm2]
     if not lower or not upper:
@@ -131,8 +170,10 @@ def load_final_state_seed_for_point(
             f"no matching seed rates bracket {point.rate_hz_cm2:g} Hz/cm² "
             f"for point {point.point_id!r} in {run_directory}"
         )
-    low_rate, low_seed = lower[-1]
-    high_rate, high_seed = upper[0]
+    low_rate, low_path = lower[-1]
+    high_rate, high_path = upper[0]
+    low_seed = load_candidate(low_rate, low_path)
+    high_seed = load_candidate(high_rate, high_path)
     for key in ("x_nodes_m", "z_nodes_m"):
         if low_seed[key].shape != high_seed[key].shape or not np.allclose(
             low_seed[key], high_seed[key], rtol=0.0, atol=1e-12
@@ -141,7 +182,16 @@ def load_final_state_seed_for_point(
     fraction = (np.log(point.rate_hz_cm2) - np.log(low_rate)) / (
         np.log(high_rate) - np.log(low_rate)
     )
+    provenance = {
+        **low_seed["provenance"],
+        "method": "log_rate_interpolation",
+        "source_points": [
+            {**low_seed["provenance"]["source_points"][0], "weight": float(1.0 - fraction)},
+            {**high_seed["provenance"]["source_points"][0], "weight": float(fraction)},
+        ],
+    }
     return {
+        "provenance": provenance,
         "potential_V": (
             (1.0 - fraction) * low_seed["potential_V"]
             + fraction * high_seed["potential_V"]
@@ -198,6 +248,7 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
             "supersteps": int(result.supersteps),
             "step3_status": result.step3_status,
             "initial_state_source": result.initial_state_source,
+            "initial_seed_provenance": jsonable(result.initial_seed_provenance),
             "recording_policy": jsonable(asdict(result.recording_policy)),
             "history_compressed": history_compressed,
             "operation_schedule": (
@@ -258,20 +309,7 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
 
     # Publish the checksum-bearing commit marker atomically, after payloads.
     manifest["payload_sha256"] = point_payload_checksums(directory)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=directory,
-            prefix=".manifest-", suffix=".tmp", delete=False,
-        ) as stream:
-            temporary = Path(stream.name)
-            json.dump(manifest, stream, indent=2, sort_keys=True)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, directory / "manifest.json")
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    atomic_write_json(directory / "manifest.json", manifest)
     return directory
 
 
