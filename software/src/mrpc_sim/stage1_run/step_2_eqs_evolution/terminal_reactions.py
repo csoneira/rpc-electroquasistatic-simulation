@@ -1,0 +1,112 @@
+"""Discrete terminal charge accounting for the accepted EQS trajectory.
+
+Terminal groups are defined by equal nominal Dirichlet voltage, not by mesh
+row or independently connected external circuits. An ideal HV jump has a
+finite transferred charge but no finite instantaneous current.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+
+TERMINAL_HISTORY_KEYS = frozenset({
+    "terminal_nominal_voltage_V", "terminal_charge_C", "terminal_mean_current_A",
+})
+
+
+class TerminalReactionRecorder:
+    def __init__(self, model):
+        self.model = model
+        fixed = np.asarray(model.fixed_idx, dtype=int)
+        self.fixed = fixed
+        self.levels, self.groups = np.unique(model._nominal_fixed_V, return_inverse=True)
+        group_at_node = np.full(model.N, -1, dtype=int)
+        group_at_node[fixed] = self.groups
+        self.edges = {}
+        for name in ("C", "G"):
+            matrix = getattr(model, name)[fixed, :].tocoo()
+            row_group = self.groups[matrix.row]
+            # Edges internal to a terminal group cancel exactly. Keep each
+            # crossing edge oriented from the terminal to its other endpoint.
+            keep = (group_at_node[matrix.col] != row_group) & (matrix.data != 0)
+            self.edges[name] = (
+                fixed[matrix.row[keep]], matrix.col[keep],
+                -np.asarray(matrix.data[keep], dtype=np.longdouble), row_group[keep],
+            )
+        self.charges = []
+        self.currents = []
+
+    def _sum(self, values, groups):
+        result = np.zeros(len(self.levels), dtype=np.longdouble)
+        np.add.at(result, groups, values)
+        return result
+
+    def _edge_sum(self, name, voltage, previous=None):
+        u, v, weights, groups = self.edges[name]
+        voltage = np.asarray(voltage, dtype=np.longdouble)
+        drop = voltage[u] - voltage[v]
+        if previous is not None:
+            previous = np.asarray(previous, dtype=np.longdouble)
+            drop -= previous[u] - previous[v]
+        return self._sum(weights * drop, groups)
+
+    def _deposition(self, voltage):
+        model = self.model
+        if getattr(model, "_flux_Hz_cm2", None) == 0.0:
+            return np.zeros(len(self.levels), dtype=np.longdouble)
+        if hasattr(model, "_local_deposition_current") and hasattr(model, "_local_deposition_terms"):
+            current = model._local_deposition_current(model._local_deposition_terms(voltage))
+        else:
+            current = model.deposition_result(voltage).current_A
+        return self._sum(np.asarray(current, dtype=np.longdouble)[self.fixed], self.groups)
+
+    def impulse(self, old, new):
+        return self._edge_sum("C", new, old)
+
+    def accepted_charge(self, old, midpoint, new, dt):
+        """Integrate the two accepted backward-Euler half-step reactions."""
+        if not np.isfinite(dt) or dt <= 0.0:
+            raise ValueError("accepted step duration must be finite and positive")
+        displacement = self.impulse(old, new)
+        midpoint_reaction = self._edge_sum("G", midpoint) - self._deposition(midpoint)
+        final_reaction = self._edge_sum("G", new) - self._deposition(new)
+        return displacement + (dt / 2.0) * (midpoint_reaction + final_reaction)
+
+    def append(self, dt, charge=None):
+        if charge is None:
+            if dt != 0.0:
+                raise ValueError("accepted step is missing terminal charge")
+            charge = np.zeros(len(self.levels))
+        charge = np.asarray(charge, dtype=float)
+        if charge.shape != self.levels.shape or not np.all(np.isfinite(charge)):
+            raise ValueError("nonfinite or incompatible terminal charge")
+        self.charges.append(charge.copy())
+        self.currents.append(charge / dt if dt > 0 else np.full(len(self.levels), np.nan))
+
+    def restore(self, history, dts):
+        if not TERMINAL_HISTORY_KEYS <= history.keys():
+            raise ValueError("checkpoint is missing terminal reaction history")
+        levels = np.asarray(history["terminal_nominal_voltage_V"])
+        charges = np.asarray(history["terminal_charge_C"], dtype=float)
+        currents = np.asarray(history["terminal_mean_current_A"], dtype=float)
+        dts = np.asarray(dts, dtype=float)
+        expected = (len(dts), len(self.levels))
+        if (not np.array_equal(levels, self.levels)
+                or charges.shape != expected or currents.shape != expected
+                or not np.all(np.isfinite(charges)) or not np.all(np.isfinite(dts))
+                or np.any(dts < 0.0)):
+            raise ValueError("checkpoint terminal reaction history is incompatible")
+        positive = dts > 0.0
+        if (not np.all(np.isnan(currents[~positive]))
+                or not np.allclose(currents[positive], charges[positive] / dts[positive, None],
+                                   rtol=1e-12, atol=0.0)):
+            raise ValueError("checkpoint terminal charge and current are inconsistent")
+        self.charges = [row.copy() for row in charges]
+        self.currents = [row.copy() for row in currents]
+
+    def arrays(self):
+        return {
+            "terminal_nominal_voltage_V": self.levels.copy(),
+            "terminal_charge_C": np.asarray(self.charges, dtype=float).reshape(-1, len(self.levels)),
+            "terminal_mean_current_A": np.asarray(self.currents, dtype=float).reshape(-1, len(self.levels)),
+        }

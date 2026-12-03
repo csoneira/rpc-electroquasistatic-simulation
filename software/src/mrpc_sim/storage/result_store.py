@@ -23,6 +23,7 @@ from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.recording import RecordingPolicy
 from mrpc_sim.shared.results import SimulationResult
+from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TERMINAL_HISTORY_KEYS
 from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads
 
@@ -222,6 +223,11 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
             result.max_gap_field_change_fraction, dtype=float
         ),
     }
+    if result.recording_policy.record_terminal_reaction_history:
+        history = result.terminal_reaction_history
+        if history is None or not TERMINAL_HISTORY_KEYS <= history.keys():
+            raise ValueError("requested terminal reaction history is missing")
+        diagnostics.update({name: history[name] for name in TERMINAL_HISTORY_KEYS})
     np.savez_compressed(directory / "diagnostics.npz", **diagnostics)
 
     history = {}
@@ -371,6 +377,9 @@ def stored_world_point_is_reusable(
     if not {"time_s", "accepted_dt_s", "max_gap_field_change_fraction"} <= diagnostic_keys:
         return False
 
+    if recording_policy.record_terminal_reaction_history and not TERMINAL_HISTORY_KEYS <= diagnostic_keys:
+        return False
+
     if recording_policy.snapshot_times_s:
         if not snapshots_path.exists():
             return False
@@ -454,6 +463,7 @@ def load_wall_clock_resume_state(
                 "max_gap_field_change_fraction"
             ],
             "potential_history_V": potential_history,
+            "terminal_reaction_history": {key: diagnostics[key] for key in TERMINAL_HISTORY_KEYS if key in diagnostics},
             "snapshots": snapshots,
         }
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):

@@ -35,6 +35,7 @@ class SimulationResult:
     step3_status: str = "idle"
     resume_checkpoint: Mapping[str, object] | None = None
     simulation_input_digest: str | None = None
+    terminal_reaction_history: Mapping[str, np.ndarray] | None = None
 
     @property
     def V(self) -> np.ndarray:

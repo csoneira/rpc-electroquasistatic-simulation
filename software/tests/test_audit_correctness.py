@@ -378,3 +378,83 @@ def test_input_change_after_model_construction_is_rejected(monkeypatch):
     monkeypatch.setattr(simulation, "simulation_code_digest", lambda: "changed")
     with pytest.raises(RuntimeError, match="inputs changed after model construction"):
         sim.run_transient(end_time_s=0.001)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_terminal_charge_records_two_half_steps_and_hv_impulse(dimension, tmp_path):
+    from mrpc_analysis.shared.operating_state import history_scales, restore_scales
+    from mrpc_analysis.shared.store import load_stored_point
+    sim = _simulation(dimension, 0.001, voltage_atol=100.0, active=True)
+    schedule = OperationSchedule((OperationEvent(0.002, hv_scale=1.0),),
+                                 initial_hv_scale=0.0)
+    policy = RecordingPolicy(record_potential_history=True,
+                             record_terminal_reaction_history=True)
+    result = sim.run_transient(end_time_s=0.005, operation_schedule=schedule,
+                               recording_policy=policy)
+    data = result.terminal_reaction_history
+    q = data["terminal_charge_C"]
+    mean_current = data["terminal_mean_current_A"]
+    assert q.shape == (len(result.times_s), 2)
+    assert np.all(np.isnan(mean_current[result.accepted_dt_s == 0]))
+    event = np.flatnonzero(result.times_s == 0.002)[-1]
+    assert np.max(np.abs(q[event])) > 0.0
+    model = sim.model
+    fixed = model.fixed_idx
+    levels = data["terminal_nominal_voltage_V"]
+    groups = [fixed[model._nominal_fixed_V == level] for level in levels]
+    operations = history_scales(schedule.as_dict(), result.applied_operation_events,
+                                result.times_s, result.accepted_dt_s)
+    for i in range(1, len(result.times_s)):
+        previous, current = result.potential_history_V[i-1:i+1]
+        dt = result.accepted_dt_s[i]
+        restore_scales(model, operations[i])
+        expected = model.C @ (current-previous)
+        if dt > 0.0:
+            midpoint = model.implicit_step(previous, dt/2)
+            for voltage in (midpoint, current):
+                expected += (dt/2)*(model.G @ voltage - model.deposition_result(voltage).current_A)
+        np.testing.assert_allclose(q[i], [expected[group].sum() for group in groups],
+                                   rtol=1e-8, atol=1e-19)
+    point = tmp_path / "run" / "points" / "p0"
+    save_point_result(result, point)
+    stored = load_stored_point(point)
+    np.testing.assert_array_equal(stored.diagnostics["terminal_charge_C"], q)
+    np.testing.assert_array_equal(stored.diagnostics["terminal_mean_current_A"], mean_current)
+
+
+def test_terminal_charge_history_survives_wall_clock_checkpoint(tmp_path, monkeypatch):
+    from mrpc_sim.storage.result_store import load_wall_clock_resume_state
+    policy = RecordingPolicy(record_terminal_reaction_history=True)
+    schedule = OperationSchedule((OperationEvent(0.002, hv_scale=1.0),), initial_hv_scale=0.0)
+    def make():
+        return _simulation("2D", 0.001, voltage_atol=100.0)
+    complete = make().run_transient(end_time_s=0.005, operation_schedule=schedule,
+                                    recording_policy=policy)
+    clock = [0.0]
+    monkeypatch.setattr(simulation, "perf_counter", lambda: clock[0])
+    def timing(row):
+        if row.get("event") == "operation_update" and row.get("status") == "scheduled":
+            clock[0] = 2.0
+    sim = make()
+    partial = sim.run_transient(stop_policy=WallClockStop(1.0, 0.005, FixedTimeStop(0.005)),
+                                operation_schedule=schedule, recording_policy=policy,
+                                timing_callback=timing)
+    assert partial.stop_reason == "wall_clock_limit_reached"
+    point = tmp_path / "run" / "points" / "p0"
+    save_point_result(partial, point)
+    resume = load_wall_clock_resume_state(point, sim.spec, policy, schedule)
+    assert resume is not None
+    clock[0] = 0.0
+    final = make().run_transient(end_time_s=0.005, operation_schedule=schedule,
+                                 recording_policy=policy, resume_state=resume)
+    np.testing.assert_allclose(final.terminal_reaction_history["terminal_charge_C"],
+                               complete.terminal_reaction_history["terminal_charge_C"],
+                               rtol=1e-9, atol=1e-19)
+
+
+def test_terminal_reaction_output_request():
+    from mrpc_sim.shared.recording import outputs_from_definition
+    request = outputs_from_definition({"terminal_reaction_history": True})
+    assert request.recording_policy().record_terminal_reaction_history
+    with pytest.raises(TypeError, match="terminal_reaction_history"):
+        outputs_from_definition({"terminal_reaction_history": "true"})

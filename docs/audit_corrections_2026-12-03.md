@@ -85,3 +85,23 @@ transaction against concurrent edits. Derived products now carry the hash of
 the raw point manifest plus checksums of their own numerical payloads.
 Stale or legacy unlinked analysis products must be re-derived, not silently
 reused after a point is rerun.
+
+
+### Accepted-step terminal reaction recording
+
+Enable `outputs.terminal_reaction_history: true` in the proposal, or use
+`RecordingPolicy(record_terminal_reaction_history=True)`. The raw
+`diagnostics.npz` contains sorted nominal terminal voltage groups
+(`terminal_nominal_voltage_V`), signed transferred charge for each
+recorded interval (`terminal_charge_C`) and interval-mean terminal current
+(`terminal_mean_current_A`). The accepted two backward-Euler half steps
+are integrated directly, not reconstructed from only their final state.
+The zero-duration rows at ideal voltage jumps store impulse charge and
+NaN current (instantaneous current is not finite); the initial row has
+zero transfer and NaN current. The history is checkpointed independently
+of potential history. Equal nominal voltage nodes are aggregated, so
+independent terminals with the same nominal voltage are not distinguished.
+The edge-difference implementation reduces common-mode cancellation from
+Laplacian products but cannot recover voltage differences already lost
+in double-precision states; high-contrast active current accuracy remains
+a separate verification problem.

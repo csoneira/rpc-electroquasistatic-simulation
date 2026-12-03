@@ -41,6 +41,7 @@ from mrpc_sim.shared.run_contracts import (
     EquilibriumStop, FixedTimeStop, StepCountStop, StopPolicy, WallClockStop,
 )
 from mrpc_sim.shared.results import SimulationResult
+from .terminal_reactions import TerminalReactionRecorder
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
 
@@ -298,8 +299,11 @@ class SlowRPCSimulation:
         else:
             operation_hv_scale = operation_flux_scale = 1.0
 
+        terminal_recorder = None
+        pending_event_charge = None
+
         def apply_model_operations(hv_scale, flux_scale, potential_V, *, trigger, time_s):
-            nonlocal dt, equilibrium_hits
+            nonlocal dt, equilibrium_hits, pending_event_charge
             operation_started = perf_counter()
             updated = self.model.apply_operations(
                 hv_scale=hv_scale,
@@ -318,6 +322,8 @@ class SlowRPCSimulation:
             # adaptive stepping at its configured initial size instead of
             # carrying forward a grown pre-event step.
             if trigger != "initial":
+                if terminal_recorder is not None:
+                    pending_event_charge = terminal_recorder.impulse(potential_V, updated)
                 dt = ctl.dt_initial_s
                 equilibrium_hits = 0
             return updated
@@ -446,6 +452,10 @@ class SlowRPCSimulation:
             stopped_at_hv_equilibrium = bool(
                 controller.get("stopped_at_hv_equilibrium", False)
             )
+        if recording_policy.record_terminal_reaction_history:
+            terminal_recorder = TerminalReactionRecorder(self.model)
+            if resume_state is not None:
+                terminal_recorder.restore(resume_state.get("terminal_reaction_history", {}), dts)
         stop_reason = (
             "fixed_time_reached" if isinstance(physical_stop_policy, FixedTimeStop)
             else "step_count_not_reached" if isinstance(physical_stop_policy, StepCountStop)
@@ -455,8 +465,14 @@ class SlowRPCSimulation:
         # complete at initialization.  Only a zero-duration horizon is done.
         completed = isinstance(physical_stop_policy, FixedTimeStop) and horizon_s <= 0.0
 
-        def record(time_s: float, accepted_dt_s: float, change: float) -> None:
+        def record(time_s: float, accepted_dt_s: float, change: float, terminal_charge=None) -> None:
+            nonlocal pending_event_charge
             record_started = perf_counter()
+            if terminal_recorder is not None:
+                if accepted_dt_s == 0.0:
+                    terminal_charge = pending_event_charge
+                    pending_event_charge = None
+                terminal_recorder.append(accepted_dt_s, terminal_charge)
             times.append(float(time_s))
             dts.append(float(accepted_dt_s))
             changes.append(float(change))
@@ -754,11 +770,15 @@ class SlowRPCSimulation:
 
             if stop_reason == "wall_clock_limit_reached":
                 break
+            terminal_charge = (
+                terminal_recorder.accepted_charge(V, midpoint, candidate, dt_try)
+                if terminal_recorder is not None else None
+            )
             V = candidate
             previous_E = new_E
             t = target if dt_try == target - t else t + dt_try
             accepted_steps += 1
-            record(t, dt_try, change)
+            record(t, dt_try, change, terminal_charge)
             if (
                 operation_schedule is not None
                 and next_operation < len(operation_schedule.events)
@@ -935,6 +955,7 @@ class SlowRPCSimulation:
             step3_status="idle",
             resume_checkpoint=resume_checkpoint,
             simulation_input_digest=self._simulation_input_digest,
+            terminal_reaction_history=(terminal_recorder.arrays() if terminal_recorder is not None else None),
         )
         if timing_callback is not None:
             timing_callback({
