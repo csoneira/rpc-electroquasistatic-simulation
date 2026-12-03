@@ -148,3 +148,17 @@ persists their manifest checksums, operating scales, rates and weights.
 Raw, region and derived manifests use a shared atomic JSON writer with
 same-directory temporary files and failure cleanup. This protects commit
 markers against interrupted writes, not concurrent writers to one directory.
+
+
+### Edge-based postprocessing
+
+Common electrical analysis now computes terminal reactions from crossing
+edges, explicitly cancelling same-terminal-group edges. Full nodal
+conductive/displacement diagnostics use pairwise edge accumulation. The
+existing algebraic stationary residual remains available; a separate
+edge-based residual identifies the balance of the graph represented by
+the stored potentials. Regression tests include a high-contrast network
+where the rounded diagonal loses a small conductance but its off-diagonal
+edge survives. These diagnostics cannot recover a physical voltage drop
+already rounded away in the simulation state. Active split-voltage
+integration and quantitative production current accuracy remain open.

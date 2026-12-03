@@ -46,6 +46,30 @@ def edge_balance(n, u, v, weights, voltage, correction=None):
     return balances
 
 
+def laplacian_edge_balance(matrix, voltage, correction=None):
+    """Nodal balance from each undirected edge, avoiding diagonal cancellation.
+
+    The input is a symmetric graph Laplacian. This intentionally uses its
+    off-diagonal conductances/capacitances rather than the rounded row sums.
+    It cannot recover differences already lost in the stored voltage.
+    """
+    voltage = np.asarray(voltage)
+    if voltage.shape != (matrix.shape[0],) or matrix.shape[0] != matrix.shape[1]:
+        raise ValueError("incompatible Laplacian voltage vector")
+    if not np.all(np.isfinite(voltage)):
+        raise ValueError("Laplacian voltage must be finite")
+    if correction is not None:
+        correction = np.asarray(correction)
+        if correction.shape != voltage.shape or not np.all(np.isfinite(correction)):
+            raise ValueError("Laplacian correction must be finite and match voltage")
+    edges = triu(matrix, k=1, format="coo")
+    if np.any(edges.data > 0) or not np.all(np.isfinite(edges.data)):
+        raise ValueError("expected finite nonnegative graph edge weights")
+    keep = edges.data < 0
+    return edge_balance(matrix.shape[0], edges.row[keep], edges.col[keep],
+                        -edges.data[keep], voltage, correction)
+
+
 def measures(balances, fixed, fixed_voltage):
     free = np.ones(balances.size, dtype=bool)
     free[fixed] = False

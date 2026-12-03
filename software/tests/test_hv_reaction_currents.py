@@ -106,3 +106,30 @@ def test_full_residual_matches_direct_boundary_flux():
         rtol=0.0,
         atol=1e-15,
     )
+
+
+def test_terminal_group_edge_reaction_avoids_large_common_mode_cancellation():
+    from types import SimpleNamespace
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
+    # The 1e6 S edge is internal to one voltage group. Its diagonal
+    # contribution swallows the 1e-12 S edge in ordinary float64 assembly.
+    G = laplacian(3, np.array([0, 1]), np.array([1, 2]), np.array([1e6, 1e-12]))
+    C = laplacian(3, np.array([0, 1]), np.array([1, 2]), np.array([1e2, 1e-12]))
+    old = np.array([1000.0, 1000.0, 0.0])
+    new = np.array([2000.0, 2000.0, 0.0])
+    model = SimpleNamespace(
+        N=3, G=G, C=C, fixed_idx=np.arange(3), free_idx=np.array([], dtype=int),
+        _nominal_fixed_V=new.copy(), _flux_Hz_cm2=0.0,
+        deposition_result=lambda _: SimpleNamespace(current_A=np.zeros(3)),
+    )
+    assert abs(float((G @ new)[:2].sum()) - 2e-9) > 1e-10
+    op = TerminalReactionOperator(model)
+    cond, dep = op.stationary_terms(new)
+    np.testing.assert_allclose(cond, [-2e-9, 2e-9], rtol=1e-14)
+    np.testing.assert_array_equal(dep, np.zeros(2))
+    reaction = backward_euler_reaction(model, old, new, 0.5)
+    np.testing.assert_allclose([reaction["I_minus_A"], reaction["I_plus_A"]],
+                               [-4e-9, 4e-9], rtol=1e-14)
+    np.testing.assert_allclose(reaction["conductive_vector_A"], [0, 2e-9, -2e-9], rtol=1e-14)
+    assert reaction["free_residual_max_A"] == 0.0

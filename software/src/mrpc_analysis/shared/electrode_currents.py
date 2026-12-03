@@ -21,6 +21,8 @@ into the simulated detector.
 import numpy as np
 
 from mrpc_sim.shared.physics import EPS0
+from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
+from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
 
 
 def terminal_groups(model):
@@ -57,30 +59,32 @@ def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
     if V_old.shape != (model.N,) or V_new.shape != (model.N,):
         raise ValueError("V_old and V_new must be full nodal state vectors")
 
-    dVdt = (V_new - V_old) / dt_s
     I_dep = model.deposition_result(V_new).current_A
-
-    I_disp = np.asarray(model.C @ dVdt, dtype=float)
-    I_cond = np.asarray(model.G @ V_new, dtype=float)
+    I_disp = laplacian_edge_balance(model.C, V_new, correction=-V_old) / dt_s
+    I_cond = laplacian_edge_balance(model.G, V_new)
     residual = I_disp + I_cond - I_dep
 
-    bottom, top = terminal_groups(model)
-
+    terminal_groups(model)  # This legacy API requires exactly two voltage levels.
+    terminal = TerminalReactionOperator(model)
+    cond, disp, dep = terminal.backward_euler_terms(
+        V_old, V_new, dt_s, deposition_current_A=I_dep
+    )
+    reaction = cond + disp - dep
     return {
-        "reaction_vector_A": residual,
-        "displacement_vector_A": I_disp,
-        "conductive_vector_A": I_cond,
+        "reaction_vector_A": np.asarray(residual, dtype=float),
+        "displacement_vector_A": np.asarray(I_disp, dtype=float),
+        "conductive_vector_A": np.asarray(I_cond, dtype=float),
         "deposition_vector_A": I_dep,
-        "I_plus_A": float(np.sum(residual[top])),
-        "I_minus_A": float(np.sum(residual[bottom])),
-        "I_plus_cond_A": float(np.sum(I_cond[top])),
-        "I_minus_cond_A": float(np.sum(I_cond[bottom])),
-        "I_plus_disp_A": float(np.sum(I_disp[top])),
-        "I_minus_disp_A": float(np.sum(I_disp[bottom])),
-        "I_plus_dep_A": float(np.sum(I_dep[top])),
-        "I_minus_dep_A": float(np.sum(I_dep[bottom])),
+        "I_plus_A": float(reaction[1]),
+        "I_minus_A": float(reaction[0]),
+        "I_plus_cond_A": float(cond[1]),
+        "I_minus_cond_A": float(cond[0]),
+        "I_plus_disp_A": float(disp[1]),
+        "I_minus_disp_A": float(disp[0]),
+        "I_plus_dep_A": float(dep[1]),
+        "I_minus_dep_A": float(dep[0]),
         "free_residual_max_A": float(
-            np.max(np.abs(residual[model.free_idx]))
+            np.max(np.abs(residual[model.free_idx]), initial=0.0)
         ),
         "global_residual_sum_A": float(np.sum(residual)),
     }

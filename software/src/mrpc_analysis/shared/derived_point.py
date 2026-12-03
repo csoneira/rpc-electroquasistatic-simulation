@@ -26,6 +26,8 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 from .charge_closure_report import write_point_charge_closure_product
 from .operating_state import final_scales, history_scales, restore_scales
 from .electrode_currents import terminal_groups
+from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
+from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
 from .metrics import _source_weights
 
 
@@ -88,20 +90,26 @@ def _electrical_diagnostics(
     residual = stationary_residual_inf_A(model, V)
     # Stationary reaction excludes displacement current. A transient terminal
     # current requires the actual accepted substep states (or integrated charge).
-    reaction_vector = np.asarray(model.G @ V, dtype=float) - deposition.current_A
+    reaction_vector = laplacian_edge_balance(model.G, V) - deposition.current_A
+    edge_residual = float(np.max(np.abs(reaction_vector[model.free_idx]), initial=0.0))
+    cond, dep = TerminalReactionOperator(model).stationary_terms(
+        V, deposition_current_A=deposition.current_A
+    )
+    grouped_reaction = cond - dep
     if dimension == "2D":
         gap_j = np.asarray(deposition.gap_current_density_A_cm2, dtype=float)
         gap_currents = np.sum(
             gap_j * 1.0e4 * model.deposition_geometry.patch_area_m2, axis=1
         )
-        bottom_nodes, top_nodes = terminal_groups(model)
-        bottom_A = float(np.sum(reaction_vector[bottom_nodes]))
-        top_A = float(np.sum(reaction_vector[top_nodes]))
+        terminal_groups(model)
+        bottom_A, top_A = map(float, grouped_reaction)
         gap_scale = max(float(np.max(np.abs(gap_currents))), 1e-30)
         electrode_scale = max(abs(bottom_A), abs(top_A), 1e-30)
         mean_gap_abs_A = max(float(np.mean(np.abs(gap_currents))), 1e-30)
         return {
             "stationary_residual_inf_A": residual,
+            "stationary_edge_residual_inf_A": edge_residual,
+            "stationary_edge_residual_rel_gap_current": edge_residual / gap_scale,
             "stationary_residual_rel_gap_current": residual / gap_scale,
             "net_deposition_current_A": float(np.sum(deposition.current_A)),
             "bottom_electrode_current_A_per_m_depth": abs(bottom_A),
@@ -114,9 +122,11 @@ def _electrical_diagnostics(
     reaction = reaction_vector[model.fixed_idx]
     return {
         "stationary_residual_inf_A": residual,
+        "stationary_edge_residual_inf_A": edge_residual,
         "net_deposition_current_A": float(np.sum(deposition.current_A)),
         "absolute_boundary_reaction_current_A": float(np.sum(np.abs(reaction))),
-        "net_boundary_reaction_current_A": float(np.sum(reaction)),
+        "absolute_terminal_group_reaction_current_A": float(np.sum(np.abs(grouped_reaction))),
+        "net_boundary_reaction_current_A": float(np.sum(grouped_reaction)),
     }
 
 
@@ -330,6 +340,7 @@ def derive_point_outputs(
                     name: sha256_file(output / name) for name in payload_names
                 },
                 "input_provenance": provenance,
+                "electrical_diagnostic_method": "edge_differences_of_stored_potentials",
                 "point_id": spec.point_id,
                 "physical_fingerprint": manifest["point"].get(
                     "physical_fingerprint"

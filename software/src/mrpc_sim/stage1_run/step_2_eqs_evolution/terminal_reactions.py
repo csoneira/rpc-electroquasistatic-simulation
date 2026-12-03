@@ -14,7 +14,9 @@ TERMINAL_HISTORY_KEYS = frozenset({
 })
 
 
-class TerminalReactionRecorder:
+class TerminalReactionOperator:
+    """Evaluate crossing-edge currents for nominal Dirichlet voltage groups."""
+
     def __init__(self, model):
         self.model = model
         fixed = np.asarray(model.fixed_idx, dtype=int)
@@ -33,8 +35,6 @@ class TerminalReactionRecorder:
                 fixed[matrix.row[keep]], matrix.col[keep],
                 -np.asarray(matrix.data[keep], dtype=np.longdouble), row_group[keep],
             )
-        self.charges = []
-        self.currents = []
 
     def _sum(self, values, groups):
         result = np.zeros(len(self.levels), dtype=np.longdouble)
@@ -50,18 +50,40 @@ class TerminalReactionRecorder:
             drop -= previous[u] - previous[v]
         return self._sum(weights * drop, groups)
 
-    def _deposition(self, voltage):
+    def _deposition(self, voltage, current=None):
         model = self.model
-        if getattr(model, "_flux_Hz_cm2", None) == 0.0:
-            return np.zeros(len(self.levels), dtype=np.longdouble)
-        if hasattr(model, "_local_deposition_current") and hasattr(model, "_local_deposition_terms"):
-            current = model._local_deposition_current(model._local_deposition_terms(voltage))
-        else:
-            current = model.deposition_result(voltage).current_A
+        if current is None:
+            if getattr(model, "_flux_Hz_cm2", None) == 0.0:
+                return np.zeros(len(self.levels), dtype=np.longdouble)
+            if hasattr(model, "_local_deposition_current") and hasattr(model, "_local_deposition_terms"):
+                current = model._local_deposition_current(model._local_deposition_terms(voltage))
+            else:
+                current = model.deposition_result(voltage).current_A
         return self._sum(np.asarray(current, dtype=np.longdouble)[self.fixed], self.groups)
+
+    def stationary_terms(self, voltage, *, deposition_current_A=None):
+        """Return grouped conductive and deposited currents (not displacement)."""
+        return self._edge_sum("G", voltage), self._deposition(voltage, deposition_current_A)
+
+    def backward_euler_terms(self, old, new, dt, *, deposition_current_A=None):
+        """Return grouped conductive, displacement, and deposition currents."""
+        if not np.isfinite(dt) or dt <= 0.0:
+            raise ValueError("step duration must be finite and positive")
+        conductive, deposited = self.stationary_terms(
+            new, deposition_current_A=deposition_current_A
+        )
+        return conductive, self.impulse(old, new) / dt, deposited
 
     def impulse(self, old, new):
         return self._edge_sum("C", new, old)
+
+class TerminalReactionRecorder(TerminalReactionOperator):
+    """Retain the integrated reactions of the accepted simulation trajectory."""
+
+    def __init__(self, model):
+        super().__init__(model)
+        self.charges = []
+        self.currents = []
 
     def accepted_charge(self, old, midpoint, new, dt):
         """Integrate the two accepted backward-Euler half-step reactions."""
