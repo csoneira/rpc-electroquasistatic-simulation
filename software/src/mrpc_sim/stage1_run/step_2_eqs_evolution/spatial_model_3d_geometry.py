@@ -13,7 +13,7 @@ from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world_mesh import EQSMaterial2D
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import LocalGapColumnGeometry
-from .projected_area import active_patch_areas, clipped_dual_edges
+from .projected_area import active_patch_areas, clipped_dual_edges, projected_x_interval
 
 
 class RPC3DGeometryMixin:
@@ -333,17 +333,7 @@ class RPC3DGeometryMixin:
                         continue
                     if region.metadata.get("gap_index", gap_index) != gap_index:
                         continue
-                    bounds = region.bounds
-                    x0, x1 = bounds.x_min_m, bounds.x_max_m
-                    # A vertical trajectory is obstructed anywhere along the
-                    # gas gap, hence the maximum x projection of the x-z shape.
-                    if region.geometry.get("type") == "circle":
-                        cx = float(region.geometry["center_x_m"])
-                        cz = float(region.geometry["center_z_m"])
-                        radius = float(region.geometry["radius_m"])
-                        offset = max(bounds.z_min_m-cz, cz-bounds.z_max_m, 0.0)
-                        half = np.sqrt(max(0.0, radius*radius-offset*offset))
-                        x0, x1 = max(x0, cx-half), min(x1, cx+half)
+                    x0, x1 = projected_x_interval(region)
                     center_y = self._region_y_center(region)
                     half_y = self._region_y_half_width(region)
                     if x1 > x0 and half_y > 0.0:

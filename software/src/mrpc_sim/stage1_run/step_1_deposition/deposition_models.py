@@ -146,6 +146,8 @@ def _local_gap_species_kernel(
     if include_components and np.any(amplitude < 0.0):
         raise DepositionError("physical deposition component amplitudes must be non-negative")
 
+    if geometry.fractional_patch_area_m2 is not None and transport != "zero":
+        raise DepositionError("fractional patches currently support only zero-spread transport")
     finite_transport = (
         electron_sigma_m > 0.0 or ion_sigma_m > 0.0 or transport == "monte_carlo"
     )

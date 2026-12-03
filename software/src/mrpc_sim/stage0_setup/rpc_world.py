@@ -375,6 +375,13 @@ def build_rpc_world_setup(
     line_diameter_m = float(
         cfg["temporal2d"].get("fishing_line_diameter_mm", g["gap_mm"])
     ) * 1e-3
+    if spacer_shape == "fishing_line":
+        if not np.isfinite(line_diameter_m) or line_diameter_m <= 0.0:
+            raise WorldDefinitionError("fishing-line diameter must be finite and positive")
+        if line_diameter_m > gap_m + 1e-15:
+            raise WorldDefinitionError("fishing-line diameter cannot exceed the gas-gap width")
+        # Remove only floating-point roundoff, not physically oversized lines.
+        line_diameter_m = min(line_diameter_m, gap_m)
     for gap_index, centers in enumerate(local_centers_m):
         gap_lo, gap_hi = gap_bounds[gap_index]
         for spacer_index, local_center in enumerate(centers):
@@ -402,21 +409,11 @@ def build_rpc_world_setup(
                         ),
                     }
             elif spacer_shape == "fishing_line":
-                if line_diameter_m <= 0.0:
-                    continue
                 radius = 0.5 * line_diameter_m
                 contact_side = str(g.get("fishing_line_contact_side", "center")).lower()
                 if contact_side == "lower":
-                    if line_diameter_m > gap_hi - gap_lo:
-                        raise WorldDefinitionError(
-                            "a lower-contact fishing line cannot exceed the gas-gap width"
-                        )
                     center_z = gap_lo + radius
                 elif contact_side == "upper":
-                    if line_diameter_m > gap_hi - gap_lo:
-                        raise WorldDefinitionError(
-                            "an upper-contact fishing line cannot exceed the gas-gap width"
-                        )
                     center_z = gap_hi - radius
                 elif contact_side == "center":
                     center_z = 0.5 * (gap_lo + gap_hi)

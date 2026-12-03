@@ -100,3 +100,30 @@ def active_patch_areas(x_edges, y_edges, rectangles=(), disks=()):
             fraction = _blocked_fraction(x0, x1, y0, y1, rectangles, disks)
             out[j, i] = (x1-x0)*(y1-y0)*(1.0-fraction)
     return out
+
+
+def active_patch_lengths(edges, intervals):
+    """Integrate the complement of the union of projected obstructions."""
+    edges = np.asarray(edges, dtype=float)
+    lengths = np.diff(edges)
+    if np.any(~np.isfinite(edges)) or np.any(lengths < 0):
+        raise ValueError("clipped dual edges must be finite and nondecreasing")
+    for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+        covered = [(max(a, lo), min(b, hi)) for a, b in intervals
+                   if a < hi and b > lo and hi > lo and b > a]
+        lengths[i] = max(0.0, lengths[i] - _union_length(covered))
+    return lengths
+
+
+def projected_x_interval(region):
+    """Return the x shadow of a clipped spacer/side-closure region."""
+    bounds = region.bounds
+    lo, hi = bounds.x_min_m, bounds.x_max_m
+    if region.geometry.get("type") == "circle":
+        cx = float(region.geometry["center_x_m"])
+        cz = float(region.geometry["center_z_m"])
+        radius = float(region.geometry["radius_m"])
+        offset = max(bounds.z_min_m-cz, cz-bounds.z_max_m, 0.0)
+        half = math.sqrt(max(0.0, radius*radius-offset*offset))
+        lo, hi = max(lo, cx-half), min(hi, cx+half)
+    return lo, hi

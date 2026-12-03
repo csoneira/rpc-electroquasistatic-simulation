@@ -448,7 +448,7 @@ class LocalGapColumnGeometry:
     def spacer_columns(self) -> np.ndarray:
         # Outside-detector WORLD columns have zero deposition area. Positive-area
         # blocked columns are therefore the local-gap spacer footprint.
-        return self.blocked_columns & (self.patch_area_m2 > 0.0)
+        return self.blocked_columns & (self.dual_width_x_m[None, :] > 0.0)
 
 @dataclass(frozen=True)
 class DepositionResult:

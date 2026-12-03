@@ -458,3 +458,68 @@ def test_terminal_reaction_output_request():
     assert request.recording_policy().record_terminal_reaction_history
     with pytest.raises(TypeError, match="terminal_reaction_history"):
         outputs_from_definition({"terminal_reaction_history": "true"})
+
+
+@pytest.mark.parametrize("shape", ["disk", "fishing_line"])
+@pytest.mark.parametrize("spacing", [0.7, 1.3])
+def test_fractional_2d_projected_area_and_current(shape, spacing):
+    from dataclasses import replace
+    spec = replace(planar_spec("2D", 2, active=True), spacer_shape=shape)
+    spec.cfg["geometry"].update(spacer_width_mm=0.8, aligned_offset_mm=0.23)
+    spec.cfg["temporal2d"]["fishing_line_diameter_mm"] = 0.8
+    spec.cfg["temporal2d"]["mesh"].update(
+        x_fine_dx_mm=spacing, x_medium_dx_mm=spacing, x_coarse_dx_mm=spacing,
+        deposition_patch_rule="fractional",
+    )
+    spec.cfg["rate_loading"].update(
+        deposited_charge_model="constant",
+        reference_charge={"source": "fixed_pC", "value_pC": 20.0},
+    )
+    model = simulation.build_model(spec)
+    expected_area = 5.2e-3 * model.depth
+    assert model.deposition_geometry.patch_area_m2.sum() == pytest.approx(expected_area, rel=1e-12)
+    result = model.deposition_result(model.initial_state())
+    expected_current = expected_area * spec.rate_hz_cm2 * 1e4 * 20e-12
+    assert np.abs(result.current_A).sum()/2 == pytest.approx(expected_current, rel=1e-12)
+    assert result.current_A.sum() == pytest.approx(0.0, abs=1e-19)
+
+
+def test_fractional_2d_union_and_clipping():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.projected_area import (
+        active_patch_lengths, clipped_dual_edges,
+    )
+    edges = clipped_dual_edges([-2, -0.5, 0, 0.1, 0.6, 1, 2], 0, 1)
+    lengths = active_patch_lengths(edges, [(-1, 0.2), (0.1, 0.3), (0.8, 2)])
+    assert lengths.sum() == pytest.approx(0.5)
+    assert np.all(lengths >= 0)
+
+
+def test_fractional_2d_rejects_spread():
+    spec = planar_spec("2D", 2)
+    spec.cfg["temporal2d"]["mesh"]["deposition_patch_rule"] = "fractional"
+    spec.cfg["deposition"] = {"backend": "local_gap_column_qE_gaussian_species_spread"}
+    with pytest.raises(ValueError, match="fractional deposition patches"):
+        simulation.build_model(spec)
+
+
+@pytest.mark.parametrize("contact", ["center", "lower", "upper"])
+@pytest.mark.parametrize("diameter", [0.0, -0.1, float("nan"), 1.01])
+def test_fishing_line_rejects_invalid_diameter(contact, diameter):
+    from mrpc_sim.stage0_setup.rpc_world import build_rpc_world_setup
+    spec = planar_spec("2D", 2)
+    spec.cfg["geometry"]["fishing_line_contact_side"] = contact
+    spec.cfg["temporal2d"]["fishing_line_diameter_mm"] = diameter
+    with pytest.raises(ValueError, match="fishing-line diameter"):
+        build_rpc_world_setup(spec.cfg, "aligned", "fishing_line", spec.rho_ohm_cm / 100)
+
+
+@pytest.mark.parametrize("contact", ["center", "lower", "upper"])
+def test_fishing_line_diameter_equal_to_gap_is_legal(contact):
+    from mrpc_sim.stage0_setup.rpc_world import build_rpc_world_setup
+    spec = planar_spec("2D", 2)
+    spec.cfg["geometry"]["fishing_line_contact_side"] = contact
+    spec.cfg["temporal2d"]["fishing_line_diameter_mm"] = 1.0
+    setup = build_rpc_world_setup(spec.cfg, "aligned", "fishing_line", spec.rho_ohm_cm / 100)
+    spacers = [r for r in setup.active_world.regions if r.role == "spacer"]
+    assert spacers
+    assert spacers[0].geometry["radius_m"] == pytest.approx(0.0005)

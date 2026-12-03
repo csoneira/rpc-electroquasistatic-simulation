@@ -105,3 +105,15 @@ The edge-difference implementation reduces common-mode cancellation from
 Laplacian products but cannot recover voltage differences already lost
 in double-precision states; high-contrast active current accuracy remains
 a separate verification problem.
+
+
+### Additional geometry corrections
+
+The fractional projected-area rule is also available for 2D zero-spread
+deposition via `temporal2d.mesh.deposition_patch_rule: fractional`.
+It subtracts unions of physical spacer projections from clipped dual
+intervals. Finite-spread combinations are rejected because partially
+obstructed transport paths and receiver surfaces are not yet modeled.
+Legacy node-mask behavior is unchanged. Fishing-line diameters must now
+be finite, positive and no larger than the gas gap for every contact
+position. An oversized line is no longer silently clipped.

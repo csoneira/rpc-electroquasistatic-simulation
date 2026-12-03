@@ -10,6 +10,10 @@ from mrpc_sim.stage0_setup.mesh_adaptation_2d import cell_average_material_prope
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import LocalGapColumnGeometry
 from mrpc_sim.stage1_run.step_1_deposition.spacer_idep import spacer_side_area_m2
 from mrpc_sim.stage1_run.step_1_deposition.irradiation import local_flux_density_Hz_cm2
+from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
+    configured_deposition_backend, ZERO_SPREAD_BACKEND,
+)
+from .projected_area import active_patch_lengths, clipped_dual_edges, projected_x_interval
 
 REGION_GLASS = 0
 REGION_GAS = 1
@@ -159,6 +163,29 @@ class RPC2DGeometryMixin:
         upper_nodes = np.vstack(
             [row * self.nx + x_index for row in self.upper_interface_rows]
         )
+        rule = self.cfg.get("temporal2d", {}).get("mesh", {}).get(
+            "deposition_patch_rule", "node_mask"
+        )
+        if rule not in {"node_mask", "fractional"}:
+            raise WorldDefinitionError("deposition_patch_rule must be node_mask or fractional")
+        fractional_areas = None
+        if rule == "fractional":
+            if configured_deposition_backend(self.cfg) != ZERO_SPREAD_BACKEND:
+                raise WorldDefinitionError(
+                    "fractional deposition patches currently support only zero-spread deposition"
+                )
+            edges = clipped_dual_edges(self.x, self.detector_x_min_m, self.detector_x_max_m)
+            fractional_areas = np.empty((self.n_gaps, self.nx))
+            for gap in range(self.n_gaps):
+                intervals = [
+                    projected_x_interval(region)
+                    for region in self.world.regions
+                    if region.role in {"spacer", "side_closure"}
+                    and region.metadata.get("gap_index", gap) == gap
+                ]
+                widths = np.minimum(active_patch_lengths(edges, intervals), self.deposition_wx)
+                fractional_areas[gap] = widths * self.depth
+            self.blocked_columns = fractional_areas == 0.0
         self.deposition_geometry = LocalGapColumnGeometry(
             lower_nodes=lower_nodes,
             upper_nodes=upper_nodes,
@@ -174,4 +201,5 @@ class RPC2DGeometryMixin:
                 depth_m=self.depth,
             ),
             surface_id_prefix=RPC_OBJECT_ID,
+            fractional_patch_area_m2=fractional_areas,
         )
