@@ -46,6 +46,5 @@ run and a corrected refit of the stable profiles are needed for a
 publication-quality conclusion. Completion at fixed simulation time is
 not proof of equilibrium.
 
-Bulk local profiles and original fit coefficients are not versioned in
-GitHub. Consequently no revised numerical peak-drop values are asserted
-in this note. Do not copy the 700 Hz/cm² percentages into a 70 Hz/cm² table.
+The selected 70 Hz/cm² report, numerical profiles and source manifest checksums
+are [archived with the evidence](../../results/hades_reference_70_hz_cm2/).

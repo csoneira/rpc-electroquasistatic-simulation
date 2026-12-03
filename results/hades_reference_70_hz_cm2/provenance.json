@@ -1,0 +1,92 @@
+{
+  "analysis_entry_point": "software/src/mrpc_analysis/specific/lip_monogap_rpc_2d_paint_resistivity_scan_2m/reference_rate.py",
+  "analysis_source_sha256_at_archival": "48b40bd862634a54450c9bee1181f14fc4864ba212b60cceac719ca087b58746",
+  "archive_environment": {
+    "numpy": "2.2.6",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "scipy": "1.14.1"
+  },
+  "archive_revision": "dc9579d53197840f17cd3040a6a3294440c81099",
+  "artifacts_sha256": {
+    "reference_rate_profiles.csv": "a848420137e9eeedbaad39de0ba9f6cbb12f4d6e22f403a2aa826a3f6bf1b743",
+    "reference_rate_report.md": "40d89e81538beb3ad246539b923c961cdfa47e93dc2c76a3502adbdeb6004f04",
+    "reference_rate_summary.csv": "f503a201c99fab67fd784d425c47775ee0014f53bb786ba3cd21d9518cfa6ca7"
+  },
+  "dedicated_simulations": false,
+  "method": "Pointwise linear rate interpolation of saved coating voltage profiles at 10 and 100 Hz/cm\u00b2 evaluated at 70 Hz/cm\u00b2. Log-rate alternative is a sensitivity check.",
+  "source_manifests": {
+    "results/lip_monogap_rpc_2d_electrode_rate_scan_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_2d_hv_slice__p0004/manifest.json": {
+      "point_id": "paint_silver_frame_2d_hv_slice__p0004",
+      "sha256": "c6cd6a044f91486be280e306ee2c617c2423a5b68fb78ef05dfa565fb5e3c810"
+    },
+    "results/lip_monogap_rpc_2d_electrode_rate_scan_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_2d_hv_slice__p0005/manifest.json": {
+      "point_id": "paint_silver_frame_2d_hv_slice__p0005",
+      "sha256": "c9f05a2f7efae036f8c80fc3aabe24d6a6b317c1faeb8e4b2ac019d670e077a5"
+    },
+    "results/lip_monogap_rpc_2d_electrode_rate_scan_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_cross_2d_hv_slice__p0004/manifest.json": {
+      "point_id": "paint_silver_frame_cross_2d_hv_slice__p0004",
+      "sha256": "a69ffe1f226895c24348109a6fa21963b275a07c5459163d055988b34b384cbc"
+    },
+    "results/lip_monogap_rpc_2d_electrode_rate_scan_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_cross_2d_hv_slice__p0005/manifest.json": {
+      "point_id": "paint_silver_frame_cross_2d_hv_slice__p0005",
+      "sha256": "39d1c84179881b3b8575dab9e8efce6b03039199e8c1e55e02ff69a72a2388e1"
+    },
+    "results/lip_monogap_rpc_2d_electrode_rate_scan_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/resistive_paint_2d_hv_slice__p0004/manifest.json": {
+      "point_id": "resistive_paint_2d_hv_slice__p0004",
+      "sha256": "7291ec220d4cb15ca85f96be6cfbd6336bf817fb6e41dc13b79ecb565e6c3e07"
+    },
+    "results/lip_monogap_rpc_2d_electrode_rate_scan_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/resistive_paint_2d_hv_slice__p0005/manifest.json": {
+      "point_id": "resistive_paint_2d_hv_slice__p0005",
+      "sha256": "ff0fba2aa5fb98634bec8d6eee180f10c919c173d060675d617f070845eea5b2"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_2d_hv_slice__p0007/manifest.json": {
+      "point_id": "paint_silver_frame_2d_hv_slice__p0007",
+      "sha256": "9dff58f4a683f64ff46033c0bf02146f3910299c5a5098df9c2906de55b377b9"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_2d_hv_slice__p0008/manifest.json": {
+      "point_id": "paint_silver_frame_2d_hv_slice__p0008",
+      "sha256": "ba3863b71271feb0b29941857deb488925ee88c69cfdc86a804de48849d41993"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_2d_hv_slice__p0009/manifest.json": {
+      "point_id": "paint_silver_frame_2d_hv_slice__p0009",
+      "sha256": "37b10aad20ca29384935f62f664bd78fec366752009ea65604fdfef778c7e62b"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_2d_hv_slice__p0010/manifest.json": {
+      "point_id": "paint_silver_frame_2d_hv_slice__p0010",
+      "sha256": "6185744c4419ba1ab1284b35587c0e5426a5d7054f761e5e79c03dfc675c126f"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_cross_2d_hv_slice__p0007/manifest.json": {
+      "point_id": "paint_silver_frame_cross_2d_hv_slice__p0007",
+      "sha256": "c930a59a704b88df29409ce2635b043ef9244baec5ff358cba339d5016543aad"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_cross_2d_hv_slice__p0008/manifest.json": {
+      "point_id": "paint_silver_frame_cross_2d_hv_slice__p0008",
+      "sha256": "5d3488c5fd4dfc2cab68779bd38babb1b0c330e03b13d795c33d21a39e272ec1"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_cross_2d_hv_slice__p0009/manifest.json": {
+      "point_id": "paint_silver_frame_cross_2d_hv_slice__p0009",
+      "sha256": "e4df8ec312538ae580e0e824f276e53631c67888372df338b4cd547c2475ae0c"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/paint_silver_frame_cross_2d_hv_slice__p0010/manifest.json": {
+      "point_id": "paint_silver_frame_cross_2d_hv_slice__p0010",
+      "sha256": "828b2a5530a3d8b2d40d91e97f9b7f4c7523e75b8a7b7dc8f9c927c875f2be29"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/resistive_paint_2d_hv_slice__p0007/manifest.json": {
+      "point_id": "resistive_paint_2d_hv_slice__p0007",
+      "sha256": "079e0d5ea63b06812e497f25deef35dbcbad842daa41f7910d7ae516947fe1cd"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/resistive_paint_2d_hv_slice__p0008/manifest.json": {
+      "point_id": "resistive_paint_2d_hv_slice__p0008",
+      "sha256": "f4fd110f0116b6ce2af0bc4c6c4b9c40ed170f7a44ccf936a16dffcc0e1e35dc"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/resistive_paint_2d_hv_slice__p0009/manifest.json": {
+      "point_id": "resistive_paint_2d_hv_slice__p0009",
+      "sha256": "19f98e7031d9dc9cae694762815acdacadfa4c7e0dc0fe19bc368923cefd35d2"
+    },
+    "results/lip_monogap_rpc_2d_paint_resistivity_extension_2m/lip_monogap_2m_potential_window_300s_seeded_20261126/points/resistive_paint_2d_hv_slice__p0010/manifest.json": {
+      "point_id": "resistive_paint_2d_hv_slice__p0010",
+      "sha256": "24ef90132a8f45730bb6f08e929387f9d0c7890812c51b52e0043a0435212a41"
+    }
+  }
+}

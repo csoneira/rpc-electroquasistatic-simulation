@@ -171,3 +171,21 @@ The 3D network now defaults to cell-based edge assembly. Each edge spans one mes
 The regression checks cover homogeneous edge coefficients, nonuniform transverse areas, glass–gas series coefficients, insulating gaps with one, two, and five cells, and equality of the 2D and extruded 3D operators for a potential invariant along the extrusion direction. The 2D solver uses its existing cell-based assembly.
 
 For historical reproduction, `temporal3d.mesh.preserve_material_interfaces: false` selects nodal averaging explicitly. Before using historical 3D results for quantitative claims, identify the assembly used and rerun affected cases with the corrected scheme. Detector-level transient, external feed, and spacer mesh convergence checks remain necessary for publication.
+
+### Archived 70 Hz/cm² HADES interpolation
+
+The corrected 2 m × 2 m RPC analysis gives the following peak absolute
+coating drops relative to the prescribed 3000 V nominal HV.
+
+| Sheet resistance (MΩ/□) | Bare paint (V) | Silver rail, end contacts (V) | Silver rail, end and center contacts (V) |
+|---:|---:|---:|---:|
+| 1 | 3.66526 | 0.91557 | 0.228674 |
+| 5 | 16.7923 | 4.47832 | 1.1371 |
+| 100 | 133.506 | 58.5133 | 20.0306 |
+
+These values come from pointwise linear interpolation between saved 10
+and 100 Hz/cm² states. The endpoints were stored at 300 s with
+final-state seeds. The table estimates coating voltage drop and carries
+no independent stationary or gas-gap field certificate at 70 Hz/cm².
+The original 700 Hz/cm² report remains a historical record.
+[Archived analysis and provenance](../../results/hades_reference_70_hz_cm2/)
