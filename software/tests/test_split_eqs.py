@@ -1,0 +1,94 @@
+"""Split-voltage reference tests with analytical active and transient limits."""
+import numpy as np
+import pytest
+from types import SimpleNamespace
+from scipy.sparse import csc_matrix
+
+from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import LocalGapColumnGeometry
+from mrpc_sim.stage1_run.step_1_deposition.deposition_models import evaluate_local_gap_column_deposition
+from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import deposition_residual_jacobian
+from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
+from test_planar_eqs_verification import planar_model, HV, GAP_M, GLASS_M, RHO_OHM_CM
+
+
+def _active_lead(lead):
+    # HV -> finite metallic lead -> irradiated gap -> return.
+    # q(E) is linear over the operating field range; the source behaves as
+    # a parallel conductance of 1e-12 S in the gap.
+    fixed, free = np.array([0, 2]), np.array([1])
+    g = laplacian(3, np.array([0]), np.array([1]), np.array([lead]))
+    c = laplacian(3, np.array([1]), np.array([2]), np.array([1e-12]))
+    geom = LocalGapColumnGeometry(np.array([[2]]), np.array([[1]]),
+                                  np.array([1.0]), 1.0, np.array([[False]]), 3)
+    cfg = {"rate_loading": {"deposited_charge_model": "tabulated",
+                            "tabulated": {"E_over_E0": [0.0, 1.0], "q_pC": [0.0, 0.2]}}}
+    # Phi = 1e4 /m2, q_nominal=2e-13 C at 2000 V: slope 1e-12 S.
+    def deposition(fields, structural_polarity=None):
+        return evaluate_local_gap_column_deposition(
+            E_V_m=fields, E0_V_m=2000., local_flux_Hz_cm2=np.array([1.]),
+            geometry=geom, cfg=cfg, structural_polarity=structural_polarity)
+    def jacobian(_, dep):
+        return deposition_residual_jacobian(
+            result=dep, geometry=geom, E0_V_m=2000., gap_m=1.,
+            global_to_free=np.array([-1, 0, -1]))
+    return SimpleNamespace(
+        N=3, fixed_idx=fixed, free_idx=free, fixed_V=np.array([2000., 0.]),
+        G=g, C=c, Gff=g[free,:][:,free], Gfb=g[free,:][:,fixed],
+        Cff=c[free,:][:,free], cfg=cfg, gap=1., _flux_Hz_cm2=1.,
+        deposition_geometry=geom, deposition_from_gap_fields=deposition,
+        _source_jac=jacobian,
+    )
+
+
+@pytest.mark.parametrize("lead", [1e-6, 1e-2, 1e2, 1e6])
+def test_active_stationary_lead_preserves_current_below_voltage_resolution(lead):
+    solver = SplitEQSSolver(_active_lead(lead))
+    seed = SplitVoltageState.from_reference([2000., 2000., 0.])
+    result = solver.solve_stationary(seed, current_atol_A=1e-30, current_rtol=1e-10)
+    expected = 2000. / (1. / lead + 1e12)
+    np.testing.assert_allclose(result.reaction_A[[0,2]], [expected, -expected], rtol=1e-10)
+    assert result.max_normalized_current_error <= 1.0
+    assert result.state.correction_V[1] == pytest.approx(-expected/lead, rel=1e-10, abs=1e-30)
+    if lead == 1e6:
+        assert result.state.rounded_potential_V()[1] == 2000.
+
+
+@pytest.mark.parametrize("lead", [1e-6, 1e6])
+def test_active_backward_euler_lead_keeps_split_state_across_steps(lead):
+    solver = SplitEQSSolver(_active_lead(lead))
+    state = SplitVoltageState.from_reference([2000., 2000., 0.])
+    dt = 1e-6 if lead == 1e-6 else 1e-18
+    expected = 0.
+    for _ in range(4):
+        expected = ((1e-12/dt)*expected - 2e-9) / (lead+1e-12+1e-12/dt)
+        result = solver.step(state, dt, current_atol_A=1e-30, current_rtol=1e-10)
+        state = result.state
+        assert state.correction_V[1] == pytest.approx(expected, rel=1e-10, abs=1e-30)
+        assert result.max_normalized_current_error <= 1.0
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_split_reference_matches_production_planar_limit(dimension):
+    model = planar_model(dimension, 1, active=True)
+    seed = SplitVoltageState.from_reference(model.initial_state())
+    solver = SplitEQSSolver(model)
+    stationary = solver.solve_stationary(seed)
+    resistance_area = 2 * GLASS_M * RHO_OHM_CM / 100
+    expected = HV / (1 + resistance_area * 1e7 * 30e-12 / HV)
+    np.testing.assert_allclose(solver.fields(stationary.state)*GAP_M, expected, rtol=1e-10)
+    step = solver.step(seed, 0.001)
+    ordinary = model.implicit_step(seed.reference_V, 0.001)
+    np.testing.assert_allclose(step.state.rounded_potential_V(), ordinary, rtol=1e-10, atol=1e-8)
+    model.apply_operations(hv_scale=0.5, flux_scale=1.)
+    with pytest.raises(ValueError, match="unchanged prescribed voltages"):
+        solver.step(step.state, 0.001)
+
+
+def test_split_state_is_immutable_and_does_not_alias_seed():
+    ref = np.array([1., 2.])
+    state = SplitVoltageState.from_reference(ref)
+    ref[0] = 5.
+    assert state.reference_V[0] == 1.
+    with pytest.raises(ValueError):
+        state.correction_V[0] = 1.

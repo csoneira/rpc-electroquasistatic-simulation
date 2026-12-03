@@ -162,3 +162,20 @@ where the rounded diagonal loses a small conductance but its off-diagonal
 edge survives. These diagnostics cannot recover a physical voltage drop
 already rounded away in the simulation state. Active split-voltage
 integration and quantitative production current accuracy remain open.
+
+
+### Split-voltage active EQS reference API
+
+`split_eqs.SplitEQSSolver` provides fixed-setpoint stationary and backward-Euler
+reference solves. A `SplitVoltageState` retains reference and correction
+separately across steps, computes physical edge voltage differences and
+effective gap fields without recombining the state, and uses the existing
+Step-1 closure and Jacobian. The Newton residual is assembled from edge
+balances; convergence also requires a user-controlled local physical current
+tolerance and global terminal current balance. The stationary solver preserves
+the existing structural floating-charge constraints. No conductivity is
+modified. The sparse Jacobian/factorization remains float64 and a poor reference
+or a badly conditioned network can still cause failure. This API is not yet
+integrated into adaptive stepping, operation jumps, or persistent production
+states. Rounded exports must not be used to reconstruct high-contrast currents.
+Analytical active lead and RC tests cover conductance contrasts up to 1e18.

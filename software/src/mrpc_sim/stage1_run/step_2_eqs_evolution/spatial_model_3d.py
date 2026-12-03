@@ -508,9 +508,13 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         return fields
 
     def deposition_result(self, potential_V, *, structural_polarity=None):
-        fields = self.gap_effective_fields(potential_V).reshape(
-            self.n_gaps, self.ny * self.nx
+        return self.deposition_from_gap_fields(
+            self.gap_effective_fields(potential_V), structural_polarity=structural_polarity
         )
+
+    def deposition_from_gap_fields(self, fields, *, structural_polarity=None):
+        """Evaluate Step 1 from signed gap fields without recombining voltages."""
+        fields = np.asarray(fields).reshape(self.n_gaps, self.ny * self.nx)
         result = evaluate_local_gap_column_deposition(
             E_V_m=fields,
             E0_V_m=self.E0,

@@ -1,0 +1,220 @@
+"""Opt-in split-voltage reference solver for fixed-setpoint EQS.
+
+Preserve V = reference + correction without assembling their sum for edge
+currents or gap fields. The sparse Newton Jacobian is still float64; strict
+edge-based physical balance rejects unsuccessful solves. This is a reference
+API, not an automatic replacement for the adaptive campaign driver.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.sparse import triu
+
+from .eqs_solver import (
+    _floating_charge_constraints, _unconstrained_floating_membership,
+    _check_local_stationary_modes, _augment_charge_constraints,
+)
+from .linear_solver import solve_sparse_system
+
+
+@dataclass(frozen=True)
+class SplitVoltageState:
+    reference_V: np.ndarray
+    correction_V: np.ndarray
+
+    def __post_init__(self):
+        ref = np.array(self.reference_V, dtype=float, copy=True)
+        corr = np.array(self.correction_V, dtype=float, copy=True)
+        if (ref.ndim != 1 or corr.shape != ref.shape
+                or not np.all(np.isfinite(ref)) or not np.all(np.isfinite(corr))):
+            raise ValueError("split voltage requires matching finite vectors")
+        ref.setflags(write=False)
+        corr.setflags(write=False)
+        object.__setattr__(self, "reference_V", ref)
+        object.__setattr__(self, "correction_V", corr)
+
+    @classmethod
+    def from_reference(cls, reference_V):
+        return cls(reference_V, np.zeros_like(reference_V, dtype=float))
+
+    def rounded_potential_V(self):
+        """Lossy export for visualization only; not a restart or current state."""
+        return self.reference_V + self.correction_V
+
+    def difference(self, upper, lower):
+        ref = self.reference_V.astype(np.longdouble)
+        corr = self.correction_V.astype(np.longdouble)
+        return (ref[upper] - ref[lower]) + (corr[upper] - corr[lower])
+
+
+@dataclass(frozen=True)
+class SplitEQSResult:
+    state: SplitVoltageState
+    iterations: int
+    conductive_current_A: np.ndarray
+    displacement_current_A: np.ndarray
+    deposition_current_A: np.ndarray
+    reaction_A: np.ndarray
+    free_residual_inf_A: float
+    max_normalized_current_error: float
+
+
+class _EdgeGraph:
+    def __init__(self, matrix):
+        edges = triu(matrix, k=1, format="coo")
+        if np.any(edges.data > 0) or not np.all(np.isfinite(edges.data)):
+            raise ValueError("split EQS requires a finite graph Laplacian")
+        keep = edges.data < 0
+        self.u, self.v = edges.row[keep], edges.col[keep]
+        self.weights = np.asarray(-edges.data[keep], dtype=np.longdouble)
+        self.n = matrix.shape[0]
+
+    def drops(self, state):
+        return state.difference(self.u, self.v)
+
+    def balance(self, drops):
+        current = self.weights * drops
+        net = np.zeros(self.n, dtype=np.longdouble)
+        scale = np.zeros_like(net)
+        np.add.at(net, self.u, current)
+        np.add.at(net, self.v, -current)
+        np.add.at(scale, self.u, np.abs(current))
+        np.add.at(scale, self.v, np.abs(current))
+        return net, scale
+
+
+class SplitEQSSolver:
+    """Reference Newton solver retaining small voltage corrections.
+
+    Supply a reference satisfying the prescribed voltages, ideally with
+    nearly equipotential high-conductivity regions already constant.
+    Keep the returned split state between steps. Fixed HV is required;
+    ideal HV jumps and adaptive driver/persistence are not supported here.
+    """
+
+    def __init__(self, model):
+        self.model = model
+        self.g = _EdgeGraph(model.G)
+        self.c = _EdgeGraph(model.C)
+        self.fixed = np.asarray(model.fixed_idx, dtype=int)
+        self.free = np.asarray(model.free_idx, dtype=int)
+        self.fixed_V = np.asarray(model.fixed_V, dtype=float).copy()
+        self.geometry = getattr(model, "_deposition_geometry", None)
+        if self.geometry is None:
+            self.geometry = model.deposition_geometry
+
+    def _validate(self, state):
+        if not isinstance(state, SplitVoltageState) or state.reference_V.shape != (self.model.N,):
+            raise ValueError("state must be a compatible SplitVoltageState")
+        if (not np.array_equal(self.model.fixed_V, self.fixed_V)
+                or not np.array_equal(state.reference_V[self.fixed], self.fixed_V)
+                or np.any(state.correction_V[self.fixed] != 0)):
+            raise ValueError("split EQS requires unchanged prescribed voltages")
+
+    def fields(self, state):
+        self._validate(state)
+        g = self.geometry
+        return np.asarray(state.difference(g.upper_nodes, g.lower_nodes) / self.model.gap,
+                          dtype=float)
+
+    def _deposition(self, state, structural_polarity=None):
+        return self.model.deposition_from_gap_fields(
+            self.fields(state), structural_polarity=structural_polarity,
+        )
+
+    def solve_stationary(self, seed, **kwargs):
+        return self._solve(seed, dt=None, **kwargs)
+
+    def step(self, old, dt, **kwargs):
+        if not np.isfinite(dt) or dt <= 0.0:
+            raise ValueError("split EQS timestep must be finite and positive")
+        return self._solve(old, dt=float(dt), **kwargs)
+
+    def _solve(self, old, *, dt, current_atol_A=1e-18, current_rtol=1e-8,
+               voltage_atol_V=1e-8, max_iter=40, max_line_search=16):
+        self._validate(old)
+        if (not np.isfinite(current_atol_A) or current_atol_A <= 0
+                or not np.isfinite(current_rtol) or not 0 < current_rtol < 1
+                or not np.isfinite(voltage_atol_V) or voltage_atol_V <= 0
+                or max_iter <= 0 or max_line_search <= 0):
+            raise ValueError("invalid split EQS solver controls")
+        model = self.model
+        free = self.free
+        constraints = membership = None
+        base = model.Gff
+        if dt is None:
+            passive = (getattr(model, "_flux_Hz_cm2", None) == 0
+                       or model.cfg.get("rate_loading", {}).get("deposited_charge_model") == "zero")
+            kernels = () if passive else tuple(
+                self._deposition(old, polarity).kernel for polarity in (-1, 1)
+            )
+            constraints = _floating_charge_constraints(model, kernels)
+            membership = _unconstrained_floating_membership(model, constraints)
+        else:
+            base = base + model.Cff / dt
+
+        def evaluate(state):
+            dep = self._deposition(state)
+            cond, scale = self.g.balance(self.g.drops(state))
+            disp = np.zeros_like(cond)
+            if dt is not None:
+                # The reference is identical in both states. Difference the
+                # corrections before evaluating capacitive edge drops.
+                change = state.correction_V.astype(np.longdouble) - old.correction_V.astype(np.longdouble)
+                disp, cap_scale = self.c.balance((change[self.c.u] - change[self.c.v]) / dt)
+                scale += cap_scale
+            residual = cond + disp - dep.current_A
+            scale += np.abs(dep.current_A)
+            local_limit = current_atol_A + current_rtol * scale[free]
+            local_error = np.max(np.abs(residual[free]) / local_limit, initial=0.0)
+            terminal_scale = np.sum(scale[self.fixed])
+            global_limit = current_atol_A + current_rtol * terminal_scale
+            global_error = abs(np.sum(residual[self.fixed])) / global_limit
+            error = float(max(local_error, global_error))
+            return dep, cond, disp, residual, error
+
+        def charge_error(state):
+            if constraints is None:
+                return np.empty(0)
+            return constraints[1] @ (old.correction_V[free] - state.correction_V[free])
+
+        state = old
+        for iteration in range(1, max_iter + 1):
+            dep, cond, disp, residual, error = evaluate(state)
+            jac = model._source_jac(None, dep)
+            _check_local_stationary_modes(membership, jac, residual[free], iteration)
+            rhs = -np.asarray(residual[free], dtype=float)
+            matrix = base + jac
+            charge_rhs = charge_error(state)
+            if constraints is not None:
+                matrix, rhs = _augment_charge_constraints(matrix, rhs, constraints, charge_rhs)
+            delta = solve_sparse_system(matrix, rhs).solution[:free.size] if free.size else np.empty(0)
+            if (error <= 1.0 and np.max(np.abs(delta), initial=0.0) <= voltage_atol_V
+                    and np.max(np.abs(charge_rhs), initial=0.0) <= voltage_atol_V):
+                return SplitEQSResult(
+                    state, iteration, cond, disp, np.asarray(dep.current_A), residual,
+                    float(np.max(np.abs(residual[free]), initial=0.0)), error,
+                )
+            # Use a fixed physical-current merit scale for the line search.
+            # The scale-dependent acceptance certificate is checked separately.
+            merit = np.max(np.abs(residual[free]), initial=0.0)
+            for k in range(max_line_search):
+                correction = state.correction_V.copy()
+                correction[free] += (0.5**k) * delta
+                trial = SplitVoltageState(state.reference_V, correction)
+                trial_eval = evaluate(trial)
+                trial_merit = np.max(np.abs(trial_eval[3][free]), initial=0.0)
+                if (trial_merit <= merit
+                        and np.max(np.abs(charge_error(trial)), initial=0.0)
+                        <= max(voltage_atol_V, np.max(np.abs(charge_rhs), initial=0.0))):
+                    if np.array_equal(trial.correction_V, state.correction_V):
+                        raise RuntimeError(
+                            f"split EQS stagnated before physical current balance; normalized error={error:.6g}"
+                        )
+                    state = trial
+                    break
+            else:
+                raise RuntimeError(f"split EQS line search failed; normalized current error={error:.6g}")
+        raise RuntimeError(f"split EQS did not converge; normalized current error={error:.6g}")

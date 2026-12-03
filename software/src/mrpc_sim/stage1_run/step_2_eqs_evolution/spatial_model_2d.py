@@ -249,8 +249,14 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
     def deposition_result(self, V, *, structural_polarity=None):
         """Run Step 1 and assemble all physical receivers into EQS I_dep."""
 
+        return self.deposition_from_gap_fields(
+            self.gap_effective_fields(V), structural_polarity=structural_polarity
+        )
+
+    def deposition_from_gap_fields(self, fields, *, structural_polarity=None):
+        """Evaluate Step 1 from signed gap fields without recombining voltages."""
         result = evaluate_gap_column_deposition(
-            E_V_m=self.gap_effective_fields(V),
+            E_V_m=fields,
             E0_V_m=self.E0,
             local_flux_Hz_cm2=self.local_flux_Hz_cm2,
             geometry=self.deposition_geometry,
