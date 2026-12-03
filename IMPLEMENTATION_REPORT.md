@@ -117,3 +117,47 @@ buffer a row at a time. Temporary disk capacity must cover both maps
 while restoring a checkpoint. The default remains `memory`.
 Targeted tests passed for growth, compression and bitwise-identical
 3D resume. The isolated full regression suite passed 306 tests.
+
+## Combined verification and commit index
+
+The split step-doubling error uses the correction difference directly
+because all three advances share the same reference. The field error
+uses the difference of those correction differences at the two gas
+interfaces. The capacitive event solves
+`C_ff ΔV_f = −C_fb ΔV_b`, then updates the split pair with a compensated
+reference sum. The analytical passive planar jump tests recover the
+series-capacitor gas voltage and balance the integrated terminal impulse
+in 2D and 3D. The targeted split suite passed 23 tests.
+
+All nine direct HADES results passed the configured operational cut at
+21.75–40.95 s of simulated time. The largest saved 10 s voltage excursion
+was 0.08441 V. The largest stationary free-node current residual was
+3.49e-12 A, and the maximum absolute net terminal current was
+1.12e-15 A. The 100 MΩ/□ effective gas-field reductions were 7.488% for
+bare paint, 3.663% for the end-contact rail, and 1.876% for the rail
+with end and center contacts.
+
+| Commit | Scope | Full suite passing |
+|---|---|---:|
+| `dc9579d` | Synchronized baseline | 296 |
+| `44a0482` | Archived the verified interpolation | 296 |
+| `f2a66e7` | Split transient opt-in and restart | 298 |
+| `6faf260` | Production stationary continuation | 299 |
+| `256afe2` | Metallic-lead reference coordinates | 300 |
+| `2dbd37c` | Direct HADES comparison | 301 |
+| `70fe075` | Physical fishing-line diameter | 302 |
+| `beae4a0` | Producing environment and solver policy | 303 |
+| `279dca9` | Terminal IDs and history | 305 |
+| `56eb531` | Standalone scientific resources | 306 |
+| `f20f655` | Disk-backed potential histories | 308 |
+
+The split solver remains opt-in. The direct HADES results apply to the
+2D slice and the stated effective-gap closure. Stored plotting
+histories use rounded potentials, while the checksummed final state
+and restart arrays preserve the voltage split. The disk history option
+streams potential rows and retains snapshots separately in memory.
+
+Final combined verification passed **310 tests with zero failures**.
+The archived interpolation hashes, all 18 source manifests, the direct
+comparison hash and all nine direct point payload checksums were
+rechecked against the preserved local results.

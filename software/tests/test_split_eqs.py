@@ -246,3 +246,28 @@ def test_equipotential_reference_preserves_initial_voltage_and_finite_lead():
     result = SplitEQSSolver(model).solve_stationary(state)
     assert result.state.correction_V[1] != 0
     assert result.max_normalized_current_error <= 1
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_split_production_hv_jump_matches_analytical_capacitive_division(dimension):
+    from mrpc_sim.shared.operations import OperationEvent, OperationSchedule
+    from mrpc_sim.shared.recording import RecordingPolicy
+    from mrpc_sim.shared.run_contracts import FixedTimeStop
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+    from test_planar_eqs_verification import INITIAL_GAS_V, planar_spec
+
+    point = planar_spec(dimension, 2)
+    point.cfg[f"temporal{dimension.lower()}"]["newton"] = {"potential_representation": "split"}
+    time_s = 1e-4
+    schedule = OperationSchedule((OperationEvent(time_s, hv_scale=1.),),
+                                 initial_hv_scale=0., initial_flux_scale=0.)
+    result = execute_point(point, FixedTimeStop(time_s), operation_schedule=schedule,
+                           recording_policy=RecordingPolicy(record_terminal_reaction_history=True))
+    assert result.completed
+    state = SplitVoltageState(result.potential_reference_V, result.potential_correction_V)
+    np.testing.assert_allclose(SplitEQSSolver(result.model).fields(state) * GAP_M,
+                               INITIAL_GAS_V, rtol=2e-11, atol=0)
+    reactions = result.terminal_reaction_history
+    impulse = reactions["terminal_charge_C"].sum(axis=0)
+    assert impulse[-1] > 0
+    assert abs(impulse.sum()) < 1e-12 * abs(impulse[-1])
