@@ -1,0 +1,9 @@
+{
+  "source_commit": "3c85746bc4db571639b23755af6f66563dea7128",
+  "simulation_input_digest": "8ac3d5b2048b99c9dc0ab1da6df0df599687db084d8c173d01aaf81b6bfcf4f2",
+  "csv_sha256": "b93dcc92d34246dabe6aad50faf4d3039f0237261afdc7670fc3a0e5721d9c1f",
+  "procedure": "Model assembly only using build_tabulated_model at mesh factor 0.5 for each row",
+  "python": "3.10.12",
+  "numpy": "2.2.6",
+  "scipy": "1.14.1"
+}

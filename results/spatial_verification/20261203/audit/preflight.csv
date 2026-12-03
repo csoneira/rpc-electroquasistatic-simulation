@@ -1,0 +1,9 @@
+geometry,padding_mm,spacing_mm,nodes,conductance_nnz
+disk,6,2,27000,183220
+disk,6,1,48048,328012
+disk,6,0.5,116280,799252
+disk,8,1,66600,455940
+fishing_line,6,2,21252,143884
+fishing_line,6,1,39312,267952
+fishing_line,6,0.5,99840,685648
+fishing_line,8,1,55552,379824
