@@ -14,7 +14,7 @@ from scipy.sparse import triu
 
 from .eqs_solver import (
     _floating_charge_constraints, _unconstrained_floating_membership,
-    _check_local_stationary_modes, _augment_charge_constraints,
+    _check_local_stationary_modes, _augment_charge_constraints, StationarySolveError,
 )
 from .linear_solver import solve_sparse_system
 
@@ -59,6 +59,22 @@ class SplitEQSResult:
     reaction_A: np.ndarray
     free_residual_inf_A: float
     max_normalized_current_error: float
+
+
+@dataclass(frozen=True)
+class StationaryContinuationResult:
+    stationary: SplitEQSResult
+    continuation_steps: int
+    continuation_time_s: float
+
+
+class StationaryContinuationError(RuntimeError):
+    """Bounded transient continuation did not establish a stationary root."""
+
+    def __init__(self, reason, steps, dt):
+        self.continuation_steps = steps
+        self.continuation_time_s = steps * dt
+        super().__init__(f"{reason}; steps={steps}, continuation_time_s={steps*dt:.9g}")
 
 
 class _EdgeGraph:
@@ -127,6 +143,40 @@ class SplitEQSSolver:
     def solve_stationary(self, seed, **kwargs):
         return self._solve(seed, dt=None, **kwargs)
 
+    def continue_stationary(self, seed, *, dt_s, max_steps, **kwargs):
+        """Explicit bounded backward-Euler continuation through a flat closure.
+
+        Attempt the ordinary stationary solve first. Only the classified local
+        loss of a source Jacobian mode triggers continuation. The user chooses
+        the time step and step budget; no artificial conductance or gauge is
+        introduced. A stationary Newton solve with a current certificate is
+        still required at the end. This does not prove a unique global root.
+        """
+        dt_s = float(dt_s)
+        if (not np.isfinite(dt_s) or dt_s <= 0 or isinstance(max_steps, bool)
+                or not isinstance(max_steps, (int, np.integer)) or max_steps < 1):
+            raise ValueError("continuation requires a positive finite timestep and integer step budget")
+        state = seed
+        for steps in range(max_steps + 1):
+            try:
+                stationary = self.solve_stationary(state, **kwargs)
+                return StationaryContinuationResult(stationary, steps, steps * dt_s)
+            except StationarySolveError as error:
+                if not error.locally_unanchored_components:
+                    raise
+                if steps == max_steps:
+                    raise StationaryContinuationError(
+                        "stationary continuation exhausted its step budget", steps, dt_s
+                    ) from error
+                previous_failure = error
+            advanced = self.step(state, dt_s, **kwargs).state
+            if np.array_equal(advanced.correction_V, state.correction_V):
+                raise StationaryContinuationError(
+                    "stationary continuation stagnated on a locally unanchored branch",
+                    steps + 1, dt_s,
+                ) from previous_failure
+            state = advanced
+
     def step(self, old, dt, **kwargs):
         if not np.isfinite(dt) or dt <= 0.0:
             raise ValueError("split EQS timestep must be finite and positive")
@@ -167,6 +217,8 @@ class SplitEQSSolver:
                 scale += cap_scale
             residual = cond + disp - dep.current_A
             scale += np.abs(dep.current_A)
+            if not np.all(np.isfinite(residual)) or not np.all(np.isfinite(scale)):
+                raise RuntimeError("split EQS encountered a nonfinite physical current or scale")
             local_limit = current_atol_A + current_rtol * scale[free]
             local_error = np.max(np.abs(residual[free]) / local_limit, initial=0.0)
             terminal_scale = np.sum(scale[self.fixed])

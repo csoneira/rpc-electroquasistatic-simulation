@@ -130,3 +130,54 @@ def test_discontinuous_constant_charge_does_not_invent_zero_field_slope(dimensio
     state = model.initial_state()
     assert not np.any(model.deposition_result(state).current_A)
     assert model._source_jac(state).nnz == 0
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_continuation_crosses_flat_source_branch_in_two_gap_rpc(dimension):
+    from test_planar_eqs_verification import planar_spec
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import StationarySolveError
+    spec = planar_spec(dimension, 1, active=True)
+    spec.cfg["geometry"].update(n_gaps=2, stagger_offsets_mm=[0., 0.])
+    spec.cfg["world"]["z_max_mm"] = 8.
+    spec.cfg["electrical"]["plate_resistivity_ohm_cm"] = [RHO_OHM_CM]*3
+    spec.cfg["rate_loading"]["tabulated"] = {
+        "E_over_E0": [0., 0.8, 1.], "q_pC": [0., 0., 30.],
+    }
+    model = build_model(spec)
+    solver = SplitEQSSolver(model)
+    seed = SplitVoltageState.from_reference(model.initial_state())
+    assert np.max(np.abs(solver.fields(seed)) / model.E0) < 0.8
+    with pytest.raises(StationarySolveError, match="locally unanchored"):
+        solver.solve_stationary(seed)
+    solved = solver.continue_stationary(seed, dt_s=0.005, max_steps=40)
+    assert 0 < solved.continuation_steps <= 40
+    assert solved.stationary.max_normalized_current_error <= 1.
+    field = solver.fields(solved.stationary.state) / model.E0
+    assert np.min(field) > 0.8
+    # In the planar symmetric limit the three glass plates carry the same
+    # current density. Total HV = two gap drops + three glass drops.
+    resistance_area = 3 * GLASS_M * RHO_OHM_CM / 100
+    slope_A_m2 = 1e7 * 30e-12 / 0.2
+    expected_ratio = (2*HV + resistance_area*slope_A_m2*0.8)/(2*HV + resistance_area*slope_A_m2)
+    np.testing.assert_allclose(field, expected_ratio, rtol=1e-9, atol=1e-12)
+
+
+def test_continuation_does_not_certify_underdetermined_flat_branch():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import StationaryContinuationError
+    model = _active_lead(0.)
+    model.cfg["rate_loading"]["tabulated"] = {
+        "E_over_E0": [0., 0.5, 1.], "q_pC": [0., 0., 0.2],
+    }
+    solver = SplitEQSSolver(model)
+    seed = SplitVoltageState.from_reference([2000., 0., 0.])
+    with pytest.raises(StationaryContinuationError, match="stagnated"):
+        solver.continue_stationary(seed, dt_s=1., max_steps=2)
+
+
+def test_continuation_rejects_invalid_budget():
+    solver = SplitEQSSolver(_active_lead(1e-6))
+    seed = SplitVoltageState.from_reference([2000., 2000., 0.])
+    for dt, steps in [(0., 1), (float("nan"), 1), (1., 0), (1., 2.5)]:
+        with pytest.raises(ValueError, match="continuation requires"):
+            solver.continue_stationary(seed, dt_s=dt, max_steps=steps)

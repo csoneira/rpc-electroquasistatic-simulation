@@ -191,3 +191,17 @@ remain zero. Both production backends are verified by centered finite
 differences. Constant charge and discontinuous thresholds are not smoothed;
 finite-spread transport can have different directional derivatives and is
 unchanged. This is a Jacobian correction, not a change to the physical law.
+
+
+### Bounded stationary continuation
+
+The reference solver offers explicit `continue_stationary(seed, dt_s=...,
+max_steps=...)`. Only a classified locally unanchored stationary mode
+triggers physical backward-Euler continuation. At each new state the
+stationary Newton solve is retried and must satisfy the same current and
+charge checks. The user selects the timestep and finite step budget;
+stagnation or exhaustion raises a distinct failure. This does not select
+an arbitrary voltage on an undetermined branch, change the closure, or
+assert global uniqueness. Two-gap planar tests exercise recovery from a
+flat below-threshold source to an analytically determined active root;
+an undetermined flat branch remains a reported failure.
