@@ -478,3 +478,30 @@ states. This API is not a transient initializer, does not alter the existing
 stationary voltage API, and does not yet serialize split states. The spatial
 benchmark uses the same numerical core. Analytical series cases at contrasts
 up to 1e18 are included in pytest.
+
+#### Combined detector and exterior refinement
+
+The active-spacer benchmark now accepts an explicit detector mesh level
+(coarse, medium, fine), including when exterior padding is requested.
+For example, the following command combines the finest existing detector
+mesh with a 1 mm exterior spacing and 6 mm padding, retaining the original
+fine mesh coordinates and material raster:
+
+```sh
+PYTHONPATH=software/src OPENBLAS_NUM_THREADS=1 python software/benchmarks/active_spacer_verification.py --field-dependent --mesh-level fine --exterior-mm 6 --exterior-spacing-mm 1 --output results/spatial_verification/combined_fine_1mm.csv
+```
+
+This is a proposed verification run, not a reported result. Repeat with
+2 mm and, if feasible, 0.5 mm exterior spacing, and increase the padding
+at fixed spacing. The CSV has a companion manifest recording the input
+digest, source commit, benchmark hashes, effective configurations, mesh
+axis hashes, environment and output checksum. A manifest marked running
+is not evidence of a complete sweep.
+
+New point stores use schema 3 with raw payload SHA-256 checksums. Legacy
+schemas 1 and 2 remain readable for analysis, but are not checksum-verified;
+legacy schema 2 seeds remain readable for compatibility. Reuse and wall-clock
+resume require the current schema. A replacement invalidates the previous
+manifest before writing payloads and atomically publishes the new manifest
+last. This does not provide multi-writer locking or preserve the previous
+result if an overwrite is interrupted.

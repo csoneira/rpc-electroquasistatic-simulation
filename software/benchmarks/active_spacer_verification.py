@@ -17,15 +17,22 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
+import platform
+import subprocess
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 from scipy.optimize import brentq
+import scipy
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import solve_stationary_eqs
 from spatial_verification import ROOT, FACTORS, build_pilot_model, points
+from mrpc_sim.backends.serialization import jsonable
+from mrpc_sim.storage.timing_log import simulation_code_digest
 
 
 Q_FIXED_PC = 45.0917
@@ -171,11 +178,52 @@ def run_case(name, model, factor, padding=0.0, spacing=3.0):
     }
 
 
+def _mesh_factors(level, *, field_dependent, exterior):
+    if level is not None:
+        return (dict(zip(("coarse", "medium", "fine"), FACTORS))[level],)
+    if exterior:
+        return (FACTORS[0],)
+    return FACTORS[1:] if field_dependent else FACTORS
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _git_output(*args):
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), *args], text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def _write_evidence(output, metadata, cases, status):
+    payload = {
+        **metadata,
+        "status": status,
+        "csv_sha256": _sha256_file(output),
+        "cases": cases,
+    }
+    manifest = output.with_suffix(output.suffix + ".manifest.json")
+    temporary = manifest.with_suffix(manifest.suffix + ".tmp")
+    temporary.write_text(json.dumps(jsonable(payload), indent=2, sort_keys=True,
+                                    allow_nan=False), encoding="utf-8")
+    temporary.replace(manifest)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--exterior-mm", type=float, nargs="+",
-                        help="extend the coarse mesh with these exterior paddings in mm")
+                        help="extend the selected detector mesh with these exterior paddings in mm")
+    parser.add_argument("--mesh-level", choices=("coarse", "medium", "fine"),
+                        help="fix the detector mesh level, including during exterior sweeps")
     parser.add_argument("--exterior-spacing-mm", type=float, default=3.0)
     parser.add_argument("--field-dependent", action="store_true")
     args = parser.parse_args()
@@ -184,6 +232,23 @@ def main():
     if args.exterior_mm and any(not np.isfinite(p) or p <= 0 for p in args.exterior_mm):
         parser.error("exterior padding must be finite and positive")
     rows = []
+    evidence_cases = []
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.with_suffix(args.output.suffix + ".manifest.json").unlink(missing_ok=True)
+    metadata = {
+        "source_commit": _git_output("rev-parse", "HEAD"),
+        "tracked_worktree_status": _git_output("status", "--porcelain", "--untracked-files=no"),
+        "simulation_input_digest": simulation_code_digest(ROOT),
+        "benchmark_sha256": {
+            name: _sha256_file(Path(__file__).with_name(name))
+            for name in ("active_spacer_verification.py", "spatial_verification.py")
+        },
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "scipy": scipy.__version__,
+        "platform": platform.platform(),
+        "arguments": vars(args),
+    }
     planar = None
     build_model_for_case = build_tabulated_model if args.field_dependent else build_controlled_model
     for name, point in points():
@@ -191,13 +256,14 @@ def main():
             continue
         if args.field_dependent and planar is None:
             planar = verify_planar(point)
+        factors = _mesh_factors(args.mesh_level, field_dependent=args.field_dependent,
+                                exterior=bool(args.exterior_mm))
         if args.exterior_mm:
-            factor = FACTORS[0]
+            factor = factors[0]
             interior = build_model_for_case(point, factor)
             cases = [(factor, p) for p in (0.0, *args.exterior_mm)]
         else:
             interior = None
-            factors = FACTORS[1:] if args.field_dependent else FACTORS
             cases = [(factor, 0.0) for factor in factors]
         for factor, padding in cases:
             model = (build_model_for_case(point, factor, padding, interior, args.exterior_spacing_mm)
@@ -206,12 +272,26 @@ def main():
             if planar is not None:
                 row.update(planar_reference_V=planar[0], planar_max_error_V=planar[1])
             rows.append(row)
+            evidence_cases.append({
+                "geometry": name, "mesh_factor": factor, "padding_mm": padding,
+                "rho_ohm_cm": point.rho_ohm_cm, "layout": point.layout,
+                "spacer_shape": point.spacer_shape, "dimension": point.dimension,
+                "effective_config": model.cfg,
+                "mesh_shape_zyx": [model.nz, model.ny, model.nx],
+                "axis_sha256": {
+                    axis: hashlib.sha256(np.asarray(getattr(model, axis), dtype="<f8").tobytes()).hexdigest()
+                    for axis in "xyz"
+                },
+                "stationary_voltage_tolerance_V": STATIONARY_TOL_V,
+            })
             print(row, flush=True)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             with args.output.open("w", newline="") as stream:
                 writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
                 writer.writeheader()
                 writer.writerows(rows)
+            _write_evidence(args.output, metadata, evidence_cases, "running")
+    _write_evidence(args.output, metadata, evidence_cases, "completed")
 
 
 if __name__ == "__main__":
