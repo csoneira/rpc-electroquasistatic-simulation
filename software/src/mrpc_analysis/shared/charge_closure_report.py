@@ -59,7 +59,11 @@ def _bracketing_values(value: float, axis: np.ndarray) -> tuple[float, ...]:
 
 
 def _flat_finite_fields(model, potential_V) -> np.ndarray:
-    raw = np.asarray(model.gap_effective_fields(potential_V), dtype=float)
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
+    raw = np.asarray(
+        SplitEQSSolver(model).fields(potential_V) if isinstance(potential_V, SplitVoltageState)
+        else model.gap_effective_fields(potential_V), dtype=float,
+    )
     geometry = getattr(model, "_deposition_geometry", None)
     if geometry is None:
         geometry = getattr(model, "deposition_geometry", None)
@@ -82,6 +86,7 @@ def build_point_charge_closure_product(
     history_times_s: np.ndarray | None,
     snapshots_potential_V: np.ndarray | None = None,
     snapshot_times_s: np.ndarray | None = None,
+    final_split_state=None,
 ) -> tuple[dict, dict[str, np.ndarray]]:
     """Build a compact, exact-runtime q(E) curve and accepted-state coverage.
 
@@ -182,7 +187,8 @@ def build_point_charge_closure_product(
     )
 
     for index, potential in enumerate(states):
-        fields_V_m = _flat_finite_fields(model, potential)
+        state = final_split_state if final_split_state is not None and index == len(states)-1 else potential
+        fields_V_m = _flat_finite_fields(model, state)
         if not fields_V_m.size:
             continue
         fields_kV_cm = fields_V_m / 1.0e5
@@ -262,6 +268,10 @@ def build_point_charge_closure_product(
         "accepted_state_field_sample_count": observed_count,
         "accepted_state_field_range_kV_cm": observed_range,
         "accepted_state_coverage_source": source,
+        "potential_precision": (
+            "split_final_rounded_history" if final_split_state is not None and source != "final_state_only"
+            else "split_final" if final_split_state is not None else "absolute_float64"
+        ),
         "accepted_states_plotted": len(sample_indices),
         "maximum_spatial_samples_per_plotted_state": 600,
         "extrapolation_observed": used,
@@ -502,6 +512,7 @@ def write_point_charge_closure_product(
     history_times_s: np.ndarray | None,
     snapshots_potential_V: np.ndarray | None = None,
     snapshot_times_s: np.ndarray | None = None,
+    final_split_state=None,
 ) -> dict:
     """Persist one point's runtime curve and observed field-support metadata."""
 
@@ -513,6 +524,7 @@ def write_point_charge_closure_product(
         history_times_s=history_times_s,
         snapshots_potential_V=snapshots_potential_V,
         snapshot_times_s=snapshot_times_s,
+        final_split_state=final_split_state,
     )
     output_directory = Path(output_directory)
     output_directory.mkdir(parents=True, exist_ok=True)

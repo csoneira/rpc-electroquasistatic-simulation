@@ -29,6 +29,7 @@ from .electrode_currents import terminal_groups
 from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
 from .metrics import _source_weights
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
 DERIVED_SCHEMA_VERSION = 4
@@ -84,17 +85,21 @@ def _spec_from_manifest(manifest: dict[str, Any]) -> WorldRPCSpec:
 def _electrical_diagnostics(
     model, potential_V, dimension: str, deposition
 ) -> dict[str, float]:
-    V = np.asarray(potential_V, dtype=float)
+    split = isinstance(potential_V, SplitVoltageState)
+    V = potential_V.rounded_potential_V() if split else np.asarray(potential_V, dtype=float)
     if V.shape != (model.N,) or np.any(~np.isfinite(V)):
         raise ValueError("stored potential has incompatible shape or non-finite values")
-    residual = stationary_residual_inf_A(model, V)
     # Stationary reaction excludes displacement current. A transient terminal
     # current requires the actual accepted substep states (or integrated charge).
-    reaction_vector = laplacian_edge_balance(model.G, V) - deposition.current_A
+    reaction_vector = (
+        laplacian_edge_balance(model.G, potential_V.reference_V, potential_V.correction_V)
+        if split else laplacian_edge_balance(model.G, V)
+    ) - deposition.current_A
     edge_residual = float(np.max(np.abs(reaction_vector[model.free_idx]), initial=0.0))
+    residual = edge_residual if split else stationary_residual_inf_A(model, V)
     operator = TerminalReactionOperator(model)
     cond, dep = operator.stationary_terms(
-        V, deposition_current_A=deposition.current_A
+        potential_V, deposition_current_A=deposition.current_A
     )
     grouped_reaction = cond - dep
     if dimension == "2D":
@@ -133,12 +138,23 @@ def _electrical_diagnostics(
 
 
 def _evaluate_state(model, potential_V, dimension: str):
-    V = np.asarray(potential_V, dtype=float)
-    deposition = model.deposition_result(V)
+    split = isinstance(potential_V, SplitVoltageState)
+    if split:
+        solver = SplitEQSSolver(model)
+        shape = (model.n_gaps, model.nx) if dimension == "2D" else (model.n_gaps, model.ny, model.nx)
+        gap_fields = solver.fields(potential_V).reshape(shape)
+        deposition = model.deposition_from_gap_fields(gap_fields)
+        ref_fields = model.field_elements(potential_V.reference_V)
+        corr_fields = model.field_elements(potential_V.correction_V)
+        components = tuple(a + b for a, b in zip(ref_fields[:-1], corr_fields[:-1]))
+        fields = (*components, np.sqrt(sum(a*a for a in components)))
+    else:
+        V = np.asarray(potential_V, dtype=float)
+        gap_fields = model.gap_effective_fields(V)
+        deposition = model.deposition_result(V)
+        fields = model.field_elements(V)
     arrays = {
-        "gap_effective_fields_V_m": np.asarray(
-            model.gap_effective_fields(V), dtype=float
-        ),
+        "gap_effective_fields_V_m": np.asarray(gap_fields, dtype=float),
         "gap_current_density_A_cm2": np.asarray(
             deposition.gap_current_density_A_cm2, dtype=float
         ),
@@ -152,7 +168,6 @@ def _evaluate_state(model, potential_V, dimension: str):
     arrays["active_source_area_m2"] = _source_weights(
         model, arrays["gap_effective_fields_V_m"].shape
     )
-    fields = model.field_elements(V)
     if dimension == "2D":
         ex, ez, emag = fields
         arrays.update(
@@ -228,6 +243,7 @@ def derive_point_outputs(
     backend = backend_for_dimension(spec.dimension)
     with np.load(point_directory / "final_state.npz", allow_pickle=False) as source:
         potential = np.asarray(source["potential_V"], dtype=float)
+        split_state = SplitVoltageState.from_stored(source)
         raw_mesh_keys = {
             "x_nodes_m",
             "y_nodes_m",
@@ -254,11 +270,14 @@ def derive_point_outputs(
     restore_scales(model, final_operation)
     if not np.allclose(potential[model.fixed_idx], model.fixed_V, rtol=0.0, atol=1e-8):
         raise ValueError("stored final potential disagrees with applied HV")
-    derived_state, deposition = _evaluate_state(model, potential, spec.dimension)
+    if split_state is not None:
+        SplitEQSSolver(model)._validate(split_state)
+    final_state = potential if split_state is None else split_state
+    derived_state, deposition = _evaluate_state(model, final_state, spec.dimension)
     diagnostics = {
         f"final_{name}": np.asarray(value, dtype=float)
         for name, value in _electrical_diagnostics(
-            model, potential, spec.dimension, deposition
+            model, final_state, spec.dimension, deposition
         ).items()
     }
     derived_history = {}
@@ -267,6 +286,8 @@ def derive_point_outputs(
     history_path = point_directory / "history.npz"
     policy = manifest["execution"].get("recording_policy", {})
     if history_path.is_file():
+        if split_state is not None:
+            warnings.warn("split run history contains rounded potentials; historical field/current diagnostics are precision-limited", RuntimeWarning, stacklevel=2)
         with np.load(history_path, allow_pickle=False) as source:
             history_V = np.asarray(source["potential_V"], dtype=float)
             times_s = np.asarray(source["time_s"], dtype=float)
@@ -318,6 +339,7 @@ def derive_point_outputs(
         model=model,
         cfg=spec.cfg,
         final_potential_V=potential,
+        final_split_state=split_state,
         history_potential_V=history_V,
         history_times_s=times_s,
         snapshots_potential_V=snapshots_V,
@@ -342,7 +364,13 @@ def derive_point_outputs(
                     name: sha256_file(output / name) for name in payload_names
                 },
                 "input_provenance": provenance,
-                "electrical_diagnostic_method": "edge_differences_of_stored_potentials",
+                "electrical_diagnostic_method": (
+                    "edge_differences_of_split_potentials" if split_state is not None
+                    else "edge_differences_of_stored_potentials"
+                ),
+                "history_potential_precision": (
+                    "rounded_split_view" if split_state is not None else "absolute_float64"
+                ),
                 "point_id": spec.point_id,
                 "physical_fingerprint": manifest["point"].get(
                     "physical_fingerprint"

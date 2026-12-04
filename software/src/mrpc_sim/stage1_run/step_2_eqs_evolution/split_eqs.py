@@ -44,6 +44,20 @@ class SplitVoltageState:
         """Lossy export for visualization only; not a restart or current state."""
         return self.reference_V + self.correction_V
 
+    @classmethod
+    def from_stored(cls, stored):
+        """Read a complete split pair and verify its lossy companion array."""
+        names = {"potential_reference_V", "potential_correction_V"}
+        present = names & set(stored.keys())
+        if not present:
+            return None
+        if present != names:
+            raise ValueError("stored split potential is incomplete")
+        state = cls(stored["potential_reference_V"], stored["potential_correction_V"])
+        if not np.array_equal(state.rounded_potential_V(), stored["potential_V"]):
+            raise ValueError("stored split potential disagrees with rounded companion")
+        return state
+
     def difference(self, upper, lower):
         ref = self.reference_V.astype(np.longdouble)
         corr = self.correction_V.astype(np.longdouble)

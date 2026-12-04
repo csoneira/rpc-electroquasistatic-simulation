@@ -271,3 +271,37 @@ def test_split_production_hv_jump_matches_analytical_capacitive_division(dimensi
     impulse = reactions["terminal_charge_C"].sum(axis=0)
     assert impulse[-1] > 0
     assert abs(impulse.sum()) < 1e-12 * abs(impulse[-1])
+
+
+def test_split_final_analysis_uses_edge_current_below_absolute_voltage_resolution():
+    from mrpc_analysis.shared.derived_point import _electrical_diagnostics
+    model = _active_lead(1e6)
+    model._nominal_fixed_V = model.fixed_V
+    solver = SplitEQSSolver(model)
+    result = solver.solve_stationary(SplitVoltageState.from_reference([2000., 2000., 0.]))
+    deposition = model.deposition_from_gap_fields(solver.fields(result.state))
+    diagnostic = _electrical_diagnostics(model, result.state, "3D", deposition)
+    assert diagnostic["absolute_terminal_group_reaction_current_A"] == pytest.approx(4e-9, rel=1e-8)
+    assert diagnostic["stationary_edge_residual_inf_A"] < 1e-17
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_split_derived_final_state_matches_signed_gap_fields(dimension, tmp_path):
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
+    from mrpc_sim.storage.result_store import save_point_result
+    from mrpc_analysis.shared.derived_point import derive_point_outputs
+    from test_planar_eqs_verification import planar_spec
+    point = planar_spec(dimension, 2, active=True)
+    point.cfg[f"temporal{dimension.lower()}"]["newton"] = {"potential_representation": "split"}
+    result = SlowRPCSimulation(point).run_transient(end_time_s=0.0001)
+    path = tmp_path / "run" / "points" / "p0"
+    save_point_result(result, path)
+    output = derive_point_outputs(path)
+    solver = SplitEQSSolver(result.model)
+    state = SplitVoltageState(result.potential_reference_V, result.potential_correction_V)
+    with np.load(output / "derived_state.npz") as data:
+        expected = solver.fields(state).reshape(result.model.gap_effective_fields(result.V).shape)
+        np.testing.assert_array_equal(data["gap_effective_fields_V_m"], expected)
+    import json
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["electrical_diagnostic_method"] == "edge_differences_of_split_potentials"

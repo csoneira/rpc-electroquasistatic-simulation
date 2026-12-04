@@ -70,19 +70,24 @@ def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
         V_old, V_new, dt_s, deposition_current_A=I_dep
     )
     reaction = cond + disp - dep
+    low, high = np.unique(terminal.levels)
+    minus, plus = terminal.levels == low, terminal.levels == high
     return {
+        "terminal_nominal_voltage_V": terminal.levels.copy(),
+        "terminal_reaction_A": np.asarray(reaction, dtype=float),
+        **({"terminal_id": terminal.terminal_ids.copy()} if terminal.terminal_ids is not None else {}),
         "reaction_vector_A": np.asarray(residual, dtype=float),
         "displacement_vector_A": np.asarray(I_disp, dtype=float),
         "conductive_vector_A": np.asarray(I_cond, dtype=float),
         "deposition_vector_A": I_dep,
-        "I_plus_A": float(reaction[1]),
-        "I_minus_A": float(reaction[0]),
-        "I_plus_cond_A": float(cond[1]),
-        "I_minus_cond_A": float(cond[0]),
-        "I_plus_disp_A": float(disp[1]),
-        "I_minus_disp_A": float(disp[0]),
-        "I_plus_dep_A": float(dep[1]),
-        "I_minus_dep_A": float(dep[0]),
+        "I_plus_A": float(reaction[plus].sum()),
+        "I_minus_A": float(reaction[minus].sum()),
+        "I_plus_cond_A": float(cond[plus].sum()),
+        "I_minus_cond_A": float(cond[minus].sum()),
+        "I_plus_disp_A": float(disp[plus].sum()),
+        "I_minus_disp_A": float(disp[minus].sum()),
+        "I_plus_dep_A": float(dep[plus].sum()),
+        "I_minus_dep_A": float(dep[minus].sum()),
         "free_residual_max_A": float(
             np.max(np.abs(residual[model.free_idx]), initial=0.0)
         ),

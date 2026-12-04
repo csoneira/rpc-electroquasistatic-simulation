@@ -33,3 +33,17 @@ def test_overlapping_distinct_terminal_labels_rejected():
     register_terminal_id(ids, 2, {})
     with pytest.raises(WorldDefinitionError, match="conflicting terminal IDs"):
         register_terminal_id(ids, 2, {"terminal_id": "right"})
+
+
+def test_legacy_reaction_aggregates_all_independent_hv_terminals():
+    from mrpc_analysis.shared.electrode_currents import backward_euler_reaction
+    matrix = laplacian(3, np.array([0, 1]), np.array([2, 2]), np.array([1., 2.]))
+    model = SimpleNamespace(N=3, fixed_idx=np.array([0, 1, 2]), free_idx=np.array([], dtype=int),
+                            C=matrix, G=matrix, _nominal_fixed_V=np.array([10., 10., 0.]),
+                            fixed_terminal_ids=("branch_a", "branch_b", "return"),
+                            deposition_result=lambda _: SimpleNamespace(current_A=np.zeros(3)))
+    v = model._nominal_fixed_V
+    result = backward_euler_reaction(model, v, v, 1.)
+    assert result["I_plus_A"] == 30.
+    assert result["I_minus_A"] == -30.
+    np.testing.assert_array_equal(result["terminal_reaction_A"], [-30., 10., 20.])
