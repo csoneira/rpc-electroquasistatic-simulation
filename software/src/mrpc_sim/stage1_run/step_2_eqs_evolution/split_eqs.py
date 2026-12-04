@@ -64,6 +64,47 @@ class SplitVoltageState:
         return (ref[upper] - ref[lower]) + (corr[upper] - corr[lower])
 
 
+def interpolate_split_states(low, high, fraction):
+    """Interpolate corrections separately, retaining the shared reference.
+
+    For different references, preserve the extended-precision rounding
+    remainder of their weighted mean. This is a seed, not a solved state.
+    """
+    if not np.isfinite(fraction) or not 0 <= fraction <= 1:
+        raise ValueError("split interpolation fraction must be in [0, 1]")
+    if low.reference_V.shape != high.reference_V.shape:
+        raise ValueError("split seed shapes differ")
+    f = np.longdouble(fraction)
+    a, b = low.reference_V.astype(np.longdouble), high.reference_V.astype(np.longdouble)
+    weighted_ref = a + f * (b - a)
+    ref = weighted_ref.astype(float)
+    corr = (weighted_ref - ref.astype(np.longdouble)
+            + (1-f)*low.correction_V.astype(np.longdouble)
+            + f*high.correction_V.astype(np.longdouble))
+    return SplitVoltageState(ref, corr)
+
+
+def split_newton_controls(settings):
+    """Resolve explicit split-solver controls without changing legacy defaults."""
+    defaults = dict(current_atol_A=1e-18, current_rtol=1e-8,
+                    voltage_atol_V=1e-8, max_iter=40, max_line_search=16)
+    block = settings.get("split_newton", {})
+    if not isinstance(block, dict) or set(block) - defaults.keys():
+        raise ValueError("invalid split_newton settings")
+    out = {**defaults, **block}
+    for key in ("current_atol_A", "current_rtol", "voltage_atol_V"):
+        if isinstance(out[key], bool):
+            raise ValueError(f"invalid split_newton {key}")
+        out[key] = float(out[key])
+        if not np.isfinite(out[key]) or out[key] <= 0 or (key == "current_rtol" and out[key] >= 1):
+            raise ValueError(f"invalid split_newton {key}")
+    for key in ("max_iter", "max_line_search"):
+        if isinstance(out[key], bool) or not isinstance(out[key], (int, np.integer)) or out[key] <= 0:
+            raise ValueError(f"invalid split_newton {key}")
+        out[key] = int(out[key])
+    return out
+
+
 def equipotential_reference_state(model, voltage, min_conductance_S):
     """Choose flat reference coordinates on highly conductive components.
 

@@ -305,3 +305,41 @@ def test_split_derived_final_state_matches_signed_gap_fields(dimension, tmp_path
     import json
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["electrical_diagnostic_method"] == "edge_differences_of_split_potentials"
+
+
+def test_split_seed_interpolation_keeps_sub_ulp_correction():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import interpolate_split_states
+    a = SplitVoltageState([2000., 2000., 0.], [0., -2e-15, 0.])
+    b = SplitVoltageState([2000., 2000., 0.], [0., -6e-15, 0.])
+    result = interpolate_split_states(a, b, 0.25)
+    assert result.difference(1, 0) == pytest.approx(-3e-15, rel=1e-14, abs=1e-30)
+    assert result.rounded_potential_V()[1] == 2000.
+
+
+def test_split_final_state_seed_preserves_arrays_and_controls(tmp_path):
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
+    from mrpc_sim.storage.result_store import save_point_result, load_final_state_seed
+    from test_planar_eqs_verification import planar_spec
+    point = planar_spec("2D", 2, active=True)
+    point.cfg["temporal2d"]["newton"] = {
+        "potential_representation": "split",
+        "split_newton": {"current_rtol": 1e-9, "max_iter": 60},
+    }
+    run = SlowRPCSimulation(point)
+    result = run.run_transient(end_time_s=0.0001)
+    save_point_result(result, tmp_path)
+    seed = load_final_state_seed(tmp_path, point)
+    np.testing.assert_array_equal(seed["split_state"].reference_V, result.potential_reference_V)
+    np.testing.assert_array_equal(seed["split_state"].correction_V, result.potential_correction_V)
+    restarted = SlowRPCSimulation(point).run_transient(
+        end_time_s=0, initial_potential_V=seed["split_state"], initial_state_source="final_state_seed")
+    np.testing.assert_array_equal(restarted.potential_correction_V, result.potential_correction_V)
+    assert restarted.effective_solver_settings["split_newton"]["current_rtol"] == 1e-9
+    assert restarted.effective_solver_settings["split_newton"]["max_iter"] == 60
+
+
+@pytest.mark.parametrize("block", [{"max_iter": 1.5}, {"current_rtol": 1.0}, {"unknown": 1}])
+def test_split_newton_rejects_invalid_explicit_controls(block):
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import split_newton_controls
+    with pytest.raises(ValueError, match="split_newton"):
+        split_newton_controls({"split_newton": block})

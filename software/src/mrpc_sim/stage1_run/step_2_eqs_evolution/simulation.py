@@ -44,7 +44,7 @@ from mrpc_sim.shared.results import SimulationResult
 from mrpc_sim.shared.execution_environment import execution_environment
 from .split_eqs import (
     SplitEQSSolver, SplitVoltageState, StationaryContinuationResult,
-    equipotential_reference_state,
+    equipotential_reference_state, split_newton_controls,
 )
 from .terminal_reactions import TerminalReactionRecorder
 from mrpc_sim.storage.timing_log import simulation_code_digest
@@ -330,6 +330,12 @@ class SlowRPCSimulation:
         if representation not in {"absolute", "split"}:
             raise ValueError("potential_representation must be absolute or split")
         split_solver = split_state = None
+        split_controls = split_newton_controls(backend_policy["solver"]) if representation == "split" else {}
+        supplied_split = initial_potential_V if isinstance(initial_potential_V, SplitVoltageState) else None
+        if supplied_split is not None and representation != "split":
+            raise ValueError("split initial state requires split potential representation")
+        if supplied_split is not None and resume_state is not None:
+            raise ValueError("cannot combine a split initial state and checkpoint")
 
         def gap_fields(voltage):
             if split_state is not None:
@@ -417,7 +423,7 @@ class SlowRPCSimulation:
             V = self.model.initial_state()
             initial_state_source = "model_default"
         else:
-            V = np.asarray(initial_potential_V, dtype=float).copy()
+            V = supplied_split.rounded_potential_V() if supplied_split is not None else np.asarray(initial_potential_V, dtype=float).copy()
             if V.shape != (self.model.N,):
                 raise ValueError("initial_potential_V has incompatible shape")
             if np.any(~np.isfinite(V)):
@@ -455,7 +461,7 @@ class SlowRPCSimulation:
             split_solver = SplitEQSSolver(self.model)
             if resume_state is None:
                 threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
-                split_state = (
+                split_state = supplied_split if supplied_split is not None else (
                     SplitVoltageState.from_reference(V) if threshold is None
                     else equipotential_reference_state(self.model, V, float(threshold))
                 )
@@ -464,6 +470,8 @@ class SlowRPCSimulation:
                     resume_state["potential_reference_V"], resume_state["potential_correction_V"],
                 )
             split_solver._validate(split_state)
+            if not np.array_equal(split_state.rounded_potential_V(), V):
+                raise ValueError("split state disagrees with prescribed or checkpoint potential")
         elif resume_state is not None and "potential_reference_V" in resume_state:
             raise ValueError("split checkpoint requires split potential representation")
         if timing_callback is not None:
@@ -761,7 +769,7 @@ class SlowRPCSimulation:
 
                 def advance(state, step_dt, stage):
                     if split_solver is not None:
-                        report = split_solver.step(state, step_dt)
+                        report = split_solver.step(state, step_dt, **split_controls)
                         advances.append({"stage": stage, "dt_s": step_dt,
                                          "solver": {"newton_iterations": report.iterations}})
                         return report.state
@@ -1102,9 +1110,7 @@ class SlowRPCSimulation:
                 "integration": asdict(ctl),
                 "backend": backend_policy,
                 "potential_representation": representation,
-                **({"split_newton": dict(current_atol_A=1e-18, current_rtol=1e-8,
-                                          voltage_atol_V=1e-8, max_iter=40, max_line_search=16)}
-                   if representation == "split" else {}),
+                **({"split_newton": split_controls} if representation == "split" else {}),
             },
             terminal_reaction_history=(terminal_recorder.arrays() if terminal_recorder is not None else None),
         )

@@ -161,3 +161,19 @@ Final combined verification passed **310 tests with zero failures**.
 The archived interpolation hashes, all 18 source manifests, the direct
 comparison hash and all nine direct point payload checksums were
 rechecked against the preserved local results.
+
+
+## Follow-up independent audit corrections
+
+Final-state common analysis reconstructs stored split potentials and evaluates
+edge currents, deposition, effective gap fields and element field components
+without rounding the pair. Closure coverage uses the split final state;
+older historical rows are explicitly precision-limited and warn when derived.
+Exact final-state seeds retain both arrays, and log-rate interpolation preserves
+split corrections with extended-precision reference interpolation. The driver
+requires split representation when supplied a split seed. The legacy two-level
+reaction API sums independently identified terminals at each nominal voltage and
+also returns individual group reactions. Explicit `newton.split_newton` controls
+(current_atol_A, current_rtol, voltage_atol_V, max_iter, max_line_search) retain
+the prior defaults and are persisted. Sparse linear solver selection and exact
+historical split arrays remain separate development tasks.

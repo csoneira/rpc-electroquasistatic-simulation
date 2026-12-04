@@ -27,6 +27,7 @@ from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERS
 from mrpc_sim.storage.potential_history import load_history_memmap
 from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads, sha256_file
 from mrpc_sim.shared.atomic_json import atomic_write_json
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState, interpolate_split_states
 
 SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
 
@@ -86,6 +87,7 @@ def load_final_state_seed(
         if not required <= set(stored.files):
             raise ValueError(f"final-state seed lacks 2D mesh data: {directory}")
         seed = {key: np.asarray(stored[key], dtype=float).copy() for key in required}
+        split_state = SplitVoltageState.from_stored(stored)
     if any(np.any(~np.isfinite(values)) for values in seed.values()):
         raise ValueError(f"final-state seed contains non-finite values: {directory}")
     axes = [seed["x_nodes_m"], seed["z_nodes_m"]]
@@ -108,7 +110,10 @@ def load_final_state_seed(
         }],
         "target_initial_hv_scale": target_scales[0],
         "target_initial_flux_scale": target_scales[1],
+        "potential_representation": "split" if split_state is not None else "absolute",
     }
+    if split_state is not None:
+        seed["split_state"] = split_state
     return seed
 
 
@@ -191,11 +196,18 @@ def load_final_state_seed_for_point(
             {**high_seed["provenance"]["source_points"][0], "weight": float(fraction)},
         ],
     }
+    split_state = None
+    if "split_state" in low_seed or "split_state" in high_seed:
+        low = low_seed.get("split_state") or SplitVoltageState.from_reference(low_seed["potential_V"])
+        high = high_seed.get("split_state") or SplitVoltageState.from_reference(high_seed["potential_V"])
+        split_state = interpolate_split_states(low, high, fraction)
+        provenance["potential_representation"] = "split"
     return {
         "provenance": provenance,
+        **({"split_state": split_state} if split_state is not None else {}),
         "potential_V": (
-            (1.0 - fraction) * low_seed["potential_V"]
-            + fraction * high_seed["potential_V"]
+            split_state.rounded_potential_V() if split_state is not None else
+            (1.0 - fraction) * low_seed["potential_V"] + fraction * high_seed["potential_V"]
         ),
         "x_nodes_m": low_seed["x_nodes_m"],
         "z_nodes_m": low_seed["z_nodes_m"],

@@ -370,7 +370,7 @@ def execute_proposal_to_store(
                 seed = seed_states[point.point_id]
                 execution_options.update(
                     {
-                        "initial_potential_V": seed["potential_V"],
+                        "initial_potential_V": seed.get("split_state", seed["potential_V"]),
                         "initial_mesh_nodes": {
                             "x_nodes_m": seed["x_nodes_m"],
                             "z_nodes_m": seed["z_nodes_m"],
