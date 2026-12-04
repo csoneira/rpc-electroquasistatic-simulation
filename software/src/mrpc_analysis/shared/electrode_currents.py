@@ -23,6 +23,7 @@ import numpy as np
 from mrpc_sim.shared.physics import EPS0
 from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
 def terminal_groups(model):
@@ -54,14 +55,26 @@ def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
     if not np.isfinite(dt_s) or dt_s <= 0.0:
         raise ValueError("dt_s must be finite and positive")
 
-    V_old = np.asarray(V_old, dtype=float)
-    V_new = np.asarray(V_new, dtype=float)
-    if V_old.shape != (model.N,) or V_new.shape != (model.N,):
-        raise ValueError("V_old and V_new must be full nodal state vectors")
-
-    I_dep = model.deposition_result(V_new).current_A
-    I_disp = laplacian_edge_balance(model.C, V_new, correction=-V_old) / dt_s
-    I_cond = laplacian_edge_balance(model.G, V_new)
+    if isinstance(V_new, SplitVoltageState) or isinstance(V_old, SplitVoltageState):
+        if not isinstance(V_new, SplitVoltageState) or not isinstance(V_old, SplitVoltageState):
+            raise ValueError("both backward-Euler states must use the same representation")
+        solver = SplitEQSSolver(model)
+        solver._validate(V_new)
+        if V_old.reference_V.shape != (model.N,):
+            raise ValueError("old split state has incompatible shape")
+        I_dep = model.deposition_from_gap_fields(solver.fields(V_new)).current_A
+        ref_change = V_new.reference_V.astype(np.longdouble) - V_old.reference_V
+        corr_change = V_new.correction_V.astype(np.longdouble) - V_old.correction_V
+        I_disp = laplacian_edge_balance(model.C, ref_change, corr_change) / dt_s
+        I_cond = laplacian_edge_balance(model.G, V_new.reference_V, V_new.correction_V)
+    else:
+        V_old = np.asarray(V_old, dtype=float)
+        V_new = np.asarray(V_new, dtype=float)
+        if V_old.shape != (model.N,) or V_new.shape != (model.N,):
+            raise ValueError("V_old and V_new must be full nodal state vectors")
+        I_dep = model.deposition_result(V_new).current_A
+        I_disp = laplacian_edge_balance(model.C, V_new, correction=-V_old) / dt_s
+        I_cond = laplacian_edge_balance(model.G, V_new)
     residual = I_disp + I_cond - I_dep
 
     terminal_groups(model)  # This legacy API requires exactly two voltage levels.

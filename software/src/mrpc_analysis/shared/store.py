@@ -132,6 +132,14 @@ def load_stored_point(
         valid_derived = (
             analysis_manifest.get("source_manifest_sha256") == sha256_file(directory / "manifest.json")
         )
+        # Older split-run analysis used only the rounded companion state.
+        # Raw provenance alone does not make those electrical products valid.
+        split_run = (
+            (manifest.get("execution", {}).get("effective_solver_settings") or {}).get("potential_representation") == "split"
+            or "potential_reference_V" in final_state
+        )
+        if split_run and analysis_manifest.get("electrical_diagnostic_method") != "edge_differences_of_split_potentials":
+            valid_derived = False
     if not valid_derived and (analysis_directory / "derived_state.npz").is_file():
         warnings.warn(f"stale or unverified derived products for {directory.name}; rerun common analysis",
                       RuntimeWarning, stacklevel=2)

@@ -343,3 +343,53 @@ def test_split_newton_rejects_invalid_explicit_controls(block):
     from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import split_newton_controls
     with pytest.raises(ValueError, match="split_newton"):
         split_newton_controls({"split_newton": block})
+
+
+def test_split_backward_euler_diagnostic_matches_reference_current():
+    from mrpc_analysis.shared.electrode_currents import backward_euler_reaction
+    model = _active_lead(1e6)
+    model._nominal_fixed_V = model.fixed_V
+    solver = SplitEQSSolver(model)
+    seed = SplitVoltageState.from_reference([2000., 2000., 0.])
+    result = solver.step(seed, 1e-18)
+    reaction = backward_euler_reaction(model, seed, result.state, 1e-18)
+    np.testing.assert_allclose(reaction["reaction_vector_A"], result.reaction_A,
+                               atol=1e-18, rtol=1e-8)
+    np.testing.assert_allclose(reaction["terminal_reaction_A"], result.reaction_A[[2, 0]],
+                               atol=1e-18, rtol=1e-8)
+
+
+def test_split_gmres_retains_physical_current_certificate():
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import split_newton_controls
+    controls = split_newton_controls({"split_newton": {"linear_solver": {
+        "method": "gmres", "preconditioner": "jacobi", "fallback_to_direct": False,
+    }}})
+    solver = SplitEQSSolver(_active_lead(1e6))
+    result = solver.solve_stationary(SplitVoltageState.from_reference([2000.,2000.,0.]), **controls)
+    assert result.max_normalized_current_error <= 1.
+    assert result.reaction_A[0] == pytest.approx(2e-9, rel=1e-8)
+    with pytest.raises(ValueError, match="method"):
+        split_newton_controls({"split_newton": {"linear_solver": {"method": "cg"}}})
+
+
+def test_stale_rounded_split_derived_product_is_not_reused(tmp_path):
+    import json
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
+    from mrpc_sim.storage.result_store import save_point_result
+    from mrpc_analysis.shared.derived_point import derive_point_outputs
+    from mrpc_analysis.shared.store import load_stored_point
+    from test_planar_eqs_verification import planar_spec
+    point = planar_spec("2D", 2, active=True)
+    point.cfg["temporal2d"]["newton"] = {"potential_representation": "split"}
+    result = SlowRPCSimulation(point).run_transient(end_time_s=0.0001)
+    path = tmp_path / "run" / "points" / "p0"
+    save_point_result(result, path)
+    output = derive_point_outputs(path)
+    assert load_stored_point(path).derived_state
+    marker = output / "manifest.json"
+    manifest = json.loads(marker.read_text())
+    manifest["schema_version"] = 4
+    manifest["electrical_diagnostic_method"] = "edge_differences_of_stored_potentials"
+    marker.write_text(json.dumps(manifest))
+    with pytest.warns(RuntimeWarning, match="stale or unverified"):
+        assert not load_stored_point(path).derived_state

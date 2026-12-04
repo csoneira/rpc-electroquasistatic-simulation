@@ -1146,13 +1146,16 @@ class SlowRPCSimulation:
             seed = initial_potential_V
             if seed is None:
                 seed = self.model.initial_state()
+            settings = self.backend.numerical_policy(self.spec.cfg)["solver"]
             if not isinstance(seed, SplitVoltageState):
                 ref = np.asarray(seed, dtype=float).copy()
                 if ref.shape != (self.model.N,):
                     raise ValueError("stationary continuation seed has incompatible shape")
                 ref[self.model.fixed_idx] = self.model.fixed_V
-                seed = SplitVoltageState.from_reference(ref)
-            controls = {}
+                threshold = settings.get("split_reference_min_conductance_S")
+                seed = (SplitVoltageState.from_reference(ref) if threshold is None
+                        else equipotential_reference_state(self.model, ref, float(threshold)))
+            controls = split_newton_controls(settings)
             if tol_V is not None:
                 controls["voltage_atol_V"] = tol_V
             if max_iter is not None:

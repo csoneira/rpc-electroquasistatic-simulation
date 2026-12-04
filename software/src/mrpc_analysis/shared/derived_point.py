@@ -32,7 +32,7 @@ from .metrics import _source_weights
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
-DERIVED_SCHEMA_VERSION = 4
+DERIVED_SCHEMA_VERSION = 5
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",

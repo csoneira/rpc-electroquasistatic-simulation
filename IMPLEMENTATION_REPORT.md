@@ -175,5 +175,13 @@ requires split representation when supplied a split seed. The legacy two-level
 reaction API sums independently identified terminals at each nominal voltage and
 also returns individual group reactions. Explicit `newton.split_newton` controls
 (current_atol_A, current_rtol, voltage_atol_V, max_iter, max_line_search) retain
-the prior defaults and are persisted. Sparse linear solver selection and exact
-historical split arrays remain separate development tasks.
+the prior defaults and are persisted. Exact historical split arrays remain a separate development task.
+
+
+The follow-up additionally exposes direct or GMRES linear solve policy under
+`newton.split_newton.linear_solver`. CG is rejected for the general nonlinear
+Jacobian. The stationary continuation facade uses the same resolved split
+controls and configured equipotential reference threshold. The common
+backward-Euler reaction API accepts both split states, and existing derived
+products for split runs that used rounded potentials are invalidated for
+re-derivation. Derived schema 5 retains the existing numerical payload layout.

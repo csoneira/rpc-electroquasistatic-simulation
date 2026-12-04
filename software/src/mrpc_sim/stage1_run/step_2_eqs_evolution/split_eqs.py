@@ -84,10 +84,42 @@ def interpolate_split_states(low, high, fraction):
     return SplitVoltageState(ref, corr)
 
 
+def split_linear_controls(block=None):
+    """Validate Newton linear solver settings; active Jacobians need not be SPD."""
+    defaults = dict(method="direct", preconditioner="none", rtol=1e-8, atol=0.,
+                    maxiter=None, restart=40, fallback_to_direct=True)
+    block = {} if block is None else block
+    if not isinstance(block, dict) or set(block) - defaults.keys():
+        raise ValueError("invalid split_newton linear_solver settings")
+    out = {**defaults, **block}
+    if out["method"] not in {"direct", "gmres"}:
+        raise ValueError("split_newton linear_solver method must be direct or gmres")
+    if out["preconditioner"] not in {"none", "identity", "jacobi", "ilu", "amg"}:
+        raise ValueError("invalid split_newton linear_solver preconditioner")
+    if out["method"] == "direct" and out["preconditioner"] not in {"none", "identity"}:
+        raise ValueError("split_newton direct solver does not use a preconditioner")
+    for key in ("rtol", "atol"):
+        if isinstance(out[key], bool):
+            raise ValueError(f"invalid split_newton linear_solver {key}")
+        out[key] = float(out[key])
+        if not np.isfinite(out[key]) or out[key] < 0 or (key == "rtol" and out[key] == 0):
+            raise ValueError(f"invalid split_newton linear_solver {key}")
+    for key in ("maxiter", "restart"):
+        if key == "maxiter" and out[key] is None:
+            continue
+        if isinstance(out[key], bool) or not isinstance(out[key], (int, np.integer)) or out[key] <= 0:
+            raise ValueError(f"invalid split_newton linear_solver {key}")
+        out[key] = int(out[key])
+    if not isinstance(out["fallback_to_direct"], bool):
+        raise ValueError("split_newton linear_solver fallback_to_direct must be boolean")
+    return out
+
+
 def split_newton_controls(settings):
     """Resolve explicit split-solver controls without changing legacy defaults."""
     defaults = dict(current_atol_A=1e-18, current_rtol=1e-8,
-                    voltage_atol_V=1e-8, max_iter=40, max_line_search=16)
+                    voltage_atol_V=1e-8, max_iter=40, max_line_search=16,
+                    linear_solver=None)
     block = settings.get("split_newton", {})
     if not isinstance(block, dict) or set(block) - defaults.keys():
         raise ValueError("invalid split_newton settings")
@@ -102,6 +134,7 @@ def split_newton_controls(settings):
         if isinstance(out[key], bool) or not isinstance(out[key], (int, np.integer)) or out[key] <= 0:
             raise ValueError(f"invalid split_newton {key}")
         out[key] = int(out[key])
+    out["linear_solver"] = split_linear_controls(out["linear_solver"])
     return out
 
 
@@ -314,8 +347,9 @@ class SplitEQSSolver:
         return self._solve(old, dt=float(dt), **kwargs)
 
     def _solve(self, old, *, dt, current_atol_A=1e-18, current_rtol=1e-8,
-               voltage_atol_V=1e-8, max_iter=40, max_line_search=16):
+               voltage_atol_V=1e-8, max_iter=40, max_line_search=16, linear_solver=None):
         self._validate(old)
+        linear_controls = split_linear_controls(linear_solver)
         if (not np.isfinite(current_atol_A) or current_atol_A <= 0
                 or not np.isfinite(current_rtol) or not 0 < current_rtol < 1
                 or not np.isfinite(voltage_atol_V) or voltage_atol_V <= 0
@@ -373,7 +407,10 @@ class SplitEQSSolver:
             charge_rhs = charge_error(state)
             if constraints is not None:
                 matrix, rhs = _augment_charge_constraints(matrix, rhs, constraints, charge_rhs)
-            delta = solve_sparse_system(matrix, rhs).solution[:free.size] if free.size else np.empty(0)
+            delta = (
+                solve_sparse_system(matrix, rhs, **linear_controls).solution[:free.size]
+                if free.size else np.empty(0)
+            )
             if (error <= 1.0 and np.max(np.abs(delta), initial=0.0) <= voltage_atol_V
                     and np.max(np.abs(charge_rhs), initial=0.0) <= voltage_atol_V):
                 return SplitEQSResult(
