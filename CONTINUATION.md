@@ -1,13 +1,13 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-017, 2026-12-07
+## Checkpoint: RPC-018, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-014 closed. RPC-015/016 physical benchmarks blocked and reviewed; RPC-016 ordinary startup regression correction verified locally. Latest substantive source remains 4571ae502a1435079bf386499b6528b4ffda1444. RPC-017 diagnostic-only packet.
-- Next responsible agent: ChatGPT (review RPC-017 diagnostic evidence; no physical validation or fix is claimed).
-- RPC-017 completed from starting HEAD `b3728b766bf28f857ba31b4d4ed9d0bfd4a0cb8e`; evidence: [docs/audit/RPC-017.md](docs/audit/RPC-017.md). Absolute mode reproduced Newton line-search failure at 100.01 s; split mode failed earlier at the 10 s HV event. Packet status EXECUTED; local/remote evidence commit to be recorded after push verification.
+- RPC-001 through RPC-014 closed. RPC-015/016 physical benchmarks blocked and reviewed; RPC-016 ordinary startup regression correction verified locally. RPC-017 diagnostic executed and reviewed.
+- Latest substantive source: cc499b78cd00bd5ab7f833fb342348f1545f4109. RPC-018 narrowly corrects the observed 2D ordinary Newton acceptance inconsistency.
+- Next responsible agent: local Codex (bounded reproduction and physical validation; source CI verified successful).
 - User direction: physical validation, practical bug-free operation and simplicity; AGENTS.md controls. Do not invent numerical changes without a practical defect.
-- Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell user to enter continue in ChatGPT, not Codex. No background work is implied.
+- Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -177,9 +177,15 @@ Read actual 2D implicit_step in spatial_model_2d_linear_solver.py, current-balan
 2. Prepared Abbrescia q magnitude is 45.091702815832456 pC at both 0 and 200 kV/cm, with zero dq/dr; deposition uses sign(E), giving zero physical deposition exactly at E=0 and opposite finite magnitudes on either side. Away from sign changes the source is constant for fixed flux/geometry and the implicit equation is affine (assuming existing transport depends only on polarity). If active local fields reverse near turnoff, discontinuous source can invalidate a Newton line search or even eliminate a classical discrete root. Need count actual active sign changes and current changes across rejected trials. Do not smooth or invent low-field empirical behavior without authorization.
 Neither residual cancellation nor polarity changes have yet been established in the real failing iterate. The baseline minimum-step temporal failure is separate. No solver, tolerance, configuration, physical model or test changes in RPC-017. The next packet reads existing logs first, traces one failing point with unchanged diagnostic dt_min and records actual data from the exception frame. Optional bounded trial of the existing split representation only if ordinary failure is reproduced and evidence suggests numerical resolution/cancellation, not a new algorithm or a physical validation. Do not treat successful truncated run as complete Abbrescia validation. Preserve original production configs. Existing physical resistance discrepancy remains open.
 
+
+RPC-017 local evidence commit 9267b25bacd23f44f3044dd82fe41c3eddee57bf reviewed; only authorized evidence/handover changed. Evidence CI PR 47829034814 and push 47829017180 succeeded. Previous raw timing directory unavailable; runner initially failed before simulation due missing PYTHONPATH, then both absolute and split diagnostic invocations exit 1, no timeout. Absolute failed just after flux-on at 100.01 s, full implicit stage, step 1383, attempt 7, dt=0.00025. At raw worst free node 7064, x=0 m, z=0.007 m, G diagonal 2.761122222e9 S, C diagonal 1.770335825e-9 F, raw infinity residual 1.100023465e-3 A, independent edge residual 2.118233335e-3 A at same node, row scale 5.453966885e13 A, existing roundoff allowance 0.3875276552 A. Full Newton update 1.421745425e-8 V < tol_V=1e-7 V, existing current-balance predicate true. Largest deposition node current 9.67308e-8 A, total positive source 1.611094e-5 A, 183 active locations, minimum active field magnitude 3.08636e6 V/m. All eight trial raw norms increased, zero polarity changes and exactly zero source changes. The polarity-discontinuity hypothesis is not supported at this iterate. Large independent edge imbalance remains, not physically certified merely by existing backward-error allowance. Split diagnostic initialized and jumped HV at 10 s successfully but then failed split current accuracy at the HV-on stage (not flux-on; report's phrase "flux ramp" conflicts with recorded time), final normalized error 1.40694e7 at dt=0.00025; did not reach flux activation. No proof split solves ordinary failure. No physical benchmark completed.
+
+## RPC-018: minimal ordinary 2D Newton convergence control correction
+Both existing 3D transient and stationary solvers already allow accepting the current iterate before line search if the full Newton correction is below tol_V and current-balance predicate passes. 2D transient formerly required raw residual descent even when those conditions were already met. RPC-017 reproduced exactly that inconsistent rejection on the real Abbrescia point. Modify only spatial_model_2d_linear_solver.py: after all eight trials fail, accept the original current iterate (not a rejected trial) only if the full undamped correction infinity norm <= existing tol and existing newton_current_balanced predicate passes for that original iterate. All previously successful line-search paths unchanged; no changes to tolerances, linear solve, residual definition, closure, timestep policy or production config. Record newton_converged_without_descent Boolean in existing telemetry. Three regression cases in test_newton_contract.py isolate the control path with a scripted linear correction and real sparse residual/balance calculation: small balanced update accepted, unbalanced residual rejected, full large correction rejected even when damped corrections could be small. These are control-flow tests, not physical Newton trajectories. CI source push 47830407646 and PR 47830420780 completed/success, PR job 146667517957: 460 passed in 29.35 s, no unhandled pytest warnings. No direct full repository execution by ChatGPT or new production reproduction yet. Important limitation: this correction restores the existing ordinary numerical acceptance contract; it does not resolve high-conductance voltage representability or establish independently small physical edge current residuals. In the actual failed state the 2.12 mA edge residual is larger than total deposition current, so terminal/feed current accuracy remains unverified. Do not treat successful run as precise terminal-current validation. Focus on active gap observables and comparison to experimental data. No claim that this alone fixes full campaign. Split failure separate and deferred absent practical need.
+
 ## Immediate practical validation queue
-1. RPC-017: localize exact nonlinear failure (time, full/half step, node, source polarity, residual scale and stored-voltage precision). Use one selected point, previous diagnostic dt_min_s=0.00025, no tolerance changes. If justified test already existing split mode as diagnostic only. Review findings before smallest effective fix.
-2. Complete original/diagnostic physical benchmark only after cause is established and a supported correction is verified. Request approval before permanent configuration changes, including resistivity or timestep.
+1. RPC-018: compile and focused tests, retry existing two-point Abbrescia diagnostic smaller-minimum-timestep run with the new acceptance fix once, no other changes. Inspect actual operation/solver telemetry and any further failures. If complete, analyze actual persisted snapshots and compare physical observables, historical resistance discrepancy and measurements. Original dt_min=2 ms pre-existing temporal failure remains; do not retry unchanged original config or call diagnostic a production fix.
+2. If practical run still fails, isolate cause or report remaining limitation, avoid escalating numerical complexity automatically. Request explicit approval before permanent config changes.
 3. Next realistic spacer/HV-feed and operation checks, cumulative audit simplicity and performance review, then other existing physical validations.
 4. Defer theoretical numerical generalizations and architecture growth unless justified by real problems.
 
@@ -195,8 +201,9 @@ Neither residual cancellation nor polarity changes have yet been established in 
 
 
 
-## Active local execution packet RPC-017
-Status: EXECUTED. Starting audit HEAD `b3728b766bf28f857ba31b4d4ed9d0bfd4a0cb8e`; starting source/evidence ancestor `789399525dcc6634a8a04a65e80d9e949db8f676`; substantive source `4571ae502a1435079bf386499b6528b4ffda1444`. Evidence and exact bounded outcomes are in `docs/audit/RPC-017.md`. The raw RPC-016 run directory was unavailable, so horizon 101 s was used. Absolute mode failed at 100.01 s, full stage, attempt 7, dt 0.00025 s; all eight line-search trials left source and active polarities unchanged. Existing split mode failed earlier at 10 s during the HV-on transient and did not reach the 101 s horizon. No production config, source, tests, or historical outputs were changed; original checkout user changes were preserved. Raw logs remain at `/tmp/rpc-eqs-rpc017-runs/absolute.log` and `/tmp/rpc-eqs-rpc017-runs/split.log`. No physical validation or fix is claimed. Next responsible agent: **ChatGPT**. No more local runs are authorized by RPC-017.
+
+## Active local execution packet RPC-018
+Status: READY. Code checkpoint: cc499b78cd00bd5ab7f833fb342348f1545f4109. Both source CI runs passed. Next owner local Codex. Only permitted committed changes: docs/audit/RPC-018.md and CONTINUATION.md status/evidence/owner. No source, tests, production config, historical data or original checkout changes. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions. No full proposal sweep, 3D solve, repeated retries or timeout extension. Only the previously authorized temporary dt_min_s=0.00025 diagnostic variant is to be executed, identical physical inputs and tolerances. No additional split-mode run. A timeout/failure is evidence, not a successful simulation.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -204,9 +211,9 @@ git remote -v
 git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 789399525dcc6634a8a04a65e80d9e949db8f676 "$head_sha"
-git diff --name-only 789399525dcc6634a8a04a65e80d9e949db8f676 "$head_sha"
-# Inspect: only CONTINUATION.md allowed beyond prior evidence.
+git merge-base --is-ancestor cc499b78cd00bd5ab7f833fb342348f1545f4109 "$head_sha"
+git diff --name-only cc499b78cd00bd5ab7f833fb342348f1545f4109 "$head_sha"
+# Inspect: only CONTINUATION.md allowed beyond source checkpoint.
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
 df -h /tmp "$PWD"
@@ -218,148 +225,104 @@ git -C "$audit_dir" checkout --detach "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 export MPLBACKEND=Agg
-"$PY" -c 'import sys, platform, numpy, scipy; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__)'
-```
-
-Create "$run_root/trace_abbrescia.py" outside Git. Uses first matched point p0001, original schedule and stop/recording policy, previous smaller-minimum diagnostic. Absolute mode reproduces the failure and logs the actual Newton frame at the thrown exception, including every candidate along its existing eight-trial line search reconstructed observationally. Do not treat this read-only reconstruction as an additional accepted step. Record all terminal failure evidence; if diagnostic code itself fails, preserve original exception. Optional split mode uses already implemented defaults (only representation change) with same temporary minimum timestep, schedule and stopping criteria. To avoid a full campaign, the callback stops either run after it has advanced beyond the previous failing simulated time by 1 second, using an explicit diagnostic exception, without reporting physical completion. This does not change timestep targets before the failure. Pass the previously recorded failing time plus 1 s as the second CLI argument (if time is unavailable, use 101 s and disclose that selection). If previous failure later than this time is known, use the actual value. Keep 180 s wall timeout per invocation and do not retry. Use actual status rather than claiming success on timeout.
-
-```python
-from collections.abc import Mapping
-from copy import deepcopy
-from dataclasses import replace
-from pathlib import Path
-import json
-import sys
-import numpy as np
-from mrpc_sim.proposal.plan import build_proposal_plan
-from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
-from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import newton_current_balanced
-from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
-
-mode = sys.argv[1]
-assert mode in {"absolute","split"}
-limit_s = float(sys.argv[2])
-def emit(kind, **values):
-    print(json.dumps({"kind":kind, **values}, default=str), flush=True)
-def norm(a):
-    return float(np.max(np.abs(a), initial=0.))
-plan = build_proposal_plan(Path("configs/specific/proposals"), "abbrescia_alice",
-    abstract_experiment_ids={"reference_geometry"}, dimensions={"2D"})
-p = next(p for p in plan.region.points if p.point_id == "reference_geometry__p0001")
-schedule = plan.operation_schedule
-if isinstance(schedule, Mapping):
-    schedule = schedule[p.point_id]
-cfg = deepcopy(p.cfg)
-assert cfg["temporal2d"]["adaptive_time"]["dt_min_s"] == 0.002
-cfg["temporal2d"]["adaptive_time"]["dt_min_s"] = 0.00025
-cfg["temporal2d"]["newton"]["potential_representation"] = mode
-p = replace(p,cfg=cfg)
-sim = SlowRPCSimulation(p)
-model = sim.model
-emit("settings", point=p.point_id, mode=mode, limit_s=limit_s,
-     controls=cfg["temporal2d"], schedule=schedule, hv_feed=cfg.get("hv_feed"),
-     N=model.N, max_G_S=norm(model.G.data), max_C_F=norm(model.C.data))
-original = model.implicit_step
-def inspect_failure(error):
-    tb = error.__traceback__
-    frame = None
-    while tb is not None:
-        if tb.tb_frame.f_code.co_name == "implicit_step":
-            frame = tb.tb_frame
-        tb = tb.tb_next
-    if frame is None:
-        raise RuntimeError("no implicit_step frame")
-    v = frame.f_locals
-    F, base, rhs, I = v["F"],v["base"],v["rhs_const"],v["I"]
-    V, Vold, dt, delta = v["V"],v["Vold"],v["dt"],v["delta"]
-    free = model.free_idx
-    i = int(np.argmax(np.abs(F)))
-    node = int(free[i])
-    source = I[free]
-    row_scale = np.asarray(abs(base) @ np.abs(V[free])+np.abs(rhs)+np.abs(source))
-    physical = (laplacian_edge_balance(model.C,
-        V.astype(np.longdouble)-Vold.astype(np.longdouble))/dt
-        +laplacian_edge_balance(model.G,V)-I)[free]
-    j = int(np.argmax(np.abs(physical)))
-    fields = model.gap_effective_fields(V)
-    geometry = model.deposition_geometry
-    active = (~geometry.blocked_columns) & (geometry.patch_area_m2 > 0) & (
-        np.asarray(model.local_flux_Hz_cm2)[None,:] > 0)
-    emit("newton_failure", dt_s=dt, iteration=v.get("nonlinear_iterations"),
-         flux_Hz_cm2=model._flux_Hz_cm2, fixed_voltage_range_V=[float(model.fixed_V.min()),float(model.fixed_V.max())],
-         raw_residual_inf_A=norm(F), edge_residual_inf_A=norm(physical),
-         worst_node=node,x_m=float(model.x[node%model.nx]),z_m=float(model.z[node//model.nx]),
-         edge_worst_node=int(free[j]), edge_residual_at_raw_worst_A=float(physical[i]),
-         worst_G_diagonal_S=float(model.G[node,node]), worst_C_diagonal_F=float(model.C[node,node]),
-         worst_raw_row_scale_A=float(row_scale[i]), worst_roundoff_allowance_A=float(32*np.finfo(float).eps*row_scale[i]),
-         balanced_existing=newton_current_balanced(base,V[free],rhs,source,F),
-         delta_inf_V=norm(delta), tol_V=v.get("tol"),
-         max_source_A=norm(I), total_positive_source_A=float(np.sum(I[I>0])),
-         active_count=int(np.count_nonzero(active)),
-         min_active_abs_field_V_m=float(np.min(np.abs(fields[active]),initial=np.inf)))
-    for k in range(8):
-        lam = 0.5**k
-        trial = V.copy()
-        trial[free] = V[free]+lam*delta
-        trial[model.fixed_idx] = model.fixed_V
-        It,_ = model.source_vector(trial)
-        Ft = base@trial[free]-rhs-It[free]
-        edge = (laplacian_edge_balance(model.C,
-            trial.astype(np.longdouble)-Vold.astype(np.longdouble))/dt
-            +laplacian_edge_balance(model.G,trial)-It)[free]
-        changed = active & (np.sign(model.gap_effective_fields(trial)) != np.sign(fields))
-        emit("trial", lam=lam, raw_residual_inf_A=norm(Ft), edge_residual_inf_A=norm(edge),
-             balanced_existing=newton_current_balanced(base,trial[free],rhs,It[free],Ft),
-             proposed_delta_inf_V=norm(lam*delta), realized_delta_inf_V=norm(trial-V),
-             changed_active_polarities=int(np.count_nonzero(changed)),
-             source_delta_inf_A=norm(It-I),
-             source_delta_l1_A=float(np.sum(np.abs(It-I))))
-def traced(Vold,dt,*args,**kwargs):
-    try:
-        return original(Vold,dt,*args,**kwargs)
-    except RuntimeError as error:
-        if "Newton line search failed" in str(error):
-            try:
-                inspect_failure(error)
-            except Exception as diagnostic_error:
-                emit("diagnostic_error",error=repr(diagnostic_error))
-        raise
-if mode == "absolute":
-    model.implicit_step = traced
-
-class DiagnosticLimit(Exception):
-    pass
-def timing(event):
-    if event.get("event") in {"operation_update","initialize_state"}:
-        emit("event",data=event)
-    if event.get("event") == "solver_attempt":
-        if event.get("status") != "accepted":
-            emit("event",data=event)
-        elif event["simulated_time_s"] >= limit_s:
-            emit("diagnostic_limit",data=event)
-            raise DiagnosticLimit
-try:
-    result = sim.run_transient(stop_policy=plan.stop_policy,
-        recording_policy=plan.recording_policy,operation_schedule=schedule,timing_callback=timing)
-    emit("completed",completed=result.completed,stop_reason=result.stop_reason,
-         end_time_s=result.end_time_s)
-except DiagnosticLimit:
-    emit("stopped_after_diagnostic_horizon",limit_s=limit_s)
-except Exception as error:
-    emit("failed",error=repr(error))
-    raise
-```
-
-Run absolute mode once with selected diagnostic horizon. Use shell redirection to preserve stdout/stderr and exit code. The optional split diagnostic is authorized only if absolute reproduced the failure and recorded evidence points to absolute arithmetic/representability (e.g. active polarity and source unchanged while raw residual stagnates or differs materially from edge residual). If source polarity changes materially or cause remains unclear, stop and return evidence. Split diagnostic uses existing production implementation, no new solver options beyond selecting representation. Do not run full campaign or modify any source. Record split outcome and actual failure if applicable, including initialization/HV checks. No change to production config.
-
-```bash
-# Set limit_s from retained failure time + 1 second; disclose value.
-timeout 180s "$PY" "$run_root/trace_abbrescia.py" absolute "$limit_s" >"$run_root/absolute.log" 2>&1
-# If justified by actual absolute diagnostic:
-timeout 180s "$PY" "$run_root/trace_abbrescia.py" split "$limit_s" >"$run_root/split.log" 2>&1
+"$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__,pytest.__version__)'
+"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/spatial_model_2d_linear_solver.py software/tests/test_newton_contract.py
+timeout 120s "$PY" -m pytest -q software/tests/test_newton_contract.py software/tests/test_linear_solver.py software/tests/test_adaptive_time_accuracy.py software/tests/test_active_transient_convergence.py software/tests/test_abbrescia_hv_startup.py software/tests/test_planar_eqs_verification.py
 git status --short
 ```
 
-Acceptance for this *diagnostic* packet: exact failure time and stage from existing/new logs; identify actual raw and physical-edge residual maxima and nodes, local coefficient/voltage scale, update size vs existing voltage tolerance, raw vs existing balance checks, count source/polarity changes and source magnitude; record trial sequence and whether existing split pathway reaches diagnostic horizon. If a hypothesis is not supported, state so. The diagnostic runner's callback stops before accepting the horizon-crossing candidate; this is intentional, not a completed simulation. If raw logs or traceback diagnostics unavailable or timeout occurs, mark BLOCKED and return partial evidence. No claimed physical validation or fix from diagnosis alone. Summarize actual findings in docs/audit/RPC-017.md, keep raw logs outside Git. No additional runs, code edits or broad refactoring.
+If targeted checks pass, create this existing RPC-016 runner at "$run_root/compare_abbrescia.py", outside Git. Only use smaller_min_dt mode. It resolves the same two production points with the same diagnostic-only minimum timestep, unchanged error tolerances and physical schedule, and recomputes numerical metadata. Run once with 240 s timeout; capture stdout/stderr. Existing execution_timing.csv under output parent metadata records accepted/rejected attempts, operation events and newton_converged_without_descent telemetry. Preserve partial evidence if failure or timeout. If a point completed before another failed, report available stored snapshot from that point using the same read-only extraction in runner; no claim complete region or rerun. Analyze normal completed region only. If postprocessing fails after a physical run, retain completed stores and report that distinction.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-017.md and CONTINUATION.md, review staged diff, commit "Diagnose Abbrescia nonlinear convergence on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
+```python
+from dataclasses import replace
+from copy import deepcopy
+from pathlib import Path
+from collections.abc import Mapping
+import json
+import sys
+import time
+import numpy as np
+from mrpc_sim.proposal.plan import build_proposal_plan, numerical_policy_from_config
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+from mrpc_analysis.shared.derived_point import _evaluate_state
+from mrpc_analysis.specific.abbrescia_alice.analyze_campaign import _measured_evidence
+
+plan = build_proposal_plan(Path("configs/specific/proposals"), "abbrescia_alice",
+                           abstract_experiment_ids={"reference_geometry"}, dimensions={"2D"})
+targets = [(71.80591805289168,9876.359042607131),
+           (267.97211565673985,10353.622483012701)]
+points = tuple(p for p in plan.region.points if any(
+    p.rate_hz_cm2 == f and float(p.cfg["electrical"]["voltage_per_gap_V"]) == v
+    for f,v in targets))
+assert len(points) == 2, [p.point_id for p in points]
+ids = {p.point_id for p in points}
+meta = dict(plan.region.metadata)
+for key in ("fixed_experiments", "dimensions_by_point"):
+    meta[key] = {k:v for k,v in meta[key].items() if k in ids}
+def subset(value):
+    return {k:v for k,v in value.items() if k in ids} if isinstance(value, Mapping) else value
+plan = replace(plan, region=replace(plan.region, points=points, metadata=meta),
+               fixed_experiment_parameters=subset(plan.fixed_experiment_parameters),
+               numerical_policy=subset(plan.numerical_policy),
+               operation_schedule=subset(plan.operation_schedule))
+# A diagnostic-only variant, not a production config edit. Re-resolve
+# numerical metadata as well as the actual simulation point config.
+mode = sys.argv[2]
+assert mode in {"original", "smaller_min_dt"}
+if mode == "smaller_min_dt":
+    modified = []
+    for p in points:
+        cfg = deepcopy(p.cfg)
+        assert cfg["temporal2d"]["adaptive_time"]["dt_min_s"] == 0.002
+        cfg["temporal2d"]["adaptive_time"]["dt_min_s"] = 0.00025
+        modified.append(replace(p, cfg=cfg))
+    points = tuple(modified)
+    plan = replace(plan, region=replace(plan.region, points=points),
+                   numerical_policy={p.point_id: numerical_policy_from_config(
+                       p.cfg, dimension=p.dimension) for p in points})
+print("mode",mode,"numerical policy",plan.numerical_policy,flush=True)
+for p in points:
+    print("point",p.point_id,dict(plan.fixed_experiment_parameters[p.point_id]),flush=True)
+    print("resolved electrical",p.rho_ohm_cm,p.cfg["electrical"],flush=True)
+    print("geometry",p.cfg["geometry"],"hv_feed",p.cfg.get("hv_feed"),flush=True)
+print("stop",plan.stop_policy,"schedule",plan.operation_schedule,flush=True)
+measured,_ = _measured_evidence()
+print("measured_knees",json.dumps(measured),flush=True)
+root = Path(sys.argv[1]).resolve()
+start = time.perf_counter()
+result = execute_proposal_to_store(plan,root,recording_policy=plan.recording_policy)
+assert result.completed
+print("simulation_wall_s",time.perf_counter()-start,flush=True)
+for p in points:
+    directory = root/"points"/p.point_id
+    manifest = json.loads((directory/"manifest.json").read_text())
+    print("execution",p.point_id,manifest["execution"],flush=True)
+    with np.load(directory/"snapshots.npz",allow_pickle=False) as data:
+        idx = np.flatnonzero(np.isclose(data["time_s"],999.,rtol=0.,atol=1e-12))
+        assert idx.size == 1
+        voltage = data["potential_V"][idx[0]]
+    model = build_model(p)
+    model.apply_operations(hv_scale=1.,flux_scale=1.)
+    np.testing.assert_allclose(voltage[model.fixed_idx],model.fixed_V,rtol=0.,atol=1e-8)
+    state,_ = _evaluate_state(model,voltage,"2D")
+    weights = state["active_source_area_m2"]
+    mask = weights > 0
+    j = float(np.average(np.abs(state["gap_current_density_A_cm2"][mask]),weights=weights[mask]))
+    e = float(np.average(np.abs(state["gap_effective_fields_V_m"][mask]),weights=weights[mask]))
+    print("snapshot",json.dumps({"point_id":p.point_id,"time_s":999.,
+          "active_area_weighted_j_nAcm2":j*1e9,"active_area_weighted_E_kVcm":e/1e5,
+          "active_area_weighted_gap_voltage_V":e*float(p.cfg["geometry"]["gap_mm"])*1e-3,
+          "net_deposition_A":float(np.sum(state["deposition_current_A"]))}),flush=True)
+```
+
+```bash
+timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/audit_small_dt/run" smaller_min_dt >"$run_root/compare.log" 2>&1
+# If complete:
+timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit_small_dt/run"
+git status --short
+```
+
+Acceptance: compile and focused tests pass. Report exact run status, number of accepted supersteps and final reached simulated time per point, event/attempt status at 100 s flux-on and any later failure, number of accepted solver attempts using new fallback (and per implicit advance if available), normalized temporal error and timestep. Confirm no rejected temporal step accepted, no acceptance-tolerance changes. If full points completed, report both 999 s snapshot observables and actual analyzer CSV/plots, comparison against published knee current/gas voltage and historical model assumptions. The comparison to original main remains blocked because it failed both previous variants; no baseline-equivalence claim. The ordinary high-conductance edge current limitation remains; no strict physical terminal-current certification claim. Record exact exit codes/times/warnings; distinguish completed simulation, extraction failure, analyzer failure, timeout and diagnostic-only config. No permanent config change or new experimental data. If actual failure occurs, stop and return evidence rather than adjust parameters or acceptance. Preserve raw outputs outside Git.
+
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-018.md and CONTINUATION.md, review staged diff, commit "Validate RPC-018 Newton convergence on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
