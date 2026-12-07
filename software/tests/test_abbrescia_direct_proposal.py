@@ -50,6 +50,13 @@ def test_direct_proposal_matches_validated_model_and_schedule():
         assert (point.layout, point.spacer_shape) == (original.layout, original.spacer_shape)
         expected_cfg = deepcopy(original.cfg)
         expected_cfg["hv_feed"] = None
+        # RPC-023/025 passed an explicit schedule, bypassing inherited stopping.
+        # The declarative proposal must disable that computational criterion.
+        assert expected_cfg["stopping"]["after_hv_off_equilibrium"] is not None
+        expected_cfg["stopping"]["after_hv_off_equilibrium"] = None
+        native_schedule = native.operation_schedule[old_id]
+        assert native_schedule.equilibrium_hv_off is not None
+        assert native_schedule.equilibrium_stop_after_hv_off is not None
         # The previous temporary runner supplied the schedule separately.
         # The permanent setup declares that same schedule in its physical config.
         actual_cfg = deepcopy(point.cfg)
@@ -58,6 +65,11 @@ def test_direct_proposal_matches_validated_model_and_schedule():
         assert actual_cfg == expected_cfg
         schedule = direct.operation_schedule[point.point_id]
         assert schedule == expected_schedule
+        assert schedule.equilibrium_hv_off is None
+        assert schedule.equilibrium_stop_after_hv_off is None
+        assert point.cfg["physical_program"]["equilibrium_hv_off"] is None
+        assert point.cfg["physical_program"]["equilibrium_stop_after_hv_off"] is None
+        assert point.cfg["stopping"]["after_hv_off_equilibrium"] is None
         params = dict(direct.fixed_experiment_parameters[point.point_id])
         expected = dict(native.fixed_experiment_parameters[old_id])
         expected["rho_ohm_cm"] = 6.25e10

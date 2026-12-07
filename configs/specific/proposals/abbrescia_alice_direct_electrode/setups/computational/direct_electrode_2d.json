@@ -1,0 +1,7 @@
+{
+  "_extends": "../../../abbrescia_alice/setups/computational/abbrescia_alice_2d3d.json",
+  "_variables": {},
+  "stopping": {
+    "after_hv_off_equilibrium": null
+  }
+}

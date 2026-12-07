@@ -1605,6 +1605,8 @@
         "time_s": 10010,
         "hv_scale": 0
       }
-    ]
+    ],
+    "equilibrium_hv_off": null,
+    "equilibrium_stop_after_hv_off": null
   }
 }
