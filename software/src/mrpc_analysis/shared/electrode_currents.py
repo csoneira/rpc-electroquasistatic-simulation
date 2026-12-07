@@ -73,7 +73,10 @@ def backward_euler_reaction(model, V_old, V_new, dt_s: float) -> dict:
         if V_old.shape != (model.N,) or V_new.shape != (model.N,):
             raise ValueError("V_old and V_new must be full nodal state vectors")
         I_dep = model.deposition_result(V_new).current_A
-        I_disp = laplacian_edge_balance(model.C, V_new, correction=-V_old) / dt_s
+        # Form the temporal increment first to avoid cancellation of
+        # large, nearly equal spatial voltage drops.
+        change = V_new.astype(np.longdouble) - V_old.astype(np.longdouble)
+        I_disp = laplacian_edge_balance(model.C, change) / dt_s
         I_cond = laplacian_edge_balance(model.G, V_new)
     residual = I_disp + I_cond - I_dep
 
@@ -146,6 +149,7 @@ def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
         raise ValueError("direct boundary flux check requires fully biased outer mesh rows")
     old = model.potential_grid(V_old)
     new = model.potential_grid(V_new)
+    change = np.asarray(new, dtype=np.longdouble) - np.asarray(old, dtype=np.longdouble)
     I_dep, _ = model.source_vector(V_new)
     I_dep_grid = np.asarray(I_dep).reshape(model.nz, model.nx)
 
@@ -167,9 +171,9 @@ def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
                 model, element_row, i
             )
             dv_new = new[prescribed_row, i] - new[interior_row, i]
-            dv_old = old[prescribed_row, i] - old[interior_row, i]
+            dv_change = change[prescribed_row, i] - change[interior_row, i]
             total += (
-                c_edge * (dv_new - dv_old) / dt_s
+                c_edge * dv_change / dt_s
                 + g_edge * dv_new
                 - I_dep_grid[prescribed_row, i]
             )
