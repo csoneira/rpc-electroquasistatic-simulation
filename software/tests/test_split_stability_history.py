@@ -82,13 +82,16 @@ def test_split_operation_stability_uses_corrections(mode, monkeypatch):
 
 
 @pytest.mark.parametrize("buffer", ["memory", "disk"])
-def test_split_stability_epoch_restart_matches_uninterrupted(buffer, monkeypatch, tmp_path):
+@pytest.mark.parametrize("operation", ["flux", "hv"])
+def test_split_stability_epoch_restart_matches_uninterrupted(buffer, operation, monkeypatch, tmp_path):
     point = _setup("2D", monkeypatch, buffer)
     policy = RecordingPolicy.full_state_history()
     stop = _stop()
-    # Reset the epoch without altering reference; pre-event history must not
-    # enter the post-event stability window.
-    schedule = OperationSchedule((OperationEvent(DT, flux_scale=0.),))
+    # Test epoch reset with unchanged and changed reference; pre-event
+    # correction history must not enter the post-event stability window.
+    event = (OperationEvent(DT, flux_scale=0.) if operation == "flux"
+             else OperationEvent(DT, hv_scale=0.9))
+    schedule = OperationSchedule((event,))
     timer = [0.]
     monkeypatch.setattr(simulation, "perf_counter", lambda: timer[0])
     accepted = [0]
@@ -129,3 +132,35 @@ def test_correction_window_interpolates_boundary_and_includes_interior_extrema()
     assert span(times, corrections, 0.5) == pytest.approx(3e-18, rel=1e-14, abs=0.)
     assert span(times, corrections, 1.5) == pytest.approx(2e-18, rel=1e-14, abs=0.)
     assert np.isinf(span(times, corrections, -0.5))
+
+
+@pytest.mark.parametrize("mode", ["equilibrium", "hv_off", "stop_after_off"])
+def test_stable_split_epoch_still_certifies(mode, monkeypatch):
+    point = _setup("2D", monkeypatch)
+    def stationary_step(self, state, dt, **kwargs):
+        return SimpleNamespace(state=state, iterations=1)
+    monkeypatch.setattr(SplitEQSSolver, "step", stationary_step)
+    policy = RecordingPolicy.full_state_history()
+    criterion = PotentialEquilibriumCriterion(2*DT, TOL/6000.)
+    schedule = None
+    stop = FixedTimeStop(4*DT)
+    if mode == "equilibrium":
+        stop = _stop()
+    elif mode == "hv_off":
+        schedule = OperationSchedule((), equilibrium_hv_off=criterion)
+    else:
+        schedule = OperationSchedule((OperationEvent(DT, hv_scale=0.),),
+            initial_flux_scale=0., equilibrium_stop_after_hv_off=criterion)
+    result = simulation.execute_point(point, stop, recording_policy=policy,
+                                      operation_schedule=schedule)
+    assert result.completed
+    if mode == "equilibrium":
+        assert result.stop_reason == "equilibrium_reached"
+        assert result.end_time_s == 2*DT
+    elif mode == "hv_off":
+        assert len(result.applied_operation_events) == 1
+        assert result.applied_operation_events[0]["time_s"] == 2*DT
+        assert result.applied_operation_events[0]["max_window_change_V"] == 0.
+    else:
+        assert result.stop_reason == "equilibrium_after_hv_off"
+        assert result.end_time_s == 3*DT
