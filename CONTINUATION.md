@@ -1,11 +1,11 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-015, 2026-12-07
+## Checkpoint: RPC-016, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-014: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-014.md.
-- Latest substantive code/test checkpoint remains da460005f8557f2faad75f870735a8009bb4be60; RPC-015 is a physical validation investigation and documentation-only packet, not a solver change.
-- Next responsible agent: local Codex (RPC-015 bounded validation; source and evidence CI successful).
+- RPC-001 through RPC-014 reviewed and closed. RPC-015 local benchmark BLOCKED, reviewed; follow-up RPC-016 addresses the demonstrated startup regression and investigates the pre-existing timestep failure. Evidence docs/audit/RPC-001.md through RPC-015.md.
+- Latest substantive code/test checkpoint: 4571ae502a1435079bf386499b6528b4ffda1444.
+- Next responsible agent: local Codex (RPC-016 bounded validation; source CI verified successful).
 - User direction: prioritize physical validation, practical bug-free operation and simplicity; see AGENTS.md. Do not invent numerical changes without a practical defect.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
@@ -158,11 +158,21 @@ A second analysis limitation: _measured_evidence checks interpolation support at
 
 No new solver, test, config or data changes in RPC-015 at this stage. Source CI remains verified 454 passed; documentation-only handover. Prioritize reproduction of two exact existing matched points (not the other cross-product points) and the existing analyzer; real HV feed and scheduled switching also exercise the stricter RPC-010 certificate on a practical configuration. If audit fails and baseline succeeds, this is a concrete regression to fix before additional numerical work. If both succeed with physical discrepancies, identify input/model vs numerical causes before changing anything. If both fail, record pre-existing practical failure. Avoid full sweep and 3D. No new experimental or performance validation claimed at this stage.
 
+
+RPC-015 evidence commit c5c0be185a90a6ec337c76d8344d3dafe724d5f3 reviewed: only authorized docs changed. Evidence CI PR 47820385986 and push 47820377308 successful. Compilation and 17 focused tests passed (30.99 s). The actual production Abbrescia p0001/p0007 plans resolved the configured 1.5625e10 ohm cm bulk resistivity, 2 mm gap and glass thickness, epsilon glass=5, sigma gas=0, sigma spacer=1e-16 S/m and existing schedule. Catalog-declared gap extension warning retained. Measured knees from existing analyzer: 9795.412765 V and 3.23785112 nA/cm2 (ABS=10), 10038.278730 V and 12.61375016 nA/cm2 (ABS=2.2). Audit failed the new ordinary HV jump certificate at node 1958 (1.301313e-21 C residual vs 1.302313e-27 C limit). Baseline independently failed temporal accuracy at t=10.002 s, dt=0.002 s, normalized error 1.35562. Neither produced a complete store or 999 s snapshot. No physical validation, audit/baseline equivalence or finite-geometry resistance conclusion. RPC-015 is a reviewed blocked benchmark, not a successful validation.
+
+## RPC-016: practical ordinary HV startup regression correction
+The strict per-node edge charge criterion introduced by RPC-010 is too restrictive for ordinary float64 potentials in near-equipotential regions of the actual Abbrescia configuration. A small local incident charge scale can demand accuracy below voltage representability. Preserve physical edge residual and strict status, but include a local ordinary-only backward-error allowance eta_i=64*eps_float64*(abs(C) @ s)_i, with s=abs(jump) for the computed increment and s=abs(old)+abs(new) for the realized ordinary transition. Require abs(R_i)<=1e-30 C + 1e-6*incident_absolute_edge_charge_i + eta_i. The factor 64 is a fixed engineering margin, not a rigorous forward-error bound, an experimental uncertainty, or proof that every residual inside the allowance is caused by rounding. Uses assembled absolute matrix only for numerical scaling; physical residual still from off-diagonal edges. Existing strict certify_capacitive_jump and split solver/refinement/realized-state certificates unchanged. No added solver, user option, material coefficient, deposition law or time-integration change. Ordinary diagnostic metrics record strict Boolean and allowance; this permits unresolvable high-contrast synthetic ordinary jumps if within the backward-error allowance, without claiming they satisfy the strict certificate. Deliberate 1 V corruption and invalid solve tests retained and pass. The prior synthetic backend test in test_split_capacitive_jump.py explicitly changed its ordinary expectation from runtime rejection to successful backward-error acceptance with strict Boolean false and separate explicit strict rejection; the high-contrast split correction requirements and existing corruption tests are unchanged. This is a transparent policy correction driven by a demonstrated production failure, not a relaxation of physical split accuracy.
+
+Source commit 4571ae502a1435079bf386499b6528b4ffda1444 changes capacitive_jump.py, spatial_model_2d.py, spatial_model_3d.py, simulation.py, the existing synthetic split jump regression and adds test_abbrescia_hv_startup.py. Three new cases: actual production p0001 and p0007 HV startup reproduces exact ordinary electrostatic state and prescribed terminal voltage; synthetic near-equipotential ordinary acceptance/strict rejection and 1 V corruption rejection. Source push 47820925265 and PR 47820936463 completed/success; PR job 146634953529: 457 passed in 15.96 s, no unhandled pytest warnings. Both real production startup tests passed; not a full transient run. No direct local execution by ChatGPT or measured performance improvement.
+
+The separate pre-existing temporal failure is consistent with the controller correctly enforcing its configured minimum timestep, not yet proof of a defective algorithm. Inherited dt_min_s=0.002, dt_initial_s=0.01, dt_max_s=500, default potential_atol_V=1 and potential_rtol=1e-3 (unless effective config overrides); controller stops rather than accept normalized error>1 at minimum timestep. No changes to these defaults or acceptance criterion. A glass material Maxwell time estimate eps0*5*(1.5625e10*0.01) is about 6.92 ms, not necessarily the fastest system time constant. Test a temporary point-config copy with dt_min_s=0.00025 (8x smaller) while retaining all other settings, including error tolerances, initial timestep and stop/event schedule. This is a bounded diagnostic variant, not a proposed permanent config change or a claim that 0.25 ms suffices. If both versions complete, compare against measured knees and predicted drops; if not, preserve evidence and examine the actual failure rather than automatically reducing further. Production configuration changes need explicit user authorization. Keep the resistivity discrepancy investigation open.
+
 ## Immediate practical validation queue
-1. RPC-015: two matched Abbrescia ALICE STD production points, unchanged settings and program, audit and pre-audit baseline, comparison at stored 999 s irradiation snapshot and actual analysis. Record discrepancy to the historical planar resistance assumption and held-out measurement.
-2. Correct any demonstrated practical regression or analysis/configuration bug minimally, subject to user approval for production config changes. Next test realistic spacer/HV-feed and operation cases.
-3. Review cumulative audit changes for necessity and practical overhead, including strict initialization and HV-jump certificates. Compare realistic observables and do not add machinery merely for synthetic cases.
-4. Defer generalized numerical methods and architectural expansion until justified by real problems.
+1. RPC-016: confirm actual startup fix locally, retry the two matched original audit points once. If pre-existing temporal error persists, compare audit and original baseline under the same smaller-minimum-timestep diagnostic variant without altering production files or tolerances. Record physical observables and timings if complete.
+2. Investigate demonstrated practical failures before further solver changes. Review resistivity provenance and finite-geometry voltage drop only after complete evidence. Obtain explicit approval before permanent config changes.
+3. Next realistic spacer/HV-feed and operation checks, cumulative audit simplicity and performance review, then other existing physical validations.
+4. Defer theoretical numerical generalizations and architecture growth unless justified by real problems.
 
 ## Deferred scientific/architecture investigations (historical queue; not automatic implementation tasks)
 1. RPC-003 addresses fixed-reference split step field excursions; RPC-007 extends this to reference-changing operation events. RPC-009 corrects split voltage-stability policies with restartable fixed-reference epochs. Remaining: ordinary-state field changes, full split historical analysis/provenance, and rolling history buffer optimization after profiling. RPC-010 adds independent ideal HV jump free-charge verification and safe backend setpoint publication. RPC-011 adds bounded split HV jump edge-residual refinement. RPC-012 adds certified split electrostatic initialization and ordinary charge diagnostics. Remaining: singular/high-contrast capacitance factorization, ordinary uncertified near-flat states, persistent provenance, tolerance and cost on representative configurations. Prioritize practical representative validation and empirical closure validity/domain handling, then nonlinear convergence and architecture.
@@ -174,8 +184,9 @@ No new solver, test, config or data changes in RPC-015 at this stage. Source CI 
 
 
 
-## Active local execution packet RPC-015
-Status: BLOCKED. Starting evidence checkpoint: 25266c7300e571da168cc535676f09796a130f10; substantive source checkpoint da460005f8557f2faad75f870735a8009bb4be60 (both source and RPC-014 evidence CI verified). Next owner local Codex. Only permitted committed changes: docs/audit/RPC-015.md and CONTINUATION.md status/evidence/owner. No source, tests, production configuration, historical data or original checkout changes. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions; never delete existing files. No full proposal sweep or 3D. A known failure in audit does not prohibit the independent bounded baseline check; do not repair locally. No repeated retries or expanded timeouts.
+
+## Active local execution packet RPC-016
+Status: READY. Code checkpoint: 4571ae502a1435079bf386499b6528b4ffda1444. Source push and PR CI verified successful. Next owner local Codex. Only permitted committed changes: docs/audit/RPC-016.md and CONTINUATION.md status/evidence/owner. No source, tests, production config, historical data or original checkout changes. The temporary smaller-minimum-timestep variant below is authorized solely for this isolated validation, with explicit provenance and separate output; do not persist it to configs. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions. No full proposal sweep, 3D solve, repeated retries or timeout extension. Record any failure and return ownership.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -183,9 +194,9 @@ git remote -v
 git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 25266c7300e571da168cc535676f09796a130f10 "$head_sha"
-git diff --name-only 25266c7300e571da168cc535676f09796a130f10 "$head_sha"
-# Inspect: only CONTINUATION.md beyond prior evidence checkpoint.
+git merge-base --is-ancestor 4571ae502a1435079bf386499b6528b4ffda1444 "$head_sha"
+git diff --name-only 4571ae502a1435079bf386499b6528b4ffda1444 "$head_sha"
+# Inspect: only CONTINUATION.md allowed beyond source checkpoint.
 base_sha=c91398a3f3bf2dc5fe909997a5750cc9742ee7a4
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
@@ -198,20 +209,24 @@ git -C "$audit_dir" checkout --detach "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 export MPLBACKEND=Agg
-"$PY" -c 'import sys, platform, numpy, scipy; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__)'
+"$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__,pytest.__version__)'
+"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/capacitive_jump.py software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/simulation.py software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/spatial_model_2d.py software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/spatial_model_3d.py software/tests/test_abbrescia_hv_startup.py software/tests/test_split_capacitive_jump.py
+timeout 120s "$PY" -m pytest -q software/tests/test_abbrescia_hv_startup.py software/tests/test_capacitive_jump_certificate.py software/tests/test_split_capacitive_jump.py software/tests/test_hv_reaction_currents.py software/tests/test_adaptive_time_accuracy.py software/tests/test_electrostatic_initialization.py
+git status --short
 ```
 
-Create this temporary runner at "$run_root/compare_abbrescia.py", outside Git. Uses existing production plan, unchanged stop policy, physical programs and output requests, exactly two matched fixed experiments from reference_geometry. Record actual resolved materials, settings, event schedule and IDs; no tuning. Run audit and baseline separately even if one fails. For each completed run, use existing normal analysis launcher, compare its CSV with direct measured knee values. The runner also recomputes deposition from the actual stored 999 s snapshot (rounded potential representation if split, disclosed), without advancing physics, to distinguish nominal Phi*q prediction from evaluated source. The snapshot time is before flux-off; verify applied operation state and fixed voltages.
+If targeted checks pass, create this runner at "$run_root/compare_abbrescia.py", outside Git. Uses the same two matched production points, actual persisted snapshot and analyzer as RPC-015. Two explicitly labeled modes: original and smaller_min_dt. Diagnostic mode changes only dt_min_s on a temporary copy and recomputes numerical metadata; no production setting change.
 
 ```python
 from dataclasses import replace
+from copy import deepcopy
 from pathlib import Path
 from collections.abc import Mapping
 import json
 import sys
 import time
 import numpy as np
-from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.proposal.plan import build_proposal_plan, numerical_policy_from_config
 from mrpc_sim.proposal.run import execute_proposal_to_store
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 from mrpc_analysis.shared.derived_point import _evaluate_state
@@ -235,6 +250,22 @@ plan = replace(plan, region=replace(plan.region, points=points, metadata=meta),
                fixed_experiment_parameters=subset(plan.fixed_experiment_parameters),
                numerical_policy=subset(plan.numerical_policy),
                operation_schedule=subset(plan.operation_schedule))
+# A diagnostic-only variant, not a production config edit. Re-resolve
+# numerical metadata as well as the actual simulation point config.
+mode = sys.argv[2]
+assert mode in {"original", "smaller_min_dt"}
+if mode == "smaller_min_dt":
+    modified = []
+    for p in points:
+        cfg = deepcopy(p.cfg)
+        assert cfg["temporal2d"]["adaptive_time"]["dt_min_s"] == 0.002
+        cfg["temporal2d"]["adaptive_time"]["dt_min_s"] = 0.00025
+        modified.append(replace(p, cfg=cfg))
+    points = tuple(modified)
+    plan = replace(plan, region=replace(plan.region, points=points),
+                   numerical_policy={p.point_id: numerical_policy_from_config(
+                       p.cfg, dimension=p.dimension) for p in points})
+print("mode",mode,"numerical policy",plan.numerical_policy,flush=True)
 for p in points:
     print("point",p.point_id,dict(plan.fixed_experiment_parameters[p.point_id]),flush=True)
     print("resolved electrical",p.rho_ohm_cm,p.cfg["electrical"],flush=True)
@@ -269,28 +300,24 @@ for p in points:
           "net_deposition_A":float(np.sum(state["deposition_current_A"]))}),flush=True)
 ```
 
-Execute bounded commands individually and record actual exit codes. If one fails, preserve its traceback/output; do not treat it as success. Continue independent baseline run if worktree is clean and environment permits. Run analyzer only on completed stores. Use fresh output parents. No source modifications; return to starting audit HEAD before committing evidence.
+First retry original audit exactly once; record whether the initial jump succeeds and whether failure is now the pre-existing temporal tolerance. If original completes, run normal analyzer on completed store and report it, then do not run the diagnostic variant merely to change a working configuration. If original fails at minimum-timestep temporal accuracy, run the smaller-minimum-timestep diagnostic once per version, with identical physical configuration and tolerances, independent output roots. If original fails for another reason or times out, preserve evidence and stop this stage. Record actual statuses, never override a failed certificate or accept a timestep with error above one. If audit diagnostic fails, still run bounded baseline diagnostic once if worktree/environment permit. Never delete existing files. Analysis only on complete stores.
 
 ```bash
-timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/audit/run"
-# If complete:
-timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit/run"
-# Record analysis/abbrescia_comparison/2d/simulation_measurement_comparison.csv
+timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/audit_original/run" original
+# If completed: timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit_original/run"
+# If (and only if) original failed on minimum-timestep temporal accuracy:
+timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/audit_small_dt/run" smaller_min_dt
+# If completed: timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit_small_dt/run"
 git status --short
-# Require clean new worktree before switching:
+# Require clean new worktree before switching. Only for diagnostic comparison:
 git switch --detach "$base_sha"
-timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/baseline/run"
-# If complete:
-timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/baseline/run"
+timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/baseline_small_dt/run" smaller_min_dt
+# If completed: timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/baseline_small_dt/run"
 git status --short
 git switch --detach "$head_sha"
 git status --short
 ```
 
-Acceptance for successful execution: both matched points in both versions finish, snapshots at 999 s present, physical observables and stop/event history recorded, analyzer CSV/plots generated, exact exit codes and wall times recorded. Report any warnings (including gap/pressure extension), actual rho/per-plate override, geometry, flux and HV schedule, measured knee current and gas voltage, nominal and evaluated deposition current, gap voltage and audit vs baseline differences. Compare to archived and analytical drops without fitting or imposing artificial equality. Explicitly distinguish model current from measured current and finite-time state from equilibrium. If practical HV-jump certificate or other failure occurs, record exact operation, error, residual and scale, whether baseline reproduces it. If timeout or missing data, mark BLOCKED with partial evidence rather than claim validation. No new experimental detector data. No large files committed.
+Acceptance: compile and focused tests pass; original initial HV transition succeeds. Report exact run status for each attempted variant, actual solver-attempt errors and operation events, both 999 s snapshots and model/measurement observables when available, current and voltage-drop discrepancies, measured timings and diagnostic vs original config difference. The smaller minimum timestep is not a permanent fix until evidence and user approval support it. If complete runs remain unavailable, mark physical validation BLOCKED, but distinguish any successfully validated bug correction. Preserve raw output outside Git. No claims of experimental validation from successful startup alone.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure validation worktree is at head_sha, stage only docs/audit/RPC-015.md and CONTINUATION.md, review staged diff, commit "Validate RPC-015 Abbrescia benchmark on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
-
-
-### RPC-015 execution handover (2026-12-07)
-Status: BLOCKED. Evidence report: docs/audit/RPC-015.md. Focused analyzer/planar/transient/storage checks passed (17 passed in 30.99 s). The audit run failed its HV free-charge certificate at node 1958 (residual 1.301313e-21 C, limit 1.302313e-27 C); the baseline independently failed its event-limited transient tolerance at t=10.002 s (normalized error 1.35562). Neither produced completed stores or 999 s snapshots, so analysis and physical observable comparison are unavailable. No repairs or retries. Next responsible agent: ChatGPT to investigate and issue next direction.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure validation worktree is at head_sha, stage only docs/audit/RPC-016.md and CONTINUATION.md, review staged diff, commit "Validate RPC-016 practical HV startup on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
