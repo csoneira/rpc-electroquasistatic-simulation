@@ -5,7 +5,7 @@
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
 - RPC-001 through RPC-024 reviewed. RPC-025 completed the one authorized high-rate direct-electrode full-cycle run; see [docs/audit/RPC-025.md](docs/audit/RPC-025.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
-- Tested audit head: `a990d0c0e3c8dd8fdccbd1f2c1fb7a5e135c7264`; execution exited 0. Evidence-only commit follows. Next responsible agent: CHATGPT.
+- Tested audit head: `a990d0c0e3c8dd8fdccbd1f2c1fb7a5e135c7264`; execution exited 0. Evidence commit `4c0f8768d30777d837f6322ce1875d465b3cae49` was pushed and matched remote. Its push CI run `47857797449` was in progress and PR CI run `47857815760` was queued at handover. Next responsible agent: CHATGPT.
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. Permanent production proposal changes require explicit approval; do not silently substitute the direct model for the native finite feed.
 - Remote HEAD is authoritative. RPC-025 is EXECUTED; stop local validation and tell the user to enter `continue` in ChatGPT, not Codex. No background work is implied.
 
