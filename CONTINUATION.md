@@ -1,12 +1,12 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-019, 2026-12-07
+## Checkpoint: RPC-020, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-014 closed. RPC-015 through RPC-018 reviewed; Abbrescia physical benchmark remains blocked, ordinary startup regression fixed, Newton no-descent correction verified in tests and one actual full implicit stage, but not a complete timestep.
-- Latest substantive source: 45e295b26f6ad70125e7e554747aeac5635e1bcf. RPC-019 fixes a practical experimental-analysis defect; no solver changes.
-- Next responsible agent: local Codex (bounded measurement analysis and finite-spacer physical comparison; gate below).
-- User direction: physical validation, practical bug-free operation and simplicity; AGENTS.md controls. Do not invent numerical changes without a practical defect.
+- RPC-001 through RPC-014 closed. RPC-015 through RPC-018 reviewed; Abbrescia finite transient remains blocked. RPC-019 source correction passes CI, local evidence not yet committed. User explicitly reprioritized restoring Abbrescia; finite-spacer comparison postponed, not discarded.
+- Latest substantive source: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass; source push 47834787279 and PR 47834799901 success). Handover HEAD a724a02e12860293a6a33e9222922bd2d7ddb837 push 47835221275 and PR 47835237955 success.
+- Next responsible agent: local Codex (historical comparison and stationary reproduction). This packet supersedes unstarted RPC-019 execution. If RPC-019 is already executing, stop at a safe boundary, preserve any output/evidence, do not overlap executions or publish against a stale HEAD. Report partial evidence and refresh handover; do not delete results.
+- User direction: restore successful physical operation, identify the actual regression before altering the solver, prioritize simplicity and physical validation. AGENTS.md controls.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
 ## RPC-001 implemented correction
@@ -191,11 +191,20 @@ Actual Fig. 12 digitized source-off data terminate at gas voltage 10057.04099821
 
 Source commit 45e295b26f6ad70125e7e554747aeac5635e1bcf changes only analyze_campaign.py and adds test_abbrescia_measurement_support.py. Three cases: actual measurement support and knee consistency for both ABS settings; end-to-end analyzer on all four actual voltage/rate combinations using synthetic stored potentials (retains four rows, three supported comparisons, one unsupported with blank measurement fields; real data and plots). Final source CI at handover: pull_request 47834799901: completed/success; push 47834787279: completed/success. Full-suite job 146682752123: 463 passed in 27.17s. No direct local repository execution by ChatGPT, no numerical solver or production config/data modifications. Next practical validation: use the already successful RPC-014 two-point runner with only the abstract experiment selector changed from planar to finite_spacers. This is a controlled comparison geometry, not an experimentally established spacer layout.
 
+
+RPC-019 local validation was still READY at the time of this explicit user reprioritization. No RPC-019 local report present. Keep the three measurement-support regressions and complete the focused analysis checks in RPC-020. Preserve the prior finite-spacer packet in git history at a724a02e; resume only after the Abbrescia regression work or explicit change of priority.
+
+## RPC-020: isolate historical Abbrescia transient regression
+Historical successful stationary validation and present finite-geometry transient are distinct experiments. Historical script legacy/validation/abbrescia_independent_rate_validation_standalone.py uses an 8-node simplified planar geometry, eight-level flux continuation, effective rho=6.25e10 ohm cm from published resistance and measured cross-rate current/voltage comparison. Current finite external-feed proposal uses rho=1.5625e10 ohm cm, scheduled HV on at 10 s and flux on at 100 s, many nodes and abrupt transitions. Historical held-out ABS=2.2 prediction was about 12.083 nA/cm2 vs measured 12.6138 nA/cm2, gas-voltage error about +13.26 V. Do not equate historical stationary success with proof that the full transient ever completed. Identify an actual last successful finite transient checkpoint, if any.
+
+Verified exact historical commit 20e9a462f84351e273eb6b044797a521ccab1645 ("Control transient integration error with backward Euler step doubling") and its parent 0a27830ab09fa67007c0592d504cbf3c324d0c78. Its only changes: simulation.py, numerical methods documentation, adaptive accuracy and planar tests. The complete configs and data Git tree SHAs are identical across this pair: configs 19cb52a8f543412c0a311b6a77e3ac8cb85df160, data 6e42ded05cf6c47cad58afcd43fe85e417b00072. Current config tree differs only in unrelated LIP monogap/HADES and Lippmann-Riegler files; Abbrescia proposal and its inherited configs unchanged (verify resolved cfg and schedule at runtime). Data tree still identical. Both historical revisions expose the same production proposal plan and run_transient signatures. Parent controller accepts a single backward-Euler solve based on field-excursion policy (including historical minimum-step behavior); child uses full step vs two half steps and normalized temporal-error acceptance. The current failure at minimum timestep and later half-step failure make this a strong causal candidate, not established causation until executed. Existing baseline c91398a and audit failures documented in RPC-015 through 018; do not repeat those identical failed configurations.
+
+First reproduce the actual historical stationary validation unchanged against current production modules in a clean isolated checkout, then execute one exact existing finite-geometry p0001 point before and after the suspect commit, unchanged native configuration, schedule and stopping criteria. Capture resolved settings and run results, not just test counts. If parent completes and child fails with temporal error, isolate the regression to this commit for that case; if both fail, this change alone does not explain the earlier failure; if both complete, inspect later history. Preserve historical numerical behavior, even if it accepts steps that would fail a modern criterion: this is a diagnostic comparison, not approval of historical accuracy. Report actual physical observables and comparison to experimental reference only where available. Do not revert globally, weaken tolerances, modify physical inputs, invent a new solver or claim success until the evidence is reviewed. No source or production config changes in this handover.
+
 ## Immediate practical validation queue
-1. RPC-019: compile and focused measurement analysis tests; independently reproduce the existing finite_spacers 2D passive and active production cases on audit vs exact main baseline. No physical or numerical settings changes. Inspect observable differences and actual analysis completion. If a failure arises, identify whether pre-existing before correcting.
-2. Keep Abbrescia external-feed high-conductance convergence limitation and resistivity discrepancy explicitly open. Do not rerun without new evidence. Next practical HV-feed/spacer operation check or another existing literature/experimental benchmark that does not repeat the same failure.
-3. Review accumulated audit changes for necessity and practical cost; only simplify through evidence-based changes that retain bug fixes.
-4. Defer theoretical numerical generalizations and architecture growth unless justified by real problems.
+1. RPC-020: historical stationary reproduction on current code and exact pre/post step-doubling finite transient comparison. Preserve actual measurements, physical observables and failure logs.
+2. If the suspect change is isolated, choose the smallest effective restoration strategy that retains previously validated physical behavior; verify real transient completion, relevant convergence accuracy and preservation of Lippmann-Riegler planar results before release. If parent fails, investigate earlier exact finite-proposal revisions and existing successful local run manifests, not endless tolerance changes. Any permanent configuration change requires user approval.
+3. Defer finite-spacer comparison from RPC-019 until Abbrescia restoration is addressed. Review practical performance and cumulative complexity later.
 
 ## Deferred scientific/architecture investigations (historical queue; not automatic implementation tasks)
 1. RPC-003 addresses fixed-reference split step field excursions; RPC-007 extends this to reference-changing operation events. RPC-009 corrects split voltage-stability policies with restartable fixed-reference epochs. Remaining: ordinary-state field changes, full split historical analysis/provenance, and rolling history buffer optimization after profiling. RPC-010 adds independent ideal HV jump free-charge verification and safe backend setpoint publication. RPC-011 adds bounded split HV jump edge-residual refinement. RPC-012 adds certified split electrostatic initialization and ordinary charge diagnostics. Remaining: singular/high-contrast capacitance factorization, ordinary uncertified near-flat states, persistent provenance, tolerance and cost on representative configurations. Prioritize practical representative validation and empirical closure validity/domain handling, then nonlinear convergence and architecture.
@@ -205,14 +214,8 @@ Source commit 45e295b26f6ad70125e7e554747aeac5635e1bcf changes only analyze_camp
 5. Review remaining spacer geometry and effective gas-field/deposition reconstruction, distinguishing 2D and 3D models and empirical assumptions. Verify Gaussian vs MC discretization convergence on nonuniform meshes; they currently use different discrete weighting rules. Consider caching deterministic transport only after profiling. Review physical current/charge closure inputs, geometry provenance and supported rate programs.
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
-
-
-
-
-
-
-## Active local execution packet RPC-019
-Status: READY. Code checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf. Local validation may proceed independently if source CI is pending; stop on known source failure. ChatGPT must verify full source CI before accepting the packet. Next owner local Codex. Only permitted committed changes: docs/audit/RPC-019.md and CONTINUATION.md status/evidence/owner. No source, tests, production config, historical data or original checkout changes. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions. No full proposal sweep, 3D solve, repeated retries or timeout extension. Do not rerun Abbrescia physics. Record exact exits/times/warnings; if audit finite-spacer fails, run bounded baseline comparison independently when safe. Do not repair locally.
+## Active local execution packet RPC-020
+Status: READY. Starting ancestor a724a02e12860293a6a33e9222922bd2d7ddb837. Latest substantive source 45e295b26f6ad70125e7e554747aeac5635e1bcf; verified source and documentation CI success. Next owner local Codex. Only permitted committed changes: docs/audit/RPC-020.md and CONTINUATION.md status/evidence/owner (RPC-019 focused test results may be included in RPC-020.md). No source, tests, production config, historical results or original checkout changes. This is an explicit user-priority replacement of the previous READY spacer packet, not authorization to overlap work. Preserve all earlier worktrees, user deletions and any RPC-019 output. Use existing .venv, fresh sparse detached worktree, isolated temporary output, no full proposal sweep, no 3D solve, repeated retries or enlarged timeouts. Do not change any solver settings or minimum timestep.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -220,95 +223,133 @@ git remote -v
 git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 45e295b26f6ad70125e7e554747aeac5635e1bcf "$head_sha"
-git diff --name-only 45e295b26f6ad70125e7e554747aeac5635e1bcf "$head_sha"
-# Inspect: only CONTINUATION.md allowed beyond source checkpoint.
-base_sha=c91398a3f3bf2dc5fe909997a5750cc9742ee7a4
+git merge-base --is-ancestor a724a02e12860293a6a33e9222922bd2d7ddb837 "$head_sha"
+git diff --name-only a724a02e12860293a6a33e9222922bd2d7ddb837 "$head_sha"
+# Inspect: only CONTINUATION.md allowed beyond this starting ancestor.
+before=0a27830ab09fa67007c0592d504cbf3c324d0c78
+after=20e9a462f84351e273eb6b044797a521ccab1645
+test "$(git rev-parse "$after^")" = "$before"
+git diff --stat "$before" "$after"
+git diff --exit-code "$before" "$after" -- configs data
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
 df -h /tmp "$PWD"
 audit_dir=$(mktemp -d)
 run_root=$(mktemp -d)
 git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
-git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit docs/legacy/publication/reference_data
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit docs/legacy/publication/reference_data legacy/validation
 git -C "$audit_dir" checkout --detach "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 export MPLBACKEND=Agg
 "$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__,pytest.__version__)'
 "$PY" -m py_compile software/src/mrpc_analysis/specific/abbrescia_alice/analyze_campaign.py software/tests/test_abbrescia_measurement_support.py
-timeout 120s "$PY" -m pytest -q software/tests/test_abbrescia_measurement_support.py software/tests/test_external_data.py software/tests/test_lippmann_riegler_analysis.py software/tests/test_abbrescia_hv_startup.py software/tests/test_planar_eqs_verification.py
+timeout 120s "$PY" -m pytest -q software/tests/test_abbrescia_measurement_support.py software/tests/test_external_data.py software/tests/test_lippmann_riegler_analysis.py
 git status --short
 ```
 
-If targeted checks pass, create this runner at "$run_root/compare_spacers.py", outside Git. Identical RPC-014 runner except abstract experiment selector finite_spacers; select existing 2D passive zero closure at 0 Hz/cm2 and active Lippmann-Riegler at 500 Hz/cm2, unchanged physical configs and equilibrium stop policy. Print full resolved geometry and numerical policy as additional evidence if desired (observational only). This is a controlled two 1 mm full-width spacer bar benchmark on 30 mm footprint, not an experimental spacer validation. Do not equate exact planar reference with expected finite-spacer fields. Use same interpreter/runner and identical config for both versions.
+Stationary reproduction: run the unchanged historical script using current audit modules, only inside this fresh isolated checkout. The script creates results/abbrescia_alice/validation relative to its own checkout; verify the directory did not preexist there. Preserve its outputs and exact exit. Compare both leave-one-condition-out results with the archived report (docs/legacy/validation/2026_10_12_VALIDATION_ABBRESCIA_2024_ALICE_STD_INDEPENDENT_RATE_VALIDATION.md at the repository revision; use git show if outside sparse paths). Copy/read the small CSVs outside git if needed. If the historical script fails, preserve traceback and still run independent historical transient comparison if safe. Do not edit the historical script.
+
+```bash
+test ! -e results/abbrescia_alice/validation
+timeout 120s "$PY" legacy/validation/abbrescia_independent_rate_validation_standalone.py >"$run_root/stationary.log" 2>&1
+# Record actual exit; on success read both generated CSV files:
+# results/abbrescia_alice/validation/fig14_knee_charge_inference.csv
+# results/abbrescia_alice/validation/independent_rate_EQS_cross_validation.csv
+git status --short
+```
+
+Create this temporary runner at "$run_root/compare_history.py" outside Git. Uses the identical native point p0001 (ABS=10, 71.80591805289168 Hz/cm2, 9876.359042607131 V) and production transient method, native stop and recording policies, including 999 s snapshot and original 2 ms minimum timestep. No altered diagnostic settings or shortened physics. Use the same interpreter and runner in both historical checkouts. Observe attempts and operation events via existing timing callback, record exact failure and last accepted time. In successful run save snapshot and print basic field observables; these are numerical physical-model checks, not experimental agreement by themselves. This isolates the solver driver from downstream storage/plotting, which can be checked after restoration.
 
 ```python
-from dataclasses import replace
-from pathlib import Path
 from collections.abc import Mapping
+from pathlib import Path
+import hashlib
 import json
 import sys
 import time
 import numpy as np
 from mrpc_sim.proposal.plan import build_proposal_plan
-from mrpc_sim.proposal.run import execute_proposal_to_store
-from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs, point_analysis_directory
-from mrpc_analysis.shared.store import load_stored_region
-from mrpc_analysis.shared.region_summary import summarize_stored_region
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
 
-plan = build_proposal_plan(Path("configs/specific/proposals"), "lippmann_riegler",
-                           abstract_experiment_ids={"finite_spacers"}, dimensions={"2D"})
-points = tuple(p for p in plan.region.points if
-    (p.rate_hz_cm2, p.cfg["rate_loading"]["deposited_charge_model"]) in
-    {(0., "zero"), (500., "lippmann_riegler_qEg_lut")})
-assert len(points) == 2
-ids = {p.point_id for p in points}
-meta = dict(plan.region.metadata)
-for key in ("fixed_experiments", "dimensions_by_point"):
-    meta[key] = {k:v for k,v in meta[key].items() if k in ids}
-def subset(value):
-    return {k:v for k,v in value.items() if k in ids} if isinstance(value, Mapping) else value
-plan = replace(plan, region=replace(plan.region, points=points, metadata=meta),
-               fixed_experiment_parameters=subset(plan.fixed_experiment_parameters),
-               numerical_policy=subset(plan.numerical_policy),
-               operation_schedule=subset(plan.operation_schedule))
-for p in points:
-    print(p.point_id, dict(plan.fixed_experiment_parameters[p.point_id]), flush=True)
-root = Path(sys.argv[1]).resolve()
+def emit(kind, **values):
+    print(json.dumps({"kind":kind, **values}, default=str, sort_keys=True), flush=True)
+
+plan = build_proposal_plan(Path("configs/specific/proposals"), "abbrescia_alice",
+    abstract_experiment_ids={"reference_geometry"}, dimensions={"2D"})
+p = next(p for p in plan.region.points if p.point_id == "reference_geometry__p0001")
+assert p.rate_hz_cm2 == 71.80591805289168
+assert float(p.cfg["electrical"]["voltage_per_gap_V"]) == 9876.359042607131
+assert p.cfg["temporal2d"]["adaptive_time"]["dt_min_s"] == 0.002
+schedule = plan.operation_schedule
+if isinstance(schedule, Mapping):
+    schedule = schedule[p.point_id]
+policy = plan.numerical_policy
+if isinstance(policy, Mapping):
+    policy = policy[p.point_id]
+cfg_text = json.dumps(p.cfg, sort_keys=True, default=str)
+emit("settings", point=p.point_id, cfg=p.cfg,
+     config_sha256=hashlib.sha256(cfg_text.encode()).hexdigest(),
+     schedule=schedule, stop=plan.stop_policy, recording=plan.recording_policy,
+     numerical_policy=policy)
+sim = SlowRPCSimulation(p)
+last = None
+count = 0
+def timing(event):
+    global last, count
+    if event.get("event") == "solver_attempt":
+        if event.get("status") == "accepted":
+            last = event
+            count += 1
+        else:
+            emit("attempt", data=event)
+    elif event.get("event") in {"operation_update", "initialize_state"}:
+        emit("event", data=event)
 start = time.perf_counter()
-result = execute_proposal_to_store(plan, root, recording_policy=plan.recording_policy)
-assert result.completed
-print("simulation_wall_s", time.perf_counter()-start, flush=True)
-derive_proposal_run_outputs(root)
-rows = summarize_stored_region(load_stored_region(root, require_complete=True))
-for row in rows:
-    point = root / "points" / row["point_id"]
-    manifest = json.loads((point / "manifest.json").read_text())
-    cfg = manifest["point"]["cfg"]
-    center_x = (float(cfg["world"].get("detector_origin_x_mm",0.))
-                + 0.5*float(cfg["geometry"]["domain_mm"])) * 1e-3
-    with np.load(point / "final_state.npz") as raw:
-        x = raw["x_nodes_m"]
-    with np.load(point_analysis_directory(point) / "derived_state.npz") as state:
-        field = float(np.mean(np.abs(state["gap_effective_fields_V_m"][...,np.argmin(abs(x-center_x))])))
-    nominal = float(cfg["electrical"]["voltage_per_gap_V"]) / (float(cfg["geometry"]["gap_mm"])*1e-3)
-    print(json.dumps({**row,"center_field_change_percent":100*(field/nominal-1)}),flush=True)
+try:
+    result = sim.run_transient(stop_policy=plan.stop_policy,
+        recording_policy=plan.recording_policy, operation_schedule=schedule,
+        timing_callback=timing)
+    emit("result", completed=result.completed, stop_reason=result.stop_reason,
+         end_time_s=result.end_time_s, supersteps=result.supersteps,
+         wall_s=time.perf_counter()-start, operations=result.applied_operation_events,
+         last_accepted_attempt=last, observed_accepted_count=count)
+    assert result.completed
+    assert 999. in result.snapshots
+    voltage = result.snapshots[999.]
+    fields = np.abs(result.model.gap_effective_fields(voltage))
+    weights = result.model.deposition_geometry.patch_area_m2
+    active = (weights > 0) & (~result.model.deposition_geometry.blocked_columns)
+    emit("irradiation_snapshot", time_s=999.,
+         mean_active_field_kV_cm=float(np.average(fields[active], weights=weights[active])/1e5),
+         mean_active_gap_voltage_V=float(np.average(fields[active],weights=weights[active])
+             * float(p.cfg["geometry"]["gap_mm"])*1e-3),
+         active_min_field_kV_cm=float(np.min(fields[active])/1e5),
+         active_max_field_kV_cm=float(np.max(fields[active])/1e5))
+    np.savez(sys.argv[1], voltage=voltage, fields=fields,
+             times_s=result.times_s, accepted_dt_s=result.accepted_dt_s)
+except Exception as error:
+    emit("failed", error=repr(error), observed_accepted_count=count,
+         last_accepted_attempt=last, wall_s=time.perf_counter()-start)
+    raise
 ```
 
+Run the historical parent and child once each with separate logs and 180 s wall timeout per run. Do not stop the independent child run merely because parent failed. If stationary results are untracked but ignored, leave them in this fresh checkout; do not switch if tracked changes appeared. If disk or checkout fails, report exact blocker and preserve evidence. On completion return to audit HEAD before publishing. The historical parent and child have identical native config/data trees, but compare printed resolved config digest, schedule, stop policy and actual mesh/observables; the current case is not guaranteed equivalent solely by filename.
+
 ```bash
-timeout 180s "$PY" "$run_root/compare_spacers.py" "$run_root/audit/run" >"$run_root/audit.log" 2>&1
-# If complete:
-timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit/run"
 git status --short
-# Require clean new worktree before switching, never switch original checkout.
-git switch --detach "$base_sha"
-timeout 180s "$PY" "$run_root/compare_spacers.py" "$run_root/baseline/run" >"$run_root/baseline.log" 2>&1
+# Require no tracked changes; never switch original checkout.
+git switch --detach "$before"
+timeout 180s "$PY" "$run_root/compare_history.py" "$run_root/before.npz" >"$run_root/before.log" 2>&1
+# Record actual exit, wall time and final log; continue independent child.
+git status --short
+git switch --detach "$after"
+timeout 180s "$PY" "$run_root/compare_history.py" "$run_root/after.npz" >"$run_root/after.log" 2>&1
 git status --short
 git switch --detach "$head_sha"
 git status --short
 ```
 
-Acceptance: compile and focused tests pass; actual finite-spacer points complete under existing stop policy, audit analysis produces output, record exact statuses, stop reasons, supersteps, field mean and center field change, current density, net deposition and measured wall times, baseline/audit differences by point ID. Verify blocked/nonblocked deposition geometry and report geometry if available; distinguish actual physical observables from mock analyzer fixture values. Compare with RPC-014 planar reference descriptively (do not impose equality). If either bounded run fails/timeout, mark physical comparison BLOCKED and preserve partial evidence, not success. No config tuning, source edits, large files or new experimental claims.
+Acceptance for this diagnostic: record actual historical stationary script success/failure, both cross-rate predicted/measured current and gas voltage errors, both exact historical transient outcomes and failure time/step/error, last accepted step and any completed snapshot observables, identical resolved input digests/settings or disclose any difference. Distinguish a confirmed regression across the single commit from a hypothesis if both fail, complete or time out. A successful old simulation is not proof of sufficient temporal accuracy. No claim that current solver is restored until current production rerun passes. Do not attempt repairs locally or alter tolerances, time limits, empirical parameters or configurations. No large files committed. Preserve outputs and record their paths.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-019.md and CONTINUATION.md, review staged diff, commit "Validate RPC-019 measurement support and finite spacers on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-020.md and CONTINUATION.md, review staged diff, commit "Trace Abbrescia historical regression on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
