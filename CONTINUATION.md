@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-028 validation complete, 2026-12-07
+## Checkpoint: RPC-029, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-026 reviewed. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-028 reviewed. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- Tested source head: `2fab993ab03114994d0a2fd09745d3a345c2c50a`; CI runs `47863400910` (push) and `47863422496` (PR) both passed with 467 tests and 4 expected warnings. Next responsible agent: CHATGPT.
+- Tested source head: `2fab993ab03114994d0a2fd09745d3a345c2c50a`; CI runs `47863400910` (push) and `47863422496` (PR) both passed with 467 tests and 4 expected warnings. Next responsible agent: local Codex (RPC-029 controlled in-memory 2D microgap mesh refinement, no production changes).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. RPC-028 is EXECUTED; return ownership to ChatGPT.
+- Remote HEAD is authoritative. After RPC-029 EXECUTED/BLOCKED return ownership to ChatGPT.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -631,9 +631,93 @@ Local validation handover: BLOCKED on the known CI failure; no local compile, fo
 ## RPC-028: correct direct proposal inheritance, preserve exact schedule regression
 Reviewed RPC-027 evidence commit abfaed94dd4668608ef2b447fc98129b0ecb6faf (CONTINUATION.md and docs/audit/RPC-027.md only). Source CI runs 47861917674 and 47861934636 failed, PR job 146778037494 log independently retrieved: 466 passed, 1 failed, 4 expected warnings in 57.35 s. Evidence CI 47862674005 and 47862693924 also failed on same code. No local compilation/tests/simulation ran. This is a real configuration defect, not test weakness. Deep merge in shared/config.py retains external_feed_base physical_program.equilibrium_hv_off (100 s, 0.005), and computational stopping.after_hv_off_equilibrium (100 s, 0.005, min_time 100 s); plan.py injects latter into schedule. RPC-023/025 supplied explicit OperationSchedule without either. Native configured equilibrium policies can trigger early HV off and early stop. Exact schedule equivalence must remain. Correction only in authorized new proposal: physical null equilibrium_hv_off and equilibrium_stop_after_hv_off; new computational child inherits exact native reference computational setup, sets stopping.after_hv_off_equilibrium null; new proposal points to child. No solver, native proposal, physical geometry, material, closure, numerical tolerance or event changes. Regression expected config accounts only for this intentional inactive computational stop override; keeps exact equality of schedule against independent 400-event reference and asserts native criteria remain active. New explicit null assertions on resolved config and schedule. User approval remains PR #34 comment 7487572964.
 
-## Active local execution packet RPC-028
+## Historical local execution packet RPC-028
 Status: EXECUTED (2026-12-07). Starting audit head `2fab993ab03114994d0a2fd09745d3a345c2c50a`. The authorized compile check and focused tests passed; the single native run completed both points at 11000 s with 2010 accepted steps and no rejections per point, and the analyzer completed. See [docs/audit/RPC-028.md](docs/audit/RPC-028.md) for numerical results, integrity checks, timings, artifacts and limitations. Only the evidence report and this handover were changed locally. Next responsible agent: CHATGPT.
 
 Before launching, check new CI status. If known failed, report BLOCKED including exact failing assertion/log and skip local simulation. Run RPC-027 py_compile and focused pytest (150 s). If tests pass and CI not known failed, run exactly the historical RPC-027 unmodified native production runner for both new proposal points with 720 s total outer bound. Ensure output directory does not exist and log parent exists. Verify fixed time stop at 11000 s for each, exactly 400 applied scheduled events (no equilibrium-triggered events), initial zero HV/flux, original snapshots including 11000 s; report actual accepted steps, timing, payload integrity, analyzer identity and measured comparison. Preserve expected 2 mm closure-domain warning. Compare 999 s active-area plateau against RPC-023/025 as described in RPC-027; post-run read-only inspection max 120 s total. No extra solver invocations or retries. If any test/command fails or timeout occurs, report exact stage, exit and partial evidence. No configuration edits or tests weakened. If CI passes and run completes, record full results; source CI should now contain 467 tests, actual count authoritative.
 
 Execution handover: both direct-electrode proposal points reproduced the RPC-023/025 finite-mesh active-area plateaus from stored 999 s states. The specific analyzer resolved both proposal IDs and both measurement comparisons; full flux duration is 889 s. Payload hashes, finite histories and final-state/snapshot consistency passed. The 2 mm charge-closure endpoint-extension warning was retained. No source, tests, solver settings or configurations changed locally. Next ChatGPT decision: review RPC-028 and continue the audit; later priority is microgap spatial refinement followed by a matched spacer comparison. Do not infer uncertainty, dynamic-conservation certification, measured switching behavior, or copper-feed equivalence. Do not merge to main.
+
+
+## RPC-029: close permanent Abbrescia proposal validation; first controlled microgap refinement
+ChatGPT reviewed RPC-028 evidence commit 6d4ea55c194c9f56b1f2f63840fff946815e9677; only CONTINUATION.md and docs/audit/RPC-028.md changed. Source CI 47863400910 and 47863422496 both success; full suite 467 passed, four expected closure-domain warnings. Evidence CI 47867275263: completed/success, 47867299616: completed/success. Local compile and 10 focused tests passed. Native direct-electrode proposal completed both matched points in 177.894/193.773 s point_total with 2010 accepted attempts, zero rejects, 400 scheduled events and fixed 11000 s endpoint each; all payloads verified, finite history and exact final state consistency. At 999 s active means 9795.527336/10051.967079 V and 3.237851/12.083319 nA/cm2 reproduce RPC-023/025. High independent prediction measured difference +13.688350 V (+0.13636%), -4.2052% current. Native analyzer identity correct, both within support, full flux duration 889 s. Two read-only inspection script errors (stdlib inspect shadowing and nonexistent spec attribute) corrected without rerunning or mutating artifacts. Close authorized permanent proposal task; no further Abbrescia repeat or solver changes. Original finite-feed remains unresolved; no equivalence claim, uncertainty estimate, measured switching protocol or dynamic conservation certificate. No merge authorized.
+
+RPC-026 passive local 25 um clearance baseline: 3445 nodes, 846 accepted steps, zero rejects, completed at 113.41 s; at 99 s E0=12 MV/m, max gas element E=30.6556 MV/m, weighted mean 12.5589 MV/m, remote subset mean 12.0069 MV/m, clearance four cells. Domain x [0.25,1.25] mm, z [-0.10,1.05] mm; filament nominal center x=0.75 mm and top z=0.575 mm. Need test sensitivity to spatial discretization before comparing shapes. Refine five actual temporal2d.mesh spacing controls by factor 2 (x_fine_dx_mm, x_medium_dx_mm, x_coarse_dx_mm, z_gap_dz_mm, z_glass_dz_mm). Keep halfwidths, physical WORLD/DOMAIN, exterior mesh settings, rasterization/material rules, physical program, temporal controller and other config unchanged. This is detector-mesh refinement, not uniform global h-halving; feature-aligned nodes and exterior spacing may not scale exactly. Report actual resolved meshes and effective clearance cells; two meshes cannot establish convergence order or certify continuum peak. Avoid altering production proposals. Use common physical integration regions, not a changing mesh-dependent gas-cell-center distance subset alone. Since gas material classification is rasterized, record gas/spacer represented cross-section and use area-weighted observables. Do not equate p99 unweighted cell quantile with a physical area quantile. Fixed region above filament top [0.725,0.775] x [0.575,0.600] mm is an a priori descriptive diagnostic region; use overlap of rectangular gas elements with it. Fixed away region x<=0.45 or x>=1.05 mm within gas; same physical cut on both meshes, note differing from RPC-026 nearest-spacer-cell-center reference. E magnitude is cell-centered approximation; finite region averages more interpretable than single-cell maximum; no gain/breakdown claims.
+
+## Active local execution packet RPC-029
+Status: READY. Code checkpoint 6d4ea55c194c9f56b1f2f63840fff946815e9677; owner local Codex. One refined native-derived 2D point only, fresh output, no source/config/test changes, no baseline rerun. Only committed changes docs/audit/RPC-029.md and CONTINUATION.md. Existing .venv, fresh detached sparse checkout, preserve dirty original checkout and previous stores. 240 s outer timeout including common analysis; read-only paired inspection max 120 s total. Stop if known CI failure, missing baseline artifacts or provenance/mesh mismatch, do not improvise. No second refinement, 3D or matched disk comparison in this packet.
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor 6d4ea55c194c9f56b1f2f63840fff946815e9677 "$head_sha"
+git diff --name-only 6d4ea55c194c9f56b1f2f63840fff946815e9677 "$head_sha"
+# Only CONTINUATION.md allowed beyond evidence checkpoint.
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+df -h /tmp "$PWD"
+audit_dir=$(mktemp -d)
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+```
+
+Create runner "$run_root/refine.py" outside Git. Only in-memory numerical overrides. Verify baseline stored raw hashes against RPC-026 and its point configuration before launch; check source digest unchanged or report BLOCKED. Note raw manifest cfg and resolved plan cfg may serialize tuples/lists differently; normalize JSON for equality. No reinterpreting a changed producing digest. The runner keeps numerical_policy consistent with overridden cfg and uses native schedule/stop/recording. Do not silently change other metadata or modify existing files.
+
+```python
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+import json
+import sys
+import numpy as np
+from mrpc_sim.proposal.plan import build_proposal_plan, numerical_policy_from_config
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs
+root = Path(sys.argv[1]).resolve()
+assert not root.exists()
+plan = build_proposal_plan(Path("configs/specific/proposals"),
+    "microgap_field_redistribution",
+    abstract_experiment_ids={"local_domain_25um_clearance"}, dimensions={"2D"})
+assert len(plan.region.points) == 1
+p = plan.region.points[0]
+baseline = Path("/tmp/rpc-eqs-rpc026-runs/local/run/points") / p.point_id
+m = json.loads((baseline/"manifest.json").read_text())
+verify_point_payloads(baseline,m)
+assert m["execution"]["completed"]
+assert m["point"]["cfg"] == json.loads(json.dumps(p.cfg))
+assert simulation_code_digest() == m["simulation_input_digest"]
+cfg = deepcopy(p.cfg)
+mesh = cfg["temporal2d"]["mesh"]
+keys = ("x_fine_dx_mm","x_medium_dx_mm","x_coarse_dx_mm",
+        "z_gap_dz_mm","z_glass_dz_mm")
+for k in keys:
+    mesh[k] = float(mesh[k]) / 2.
+fine = replace(p,cfg=cfg)
+policy = numerical_policy_from_config(cfg,dimension="2D")
+refined = replace(plan,region=replace(plan.region,points=(fine,)),numerical_policy=policy)
+print(json.dumps({"baseline":str(baseline),"point":p.point_id,
+    "mesh_before":p.cfg["temporal2d"]["mesh"],"mesh_after":mesh,
+    "schedule":str(plan.operation_schedule),"stop":str(plan.stop_policy)},default=str),flush=True)
+result = execute_proposal_to_store(refined,root,recording_policy=refined.recording_policy)
+assert result.completed
+print("common_analysis",derive_proposal_run_outputs(root),flush=True)
+```
+
+```bash
+timeout 240s "$PY" "$run_root/refine.py" "$run_root/fine/run" >"$run_root/refine.log" 2>&1
+# Record exit code immediately. Inspect partial results if failed, no retry.
+```
+
+If complete, reconstruct both stored 99 s snapshots using their own manifest cfg and model (same code digest, no evolution). Validate raw hashes, derived provenance, stored mesh maps vs rebuilt, finite values, actual stop, events, zero deposition, initial/final electrode values, timing rows and counts. Use model.x,z and model.region_elem (REGION_GAS/REGION_SPACER), model.elem_area; restore_scales(model,(1.,0.)), _evaluate_state(model,V,"2D") for field magnitude. Verify shape and gas/spacer mask. Report actual nodal counts, spacing ranges, material area, exact nominal centerline clearance cells and whether rasterized spacer top matches nominal; note geometry/discretization error not isolated from field discretization. Use overlap weights for gas elements in fixed rectangle: wx=max(0,min(x_right,0.775e-3)-max(x_left,0.725e-3)), wz analogous [0.575e-3,0.600e-3], area=outer(wz,wx)*gas. Report area and area-weighted E magnitude and max in positive-overlap cells, not interpolated pointwise maxima. Away-region weights similarly union x<=0.45e-3 and x>=1.05e-3 clipped to mesh cells, full z; apply gas mask. Report weighted gas mean, weighted p50/p90/p99 (sort gas E, cumulative area, first E with cumulative >= fraction total), unweighted quantiles separately for comparison to RPC-026, peak coordinate and E/E0. Report each coarse/fine value and relative difference (fine-coarse)/coarse where defined, peak location displacement; no invented convergence order or acceptance threshold. If useful, compare 50 and 99 s fields within each mesh to assess temporal evolution, not proof of equilibrium. A changed early stop time is permitted by unchanged criterion; the 99 s time must be present. Any numerical/analysis failure should be reported with actual stage and partial evidence; no adjustment/retry. If baseline validation fails before execution, BLOCKED rather than recreate.
+
+Before publication fetch and confirm remote unchanged, stage only docs/audit/RPC-029.md and CONTINUATION.md, update top-level owner and active status to EXECUTED/BLOCKED and CHATGPT, review diff, normal fast-forward push, verify remote HEAD and record observed CI. Ask user to continue in ChatGPT. Next ChatGPT decision: assess sensitivity of integral/peak observables; choose further refinement or domain-size check only if warranted, then matched spacer comparison. No merge to main.
