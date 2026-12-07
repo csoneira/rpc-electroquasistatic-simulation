@@ -1,11 +1,12 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-013, 2026-12-07
+## Checkpoint: RPC-014, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-012: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-012.md.
-- Latest substantive code/test checkpoint: 1c1946f760c6cb7d91686e42f02596865a2be06f.
-- Next responsible agent: local Codex (RPC-013 validation only; see explicit gate below).
+- RPC-001 through RPC-013: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-013.md.
+- Latest substantive code/test checkpoint: da460005f8557f2faad75f870735a8009bb4be60.
+- Next responsible agent: local Codex (RPC-014 validation only; source CI verified successful).
+- User direction: prioritize physical validation, practical bug-free operation and simplicity; do not extend solver machinery without a reproduced practical defect. See new durable section in AGENTS.md.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. Repeated local continue cannot create a new packet. This is a sequential, user-mediated workflow.
 
 ## RPC-001 implemented correction
@@ -133,7 +134,22 @@ Runtime _tabulated_qeg_lut_charge formerly used np.isclose to group discrete tab
 
 Source first commit 5490d9bb9560cff87b1f75c2915926fd97df8477: thirteen additional regression cases, runtime/scope consistency for heterogeneous field endpoints, close coordinate identity, generic override, analytic interpolation derivative, invalid absolute field overflow. Existing test_physics.py ALICE endpoint case now explicitly asserts ChargeClosureDomainWarning for the known 112 kV/cm endpoint; warning is not suppressed or removed from production evaluator. First source PR 47813936645 passed; actual job 146611163200: 448 passed in 17.66 s (no unhandled pytest warnings). Second commit 1c1946f760c6cb7d91686e42f02596865a2be06f shares effective table resolution and adds four cases for blank overrides and exact interior pressure-gap coordinates. Total seventeen new tests in test_qeg_support_consistency.py. Source final CI: pull_request 47814087889: completed/success; push 47814076043: completed/success. Full-suite job 146611680445: 452 passed in 30.57s. No direct local Python compilation or full repository execution by ChatGPT. No production simulation, experimental validation or performance claim. Additional table-context parsing cost in planning/hot path not profiled; no caching changes. Catalog provenance remains distinct from an arbitrary override's physical validity; persistent effective-table provenance and runtime domain-exposure records remain future work. General custom/negative ratio contracts, nonsmooth turnoff/endpoint Newton behavior and closure experimental applicability require separate analysis.
 
-## Open scientific/architecture queue (not diagnosed defects unless noted)
+RPC-013 local evidence commit 7b239126fdb0831ee4c0cfbe9c3b8193ed90ee2a reviewed: only authorized docs changed. Python 3.10.12 existing .venv, compilation passed, seventeen new tests passed in 0.21 s, 53 existing tests passed in 6.98 s; no warnings or timeouts. First worktree checkout failed with 188 MB free; user freed disk space and a fresh worktree passed. User deletions under legacy/PAST_ARTIFACTS in original checkout were preserved. Source PR 47814087889 and push 47814076043 succeeded, 452 passed; evidence PR 47815368583 and push 47815356642 succeeded. RPC-013 closed.
+
+## RPC-014: restore practical Lippmann-Riegler analysis and prioritize physical validation
+User explicitly prefers physical validation and bug-free operation over additional solver complexity. New AGENTS.md policy records this direction. Defer nonlinear/generalized numerical extensions unless a supported real case demonstrates a defect. Re-run existing physically validated cases, compare against pre-audit baseline and literature/experimental evidence, fix concrete workflow errors minimally. No solver changes in RPC-014.
+
+Concrete bug: both production specific Lippmann-Riegler analyzers reference docs/publication/reference_data/lippmann_riegler_fig3b_validation.csv, which no longer exists in the checkout; actual archived file is docs/legacy/publication/reference_data/lippmann_riegler_fig3b_validation.csv. Corrected both paths and plot legends to say Archived planar DC reconstruction, rather than suggesting this reference is original published data. Preserve historical CSV column name published_planar_DC_percent for downstream compatibility, with explicit comments. Two new end-to-end analyzer regression cases use minimal completed stored-point fixtures, real archived reference and real plotting; verify -7% input-derived field change and -6.92527027134265% archived reference at 500 Hz/cm2. No source-data or model changes. Source commit da460005f8557f2faad75f870735a8009bb4be60; push CI 47816027469 and PR 47816042067 completed/success; PR job 146618355847: 454 passed in 20.85 s, no unhandled pytest warnings. GitHub Actions Node 20 deprecation is infrastructure only.
+
+Historical reference: docs/legacy/publication/reference_data/2026_10_12_VALIDATION_lippmann_riegler_fig3b_validation.md distinguishes the Riegler DC relation, repository reconstructed LUT fixed point and digitized published Monte Carlo data. At 500 Hz/cm2 the historical reconstructed DC result is -6.92527%, while digitized published field-dependent mean is -7.46447%. Neither is a measured field from a detector; this is literature-model validation. The historical LUT implementation differs from current prepared CSV interpolation; the current proposal has finite geometry, not an infinite planar slab. Do not equate any discrepancy with a solver defect without checking model equivalence. The current planar proposal uses a single gap, 3 mm resistive plate and nominal 100 kV/cm, with one effectively metallic plate. The independent experimental Abbrescia ALICE STD comparison is a subsequent priority; its historical leave-one-condition-out evidence shows roughly 4% current and 13 V voltage discrepancies, not a full efficiency validation. Read actual sources before rerunning. Existing analysis charge_closure_report.py already records accepted-state closure coverage when history is available; RPC-013's future-work wording should not imply no coverage mechanism exists. Newton trial coverage, precise full split history and effective provenance are distinct limitations, not priorities absent concrete need.
+
+## Immediate practical validation queue
+1. RPC-014 bounded production planar Lippmann-Riegler comparison: two existing fixed experiments, passive and active, unchanged config and stop policy; pre-audit main vs audit. Exercise repaired analysis on actual persisted outputs. Distinguish archived DC reconstruction and digitized published data. Record physical observables, completion, timing and discrepancies.
+2. Investigate actual discrepancies and workflow failures from these checks before changing solver. Next choose a bounded established Abbrescia experimental current/rate comparison or relevant user-used proposal, then practical spacer/HV-feed and operation smoke checks. Verify against existing evidence without tuning.
+3. Review accumulated audit changes for necessity and practical overhead, including strict split initialization and HV-jump certificates, only simplify through evidence-based changes that retain bug fixes. Review actual production configuration handling, data integrity and analysis consistency.
+4. Defer generalized Jacobian methods, further extreme numerical algorithms, full split historical formats and architectural expansion until justified by real problems.
+
+## Deferred scientific/architecture investigations (historical queue; not automatic implementation tasks)
 1. RPC-003 addresses fixed-reference split step field excursions; RPC-007 extends this to reference-changing operation events. RPC-009 corrects split voltage-stability policies with restartable fixed-reference epochs. Remaining: ordinary-state field changes, full split historical analysis/provenance, and rolling history buffer optimization after profiling. RPC-010 adds independent ideal HV jump free-charge verification and safe backend setpoint publication. RPC-011 adds bounded split HV jump edge-residual refinement. RPC-012 adds certified split electrostatic initialization and ordinary charge diagnostics. Remaining: singular/high-contrast capacitance factorization, ordinary uncertified near-flat states, persistent provenance, tolerance and cost on representative configurations. Prioritize practical representative validation and empirical closure validity/domain handling, then nonlinear convergence and architecture.
 2. RPC-004 corrects symmetric zero-field Jacobian and independent spacer derivative assembly; RPC-005 corrects first-hit routing and degenerate MC sampling. Continue nonlinear deposition audit: nonsmooth unequal transport, directional/generalized Jacobian policy and Newton convergence across polarity reversals, additional closure knots/endpoints and empirical validity. Verify physical and assembled source neutrality and units, including nonlocal spacer cases. RPC-013 unifies nominal/runtime field-support and effective table resolution, retains endpoint laws and explicitly tests ALICE warning. Continue empirical physical validity, effective-table provenance for overrides, runtime domain exposure persistence and nonlinear convergence at discontinuous turnoff and piecewise-linear knots.
 3. RPC-006 verifies cellwise C/G energy for heterogeneous nonuniform meshes and corrects inconsistent Dirichlet enforcement. RPC-007 corrects crossing-edge charge rows for individually conserved floating components. RPC-008 implements exact pairwise collective source-neutral constraints. Continue general nonlocal weighted invariants and differential rank certification, high-contrast conditioning beyond RPC-011 bounded split HV refinement, unresolved material interfaces and geometry clipping, and high-contrast conditioning. Existing aligned planar and sheet-resistance tests are preserved.
@@ -141,37 +157,106 @@ Source first commit 5490d9bb9560cff87b1f75c2915926fd97df8477: thirteen additiona
 5. Review remaining spacer geometry and effective gas-field/deposition reconstruction, distinguishing 2D and 3D models and empirical assumptions. Verify Gaussian vs MC discretization convergence on nonuniform meshes; they currently use different discrete weighting rules. Consider caching deterministic transport only after profiling. Review physical current/charge closure inputs, geometry provenance and supported rate programs.
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
-## Active local execution packet RPC-013
-Status: EXECUTED. Code checkpoint: 1c1946f760c6cb7d91686e42f02596865a2be06f. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Local validation is authorized now. A recorded successful source CI satisfies the prerequisite. If source CI is pending or inaccessible, run the bounded local checks independently and record actual CI status; do not stop solely because a historical handover reports pending. Stop if a failure is known for the final source checkpoint. ChatGPT must verify full source CI before accepting the packet and advancing source. Objective: verify common q(E,P,g) table support, coordinate identity, interpolation and warning behavior. Permitted committed changes: docs/audit/RPC-013.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
 
-Use verified repository .venv, detached worktree, preserve user checkout, stashes, previous worktrees and results. Run separately, stop on failed prerequisite or test, publish evidence even on failures if safe.
+## Active local execution packet RPC-014
+Status: READY. Code checkpoint: da460005f8557f2faad75f870735a8009bb4be60. Source push and PR CI verified successful. Next local work is bounded physical verification, not new implementation. Permitted committed changes: docs/audit/RPC-014.md and CONTINUATION.md (status/evidence/next owner only). Do not modify solver/tests/configs, historical outputs, original checkout or existing worktrees; preserve user deletions and stashes. New run artifacts remain outside Git. No full proposal sweep or expensive 3D solve. If disk space is insufficient, report it; never delete existing files. Use the existing .venv and a fresh detached worktree. A sparse checkout of software, configs, data, docs/audit and docs/legacy/publication/reference_data is permitted in the new worktree only to avoid copying large historical artifacts. Source checkout and baseline comparison must use identical existing configuration and stopping policies.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
 git remote -v
-git status --short
+git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 1c1946f760c6cb7d91686e42f02596865a2be06f "$head_sha"
-git diff --name-only 1c1946f760c6cb7d91686e42f02596865a2be06f "$head_sha"
+git merge-base --is-ancestor da460005f8557f2faad75f870735a8009bb4be60 "$head_sha"
+git diff --name-only da460005f8557f2faad75f870735a8009bb4be60 "$head_sha"
 # Inspect: only CONTINUATION.md allowed beyond source checkpoint.
+base_sha=c91398a3f3bf2dc5fe909997a5750cc9742ee7a4
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
+df -h /tmp "$PWD"
 audit_dir=$(mktemp -d)
-git worktree add --detach "$audit_dir" "$head_sha"
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit docs/legacy/publication/reference_data
+git -C "$audit_dir" checkout --detach "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
-"$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable, sys.version, platform.platform(), numpy.__version__, scipy.__version__, pytest.__version__); print(numpy.finfo(numpy.longdouble))'
-"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_1_deposition/rate_loading.py software/src/mrpc_sim/stage1_run/step_1_deposition/charge_closures.py software/tests/test_physics.py software/tests/test_qeg_support_consistency.py
-timeout 120s "$PY" -m pytest -q software/tests/test_qeg_support_consistency.py
-timeout 180s "$PY" -m pytest -q software/tests/test_charge_closure_domain.py software/tests/test_charge_closure_registry.py software/tests/test_physics.py software/tests/test_rate_loading_registration.py software/tests/test_rate_loading_zero.py software/tests/test_deposition_step1.py software/tests/test_deposition_zero_field_jacobian.py software/tests/test_spacer_zero_charge_derivative.py software/tests/test_phase_space_cli_planning.py software/tests/test_planar_eqs_verification.py
+export MPLBACKEND=Agg
+"$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__,pytest.__version__)'
+"$PY" -m py_compile software/src/mrpc_analysis/specific/lippmann_riegler_dc/analyze_2d.py software/src/mrpc_analysis/specific/lippmann_riegler_dc/analyze_3d.py software/tests/test_lippmann_riegler_analysis.py
+timeout 120s "$PY" -m pytest -q software/tests/test_lippmann_riegler_analysis.py software/tests/test_planar_eqs_verification.py software/tests/test_active_transient_convergence.py software/tests/test_analysis_store_integrity.py
 git status --short
 ```
 
-Acceptance: compilation exit 0; all seventeen new cases and all specified existing regression tests pass. Treat timeout as failure, not success. Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
+If targeted checks pass, create the following temporary runner at "$run_root/compare_planar.py" (outside the repository). This uses the actual production proposal planning and persistence API with only two selected existing points. No configuration edits, no synthetic trajectory, no new solver. Select zero closure at 0 Hz/cm2 and Lippmann-Riegler closure at 500 Hz/cm2. Use unchanged stop policy and requested history. Verify exactly two selected points and print configurations/IDs. The output directory is passed as the only argument. Keep outputs in distinct parents to isolate execution timing logs.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-013.md and CONTINUATION.md, review staged diff, commit "Validate RPC-013 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications. After publishing, tell the user to enter continue in ChatGPT, not again in Codex.
+```python
+from dataclasses import replace
+from pathlib import Path
+from collections.abc import Mapping
+import json
+import sys
+import time
+import numpy as np
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs, point_analysis_directory
+from mrpc_analysis.shared.store import load_stored_region
+from mrpc_analysis.shared.region_summary import summarize_stored_region
 
+plan = build_proposal_plan(Path("configs/specific/proposals"), "lippmann_riegler",
+                           abstract_experiment_ids={"planar"}, dimensions={"2D"})
+points = tuple(p for p in plan.region.points if
+    (p.rate_hz_cm2, p.cfg["rate_loading"]["deposited_charge_model"]) in
+    {(0., "zero"), (500., "lippmann_riegler_qEg_lut")})
+assert len(points) == 2
+ids = {p.point_id for p in points}
+meta = dict(plan.region.metadata)
+for key in ("fixed_experiments", "dimensions_by_point"):
+    meta[key] = {k:v for k,v in meta[key].items() if k in ids}
+def subset(value):
+    return {k:v for k,v in value.items() if k in ids} if isinstance(value, Mapping) else value
+plan = replace(plan, region=replace(plan.region, points=points, metadata=meta),
+               fixed_experiment_parameters=subset(plan.fixed_experiment_parameters),
+               numerical_policy=subset(plan.numerical_policy),
+               operation_schedule=subset(plan.operation_schedule))
+for p in points:
+    print(p.point_id, dict(plan.fixed_experiment_parameters[p.point_id]), flush=True)
+root = Path(sys.argv[1]).resolve()
+start = time.perf_counter()
+result = execute_proposal_to_store(plan, root, recording_policy=plan.recording_policy)
+assert result.completed
+print("simulation_wall_s", time.perf_counter()-start, flush=True)
+derive_proposal_run_outputs(root)
+rows = summarize_stored_region(load_stored_region(root, require_complete=True))
+for row in rows:
+    point = root / "points" / row["point_id"]
+    manifest = json.loads((point / "manifest.json").read_text())
+    cfg = manifest["point"]["cfg"]
+    center_x = (float(cfg["world"].get("detector_origin_x_mm",0.))
+                + 0.5*float(cfg["geometry"]["domain_mm"])) * 1e-3
+    with np.load(point / "final_state.npz") as raw:
+        x = raw["x_nodes_m"]
+    with np.load(point_analysis_directory(point) / "derived_state.npz") as state:
+        field = float(np.mean(np.abs(state["gap_effective_fields_V_m"][...,np.argmin(abs(x-center_x))])))
+    nominal = float(cfg["electrical"]["voltage_per_gap_V"]) / (float(cfg["geometry"]["gap_mm"])*1e-3)
+    print(json.dumps({**row,"center_field_change_percent":100*(field/nominal-1)}),flush=True)
+```
 
-### RPC-013 execution handover (2026-12-07)
-Status: EXECUTED. Evidence report: docs/audit/RPC-013.md. On audit HEAD af4fe5d, compilation passed; q(E,P,g) support tests: 17 passed in 0.21 s; specified closure, physics, rate-loading, deposition, spacer, planning and planar tests: 53 passed in 6.98 s. An initial worktree checkout failed for lack of disk space; after the user freed space, a new detached worktree completed all checks. User deletions in the main checkout were preserved. Source CI passed (PR 47814087889; push 47814076043, full suite 452 passed). No source or data changes and no production simulation. Next responsible agent: ChatGPT to review evidence and determine the next packet. Per the sequential workflow, continue from ChatGPT for the next task.
+Run the audit first. Then, only in the newly created clean validation worktree, switch to the exact baseline, run the identical two-case comparison, and return to the audit HEAD before preparing evidence. Use the same interpreter, environment, sparse paths and runner. A timeout is a recorded blocker, not a successful physical validation. Do not retry repeatedly or enlarge the scope. Run the normal analysis launcher on the audit persisted results, including the corrected specific analyzer.
+
+```bash
+timeout 180s "$PY" "$run_root/compare_planar.py" "$run_root/audit/run"
+timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit/run"
+git status --short
+# Require clean worktree before switching. Never switch original checkout.
+git switch --detach "$base_sha"
+timeout 180s "$PY" "$run_root/compare_planar.py" "$run_root/baseline/run"
+git status --short
+git switch --detach "$head_sha"
+git status --short
+```
+
+Acceptance: compile and focused tests pass; both selected production cases complete under their existing physical equilibrium criteria, audit analysis completes and writes stationary_field.csv/svg. Record exact exits, time, stop reason, supersteps, field mean and center field change, mean current density, net deposition current, and baseline/audit differences by point ID. Also report archived -6.92527% and digitized published -7.46447% reference at 500 Hz/cm2, not as exact pass thresholds for a finite proposal. Passive case should exhibit negligible rate loading, active case physically reduced field and nonzero deposition; investigate material discrepancies rather than tune. Report any difference in physical settings or stop conditions; no claim of equivalence or physical validation if cases fail or timeout. This is literature benchmark reproduction, not new experimental detector validation. If source or workflow defects arise, stop that stage and record actual evidence; do not repair locally. If baseline cannot complete, retain audit evidence and mark comparison blocked. Report any runtime costs as measured wall times, not definitive profiling. No large files committed.
+
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure validation worktree is back at head_sha, stage only docs/audit/RPC-014.md and CONTINUATION.md, review staged diff, commit "Validate RPC-014 physical benchmark on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT, even if a bounded comparison is blocked. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
