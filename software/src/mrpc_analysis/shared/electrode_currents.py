@@ -136,7 +136,9 @@ def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
 
     This check does not use the eliminated reduced matrices or full matrix rows.
     It reconstructs each vertical boundary-edge coefficient from the material
-    arrays and geometry used by the finite-volume assembly.
+    arrays and geometry used by the finite-volume assembly. Both ordinary
+    full nodal vectors and split states are supported; split reference and
+    correction drops are evaluated separately, including the deposition field.
     """
 
     dt_s = float(dt_s)
@@ -147,10 +149,34 @@ def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
     if (not np.array_equal(bottom, np.arange(model.nx))
             or not np.array_equal(top, np.arange(model.N - model.nx, model.N))):
         raise ValueError("direct boundary flux check requires fully biased outer mesh rows")
-    old = model.potential_grid(V_old)
-    new = model.potential_grid(V_new)
-    change = np.asarray(new, dtype=np.longdouble) - np.asarray(old, dtype=np.longdouble)
-    I_dep, _ = model.source_vector(V_new)
+    split_old = isinstance(V_old, SplitVoltageState)
+    split_new = isinstance(V_new, SplitVoltageState)
+    if split_old != split_new:
+        raise ValueError("both boundary-flux states must use the same representation")
+
+    def component_grids(state):
+        components = ((state.reference_V, state.correction_V) if split_new
+                      else (state,))
+        grids = []
+        for component in components:
+            values = np.asarray(component, dtype=np.longdouble)
+            if values.shape != (model.N,) or not np.all(np.isfinite(values)):
+                raise ValueError("boundary-flux states must be finite full nodal vectors")
+            grids.append(values.reshape(model.nz, model.nx))
+        return tuple(grids)
+
+    old_components = component_grids(V_old)
+    new_components = component_grids(V_new)
+    # Difference each component in time before differencing in space.
+    # Do not recombine split nodal voltages, even in extended precision.
+    changes = tuple(new - old for old, new in zip(old_components, new_components))
+    if split_new:
+        lower = np.asarray(model.lower_interface_rows, dtype=int)
+        upper = np.asarray(model.upper_interface_rows, dtype=int)
+        fields = sum(grid[upper] - grid[lower] for grid in new_components) / model.gap
+        I_dep = model.deposition_from_gap_fields(np.asarray(fields, dtype=float)).current_A
+    else:
+        I_dep, _ = model.source_vector(V_new)
     I_dep_grid = np.asarray(I_dep).reshape(model.nz, model.nx)
 
     def sum_boundary(name: str) -> float:
@@ -170,8 +196,10 @@ def direct_boundary_flux_reaction(model, V_old, V_new, dt_s: float) -> dict:
             c_edge, g_edge = _vertical_boundary_edge_coefficients(
                 model, element_row, i
             )
-            dv_new = new[prescribed_row, i] - new[interior_row, i]
-            dv_change = change[prescribed_row, i] - change[interior_row, i]
+            dv_new = sum(grid[prescribed_row, i] - grid[interior_row, i]
+                         for grid in new_components)
+            dv_change = sum(grid[prescribed_row, i] - grid[interior_row, i]
+                            for grid in changes)
             total += (
                 c_edge * dv_change / dt_s
                 + g_edge * dv_new
