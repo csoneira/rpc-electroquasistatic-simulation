@@ -5,6 +5,7 @@
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
 - RPC-001 through RPC-014 closed. RPC-015 through RPC-020 reviewed. RPC-019 focused checks passed in RPC-020. Original Abbrescia stationary physical validation reproduced; finite scheduled transient remains blocked.
 - Latest substantive source: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass; source push 47834787279 and PR 47834799901 success).
+- RPC-021 evidence push CI run `47842193301` was queued when checked; the pull-request event query returned no run.
 - Next responsible agent: ChatGPT (review RPC-021 seed and ramp failures and choose any follow-up). No solver or production config changes.
 - RPC-021 completed from starting HEAD `ce14fe3911ce7da65a9e251c0b4c1499429497e9`; evidence: [docs/audit/RPC-021.md](docs/audit/RPC-021.md). The full passive stationary seed failed direct linear residual verification before seed output. The uncharged HV staircase completed to 20 s; first flux update at 100.1 s was followed by Newton failure down to native dt_min=2 ms. Neither protocol completed; no plateau or held-out outputs. Packet status EXECUTED; local/remote commit to be recorded after publishing.
 - User direction: try a stationary seed, omit abrupt turn-on events if useful, or use physically motivated smooth HV and irradiation ramps. Prioritize physical observables and practical completion over numerical complexity. AGENTS.md controls.
