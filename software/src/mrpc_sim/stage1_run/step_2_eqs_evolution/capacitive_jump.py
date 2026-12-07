@@ -146,12 +146,33 @@ def _initial_metrics(metrics):
     return {key.replace("hv_jump_", "initial_"): value for key, value in metrics.items()}
 
 
+def electrostatic_initial_charge_diagnostics(model, voltage):
+    """Report the strict physical certificate for a legacy ordinary state.
+
+    Ordinary callers retain their algebraic-solve contract. In near-flat
+    regions, ordinary rounding alone can defeat a local relative charge
+    criterion. Report failure rather than label that state certified or
+    silently relax the split certificate.
+    """
+    balance, scale = _jump_edge_balance(model, voltage)
+    if not np.all(np.isfinite(balance)) or not np.all(np.isfinite(scale)):
+        raise RuntimeError("electrostatic initialization produced nonfinite edge charge")
+    error = np.abs(balance[model.free_idx])
+    local_scale = scale[model.free_idx]
+    relative = np.divide(error, local_scale, out=np.zeros_like(error), where=local_scale > 0)
+    return {
+        "initial_free_charge_residual_inf_C": float(np.max(error, initial=0.)),
+        "initial_free_charge_relative_error": float(np.max(relative, initial=0.)),
+        "initial_free_charge_certified": bool(np.all(error <= 1e-30 + 1e-6 * local_scale)),
+    }
+
+
 def certify_electrostatic_initial_state(model, voltage, correction=None):
     """Certify the uncharged model-default state, not an arbitrary seed."""
     balance, scale = _jump_edge_balance(model, voltage, correction)
-    return _initial_metrics(_certify_balance(
+    return {**_initial_metrics(_certify_balance(
         model, balance, scale, 1e-6, 1e-30, context="electrostatic initialization",
-    ))
+    )), "initial_free_charge_certified": True}
 
 
 def solve_split_electrostatic_state(model, solve_free, *, min_conductance_S=None):
@@ -170,4 +191,4 @@ def solve_split_electrostatic_state(model, solve_free, *, min_conductance_S=None
         model, state.reference_V.copy(), state.correction_V.copy(),
         solve_free, 4, context="electrostatic initialization",
     )
-    return state, _initial_metrics(metrics)
+    return state, {**_initial_metrics(metrics), "initial_free_charge_certified": True}

@@ -7,7 +7,7 @@ import numpy as np
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
     certify_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
-    certify_electrostatic_initial_state, solve_split_electrostatic_state,
+    electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
@@ -197,7 +197,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         voltage = self.full_from_free(vf)
         self._last_operation_timing = {
             **self._last_capacitance_solver_timing,
-            **certify_electrostatic_initial_state(self, voltage),
+            **electrostatic_initial_charge_diagnostics(self, voltage),
         }
         return voltage
 

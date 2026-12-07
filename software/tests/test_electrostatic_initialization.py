@@ -50,8 +50,10 @@ def test_driver_default_initialization_preserves_weak_charge(dimension):
     sim = SlowRPCSimulation(point)
     model = sim.model
     _extreme_graph(model)
+    ordinary = model.initial_state()
+    assert model._last_operation_timing["initial_free_charge_certified"] is False
     with pytest.raises(RuntimeError, match="electrostatic initialization failed free-node charge"):
-        model.initial_state()
+        certify_electrostatic_initial_state(model, ordinary)
     events = []
     result = sim.run_transient(end_time_s=0., timing_callback=events.append)
     span = model.fixed_V.max()-model.fixed_V.min()
@@ -59,6 +61,7 @@ def test_driver_default_initialization_preserves_weak_charge(dimension):
                                -span*1e-18,rtol=1e-14,atol=0.)
     event = next(e for e in events if e["event"] == "initialize_state")
     assert event["details"]["initial_refinements"] == 1
+    assert event["details"]["initial_free_charge_certified"] is True
     assert event["details"]["initial_free_charge_relative_error"] < 1e-6
 
 
@@ -126,3 +129,28 @@ def test_stationary_continuation_receives_certified_split_default(dimension, mon
     supplied = SplitVoltageState(ref, corr)
     sim.solve_stationary(supplied, continuation_dt_s=1e-3, continuation_max_steps=1)
     assert captured[1] is supplied
+
+
+@pytest.mark.parametrize("method", ["direct", "jacobi_cg"])
+def test_split_initialization_on_proposal_planar_mesh(method):
+    # Exercise a production proposal geometry where the ordinary strict
+    # local charge certificate can fail in nearly equipotential regions.
+    from copy import deepcopy
+    from dataclasses import replace
+    from pathlib import Path
+    from mrpc_sim.proposal.plan import build_proposal_plan
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+    root = Path(__file__).resolve().parents[2]
+    plan = build_proposal_plan(root / "configs" / "specific" / "proposals", "lippmann_riegler")
+    point = next(p for p in plan.region.points if p.point_id.startswith("planar__")
+                 and p.dimension == "2D" and p.rate_hz_cm2 == 500.
+                 and p.cfg["rate_loading"]["deposited_charge_model"] == "lippmann_riegler_qEg_lut")
+    cfg = deepcopy(point.cfg)
+    cfg["temporal2d"]["newton"].update(capacitance_solver=method, capacitance_cg_rtol=1e-11)
+    model = build_model(replace(point, cfg=cfg))
+    ordinary = model.initial_state()
+    assert isinstance(model._last_operation_timing["initial_free_charge_certified"], bool)
+    split = model.initial_split_state()
+    assert model._last_operation_timing["initial_free_charge_certified"] is True
+    certify_electrostatic_initial_state(model, split.reference_V, split.correction_V)
+    np.testing.assert_allclose(split.rounded_potential_V(), ordinary, rtol=1e-8, atol=1e-7)

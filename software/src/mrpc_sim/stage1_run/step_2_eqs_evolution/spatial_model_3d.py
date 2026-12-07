@@ -19,7 +19,7 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
     certify_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
-    certify_electrostatic_initial_state, solve_split_electrostatic_state,
+    electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
@@ -152,7 +152,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
     def initial_state(self):
         if not np.any(self.fixed_V):
             voltage = self.full_from_free(np.zeros(len(self.free_idx), dtype=float))
-            self._last_operation_timing = certify_electrostatic_initial_state(self, voltage)
+            self._last_operation_timing = electrostatic_initial_charge_diagnostics(self, voltage)
             return voltage
         free_potential, solve_s = self._capacitance_solve(-self.Cfb @ self.fixed_V)
         voltage = self.full_from_free(free_potential)
@@ -160,7 +160,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             "capacitance_factorization_s": self._capacitance_factorization_s,
             "capacitance_solve_s": solve_s,
             **self._last_capacitance_solver_timing,
-            **certify_electrostatic_initial_state(self, voltage),
+            **electrostatic_initial_charge_diagnostics(self, voltage),
         }
         return voltage
 
