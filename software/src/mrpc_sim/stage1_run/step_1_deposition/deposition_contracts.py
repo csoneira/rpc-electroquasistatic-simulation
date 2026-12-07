@@ -452,7 +452,15 @@ class LocalGapColumnGeometry:
 
 @dataclass(frozen=True)
 class DepositionResult:
-    """Complete Step-1 result used by the current EQS coupling."""
+    """Complete Step-1 result used by the current EQS coupling.
+
+    At nonzero field, dcurrent_dratio_A_per_source is the current derivative
+    with respect to the unsigned field ratio at fixed polarity. At zero field
+    with zero charge and nonzero closure slope, its column encodes the common
+    signed-ratio derivative (positive orientation), if established by the
+    transport backend. Otherwise that column is zero, a numerical
+    linearization convention rather than a claim of differentiability.
+    """
 
     current_A: np.ndarray
     gap_current_density_A_cm2: np.ndarray
