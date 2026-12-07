@@ -175,15 +175,16 @@ def _signed_gap_field_change(model, old, new):
     return float(np.max(np.abs(after[active] - before[active]), initial=0.0) / model.E0)
 
 
-def _split_gap_field_excursions(model, geometry, old, new):
-    """Signed active and magnitude all-gap excursions for a fixed-reference step.
+def _split_gap_field_excursions(model, geometry, old, new, *, allow_reference_change=False):
+    """Signed active and magnitude all-gap excursions for a split transition.
 
     For scalar fields a and b, ||b|-|a|| = min(|b-a|, |b+a|).
     Evaluate the difference from temporal nodal increments, and the sum
     from separate reference/correction drops. This avoids subtracting
     rounded absolute fields and preserves the magnitude metric at reversals.
     """
-    if not np.array_equal(old.reference_V, new.reference_V):
+    same_reference = np.array_equal(old.reference_V, new.reference_V)
+    if not same_reference and not allow_reference_change:
         raise ValueError("split step field excursions require an unchanged reference")
     upper, lower = geometry.upper_nodes, geometry.lower_nodes
     ref = old.reference_V.astype(np.longdouble)
@@ -191,7 +192,14 @@ def _split_gap_field_excursions(model, geometry, old, new):
     after = new.correction_V.astype(np.longdouble)
     increment = after - before
     delta = increment[upper] - increment[lower]
-    summed = (2 * (ref[upper] - ref[lower])
+    if same_reference:
+        reference_sum = 2 * (ref[upper] - ref[lower])
+    else:
+        new_ref = new.reference_V.astype(np.longdouble)
+        ref_increment = new_ref - ref
+        delta += ref_increment[upper] - ref_increment[lower]
+        reference_sum = (ref[upper] - ref[lower]) + (new_ref[upper] - new_ref[lower])
+    summed = (reference_sum
               + (before[upper] - before[lower])
               + (after[upper] - after[lower]))
     magnitude = np.minimum(np.abs(delta), np.abs(summed))
@@ -370,9 +378,12 @@ class SlowRPCSimulation:
 
         terminal_recorder = None
         pending_event_charge = None
+        pending_split_event_change = None
 
         def apply_model_operations(hv_scale, flux_scale, potential_V, *, trigger, time_s):
             nonlocal dt, equilibrium_hits, pending_event_charge, split_state, split_solver
+            nonlocal pending_split_event_change
+            pending_split_event_change = None
             operation_started = perf_counter()
             old_split = split_state
             updated = self.model.apply_operations(
@@ -395,6 +406,11 @@ class SlowRPCSimulation:
                 split_state = SplitVoltageState(reference, correction)
                 split_solver = SplitEQSSolver(self.model)
                 updated = split_state.rounded_potential_V()
+                if trigger != "initial":
+                    _, pending_split_event_change = _split_gap_field_excursions(
+                        self.model, split_solver.geometry, old_split, split_state,
+                        allow_reference_change=True,
+                    )
             if timing_callback is not None:
                 timing_callback({
                     "event": "operation_update",
@@ -652,9 +668,8 @@ class SlowRPCSimulation:
             hv_off_time_s = float(t)
             equilibrium_hv_off_triggered = True
             event_E = np.abs(gap_fields(V))
-            event_change = float(
-                np.max(np.abs(event_E - previous_E)) / self.model.E0
-            )
+            event_change = (pending_split_event_change if pending_split_event_change is not None
+                else float(np.max(np.abs(event_E - previous_E)) / self.model.E0))
             previous_E = event_E
             applied_operation_events.append({
                 "time_s": float(t),
@@ -756,9 +771,8 @@ class SlowRPCSimulation:
                         time_s=t,
                     )
                     event_E = np.abs(gap_fields(V))
-                    event_change = float(
-                        np.max(np.abs(event_E - previous_E)) / self.model.E0
-                    )
+                    event_change = (pending_split_event_change if pending_split_event_change is not None
+                        else float(np.max(np.abs(event_E - previous_E)) / self.model.E0))
                     previous_E = event_E
                     record(t, 0.0, event_change)
                     if event.hv_scale is not None or event.flux_scale is not None:
@@ -980,9 +994,8 @@ class SlowRPCSimulation:
                         time_s=t,
                     )
                     event_E = np.abs(gap_fields(V))
-                    event_change = float(
-                        np.max(np.abs(event_E - previous_E)) / self.model.E0
-                    )
+                    event_change = (pending_split_event_change if pending_split_event_change is not None
+                        else float(np.max(np.abs(event_E - previous_E)) / self.model.E0))
                     previous_E = event_E
                     record(t, 0.0, event_change)
                     if event.hv_scale is not None or event.flux_scale is not None:

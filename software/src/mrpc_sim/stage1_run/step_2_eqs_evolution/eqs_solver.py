@@ -11,7 +11,7 @@ Step-1 physics contract.
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.sparse import bmat, csc_matrix, diags
+from scipy.sparse import bmat, csc_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
@@ -109,6 +109,43 @@ def _conductive_components(model):
     return labels, anchored
 
 
+def _crossing_capacitance_rows(model, membership):
+    """Free-voltage coefficients of total component charge from crossing edges.
+
+    Internal capacitors contribute exactly zero, even when their weights dwarf
+    the external coupling. The fixed-voltage term cancels between stationary
+    states with the same prescribed values.
+    """
+    if not hasattr(model, "C"):
+        # Compatibility for reduced-only model providers: the original
+        # diagonal may already have lost weak boundary capacitances.
+        return (membership.T @ model.Cff).tocsc()
+    free_row = np.full(model.N, -1, dtype=int)
+    free_row[model.free_idx] = np.arange(len(model.free_idx))
+    component = np.full(model.N, -1, dtype=int)
+    rows, cols = membership.nonzero()
+    component[model.free_idx[rows]] = cols
+
+    edges = triu(model.C, k=1, format="coo")
+    if np.any(edges.data > 0) or not np.all(np.isfinite(edges.data)):
+        raise ValueError("floating charge requires finite nonnegative capacitance edges")
+    keep = (edges.data < 0) & (component[edges.row] != component[edges.col])
+    u, v, weights = edges.row[keep], edges.col[keep], -edges.data[keep]
+    out_rows, out_cols, out_values = [], [], []
+    for source, target in ((u, v), (v, u)):
+        owned = component[source] >= 0
+        src, dst, w = source[owned], target[owned], weights[owned]
+        out_rows.extend((component[src], component[src[free_row[dst] >= 0]]))
+        out_cols.extend((free_row[src], free_row[dst[free_row[dst] >= 0]]))
+        out_values.extend((w, -w[free_row[dst] >= 0]))
+    charge = csc_matrix(
+        (np.concatenate(out_values), (np.concatenate(out_rows), np.concatenate(out_cols))),
+        shape=(membership.shape[1], membership.shape[0]),
+    )
+    charge.eliminate_zeros()
+    return charge
+
+
 def _floating_charge_constraints(model, structural_kernels=()):
     """Find floating conductive components with structurally zero net source."""
     labels, anchored = _conductive_components(model)
@@ -142,8 +179,8 @@ def _floating_charge_constraints(model, structural_kernels=()):
         (np.ones(rows.size), (rows, columns[rows])),
         shape=(labels.size, floating.size),
     )
-    # Summing the capacitive rows cancels internal pairwise charges.
-    charge = (membership.T @ model.Cff).tocsc()
+    # Cancel internal pairwise charges symbolically, before summation.
+    charge = _crossing_capacitance_rows(model, membership)
     scales = np.asarray(abs(charge).sum(axis=1)).ravel()
     if np.any(scales <= 0):
         raise RuntimeError("floating EQS component has no capacitive charge constraint")
