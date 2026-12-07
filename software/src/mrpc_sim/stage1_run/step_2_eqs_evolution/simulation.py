@@ -47,6 +47,7 @@ from .split_eqs import (
     equipotential_reference_state, split_newton_controls,
 )
 from .terminal_reactions import TerminalReactionRecorder
+from .capacitive_jump import certify_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.storage.potential_history import DiskPotentialHistory
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
@@ -405,6 +406,7 @@ class SlowRPCSimulation:
             pending_split_event_change = None
             operation_started = perf_counter()
             old_split = split_state
+            previous_fixed = self.model.fixed_V.copy() if trigger != "initial" else None
             updated = self.model.apply_operations(
                 hv_scale=hv_scale,
                 flux_scale=flux_scale,
@@ -430,13 +432,26 @@ class SlowRPCSimulation:
                         self.model, split_solver.geometry, old_split, split_state,
                         allow_reference_change=True,
                     )
+            operation_details = dict(getattr(self.model, "_last_operation_timing", {}))
+            if trigger != "initial" and not np.array_equal(previous_fixed, self.model.fixed_V):
+                # Certify the realized transition independently of the solved
+                # increment. Ordinary addition can round a valid jump away.
+                if old_split is None:
+                    increment = (np.asarray(updated, dtype=np.longdouble)
+                                 - np.asarray(potential_V, dtype=np.longdouble))
+                    certificate = certify_capacitive_jump(self.model, increment)
+                else:
+                    ref_increment = split_state.reference_V.astype(np.longdouble) - old_split.reference_V
+                    corr_increment = split_state.correction_V.astype(np.longdouble) - old_split.correction_V
+                    certificate = certify_capacitive_jump(self.model, ref_increment, corr_increment)
+                operation_details.update({f"realized_{k}": v for k, v in certificate.items()})
             if timing_callback is not None:
                 timing_callback({
                     "event": "operation_update",
                     "simulated_time_s": float(time_s),
                     "elapsed_s": perf_counter() - operation_started,
                     "status": trigger,
-                    "details": dict(getattr(self.model, "_last_operation_timing", {})),
+                    "details": operation_details,
                 })
             # A source change is a boundary-condition discontinuity. Restart
             # adaptive stepping at its configured initial size instead of

@@ -17,6 +17,7 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     validate_deposition_geometry_compatibility,
 )
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import certify_capacitive_jump
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
@@ -177,16 +178,24 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             }
             return None
         updated = np.asarray(potential_V, dtype=float).copy()
+        if updated.shape != (self.N,) or not np.all(np.isfinite(updated)):
+            raise ValueError("potential_V has incompatible shape or values for operation update")
         delta = self.fixed_V - previous_fixed
+        certificate = {}
         if np.any(delta):
             free_delta, capacitance_solve_s = self._capacitance_solve(-(self.Cfb @ delta))
             factorization_s = self._capacitance_factorization_s
+            jump = np.zeros(self.N)
+            jump[self.fixed_idx] = delta
+            jump[self.free_idx] = free_delta
+            certificate = certify_capacitive_jump(self, jump)
             updated[self.free_idx] += free_delta
         updated[self.fixed_idx] = self.fixed_V
         self._last_operation_timing = {
             "capacitance_factorization_s": factorization_s,
             "capacitance_solve_s": capacitance_solve_s,
             "operation_total_s": perf_counter() - operation_started,
+            **certificate,
             **(
                 self._last_capacitance_solver_timing
                 if potential_V is not None and np.any(delta)

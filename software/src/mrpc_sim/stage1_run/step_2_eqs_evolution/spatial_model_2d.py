@@ -5,6 +5,7 @@ from time import perf_counter
 
 import numpy as np
 
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import certify_capacitive_jump
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
@@ -213,13 +214,20 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         if potential_V is None:
             return None
         V = np.asarray(potential_V, dtype=float).copy()
-        if V.shape != (self.N,):
-            raise ValueError("potential_V has incompatible shape for operation update")
+        if V.shape != (self.N,) or not np.all(np.isfinite(V)):
+            raise ValueError("potential_V has incompatible shape or values for operation update")
         fixed_delta = self.fixed_V - previous_fixed_V
+        self._last_operation_timing = {}
         if np.any(fixed_delta):
-            V[self.free_idx] += self._solve_capacitance(
-                -(self.Cfb @ fixed_delta)
-            )
+            free_delta = self._solve_capacitance(-(self.Cfb @ fixed_delta))
+            jump = np.zeros(self.N)
+            jump[self.fixed_idx] = fixed_delta
+            jump[self.free_idx] = free_delta
+            certificate = certify_capacitive_jump(self, jump)
+            self._last_operation_timing = {
+                **self._last_capacitance_solver_timing, **certificate,
+            }
+            V[self.free_idx] += free_delta
         V[self.fixed_idx] = self.fixed_V
         return V
 
