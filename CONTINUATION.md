@@ -1,12 +1,12 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-003, 2026-12-07
+## Checkpoint: RPC-004, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 and RPC-002: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md and docs/audit/RPC-002.md.
-- Latest substantive code/test checkpoint: 787279b51c7da02f453e8646683512574e4ece6b.
-- Next responsible agent: local Codex (RPC-003 only; source-checkpoint CI verified successful, execution authorized).
-- Remote HEAD is authoritative; this coordination commit follows the source checkpoint.
+- RPC-001, RPC-002 and RPC-003: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md, RPC-002.md and RPC-003.md.
+- Latest substantive code/test checkpoint: eb729d961d7c8d9b4b113492f761f4aa22c6bdec.
+- Next responsible agent: local Codex (RPC-004 validation only; see explicit gate below).
+- Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. Repeated local continue cannot create a new packet. This is a sequential, user-mediated workflow.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -39,16 +39,25 @@ Changed software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/simulation.py: ind
 
 Source diff and remote HEAD verified. Source-checkpoint CI verified directly by ChatGPT on 2026-12-07 for exact SHA 787279b51c7da02f453e8646683512574e4ece6b: pull_request 47791640339: completed/success; push 47791631423: completed/success. Push job 146535025948 executed python -m pytest -q software/tests: 334 passed, 1 warning in 18.92 s. Documentation checkpoint 1b906ec also passed push 47791820745 and PR 47791834848. The previously recorded pending PR status is superseded; RPC-003 is cleared for local execution. No direct local Python compilation or repository tests by ChatGPT; GitHub integration used for source changes. No production simulation or experimental validation.
 
+RPC-003 local evidence commit 38becee77a943c6286c59f3daf5698f09964465a reviewed by ChatGPT: only CONTINUATION.md and docs/audit/RPC-003.md changed. Existing .venv Python 3.10.12 compilation exit 0; six new cases passed in 1.11 s; adaptive-time and split EQS tests 41 passed in 6.25 s; no warnings or tracked changes. Evidence HEAD push 47793106302 and PR 47793115363 succeeded. No production simulation. RPC-003 closed.
+
+## RPC-004: zero-field Jacobian and spacer derivative assembly
+For I(E)=lambda q(abs(E)/E0) k_sign, when q(0)=0 and q has a right derivative, common signed derivative exists if k_minus=-k_plus (or zero slope). Built-in zero-width Gaussian and MC previously returned zero Jacobian at zero field although their physical operator equals local transport. Equal-width deterministic Gaussian also has antisymmetric transport under polarity reversal (spacer-intercepted species cancel on the same physical receiver). Equal nonzero MC widths do not guarantee this because of independent species seeds. In deposition_models.py encode common derivative in D with positive orientation at zero; deposition_jacobian.py applies the corresponding chain factor without a backend-name gate, and deposition_contracts.py documents the zero column convention for nonsmooth cases. Preserve physical current and physical field_sign at zero. Unequal transport and discontinuous q(0)>0 retain zero numerical linearization, not a differentiability claim. No closure parameter changes. Seven new signed one-sided finite-difference tests in test_deposition_zero_field_jacobian.py cover local, Gaussian and MC zero width, equal Gaussian nonzero width, unequal Gaussian/MC and nonzero q(0), blocked sources and gauge/charge invariants. First source commit c5ef53c478e0e7ceb8f58709656ad9632d1c01fc: push 47794580662 and PR 47794590543 succeeded; push job 146545016730: 341 passed, 1 warning in 26.97 s.
+
+The production 2D spacer receiver assembly additionally reconstructed D by scaling K by dq/q, explicitly raising when q=0 and dq!=0, even when a valid common derivative exists or a zero linearization is intended. At a nonzero-field zero-charge tabulated knot, the selected right slope can also be nonzero. Built-in backend now retains its physical derivative kernel when there are unassembled receivers; spacer_idep.py validates its receiver layout and applies the same patch mapping and flux weighting as the physical K, independently of q. The optional derivative_kernel field is internal in-memory data, not a new physical deposition source or persisted history. Existing external/legacy result providers without derivative rows retain prior fallback (including its explicit failure at q=0,dq!=0). Six new test_spacer_zero_charge_derivative.py cases cover disk/fishing-line zero field with symmetric/asymmetric spread, and right derivative at nonzero-field zero-charge knot with nonzero spacer contribution and neutral assembled derivative. No new transport physics or new mesh state. Computational overhead not profiled; nonsmooth branch Newton convergence and empirical closure validity remain open.
+
+Latest source commit eb729d961d7c8d9b4b113492f761f4aa22c6bdec: remote diff verified. Source-checkpoint CI observed at handover: pull_request 47794966582: completed/success; push 47794955035: completed/success. Full-suite job 146546305229: 347 passed, 1 warning in 27.20s. No direct local Python compilation or full repository execution by ChatGPT. No production simulation or experimental validation.
+
 ## Open scientific/architecture queue (not diagnosed defects unless noted)
 1. RPC-003 addresses fixed-reference split step field excursions. Remaining: ordinary-state field changes, ideal HV event field changes and split voltage-history stability policies. The latter currently use rounded potential histories, so a sub-resolution stability tolerance could certify premature stabilization. Investigate storage/resume compatibility before changing; do not silently infer split history from rounded data. Review ideal HV impulses and storage/analysis provenance, including versioned invalidation. Prioritize nonlinear deposition Jacobian audit next if no immediate blocker.
-2. Independently audit nonlinear deposition Jacobian against signed finite differences at zero field, polarity changes, closure knots and supported nonlocal spreading, including source neutrality and units. Review endpoint-extension warning and closure validity domains.
+2. RPC-004 corrects symmetric zero-field Jacobian and independent spacer derivative assembly. Continue nonlinear deposition audit: nonsmooth unequal transport, directional/generalized Jacobian policy and Newton convergence across polarity reversals, additional closure knots/endpoints and empirical validity. Verify physical and assembled source neutrality and units, including nonlocal spacer cases. Review empirical endpoint-extension warning.
 3. Audit C/G assembly, passive floating component charge constraints, material-interface effective coefficients and boundary treatment in both dimensions against planar layered dielectric benchmarks; verify initial conditions, terminal signs and conservation.
 4. Audit adaptive time stepping and stop policies, temporal and spatial refinement against analytical relaxation and numerical references; assess mesh/contact sensitivity and computational cost.
 5. Review spacer geometry and effective gas-field/deposition reconstruction, distinguishing 2D and 3D models and empirical assumptions. Review physical current/charge closure inputs, geometry provenance and supported rate programs.
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
-## Active local execution packet RPC-003
-Status: EXECUTED. Code checkpoint: 787279b51c7da02f453e8646683512574e4ece6b. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Source-checkpoint CI prerequisite is SATISFIED by the verified successful runs above. Execute this packet now. CI gating applies to the exact substantive code/test checkpoint, not a later documentation-only coordination commit. In future, if a recorded source CI status is pending, check the exact run's live status if accessible; do not treat a historical pending observation as a current failure. If live CI cannot be verified and no successful status is recorded, stop and request ChatGPT verification. Objective: local compilation and focused controller/temporal regression validation. Permitted committed changes: docs/audit/RPC-003.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
+## Active local execution packet RPC-004
+Status: READY. Code checkpoint: eb729d961d7c8d9b4b113492f761f4aa22c6bdec. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Local validation is authorized now. A recorded successful source CI satisfies the prerequisite. If source CI is still pending or inaccessible, run the bounded local checks independently and record the actual CI status; do not stop solely because a historical handover reports pending. Stop if a source-checkpoint failure is known. ChatGPT must verify full source CI before accepting the packet and advancing source. This narrow change decouples independent local verification from CI scheduling latency; it does not authorize local source edits or a merge. Objective: validate both related scientific corrections in one batch. Permitted committed changes: docs/audit/RPC-004.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
 
 Use verified repository .venv, detached worktree, preserve user checkout, stashes, previous worktrees and results. Run separately, stop on failed prerequisite or test, publish evidence even on failures if safe.
 
@@ -58,8 +67,8 @@ git remote -v
 git status --short
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 787279b51c7da02f453e8646683512574e4ece6b "$head_sha"
-git diff --name-only 787279b51c7da02f453e8646683512574e4ece6b "$head_sha"
+git merge-base --is-ancestor eb729d961d7c8d9b4b113492f761f4aa22c6bdec "$head_sha"
+git diff --name-only eb729d961d7c8d9b4b113492f761f4aa22c6bdec "$head_sha"
 # Inspect: only CONTINUATION.md allowed beyond source checkpoint.
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
@@ -68,16 +77,12 @@ git worktree add --detach "$audit_dir" "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 "$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable, sys.version, platform.platform(), numpy.__version__, scipy.__version__, pytest.__version__); print(numpy.finfo(numpy.longdouble))'
-"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/simulation.py software/tests/test_split_adaptive_field_excursions.py
-"$PY" -m pytest -q software/tests/test_split_adaptive_field_excursions.py
-"$PY" -m pytest -q software/tests/test_adaptive_time_accuracy.py software/tests/test_split_eqs.py
+"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_1_deposition/deposition_contracts.py software/src/mrpc_sim/stage1_run/step_1_deposition/deposition_models.py software/src/mrpc_sim/stage1_run/step_1_deposition/deposition_jacobian.py software/src/mrpc_sim/stage1_run/step_1_deposition/spacer_idep.py software/tests/test_deposition_zero_field_jacobian.py software/tests/test_spacer_zero_charge_derivative.py
+"$PY" -m pytest -q software/tests/test_deposition_zero_field_jacobian.py software/tests/test_spacer_zero_charge_derivative.py
+"$PY" -m pytest -q software/tests/test_deposition_step1.py software/tests/test_spacer_idep.py software/tests/test_split_eqs.py software/tests/test_active_transient_convergence.py
 git status --short
 ```
 
-Acceptance: compilation exit 0; all six new cases pass; all existing adaptive and split EQS tests pass (including HV jump and restart equivalence). Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
+Acceptance: compilation exit 0; all thirteen new cases and all specified existing regression tests pass. Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-003.md and CONTINUATION.md, review staged diff, commit "Validate RPC-003 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications.
-
-
-### RPC-003 execution handover (2026-12-07)
-Status: EXECUTED. Evidence report: docs/audit/RPC-003.md. On audit HEAD 77354ab, compilation passed; adaptive field excursion tests: 6 passed in 1.11 s; adaptive-time accuracy and split EQS tests: 41 passed in 6.25 s. Source-checkpoint CI passed (PR 47791640339; push 47791631423, 334 passed and 1 warning). No source or data changes and no production simulation. Next responsible agent: ChatGPT to review evidence and determine the next packet.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-004.md and CONTINUATION.md, review staged diff, commit "Validate RPC-004 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications. After publishing, tell the user to enter continue in ChatGPT, not again in Codex.
