@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-029 completed, 2026-12-07
+## Checkpoint: RPC-030, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-028 reviewed. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-029 reviewed. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- Tested source head: `100726c4f491395e7e9e980b9cc3bd0841d658a5`; source CI runs `47867906911` (push) and `47867924506` (PR) passed. RPC-029 evidence is in [docs/audit/RPC-029.md](docs/audit/RPC-029.md). Next responsible agent: CHATGPT.
+- RPC-029 refinement reviewed; near-filament area mean +0.3186%, global peak +4.6849% and changed location. Latest evidence CI both success; actual PR log 467 passed, 4 expected warnings. Next responsible agent: local Codex (RPC-030 single refined-mesh domain-width sensitivity run).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. RPC-029 is EXECUTED; return ownership to ChatGPT. No merge to main is authorized.
+- Remote HEAD is authoritative. After RPC-030 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -644,7 +644,7 @@ ChatGPT reviewed RPC-028 evidence commit 6d4ea55c194c9f56b1f2f63840fff946815e967
 
 RPC-026 passive local 25 um clearance baseline: 3445 nodes, 846 accepted steps, zero rejects, completed at 113.41 s; at 99 s E0=12 MV/m, max gas element E=30.6556 MV/m, weighted mean 12.5589 MV/m, remote subset mean 12.0069 MV/m, clearance four cells. Domain x [0.25,1.25] mm, z [-0.10,1.05] mm; filament nominal center x=0.75 mm and top z=0.575 mm. Need test sensitivity to spatial discretization before comparing shapes. Refine five actual temporal2d.mesh spacing controls by factor 2 (x_fine_dx_mm, x_medium_dx_mm, x_coarse_dx_mm, z_gap_dz_mm, z_glass_dz_mm). Keep halfwidths, physical WORLD/DOMAIN, exterior mesh settings, rasterization/material rules, physical program, temporal controller and other config unchanged. This is detector-mesh refinement, not uniform global h-halving; feature-aligned nodes and exterior spacing may not scale exactly. Report actual resolved meshes and effective clearance cells; two meshes cannot establish convergence order or certify continuum peak. Avoid altering production proposals. Use common physical integration regions, not a changing mesh-dependent gas-cell-center distance subset alone. Since gas material classification is rasterized, record gas/spacer represented cross-section and use area-weighted observables. Do not equate p99 unweighted cell quantile with a physical area quantile. Fixed region above filament top [0.725,0.775] x [0.575,0.600] mm is an a priori descriptive diagnostic region; use overlap of rectangular gas elements with it. Fixed away region x<=0.45 or x>=1.05 mm within gas; same physical cut on both meshes, note differing from RPC-026 nearest-spacer-cell-center reference. E magnitude is cell-centered approximation; finite region averages more interpretable than single-cell maximum; no gain/breakdown claims.
 
-## Active local execution packet RPC-029
+## Historical local execution packet RPC-029
 Status: EXECUTED (2026-12-07). Tested source checkpoint `100726c4f491395e7e9e980b9cc3bd0841d658a5`; owner CHATGPT. One refined native-derived 2D point completed from fresh output. Only permitted evidence documents changed. No second refinement, 3D or matched disk comparison was performed.
 
 ```bash
@@ -721,3 +721,96 @@ timeout 240s "$PY" "$run_root/refine.py" "$run_root/fine/run" >"$run_root/refine
 If complete, reconstruct both stored 99 s snapshots using their own manifest cfg and model (same code digest, no evolution). Validate raw hashes, derived provenance, stored mesh maps vs rebuilt, finite values, actual stop, events, zero deposition, initial/final electrode values, timing rows and counts. Use model.x,z and model.region_elem (REGION_GAS/REGION_SPACER), model.elem_area; restore_scales(model,(1.,0.)), _evaluate_state(model,V,"2D") for field magnitude. Verify shape and gas/spacer mask. Report actual nodal counts, spacing ranges, material area, exact nominal centerline clearance cells and whether rasterized spacer top matches nominal; note geometry/discretization error not isolated from field discretization. Use overlap weights for gas elements in fixed rectangle: wx=max(0,min(x_right,0.775e-3)-max(x_left,0.725e-3)), wz analogous [0.575e-3,0.600e-3], area=outer(wz,wx)*gas. Report area and area-weighted E magnitude and max in positive-overlap cells, not interpolated pointwise maxima. Away-region weights similarly union x<=0.45e-3 and x>=1.05e-3 clipped to mesh cells, full z; apply gas mask. Report weighted gas mean, weighted p50/p90/p99 (sort gas E, cumulative area, first E with cumulative >= fraction total), unweighted quantiles separately for comparison to RPC-026, peak coordinate and E/E0. Report each coarse/fine value and relative difference (fine-coarse)/coarse where defined, peak location displacement; no invented convergence order or acceptance threshold. If useful, compare 50 and 99 s fields within each mesh to assess temporal evolution, not proof of equilibrium. A changed early stop time is permitted by unchanged criterion; the 99 s time must be present. Any numerical/analysis failure should be reported with actual stage and partial evidence; no adjustment/retry. If baseline validation fails before execution, BLOCKED rather than recreate.
 
 Execution handover: the one authorized in-memory refinement and common analysis completed successfully. The refined mesh has 12,423 nodes versus 3,445 baseline nodes; the gas area-weighted mean field at 99 s changed by +0.1391%, while area-weighted p99 changed by +3.1452% and the maximum gas-cell field by +4.6849%. The maximum moved approximately 0.2276 mm to a lower gap edge cell. Rasterized spacer area changed by about −0.39%, so geometry and field discretization effects are coupled. These two meshes do not establish convergence or a continuum peak. Full numerical evidence, commands and retained artifact paths are in [docs/audit/RPC-029.md](docs/audit/RPC-029.md). No source, tests, production configuration or raw result artifacts were modified. Next ChatGPT decision: assess sensitivity of integral and peak observables; choose further refinement or a domain-size check only if warranted, then consider a matched spacer comparison. No merge to main.
+
+
+## RPC-030: CI review and controlled lateral-domain sensitivity
+User reports repeated GitHub Actions failure email notifications. ChatGPT inspected actual latest 30 workflow runs for this RPC repository. Four failures, all older RPC-027 proposal/evidence commits e6ffdd8f and abfaed94 (push/PR pairs 47861917674/47861934636 and 47862674005/47862693924), caused by the previously corrected inherited equilibrium criteria. The ten newest runs all passed, including latest head daf557fed3b14b5d5e068787fec0f89fc1df8b95 (47870916317: completed/success, 47870933917: completed/success). Latest PR verify job 146809910913 log: 467 passed, 4 expected warnings in 28.66 s. Current regression is green. .github/workflows/physical-fast.yml triggers on push, pull_request and manual dispatch, so documentation handovers also duplicate CI; Abbrescia and Carboni heavy validation workflows are manual-dispatch only. Preserve current CI protections and failure visibility; no workflow changes or notification suppression. Minimize redundant handover commits (single evidence+handover commit per packet; do not make a follow-up commit solely to record CI status). When failure known, do not launch simulation. Distinguish older failures from current HEAD. No access to unrelated repositories in this review.
+
+RPC-029 review: compared source 100726c4 to daf557fed3b14b5d5e068787fec0f89fc1df8b95; only CONTINUATION.md and docs/audit/RPC-029.md changed. Same producing simulation digest as RPC-026. One refined run completed 114 s with 847 accepted steps, zero rejected, 12423 nodes (123x101), eight nominal clearance cells, 148.345 s point_total. Baseline 3445 nodes, four cells, 846 accepted. At 99 s area-weighted gas mean 12.558850 ->12.576323 MV/m (+0.1391%), fixed near-top rectangle mean 29.923657->30.018992 (+0.3186%), fixed away mean 12.000143->12.000138 (-0.00004%), weighted p99 26.444555->27.276289 (+3.1452%), global max 30.655626->32.091821 (+4.6849%), peak moved from (0.75625,0.578125) to (0.778125,0.351563) mm near lower gas-gap edge. Rasterized spacer area 0.040000->0.039844 mm2; geometry and field discretization coupled. 50 to 99 s changes small, not equilibrium proof. Two meshes establish sensitivity only; do not extrapolate continuum maximum, convergence order, breakdown, gain, or measurement accuracy. Integral field metrics sufficiently stable to justify checking lateral DOMAIN sensitivity before more costly refinement. No third spatial mesh or solver modification in this packet.
+
+Actual simulation_domain.py clips the solved WORLD and explicitly assigns natural_insulating outer boundary; omitted exterior is not included in the EQS problem. Test expanding x extent from 1.0 to 1.6 mm at unchanged center 0.75 mm, from x [0.25,1.25] to full configured WORLD x [-0.05,1.55] mm. Keep z/y bounds, geometry, material, refined five mesh controls, time integration and native schedule unchanged. This is a lateral-domain sensitivity test at fixed mesh *settings*, not necessarily identical cell axes; compare actual near-spacer axes and material maps before attributing differences solely to boundary placement. Full-world x does not remove all exterior-boundary assumptions. Compare only common physical gas windows; full-domain mean/p99 also reported descriptively, not directly comparable because region differs. Selected 360 s outer timeout based on prior 148 s refined run and larger domain, not a measured runtime guarantee.
+
+## Active local execution packet RPC-030
+Status: READY. Code checkpoint daf557fed3b14b5d5e068787fec0f89fc1df8b95; owner local Codex. One widened 2D refined-mesh point only, fresh output, no source/config/test changes, no baseline reruns. Only committed changes docs/audit/RPC-030.md and CONTINUATION.md. Existing .venv, fresh detached sparse checkout, preserve dirty original checkout and previous stores. 360 s outer timeout including common analysis; paired read-only inspection max 120 s total. Stop if known CI failure, missing prior artifact, config/provenance mismatch, or execution failure. No second run, 3D, disk comparison or additional refinement. 
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor daf557fed3b14b5d5e068787fec0f89fc1df8b95 "$head_sha"
+git diff --name-only daf557fed3b14b5d5e068787fec0f89fc1df8b95 "$head_sha"
+# Only CONTINUATION.md allowed beyond evidence checkpoint.
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+df -h /tmp "$PWD"
+audit_dir=$(mktemp -d)
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+```
+
+Create runner "$run_root/widen.py" outside Git. Verify RPC-029 raw hashes and producing digest before launch. Reconstruct the native local plan and prior refinement, then override only x extent. Keep fixed experiment coordinates and region metadata consistent with changed DOMAIN; source setup file remains the native template, not modified. No mutation of previous cfg. 
+
+```python
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+import json
+import sys
+from mrpc_sim.proposal.plan import build_proposal_plan, numerical_policy_from_config
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs
+
+root = Path(sys.argv[1]).resolve()
+assert not root.exists()
+plan = build_proposal_plan(Path("configs/specific/proposals"),
+    "microgap_field_redistribution",
+    abstract_experiment_ids={"local_domain_25um_clearance"}, dimensions={"2D"})
+assert len(plan.region.points) == 1
+p = plan.region.points[0]
+prior = Path("/tmp/rpc-eqs-rpc029-runs/fine/run/points") / p.point_id
+m = json.loads((prior/"manifest.json").read_text())
+verify_point_payloads(prior,m)
+assert m["execution"]["completed"]
+assert simulation_code_digest() == m["simulation_input_digest"]
+cfg = deepcopy(p.cfg)
+for k in ("x_fine_dx_mm","x_medium_dx_mm","x_coarse_dx_mm",
+          "z_gap_dz_mm","z_glass_dz_mm"):
+    cfg["temporal2d"]["mesh"][k] = float(cfg["temporal2d"]["mesh"][k])/2.
+assert m["point"]["cfg"] == json.loads(json.dumps(cfg))
+assert cfg["domain"]["delta_x_mm"] == 1.0
+assert cfg["domain"]["x0_mm"] == 0.75
+cfg["domain"]["delta_x_mm"] = 1.6
+wide = replace(p,cfg=cfg)
+policy = numerical_policy_from_config(cfg,dimension="2D")
+coords = {k:dict(v) for k,v in plan.fixed_experiment_parameters.items()}
+coords[p.point_id]["domain_delta_x_mm"] = 1.6
+metadata = deepcopy(dict(plan.region.metadata))
+metadata["fixed_experiments"][p.point_id]["computational_variables"]["domain_delta_x_mm"] = 1.6
+widened = replace(plan,region=replace(plan.region,points=(wide,),metadata=metadata),
+    fixed_experiment_parameters=coords,numerical_policy=policy)
+print(json.dumps({"prior":str(prior),"point":p.point_id,
+    "domain_before":m["point"]["cfg"]["domain"],"domain_after":cfg["domain"],
+    "mesh":cfg["temporal2d"]["mesh"],"schedule":str(plan.operation_schedule),
+    "stop":str(plan.stop_policy)},default=str),flush=True)
+result = execute_proposal_to_store(widened,root,recording_policy=widened.recording_policy)
+assert result.completed
+print("common_analysis",derive_proposal_run_outputs(root),flush=True)
+```
+
+```bash
+timeout 360s "$PY" "$run_root/widen.py" "$run_root/wide/run" >"$run_root/widen.log" 2>&1
+# Record actual exit status immediately; inspect preserved partial results on failure.
+```
+
+If complete, use existing RPC-029 paired diagnostic script as reference, no extra evolution. Reconstruct 99 s states of refined local and widened meshes from their own persisted manifest cfg (same digest), verify hashes, mesh/material arrays, finite states, schedule, zero deposition, actual stop and events, initial/final electrode values, timing rows and counts. Check resolved DOMAIN bounds and outer BC, compare actual cell boundaries in the fixed near-filament rectangle and spacer region, represented gas/spacer areas, clearance cells and node counts. Use RPC-029 area-overlap method with fixed common x=[0.25,1.25] mm and full gas z range, near-top rectangle x=[0.725,0.775], z=[0.575,0.600] mm, and away windows x=[0.25,0.45] union [1.05,1.25] mm, full gas z. Report overlap areas, weighted means, weighted p50/p90/p99 in common region, near-top maximum, common-region maximum with positive-overlap cell center, lower-contact peak if present; for comparison to previous global peak use common region only. Also report full widened-domain metrics separately, including location/material classification of any new global maximum (especially external detector edges); do not treat different averaging areas as boundary sensitivity of identical regions. For lower-contact diagnostic, fixed x=[0.70,0.80], z=[0.35,0.375] mm with gas overlap; report gas area, mean and max for both meshes. If local grids align, report near-spacer cell-by-cell difference, otherwise do not interpolate singular peak or claim pure boundary error. Compute relative differences for defined observables; do not add acceptance thresholds or convergence claims. If failure/timeout report exact stage and retained progress; no reruns. Verify region coordinates and manifest DOMAIN agree after run. Preserve prior evidence and note any uncertainty.
+
+Before publication fetch and confirm remote unchanged, stage only docs/audit/RPC-030.md and CONTINUATION.md, update top-level owner and active status to EXECUTED/BLOCKED and CHATGPT, review diff, normal fast-forward push, verify remote HEAD and record observed CI. No second documentation-only commit for CI observation. Ask user to continue in ChatGPT. Next ChatGPT decision: if common finite-region metrics are insensitive to width, proceed with matched spacer-shape comparison at practical resolution (document remaining peak sensitivity); otherwise diagnose DOMAIN dependence first. No merge to main.
