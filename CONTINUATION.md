@@ -1,13 +1,13 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-014, 2026-12-07
+## Checkpoint: RPC-015, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-013: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-013.md.
-- Latest substantive code/test checkpoint: da460005f8557f2faad75f870735a8009bb4be60.
-- Next responsible agent: local Codex (RPC-014 validation only; source CI verified successful).
-- User direction: prioritize physical validation, practical bug-free operation and simplicity; do not extend solver machinery without a reproduced practical defect. See new durable section in AGENTS.md.
-- Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. Repeated local continue cannot create a new packet. This is a sequential, user-mediated workflow.
+- RPC-001 through RPC-014: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-014.md.
+- Latest substantive code/test checkpoint remains da460005f8557f2faad75f870735a8009bb4be60; RPC-015 is a physical validation investigation and documentation-only packet, not a solver change.
+- Next responsible agent: local Codex (RPC-015 bounded validation; source and evidence CI successful).
+- User direction: prioritize physical validation, practical bug-free operation and simplicity; see AGENTS.md. Do not invent numerical changes without a practical defect.
+- Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -143,11 +143,26 @@ Concrete bug: both production specific Lippmann-Riegler analyzers reference docs
 
 Historical reference: docs/legacy/publication/reference_data/2026_10_12_VALIDATION_lippmann_riegler_fig3b_validation.md distinguishes the Riegler DC relation, repository reconstructed LUT fixed point and digitized published Monte Carlo data. At 500 Hz/cm2 the historical reconstructed DC result is -6.92527%, while digitized published field-dependent mean is -7.46447%. Neither is a measured field from a detector; this is literature-model validation. The historical LUT implementation differs from current prepared CSV interpolation; the current proposal has finite geometry, not an infinite planar slab. Do not equate any discrepancy with a solver defect without checking model equivalence. The current planar proposal uses a single gap, 3 mm resistive plate and nominal 100 kV/cm, with one effectively metallic plate. The independent experimental Abbrescia ALICE STD comparison is a subsequent priority; its historical leave-one-condition-out evidence shows roughly 4% current and 13 V voltage discrepancies, not a full efficiency validation. Read actual sources before rerunning. Existing analysis charge_closure_report.py already records accepted-state closure coverage when history is available; RPC-013's future-work wording should not imply no coverage mechanism exists. Newton trial coverage, precise full split history and effective provenance are distinct limitations, not priorities absent concrete need.
 
+
+RPC-014 local evidence commit 25266c7300e571da168cc535676f09796a130f10 reviewed: only authorized docs changed. Source CI 47816027469 and 47816042067 passed, 454 tests. Evidence push 47817494482 and PR 47817507184 passed. Local compilation and 17 focused tests passed (22.33 s); both existing planar 2D production points completed with identical reported audit and baseline observables and stop conditions. Passive at zero flux: mean field 99.9999979321 kV/cm, center change -0.000001223%, 368 supersteps, 51.36 simulated s. Active at 500 Hz/cm2: mean field 93.0742096255 kV/cm, center change -6.925787723%, mean current density 0.6925782376 nA/cm2, 317 supersteps, 27.15 simulated s. Net deposition zero in both cases (balanced deposition, not zero absolute current). Archived reconstructed DC -6.925270271% and digitized published MC -7.464468%; current center result differs from reconstruction by -0.000517 percentage points. Both versions emitted upper endpoint-extension warning above 200 kV/cm; not suppressed. Corrected specific analyzer ran and wrote CSV/SVG. Measured execution wall times 57.784 s audit vs 51.025 s baseline (+13.25%); single execution per version, no causal or statistical performance conclusion. No 3D or full sweep. RPC-014 closed.
+
+## RPC-015: Abbrescia ALICE experimental-input consistency and production reproduction
+Reviewed actual production proposal, inherited physical/computational configurations, analyzer, digitized current data, prepared constant charge table, archived independent rate comparison, and original publication (M. Abbrescia et al., EPJC 84, 300 (2024), DOI 10.1140/epjc/s10052-024-12545-8, section 3 and Table 1, also arXiv:2311.08259). The paper's voltage correction uses R approximately 1e7 ohm, total resistive thickness 4 mm, chamber dimensions 50 x 50 cm. For uniform through-thickness conduction this implies rho = R*A/d = 6.25e10 ohm cm (effective resistivity corresponding to the published correction, not an independent bulk material measurement). The current proposal's declared rho is 1.5625e10 ohm cm with two 2 mm plates, i.e. one quarter of that equivalent value. The production WORLD uses per-plate overrides if present, otherwise the point bulk rho in SI; inspect actual resolved cfg and material map before interpreting the difference. It would imply an ideal planar R=2.5e6 ohm absent other contributions. Finite geometry, HV feed, contacts, side closure and transient state can alter total voltage drop. This is a concrete input inconsistency relative to the historical planar validation, not yet proof that the current finite proposal or solver is wrong. The lower rho was already present when the proposal was introduced (09f928af5), not introduced by the audit. Do not change rho or any production parameters without user authorization.
+
+Actual prepared q table is constant at 45.091702815832456 pC per modeled gap/event, anchored at ABS=10. At the two matched configured operating points:
+- ABS=10: 71.80591805289168 Hz/cm2, source 9876.359042607131 V, nominal j=3.2378511173 nA/cm2, ideal planar drop 20.2365695 V using current rho vs 80.9462779 V using published R. Predicted gas voltages 9856.1224731 vs 9795.4127647 V. Archived digitized knee 9795.41 V.
+- ABS=2.2 (held-out condition): 267.97211565673985 Hz/cm2, source 10353.622483012701 V, nominal j=12.0833190021 nA/cm2, ideal planar drop 75.5207438 V vs 302.0829751 V. Predicted gas voltages 10278.1017392 vs 10051.5395080 V. Archived measured current 12.6138 nA/cm2 and knee 10038.28 V; archived cross-prediction current error -4.205%, gas voltage error +13.261 V.
+These are independent arithmetic calculations from current inputs and the archived evidence, not newly executed EQS solutions. The paper's HV_eff is environment-corrected and its HV_gas is derived by subtracting RI, not a direct measurement of internal gap voltage. Only the held-out rate is an independent current-scale cross-check conditional on the anchor, not a full efficiency or microscopic validation.
+
+A second analysis limitation: _measured_evidence checks interpolation support at each fitted knee, but its full response curve subtracts dark current via np.interp at irradiated-curve samples outside the dark data's range (9055.2585 to 10057.0410 V; irradiated curves reach 10459.8930 and 10663.1016 V). Endpoint extension is implicit there. The matched historical knees (9795.41 and 10038.28 V) are within dark support, though response-curve interpolation can still differ from interpolating each original current curve at the exact knee. Record this limitation; do not silently replace experimental assumptions or change the full curve before assessing actual results. Compare fitted knee data directly as well as existing analyzer output.
+
+No new solver, test, config or data changes in RPC-015 at this stage. Source CI remains verified 454 passed; documentation-only handover. Prioritize reproduction of two exact existing matched points (not the other cross-product points) and the existing analyzer; real HV feed and scheduled switching also exercise the stricter RPC-010 certificate on a practical configuration. If audit fails and baseline succeeds, this is a concrete regression to fix before additional numerical work. If both succeed with physical discrepancies, identify input/model vs numerical causes before changing anything. If both fail, record pre-existing practical failure. Avoid full sweep and 3D. No new experimental or performance validation claimed at this stage.
+
 ## Immediate practical validation queue
-1. RPC-014 bounded production planar Lippmann-Riegler comparison: two existing fixed experiments, passive and active, unchanged config and stop policy; pre-audit main vs audit. Exercise repaired analysis on actual persisted outputs. Distinguish archived DC reconstruction and digitized published data. Record physical observables, completion, timing and discrepancies.
-2. Investigate actual discrepancies and workflow failures from these checks before changing solver. Next choose a bounded established Abbrescia experimental current/rate comparison or relevant user-used proposal, then practical spacer/HV-feed and operation smoke checks. Verify against existing evidence without tuning.
-3. Review accumulated audit changes for necessity and practical overhead, including strict split initialization and HV-jump certificates, only simplify through evidence-based changes that retain bug fixes. Review actual production configuration handling, data integrity and analysis consistency.
-4. Defer generalized Jacobian methods, further extreme numerical algorithms, full split historical formats and architectural expansion until justified by real problems.
+1. RPC-015: two matched Abbrescia ALICE STD production points, unchanged settings and program, audit and pre-audit baseline, comparison at stored 999 s irradiation snapshot and actual analysis. Record discrepancy to the historical planar resistance assumption and held-out measurement.
+2. Correct any demonstrated practical regression or analysis/configuration bug minimally, subject to user approval for production config changes. Next test realistic spacer/HV-feed and operation cases.
+3. Review cumulative audit changes for necessity and practical overhead, including strict initialization and HV-jump certificates. Compare realistic observables and do not add machinery merely for synthetic cases.
+4. Defer generalized numerical methods and architectural expansion until justified by real problems.
 
 ## Deferred scientific/architecture investigations (historical queue; not automatic implementation tasks)
 1. RPC-003 addresses fixed-reference split step field excursions; RPC-007 extends this to reference-changing operation events. RPC-009 corrects split voltage-stability policies with restartable fixed-reference epochs. Remaining: ordinary-state field changes, full split historical analysis/provenance, and rolling history buffer optimization after profiling. RPC-010 adds independent ideal HV jump free-charge verification and safe backend setpoint publication. RPC-011 adds bounded split HV jump edge-residual refinement. RPC-012 adds certified split electrostatic initialization and ordinary charge diagnostics. Remaining: singular/high-contrast capacitance factorization, ordinary uncertified near-flat states, persistent provenance, tolerance and cost on representative configurations. Prioritize practical representative validation and empirical closure validity/domain handling, then nonlinear convergence and architecture.
@@ -158,8 +173,9 @@ Historical reference: docs/legacy/publication/reference_data/2026_10_12_VALIDATI
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
 
-## Active local execution packet RPC-014
-Status: EXECUTED. Code checkpoint: da460005f8557f2faad75f870735a8009bb4be60. Source push and PR CI verified successful. Next local work is bounded physical verification, not new implementation. Permitted committed changes: docs/audit/RPC-014.md and CONTINUATION.md (status/evidence/next owner only). Do not modify solver/tests/configs, historical outputs, original checkout or existing worktrees; preserve user deletions and stashes. New run artifacts remain outside Git. No full proposal sweep or expensive 3D solve. If disk space is insufficient, report it; never delete existing files. Use the existing .venv and a fresh detached worktree. A sparse checkout of software, configs, data, docs/audit and docs/legacy/publication/reference_data is permitted in the new worktree only to avoid copying large historical artifacts. Source checkout and baseline comparison must use identical existing configuration and stopping policies.
+
+## Active local execution packet RPC-015
+Status: READY. Starting evidence checkpoint: 25266c7300e571da168cc535676f09796a130f10; substantive source checkpoint da460005f8557f2faad75f870735a8009bb4be60 (both source and RPC-014 evidence CI verified). Next owner local Codex. Only permitted committed changes: docs/audit/RPC-015.md and CONTINUATION.md status/evidence/owner. No source, tests, production configuration, historical data or original checkout changes. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions; never delete existing files. No full proposal sweep or 3D. A known failure in audit does not prohibit the independent bounded baseline check; do not repair locally. No repeated retries or expanded timeouts.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -167,9 +183,9 @@ git remote -v
 git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor da460005f8557f2faad75f870735a8009bb4be60 "$head_sha"
-git diff --name-only da460005f8557f2faad75f870735a8009bb4be60 "$head_sha"
-# Inspect: only CONTINUATION.md allowed beyond source checkpoint.
+git merge-base --is-ancestor 25266c7300e571da168cc535676f09796a130f10 "$head_sha"
+git diff --name-only 25266c7300e571da168cc535676f09796a130f10 "$head_sha"
+# Inspect: only CONTINUATION.md beyond prior evidence checkpoint.
 base_sha=c91398a3f3bf2dc5fe909997a5750cc9742ee7a4
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
@@ -182,13 +198,10 @@ git -C "$audit_dir" checkout --detach "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 export MPLBACKEND=Agg
-"$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__,pytest.__version__)'
-"$PY" -m py_compile software/src/mrpc_analysis/specific/lippmann_riegler_dc/analyze_2d.py software/src/mrpc_analysis/specific/lippmann_riegler_dc/analyze_3d.py software/tests/test_lippmann_riegler_analysis.py
-timeout 120s "$PY" -m pytest -q software/tests/test_lippmann_riegler_analysis.py software/tests/test_planar_eqs_verification.py software/tests/test_active_transient_convergence.py software/tests/test_analysis_store_integrity.py
-git status --short
+"$PY" -c 'import sys, platform, numpy, scipy; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__)'
 ```
 
-If targeted checks pass, create the following temporary runner at "$run_root/compare_planar.py" (outside the repository). This uses the actual production proposal planning and persistence API with only two selected existing points. No configuration edits, no synthetic trajectory, no new solver. Select zero closure at 0 Hz/cm2 and Lippmann-Riegler closure at 500 Hz/cm2. Use unchanged stop policy and requested history. Verify exactly two selected points and print configurations/IDs. The output directory is passed as the only argument. Keep outputs in distinct parents to isolate execution timing logs.
+Create this temporary runner at "$run_root/compare_abbrescia.py", outside Git. Uses existing production plan, unchanged stop policy, physical programs and output requests, exactly two matched fixed experiments from reference_geometry. Record actual resolved materials, settings, event schedule and IDs; no tuning. Run audit and baseline separately even if one fails. For each completed run, use existing normal analysis launcher, compare its CSV with direct measured knee values. The runner also recomputes deposition from the actual stored 999 s snapshot (rounded potential representation if split, disclosed), without advancing physics, to distinguish nominal Phi*q prediction from evaluated source. The snapshot time is before flux-off; verify applied operation state and fixed voltages.
 
 ```python
 from dataclasses import replace
@@ -200,16 +213,18 @@ import time
 import numpy as np
 from mrpc_sim.proposal.plan import build_proposal_plan
 from mrpc_sim.proposal.run import execute_proposal_to_store
-from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs, point_analysis_directory
-from mrpc_analysis.shared.store import load_stored_region
-from mrpc_analysis.shared.region_summary import summarize_stored_region
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+from mrpc_analysis.shared.derived_point import _evaluate_state
+from mrpc_analysis.specific.abbrescia_alice.analyze_campaign import _measured_evidence
 
-plan = build_proposal_plan(Path("configs/specific/proposals"), "lippmann_riegler",
-                           abstract_experiment_ids={"planar"}, dimensions={"2D"})
-points = tuple(p for p in plan.region.points if
-    (p.rate_hz_cm2, p.cfg["rate_loading"]["deposited_charge_model"]) in
-    {(0., "zero"), (500., "lippmann_riegler_qEg_lut")})
-assert len(points) == 2
+plan = build_proposal_plan(Path("configs/specific/proposals"), "abbrescia_alice",
+                           abstract_experiment_ids={"reference_geometry"}, dimensions={"2D"})
+targets = [(71.80591805289168,9876.359042607131),
+           (267.97211565673985,10353.622483012701)]
+points = tuple(p for p in plan.region.points if any(
+    p.rate_hz_cm2 == f and float(p.cfg["electrical"]["voltage_per_gap_V"]) == v
+    for f,v in targets))
+assert len(points) == 2, [p.point_id for p in points]
 ids = {p.point_id for p in points}
 meta = dict(plan.region.metadata)
 for key in ("fixed_experiments", "dimensions_by_point"):
@@ -221,46 +236,57 @@ plan = replace(plan, region=replace(plan.region, points=points, metadata=meta),
                numerical_policy=subset(plan.numerical_policy),
                operation_schedule=subset(plan.operation_schedule))
 for p in points:
-    print(p.point_id, dict(plan.fixed_experiment_parameters[p.point_id]), flush=True)
+    print("point",p.point_id,dict(plan.fixed_experiment_parameters[p.point_id]),flush=True)
+    print("resolved electrical",p.rho_ohm_cm,p.cfg["electrical"],flush=True)
+    print("geometry",p.cfg["geometry"],"hv_feed",p.cfg.get("hv_feed"),flush=True)
+print("stop",plan.stop_policy,"schedule",plan.operation_schedule,flush=True)
+measured,_ = _measured_evidence()
+print("measured_knees",json.dumps(measured),flush=True)
 root = Path(sys.argv[1]).resolve()
 start = time.perf_counter()
-result = execute_proposal_to_store(plan, root, recording_policy=plan.recording_policy)
+result = execute_proposal_to_store(plan,root,recording_policy=plan.recording_policy)
 assert result.completed
-print("simulation_wall_s", time.perf_counter()-start, flush=True)
-derive_proposal_run_outputs(root)
-rows = summarize_stored_region(load_stored_region(root, require_complete=True))
-for row in rows:
-    point = root / "points" / row["point_id"]
-    manifest = json.loads((point / "manifest.json").read_text())
-    cfg = manifest["point"]["cfg"]
-    center_x = (float(cfg["world"].get("detector_origin_x_mm",0.))
-                + 0.5*float(cfg["geometry"]["domain_mm"])) * 1e-3
-    with np.load(point / "final_state.npz") as raw:
-        x = raw["x_nodes_m"]
-    with np.load(point_analysis_directory(point) / "derived_state.npz") as state:
-        field = float(np.mean(np.abs(state["gap_effective_fields_V_m"][...,np.argmin(abs(x-center_x))])))
-    nominal = float(cfg["electrical"]["voltage_per_gap_V"]) / (float(cfg["geometry"]["gap_mm"])*1e-3)
-    print(json.dumps({**row,"center_field_change_percent":100*(field/nominal-1)}),flush=True)
+print("simulation_wall_s",time.perf_counter()-start,flush=True)
+for p in points:
+    directory = root/"points"/p.point_id
+    manifest = json.loads((directory/"manifest.json").read_text())
+    print("execution",p.point_id,manifest["execution"],flush=True)
+    with np.load(directory/"snapshots.npz",allow_pickle=False) as data:
+        idx = np.flatnonzero(np.isclose(data["time_s"],999.,rtol=0.,atol=1e-12))
+        assert idx.size == 1
+        voltage = data["potential_V"][idx[0]]
+    model = build_model(p)
+    model.apply_operations(hv_scale=1.,flux_scale=1.)
+    np.testing.assert_allclose(voltage[model.fixed_idx],model.fixed_V,rtol=0.,atol=1e-8)
+    state,_ = _evaluate_state(model,voltage,"2D")
+    weights = state["active_source_area_m2"]
+    mask = weights > 0
+    j = float(np.average(np.abs(state["gap_current_density_A_cm2"][mask]),weights=weights[mask]))
+    e = float(np.average(np.abs(state["gap_effective_fields_V_m"][mask]),weights=weights[mask]))
+    print("snapshot",json.dumps({"point_id":p.point_id,"time_s":999.,
+          "active_area_weighted_j_nAcm2":j*1e9,"active_area_weighted_E_kVcm":e/1e5,
+          "active_area_weighted_gap_voltage_V":e*float(p.cfg["geometry"]["gap_mm"])*1e-3,
+          "net_deposition_A":float(np.sum(state["deposition_current_A"]))}),flush=True)
 ```
 
-Run the audit first. Then, only in the newly created clean validation worktree, switch to the exact baseline, run the identical two-case comparison, and return to the audit HEAD before preparing evidence. Use the same interpreter, environment, sparse paths and runner. A timeout is a recorded blocker, not a successful physical validation. Do not retry repeatedly or enlarge the scope. Run the normal analysis launcher on the audit persisted results, including the corrected specific analyzer.
+Execute bounded commands individually and record actual exit codes. If one fails, preserve its traceback/output; do not treat it as success. Continue independent baseline run if worktree is clean and environment permits. Run analyzer only on completed stores. Use fresh output parents. No source modifications; return to starting audit HEAD before committing evidence.
 
 ```bash
-timeout 180s "$PY" "$run_root/compare_planar.py" "$run_root/audit/run"
+timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/audit/run"
+# If complete:
 timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit/run"
+# Record analysis/abbrescia_comparison/2d/simulation_measurement_comparison.csv
 git status --short
-# Require clean worktree before switching. Never switch original checkout.
+# Require clean new worktree before switching:
 git switch --detach "$base_sha"
-timeout 180s "$PY" "$run_root/compare_planar.py" "$run_root/baseline/run"
+timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/baseline/run"
+# If complete:
+timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/baseline/run"
 git status --short
 git switch --detach "$head_sha"
 git status --short
 ```
 
-Acceptance: compile and focused tests pass; both selected production cases complete under their existing physical equilibrium criteria, audit analysis completes and writes stationary_field.csv/svg. Record exact exits, time, stop reason, supersteps, field mean and center field change, mean current density, net deposition current, and baseline/audit differences by point ID. Also report archived -6.92527% and digitized published -7.46447% reference at 500 Hz/cm2, not as exact pass thresholds for a finite proposal. Passive case should exhibit negligible rate loading, active case physically reduced field and nonzero deposition; investigate material discrepancies rather than tune. Report any difference in physical settings or stop conditions; no claim of equivalence or physical validation if cases fail or timeout. This is literature benchmark reproduction, not new experimental detector validation. If source or workflow defects arise, stop that stage and record actual evidence; do not repair locally. If baseline cannot complete, retain audit evidence and mark comparison blocked. Report any runtime costs as measured wall times, not definitive profiling. No large files committed.
+Acceptance for successful execution: both matched points in both versions finish, snapshots at 999 s present, physical observables and stop/event history recorded, analyzer CSV/plots generated, exact exit codes and wall times recorded. Report any warnings (including gap/pressure extension), actual rho/per-plate override, geometry, flux and HV schedule, measured knee current and gas voltage, nominal and evaluated deposition current, gap voltage and audit vs baseline differences. Compare to archived and analytical drops without fitting or imposing artificial equality. Explicitly distinguish model current from measured current and finite-time state from equilibrium. If practical HV-jump certificate or other failure occurs, record exact operation, error, residual and scale, whether baseline reproduces it. If timeout or missing data, mark BLOCKED with partial evidence rather than claim validation. No new experimental detector data. No large files committed.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure validation worktree is back at head_sha, stage only docs/audit/RPC-014.md and CONTINUATION.md, review staged diff, commit "Validate RPC-014 physical benchmark on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT, even if a bounded comparison is blocked. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
-
-
-### RPC-014 execution handover (2026-12-07)
-Status: EXECUTED. Evidence report: docs/audit/RPC-014.md. Sparse worktree audit HEAD 8863faa: compilation passed; focused tests 17 passed in 22.33 s. Two selected 2D production points completed on audit and baseline with identical metrics: passive field change -1.223e-6%, active at 500 Hz/cm2 -6.925787723%, mean current 0.692578 nA/cm2; both reached equilibrium (368/317 supersteps). Audit analysis produced stationary_field.csv/svg. Endpoint-extension warning above 200 kV/cm was retained. No source/config/data changes; no full sweep or 3D run. Next responsible agent: ChatGPT to review evidence and determine the next packet. Per the sequential workflow, continue from ChatGPT for the next task.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure validation worktree is at head_sha, stage only docs/audit/RPC-015.md and CONTINUATION.md, review staged diff, commit "Validate RPC-015 Abbrescia benchmark on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
