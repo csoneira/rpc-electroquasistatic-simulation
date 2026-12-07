@@ -1,11 +1,11 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-002, 2026-12-07
+## Checkpoint: RPC-003, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md at 95d0424fb50fda59523c086d74caa6a6d4f93f23.
-- Latest substantive code/test checkpoint: 3008c993c380de12a2bdaf8396c009e991fcaadd.
-- Next responsible agent: local Codex (RPC-002 only, after successful source-checkpoint CI).
+- RPC-001 and RPC-002: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md and docs/audit/RPC-002.md.
+- Latest substantive code/test checkpoint: 787279b51c7da02f453e8646683512574e4ece6b.
+- Next responsible agent: local Codex (RPC-003 only, after successful source-checkpoint CI).
 - Remote HEAD is authoritative; this coordination commit follows the source checkpoint.
 
 ## RPC-001 implemented correction
@@ -30,18 +30,27 @@ New software/tests/test_split_boundary_flux.py: two signed imposed trajectories 
 
 Remote source commit diff and HEAD verified. Source-checkpoint CI observed at handover: pull_request 47790316448: completed/success; push 47790301615: completed/success. No direct local Python compilation or repository tests by ChatGPT; private repository file operations were performed through GitHub integration, not a local clone. No claim of production simulation or experimental validation.
 
+RPC-002 full source-checkpoint CI job 146530649669: 328 passed, 1 warning in 17.46 s. Local evidence commit 2c2fa8fce6e093ac57fb804170aa3926aa7d57f6 contains only CONTINUATION.md and docs/audit/RPC-002.md; reviewed. Local .venv Python 3.10.12 compilation passed, precision regressions 6 passed in 1.20 s, planar EQS verification 8 passed in 1.90 s, clean tracked tree before evidence. Evidence HEAD push 47791037848 and PR 47791048898 completed successfully. No new production or experimental validation.
+
+## RPC-003: split adaptive field excursion precision
+Inspection of simulation.py established that step-doubling error already differences correction vectors, whereas the signed hard limiter and all-gap magnitude metric subtract individually rounded field values. The latter controls timestep growth and recorded max_gap_field_change_fraction, not the current-balance equilibrium criterion. For fixed-reference split states, compute signed gap drop change from temporal increments of corrections, then spatial differences. For any real signed fields a,b, abs(abs(b)-abs(a)) = min(abs(b-a),abs(b+a)); compute the sum from separate reference/correction spatial drops and the difference from temporal increments. Divide by gap*E0. Keep the signed maximum over active gas patches, magnitude maximum over all patches (including blocked ones) as before. Validate identical references; a reference jump is not an implicit step. No changes to the ordinary-state path, discrete evolution, step-doubling tolerance, event diagnostics, production configs, or stored historical artifacts. Extra array work has not been profiled. Extremely ill-conditioned cancellation between reference and correction components remains a limitation; do not claim exact arithmetic.
+
+Changed software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/simulation.py: independently testable helper _split_gap_field_excursions, wired into signed limiter, growth and accepted-step history. New software/tests/test_split_adaptive_field_excursions.py: six cases: +/-9000 V reference with 1e-18 V correction; active/blocked mask and polarity reversal (signed excursion 0.4, magnitude 0 for +2 to -2 at E0=10, unit gap); 2D/3D planar controller injection of synthetic binary-exact correction rate 2^-50 V/s, dt=2^-10 s, nominal gap voltage 6000 V, normalized full excursion approximately 1.45e-22, hard limit 75% of full excursion. Expect first rejection then two accepted half steps, zero step-doubling error, recorded magnitude half excursion each. Synthetic advance isolates controller behavior and is not a physical PDE trajectory. Relative tolerance 1e-14 without absolute floor for tiny nonzero excursions.
+
+Source diff and remote HEAD verified. Source-checkpoint CI observed at handover: pull_request 47791640339: in_progress; push 47791631423: completed/success. No direct local Python compilation or repository tests by ChatGPT; GitHub integration used for source changes. No production simulation or experimental validation.
+
 ## Open scientific/architecture queue (not diagnosed defects unless noted)
-1. Continue remaining temporal-increment calculations: adaptive signed field excursion currently differences rounded field values (simulation.py), despite computing the split step-doubling error from correction increments. Investigate limiter and stop-policy semantics, test controlled increments before changing. Also review ideal HV impulses and storage/analysis provenance; assess whether old diagnostic artifacts need versioned invalidation. RPC-001 ordinary terminal precision and RPC-002 independent split boundary diagnostic are addressed.
+1. RPC-003 addresses fixed-reference split step field excursions. Remaining: ordinary-state field changes, ideal HV event field changes and split voltage-history stability policies. The latter currently use rounded potential histories, so a sub-resolution stability tolerance could certify premature stabilization. Investigate storage/resume compatibility before changing; do not silently infer split history from rounded data. Review ideal HV impulses and storage/analysis provenance, including versioned invalidation. Prioritize nonlinear deposition Jacobian audit next if no immediate blocker.
 2. Independently audit nonlinear deposition Jacobian against signed finite differences at zero field, polarity changes, closure knots and supported nonlocal spreading, including source neutrality and units. Review endpoint-extension warning and closure validity domains.
 3. Audit C/G assembly, passive floating component charge constraints, material-interface effective coefficients and boundary treatment in both dimensions against planar layered dielectric benchmarks; verify initial conditions, terminal signs and conservation.
 4. Audit adaptive time stepping and stop policies, temporal and spatial refinement against analytical relaxation and numerical references; assess mesh/contact sensitivity and computational cost.
 5. Review spacer geometry and effective gas-field/deposition reconstruction, distinguishing 2D and 3D models and empirical assumptions. Review physical current/charge closure inputs, geometry provenance and supported rate programs.
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
-## Active local execution packet RPC-002
-Status: EXECUTED. Code checkpoint: 3008c993c380de12a2bdaf8396c009e991fcaadd. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Do not begin if source-checkpoint CI is pending or failed; report pending or failed checks, no source changes. Objective: confirm local compatibility and validate split boundary-flux diagnostic, including ordinary regression and production planar checks. No full simulation campaigns. Permitted committed changes: docs/audit/RPC-002.md and CONTINUATION.md (status/evidence/next owner only). Do not modify source, tests, production configurations, existing data or environment.
+## Active local execution packet RPC-003
+Status: READY. Code checkpoint: 787279b51c7da02f453e8646683512574e4ece6b. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Do not execute if source-checkpoint CI pending or failed; report status. Objective: local compilation and focused controller/temporal regression validation. Permitted committed changes: docs/audit/RPC-003.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
 
-Use the verified repository .venv interpreter from RPC-001, not the command python. Do not install or upgrade. Preserve original checkout, stashes, previous worktrees and results. Run commands separately, stop on failed prerequisite or test, but publish evidence including failures if safe.
+Use verified repository .venv, detached worktree, preserve user checkout, stashes, previous worktrees and results. Run separately, stop on failed prerequisite or test, publish evidence even on failures if safe.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -49,9 +58,9 @@ git remote -v
 git status --short
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 3008c993c380de12a2bdaf8396c009e991fcaadd "$head_sha"
-git diff --name-only 3008c993c380de12a2bdaf8396c009e991fcaadd "$head_sha"
-# Only CONTINUATION.md permitted beyond source checkpoint; inspect actual diff.
+git merge-base --is-ancestor 787279b51c7da02f453e8646683512574e4ece6b "$head_sha"
+git diff --name-only 787279b51c7da02f453e8646683512574e4ece6b "$head_sha"
+# Inspect: only CONTINUATION.md allowed beyond source checkpoint.
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
 audit_dir=$(mktemp -d)
@@ -59,16 +68,12 @@ git worktree add --detach "$audit_dir" "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 "$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable, sys.version, platform.platform(), numpy.__version__, scipy.__version__, pytest.__version__); print(numpy.finfo(numpy.longdouble))'
-"$PY" -m py_compile software/src/mrpc_analysis/shared/electrode_currents.py software/tests/test_split_boundary_flux.py
-"$PY" -m pytest -q software/tests/test_split_boundary_flux.py software/tests/test_displacement_current_precision.py
-"$PY" -m pytest -q software/tests/test_planar_eqs_verification.py
+"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/simulation.py software/tests/test_split_adaptive_field_excursions.py
+"$PY" -m pytest -q software/tests/test_split_adaptive_field_excursions.py
+"$PY" -m pytest -q software/tests/test_adaptive_time_accuracy.py software/tests/test_split_eqs.py
 git status --short
 ```
 
-Acceptance: compilation exit 0; all four new cases and two existing signed precision cases pass; all existing planar verification cases pass. Record actual test counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or repair failures. No raw production data required. Record EXECUTED or BLOCKED and return ownership to ChatGPT, even if an environment prerequisite or test fails.
+Acceptance: compilation exit 0; all six new cases pass; all existing adaptive and split EQS tests pass (including HV jump and restart equivalence). Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-002.md and CONTINUATION.md, review staged diff, commit "Validate RPC-002 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications.
-
-
-### RPC-002 execution handover (2026-12-07)
-Status: EXECUTED. Evidence report: docs/audit/RPC-002.md. At audit HEAD 0cc189d, compilation passed; split boundary-flux and ordinary precision tests: 6 passed; planar EQS verification: 8 passed. Source-checkpoint CI was recorded successful (PR 47790316448, push 47790301615). No source or data changes and no production simulation. Next responsible agent: ChatGPT to review evidence and determine the next packet.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-003.md and CONTINUATION.md, review staged diff, commit "Validate RPC-003 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications.
