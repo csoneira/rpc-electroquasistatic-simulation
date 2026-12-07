@@ -5,7 +5,7 @@
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
 - RPC-001 through RPC-025 reviewed. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
-- Tested audit head: `990a6646f630478ce205e0557a39c449caaf0c9e`; run exited 0 in 16.97 s. Evidence-only changes follow. Next responsible agent: CHATGPT.
+- Tested audit head: `990a6646f630478ce205e0557a39c449caaf0c9e`; run exited 0 in 16.97 s. Source-checkpoint CI runs `47858533278` (PR) and `47858513358` (push) both completed successfully. RPC-026 evidence is committed on the audit branch. Next responsible agent: CHATGPT.
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. Permanent production proposal changes require explicit approval; do not silently substitute the direct model for the native finite feed.
 - Remote HEAD is authoritative. RPC-026 is EXECUTED; return ownership to ChatGPT and tell user to enter `continue` in ChatGPT.
 
