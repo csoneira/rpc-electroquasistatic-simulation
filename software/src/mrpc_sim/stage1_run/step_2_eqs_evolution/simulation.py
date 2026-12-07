@@ -410,21 +410,12 @@ class SlowRPCSimulation:
             updated = self.model.apply_operations(
                 hv_scale=hv_scale,
                 flux_scale=flux_scale,
-                potential_V=(np.zeros(self.model.N) if old_split is not None else potential_V),
+                potential_V=(old_split if old_split is not None else potential_V),
             )
             if old_split is not None:
-                free, fixed = self.model.free_idx, self.model.fixed_idx
-                reference = old_split.reference_V.copy()
-                correction = old_split.correction_V.copy()
-                # TwoSum preserves the rounding remainder of the capacitive jump.
-                old_ref = reference[free]
-                jump = updated[free]
-                new_ref = old_ref + jump
-                part = new_ref - old_ref
-                correction[free] += (old_ref - (new_ref - part)) + (jump - part)
-                reference[free] = new_ref
-                reference[fixed] = self.model.fixed_V
-                split_state = SplitVoltageState(reference, correction)
+                if not isinstance(updated, SplitVoltageState):
+                    raise TypeError("split operation backend must return a split voltage state")
+                split_state = updated
                 split_solver = SplitEQSSolver(self.model)
                 updated = split_state.rounded_potential_V()
                 if trigger != "initial":

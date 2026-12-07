@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import certify_capacitive_jump
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import verify_linear_solution
 from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian
 from mrpc_sim.stage1_run.step_2_eqs_evolution import simulation
@@ -62,7 +63,12 @@ def test_driver_rejects_bad_realized_hv_jump(dimension, representation, monkeypa
     def corrupt(**kwargs):
         v = original(**kwargs)
         if v is not None and kwargs["hv_scale"] == 1.:
-            v[sim.model.free_idx[0]] += 1.
+            if isinstance(v, SplitVoltageState):
+                correction = v.correction_V.copy()
+                correction[sim.model.free_idx[0]] += 1.
+                v = SplitVoltageState(v.reference_V, correction)
+            else:
+                v[sim.model.free_idx[0]] += 1.
         return v
     monkeypatch.setattr(sim.model, "apply_operations", corrupt)
     schedule = OperationSchedule((OperationEvent(1e-4, hv_scale=1.),),

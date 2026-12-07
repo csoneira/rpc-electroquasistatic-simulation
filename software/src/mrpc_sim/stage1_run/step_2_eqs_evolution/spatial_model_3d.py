@@ -17,7 +17,9 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     validate_deposition_geometry_compatibility,
 )
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
-from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import certify_capacitive_jump
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
+    certify_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
+)
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
@@ -181,6 +183,26 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 "operation_total_s": perf_counter() - operation_started,
             }
             return None
+        if isinstance(potential_V, SplitVoltageState):
+            def solve_free(rhs):
+                nonlocal factorization_s, capacitance_solve_s
+                solution, elapsed = self._capacitance_solve(rhs)
+                factorization_s += self._capacitance_factorization_s
+                capacitance_solve_s += elapsed
+                return solution
+            updated, certificate = apply_split_capacitive_jump(
+                self, potential_V, next_fixed, solve_free,
+            )
+            self._last_operation_timing = {
+                **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
+                **certificate,
+                "capacitance_factorization_s": factorization_s,
+                "capacitance_solve_s": capacitance_solve_s,
+                "operation_total_s": perf_counter() - operation_started,
+            }
+            self._flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
+            return updated
         updated = np.asarray(potential_V, dtype=float).copy()
         if updated.shape != (self.N,) or not np.all(np.isfinite(updated)):
             raise ValueError("potential_V has incompatible shape or values for operation update")
