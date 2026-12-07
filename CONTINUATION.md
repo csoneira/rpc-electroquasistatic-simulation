@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-032 completed, 2026-12-07
+## Checkpoint: RPC-033, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-031 reviewed. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-031 reviewed; RPC-032 execution reviewed, spatial diagnostic inconsistency pending. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; common window means and peaks change by less than 0.001% under tested width extension. RPC-031 stopped at geometry-representation assertion; source inspection identifies oblique_slice wrapper for theta=b=0. RPC-032 completed the corrected preflight and one equal-width disk run; see [docs/audit/RPC-032.md](docs/audit/RPC-032.md). Starting-checkpoint CI 47880709727/47880730896 passed. Next responsible agent: CHATGPT.
+- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; common window means and peaks change by less than 0.001% under tested width extension. RPC-031 stopped at geometry-representation assertion; source inspection identifies oblique_slice wrapper for theta=b=0. RPC-032 completed the corrected preflight and one equal-width disk run; see [docs/audit/RPC-032.md](docs/audit/RPC-032.md). Starting-checkpoint CI 47880709727/47880730896 passed. RPC-033 read-only reconciliation needed before accepting regional field extrema. Next responsible agent: local Codex.
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. RPC-032 is EXECUTED; return ownership to ChatGPT. No merge to main is authorized.
+- Remote HEAD is authoritative. After RPC-033 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -940,7 +940,7 @@ Execution handover: RPC-031 stopped at preflight because the built spacer region
 ## RPC-032: correct RPC-031 diagnostic preflight, not production geometry
 Reviewed RPC-031 evidence commit e465ee2811b83906482a2ec22d1268351e2b13a8; only CONTINUATION.md and docs/audit/RPC-031.md changed from 786c8029. Source CI 47876074968/47876095964 passed; evidence CI 47877118777: completed/success, 47877131922: completed/success. Authorized runner exited 1 before evolution at line 52, assertion regions[0].geometry["type"] == "box"; earlier material and bounds assertions passed. No raw output store, simulation, analysis or retry. Actual geometry value was not logged; do not claim observed wrapper until new preflight. Source explanation: backend_2d.py builds WORLD, then slice_rpc_world_setup if geometry_slice_2d present, then clips DOMAIN. world_slice.py _slice_rpc_world_setup_oblique wraps each source region as oblique_slice with source_geometry, theta_rad, b_m, source x bounds and y interval. The selected theta_deg=0,b_mm=0 gives x=u,y=0. world_mesh.py _region_mask evaluates oblique_slice by back-transform and source geometry, including rectangular source; WorldRegion2D.contains_point likewise. The initial type=="box" assertion ignored this wrapper. Replace with exact wrapper/source checks, transformation and bounds checks, independent cell-center rectangle mask, analytic area and inside/outside point membership assertions. Do not remove the physical verification or loosen material/bounds checks. No production defect established and no production code/config changes. New preflight is intentionally strict for this existing section; if any assertion fails, record actual geometry/masks/coordinates and stop, no automatic repair. Same physical comparison and numerical controls as RPC-031, no change to diagnostic region definitions or budgets. One authorized actual evolution, as RPC-031 never started.
 
-## Active local execution packet RPC-032
+## Historical local execution packet RPC-032
 Status: EXECUTED (2026-12-07). Starting/tested commit `9c3c8a0b9d9e3d0e85efd6ebd9f670eae8b82eaf`; packet code checkpoint `e465ee2811b83906482a2ec22d1268351e2b13a8`; owner CHATGPT. Corrected preflight passed and the single disk point/common analysis completed. Only `docs/audit/RPC-032.md` and this handover changed; no source, tests, production configs, or prior outputs were modified.
 
 ```python
@@ -1058,3 +1058,163 @@ timeout 360s "$PY" "$run_root/disk.py" "$run_root/disk/run" >"$run_root/disk.log
 ```
 
 Execution handover: the flat disk has rasterized area `0.05625 mm²` versus `0.03984375 mm²` for the circular filament. In external gas windows at 99 s, area-weighted means were `11.999995` and `12.021968 MV/m`; near-side p99 values were about `12.0000` and `16.3130 MV/m`, respectively. The disk has no gas overlap in either contact rectangle. Full numerical evidence, integrity hashes and limitations are in [docs/audit/RPC-032.md](docs/audit/RPC-032.md). The comparison changes cross-section and contact geometry along with shape; it is not a 3D spacer equivalence or a gain/breakdown prediction. No merge to main.
+
+
+## RPC-033: reconcile inconsistent regional maxima before spacer-pitch study
+RPC-032 evidence reviewed at 9db402aa47d32e0df820232de70be6206bd674c7; only CONTINUATION.md and docs/audit/RPC-032.md changed since tested checkpoint 9c3c8a0. Source CI 47880709727/47880730896 successful; evidence CI 47883490010: completed/success, 47883507199: completed/success. Corrected preflight passed all geometry, raster and material assertions; observed oblique_slice of box at theta=b=0. One disk simulation and common analysis completed, no solver failure. Disk 12019 nodes, 931 accepted steps, stop 114.302 s; filament 13029 nodes, 847 steps, stop 114 s. Zero irradiation/deposition. Both raw payloads and reconstructed mesh arrays matched, digest bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf. Disk represented area 0.05625 mm2 vs filament 0.03984375 mm2, upper/lower contact gas windows absent in disk. Reported external means disk 11.999995 vs filament 12.021968 MV/m; near-side p99 disk ~12 vs filament ~16.313 MV/m. However filament combined external max 16.517243 MV/m is LESS than near-side max ~17.0503 MV/m. Near-side region is subset of combined external region, so maxima computed from the same field array and positive-overlap mask must be monotonic. Report also gives external gas areas 0.18875 vs 0.18806818 mm2. Investigate actual temporary paired.py and external.py scripts and their JSON results, rather than assume cause (different masks, center vs overlap, different windows or other bug). No source defect established. Do not silently accept contradictory maxima, invent corrections or overwrite RPC-032 report. Independently recompute from stored 99 s snapshots and document corrected values, explicit reason for discrepancy if identifiable, and residual uncertainty. No new evolution necessary. Defer pitch, active deposition, 3D and equal-area runs until reconciled.
+
+## Active local execution packet RPC-033
+Status: READY. Code checkpoint 9db402aa47d32e0df820232de70be6206bd674c7; owner local Codex. Read-only existing store reconstruction only, no simulation, tests, production config changes or source changes. Only committed changes docs/audit/RPC-033.md and CONTINUATION.md. Preserve earlier outputs and inspection scripts. Use existing venv and fresh detached sparse checkout, same approach as RPC-031; check branch identity and CI first; stop on known failure. 120 s total read-only inspection budget. Verify two complete point manifests and payload hashes, source digest, exact stored/rebuilt spatial arrays. Save new script/JSON/log outside Git. Read actual RPC-032 temporary scripts /tmp/rpc-eqs-rpc032-runs/{paired.py,paired.json,external.py} and inspect selection logic. If absent report missing, do not infer precise cause. New independent script below computes same windows using consistent overlap weights in SI and checks subset monotonicity. Do not rerun solver or common analysis. Point ID local_domain_25um_clearance__p0001 in both runs. Raw fields are cell-centered magnitude approximations.
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor 9db402aa47d32e0df820232de70be6206bd674c7 "$head_sha"
+git diff --name-only 9db402aa47d32e0df820232de70be6206bd674c7 "$head_sha"
+# Only CONTINUATION.md allowed beyond evidence checkpoint.
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+audit_dir=$(mktemp -d)
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+```
+
+Save as "$run_root/reconcile.py" outside Git. Uses source-verified _spec_from_manifest and primitive_spatial_arrays. Independent region selection uses exact coordinate overlap, not center inclusion. For maxima exclude purely numerical near-zero overlaps by also report sensitivity to overlap length/area; primary raw strictly positive overlaps, if sub-cell rounding causes differences report them explicitly rather than suppress. Common gas intersection uses union of cell boundaries and assigns each subrectangle to parent cell by midpoint; both fields restricted to gas in both reconstructed maps. No interpolation of point fields, no solution transfer.
+
+```python
+from pathlib import Path
+import json
+import numpy as np
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_geometry import REGION_GAS
+from mrpc_analysis.shared.derived_point import _spec_from_manifest, _evaluate_state
+from mrpc_analysis.shared.operating_state import restore_scales
+
+ID = "local_domain_25um_clearance__p0001"
+roots = {
+    "filament": Path("/tmp/rpc-eqs-rpc030-runs/wide/run/points") / ID,
+    "disk": Path("/tmp/rpc-eqs-rpc032-runs/disk/run/points") / ID,
+}
+windows = {
+    "external": [(0.25,0.6375,0.35,0.60),(0.8625,1.25,0.35,0.60)],
+    "near_left": [(0.5875,0.6375,0.35,0.60)],
+    "near_right": [(0.8625,0.9125,0.35,0.60)],
+    "away": [(0.25,0.45,0.35,0.60),(1.05,1.25,0.35,0.60)],
+    "upper": [(0.725,0.775,0.575,0.60)],
+    "lower": [(0.70,0.80,0.35,0.375)],
+}
+windows["near"] = windows["near_left"] + windows["near_right"]
+
+def load(d):
+    m = json.loads((d/"manifest.json").read_text())
+    verify_point_payloads(d,m)
+    assert m["execution"]["completed"]
+    assert simulation_code_digest() == m["simulation_input_digest"]
+    spec = _spec_from_manifest(m)
+    model = build_model(spec)
+    with np.load(d/"final_state.npz",allow_pickle=False) as raw:
+        for name,value in backend_for_dimension("2D").primitive_spatial_arrays(model).items():
+            np.testing.assert_array_equal(raw[name],value)
+    with np.load(d/"snapshots.npz",allow_pickle=False) as raw:
+        idx = np.flatnonzero(raw["time_s"] == 99.)
+        assert idx.size == 1
+        V = raw["potential_V"][idx[0]]
+        # Earlier RPC-032 used ordinary potential state; if split fields
+        # are actually present, inspect and use authoritative split state
+        # according to existing reconstruction contract rather than rounding.
+        print("snapshot_keys",d.name,raw.files,flush=True)
+    restore_scales(model,(1.,0.))
+    assert np.isfinite(V).all()
+    np.testing.assert_allclose(V[model.fixed_idx],model.fixed_V,rtol=0.,atol=1e-8)
+    state,_ = _evaluate_state(model,V,"2D")
+    E = state["element_E_magnitude_V_m"] / 1e6
+    gas = model.region_elem == REGION_GAS
+    assert E.shape == gas.shape and np.isfinite(E).all()
+    return model.x.copy(),model.z.copy(),gas,E
+
+def interval_overlap(a,lo,hi):
+    return np.maximum(0.,np.minimum(a[1:],hi*1e-3)-np.maximum(a[:-1],lo*1e-3))
+
+def weights(x,z,rects):
+    w = np.zeros((len(z)-1,len(x)-1))
+    for x0,x1,z0,z1 in rects:
+        w += np.outer(interval_overlap(z,z0,z1),interval_overlap(x,x0,x1))
+    return w
+
+def stats(E,w,x,z):
+    sel = w > 0.
+    if not sel.any():
+        return {"area_mm2":0.,"mean":None,"max":None}
+    vals,area = E[sel],w[sel]
+    order = np.argsort(vals)
+    c = np.cumsum(area[order])
+    quantiles = vals[order][np.searchsorted(c,c[-1]*np.array([.5,.9,.99]))]
+    k = np.unravel_index(np.argmax(np.where(sel,E,-np.inf)),E.shape)
+    j,i = k
+    robust = w > 1e-12*np.max(w)
+    return {"area_mm2":float(area.sum()*1e6),"cells":int(sel.sum()),
+        "mean":float(np.dot(vals,area)/area.sum()),
+        "p50_p90_p99":quantiles.tolist(),"max":float(E[k]),
+        "max_cell_center_mm":[float((x[i]+x[i+1])*500),float((z[j]+z[j+1])*500)],
+        "max_cell_bounds_mm":[float(v*1e3) for v in (x[i],x[i+1],z[j],z[j+1])],
+        "max_cell_overlap_mm2":float(w[k]*1e6),
+        "max_without_tiny_weights":float(E[robust].max())}
+
+data = {name:load(d) for name,d in roots.items()}
+out = {}
+for name,(x,z,gas,E) in data.items():
+    w = {k:weights(x,z,r)*gas for k,r in windows.items()}
+    for k in ("near_left","near_right","near","away"):
+        assert not np.any((w[k]>0)&(w["external"]==0))
+        assert np.all(w[k] <= w["external"] + 1e-22)
+    s = {k:stats(E,a,x,z) for k,a in w.items()}
+    s["full"] = stats(E,np.outer(np.diff(z),np.diff(x))*gas,x,z)
+    for k in ("near_left","near_right","near","away"):
+        assert s[k]["max"] <= s["external"]["max"]
+    out[name]=s
+
+# Restrict comparison further to the intersection of rasterized gas masks.
+# Common grid is used only for quadrature of piecewise constant cell fields.
+xf,zf,gf,Ef=data["filament"]
+xd,zd,gd,Ed=data["disk"]
+x=np.unique(np.r_[xf,xd])
+z=np.unique(np.r_[zf,zd])
+xc=(x[:-1]+x[1:])/2.
+zc=(z[:-1]+z[1:])/2.
+def map_to_common(a,b,g,E):
+    i=np.searchsorted(a,xc,side="right")-1
+    j=np.searchsorted(b,zc,side="right")-1
+    vi=(i>=0)&(i<len(a)-1)
+    vj=(j>=0)&(j<len(b)-1)
+    i=np.clip(i,0,len(a)-2)
+    j=np.clip(j,0,len(b)-2)
+    return g[np.ix_(j,i)] & np.outer(vj,vi),E[np.ix_(j,i)]
+g1,e1=map_to_common(xf,zf,gf,Ef)
+g2,e2=map_to_common(xd,zd,gd,Ed)
+out["common_gas"]={}
+for k in ("external","near_left","near_right","near","away"):
+    w=weights(x,z,windows[k])
+    a=w*g1*g2
+    out["common_gas"][k]={"filament":stats(e1,a,x,z),"disk":stats(e2,a,x,z),
+        "only_filament_gas_mm2":float((w*g1*~g2).sum()*1e6),
+        "only_disk_gas_mm2":float((w*g2*~g1).sum()*1e6)}
+print(json.dumps(out,indent=2,allow_nan=False),flush=True)
+```
+
+```bash
+timeout 120s "$PY" "$run_root/reconcile.py" >"$run_root/reconcile.log" 2>&1
+# Record actual exit status. Total read-only budget includes any ancillary inspection.
+```
+
+If split snapshot representation detected, verify existing SplitVoltageState reconstruction contract and preserve precision; if unable, report BLOCKED, no numerical claims. For common-grid stats cell bounds/centers denote quadrature subcells, NOT original peak cell centers; report original mesh maxima locations from per-mesh stats. Investigate exact source of external.py vs paired.py discrepancies, report original mask windows/weight method and corrected consistent table; if old scripts unavailable, distinguish inability to attribute cause from verified new stats. Report tiny overlap sensitivity, common-gas intersection areas, region-subset maximum identity and independently reconstructed full-domain values. Explain gas area mismatch using actual reconstructed masks/geometry rather than speculation. Report any split state, rounding/edge conventions or additional uncertainty. Do not modify previous scripts or data. No new runs or repeated evolution. If failure report stage and exact error; if resolved, next ChatGPT review chooses pitch or practical native active benchmark. Before publication verify branch unchanged, stage only docs/audit/RPC-033.md and CONTINUATION.md, update owner CHATGPT/status EXECUTED or BLOCKED, normal fast-forward push, verify remote and observed CI. No redundant CI-only commit. No merge to main.
