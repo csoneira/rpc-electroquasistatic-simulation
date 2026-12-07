@@ -18,7 +18,7 @@ New regression: software/tests/test_displacement_current_precision.py. Synthetic
 - Baseline main push Actions: runs 47282735688 and 47282010944 completed successfully.
 - Independent NumPy arithmetic reproduction (not a full repository run): 9000 V, 1e-18 V nodal increment, C=1e-12 F and dt=1e-9 s; old edge-drop subtraction gave 0 V, corrected -1e-18 V, current -1e-21 A.
 - Code/test checkpoint 48c71fb: push run 47781666601 and PR run 47781701925 completed successfully. PR job 146501968465 installed editable package and executed python -m pytest -q software/tests: **324 passed, 1 warning in 18.38 s**. Warning: test_alice_250um_empirical_uses_shared_field_endpoint_rules requests a field above 112 kV/cm, closure uses endpoint extension. Not a new failure; review policy separately.
-- Separate local compilation and manzanita validation not yet executed. No new full production simulation or experimental validation claimed. Documentation-only HEAD CI must be checked on handover/re-entry.
+- Separate local compilation and manzanita validation not yet executed. No new full production simulation or experimental validation claimed. Documentation-only HEAD 6785cb8: PR run 47782118843 and push run 47782108795 completed successfully (verified remotely before this retry). New documentation HEAD CI must be checked on handover/re-entry.
 
 ## Open scientific/architecture queue (not diagnosed defects unless noted)
 1. Review remaining temporal-increment calculations, ordinary and split representations, ideal HV impulses, terminal charge integration and storage/analysis provenance; assess whether old diagnostic artifacts need versioned invalidation. Do not blindly change arithmetic in other paths.
@@ -31,7 +31,10 @@ New regression: software/tests/test_displacement_current_precision.py. Synthetic
 ## Active local execution packet RPC-001
 Status: READY. Code checkpoint: 48c71fb601f24ca21b3ed1afd6a528f38d1a638c; use latest audit HEAD containing that ancestor and only coordination docs beyond it. If unexpected substantive changes exist, stop BLOCKED. Objective: confirm local compatibility and run diagnostic/planar verification on manzanita; do not rerun expensive campaigns. No source, tests, production configuration or existing data modifications. Permitted committed changes: docs/audit/RPC-001.md (new evidence) and this file (status/evidence/next owner only).
 
-Use a clean detached worktree, preserving original checkout and results. Execute in Bash, stop on a failed prerequisite, and use an existing compatible Python environment (record executable, versions; do not silently install/upgrade). If none is available, mark BLOCKED. Commands:
+### RPC-001 environment retry (2026-12-07)
+The user relayed a local Codex report: checkout of 6785cb8 succeeded in /tmp/rpc-eqs-rpc001, but the first `python` command failed with exit 127 (`python: command not found`). No compilation/tests ran, no source changes or evidence push were reported. This is a reported local environment blocker, not a verified scientific failure. ChatGPT reopens the same packet as READY with the same substantive checkpoint; the only change is bounded interpreter discovery. Codex remains the next owner. Do not retry the literal `python` command blindly. The project requires Python >=3.10, numpy>=1.24, scipy>=1.12, pandas>=2.0, matplotlib>=3.7, imageio>=2.31 and pytest>=8.0 (pyproject.toml).
+
+Use a new clean detached worktree at the latest audit HEAD, preserving the original checkout, stashes, prior detached worktree and results. Execute in Bash. Probe existing interpreters before declaring the prerequisite failed; no installation, upgrade, environment modification or privileged commands are authorized. Candidate failures during discovery are not stop conditions; failure to find any compatible interpreter is. Record all attempted candidates and rejection reasons. Commands:
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -45,15 +48,40 @@ git diff --name-only 48c71fb601f24ca21b3ed1afd6a528f38d1a638c "$head_sha"
 audit_dir=$(mktemp -d)
 git worktree add --detach "$audit_dir" "$head_sha"
 cd "$audit_dir"
-# Use the known compatible local environment's python; PYTHONPATH selects this worktree.
 export PYTHONPATH="$PWD/software/src"
-python -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable, sys.version, platform.platform(), numpy.__version__, scipy.__version__, pytest.__version__); print(numpy.finfo(numpy.longdouble))'
-python -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/terminal_reactions.py software/src/mrpc_analysis/shared/electrode_currents.py software/tests/test_displacement_current_precision.py
-python -m pytest -q software/tests/test_displacement_current_precision.py
-python -m pytest -q software/tests/test_split_eqs.py
+# Probe PATH and conventional existing environments; use an absolute interpreter path.
+repo="$HOME/REPOSITORIES/rpc-electroquasistatic-simulation"
+candidates=()
+for name in python3 python python3.14 python3.13 python3.12 python3.11 python3.10; do
+  path=$(type -P "$name") || continue
+  candidates+=("$path")
+done
+for prefix in "${VIRTUAL_ENV:-}" "${CONDA_PREFIX:-}" "$repo/.venv" "$repo/venv" "$repo/software/.venv" "$repo/software/venv"; do
+  [[ -n "$prefix" ]] || continue
+  candidates+=("$prefix/bin/python" "$prefix/bin/python3")
+done
+# If none pass, inspect README/Makefile for an existing documented environment,
+# and list existing local Conda environments if conda is available; probe their
+# bin/python paths with the same check. Do not install anything or scan unrelated data.
+probe_python() {
+  "$1" -c 'import sys, platform, importlib, importlib.metadata as md; from packaging.version import Version; assert sys.version_info >= (3,10), "Python >=3.10 required"; req={"numpy":"1.24","scipy":"1.12","pandas":"2.0","matplotlib":"3.7","imageio":"2.31","pytest":"8.0"}; print(sys.executable, sys.version, platform.platform()); [print(n, md.version(n)) for n in req]; assert all(Version(md.version(n)) >= Version(v) for n,v in req.items()), "dependency below declared minimum"; [importlib.import_module(n) for n in req]; import numpy; print(numpy.finfo(numpy.longdouble))'
+}
+PY=""
+for candidate in "${candidates[@]}"; do
+  [[ -x "$candidate" ]] || continue
+  printf 'Probing %s\n' "$candidate"
+  if probe_python "$candidate"; then PY="$candidate"; break; fi
+done
+# If PY is empty, use the additional documented/Conda candidate discovery above.
+# Set PY to a candidate only after probe_python succeeds.
+# If still empty, mark BLOCKED and publish evidence; do not run the following tests.
+[[ -n "$PY" ]] || { echo "No compatible existing Python environment"; exit 127; }
+"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/terminal_reactions.py software/src/mrpc_analysis/shared/electrode_currents.py software/tests/test_displacement_current_precision.py
+"$PY" -m pytest -q software/tests/test_displacement_current_precision.py
+"$PY" -m pytest -q software/tests/test_split_eqs.py
 git status --short
 ```
 
-Acceptance: compilation exit 0; both signed capacitor cases pass (relative tolerance 1e-14, zero absolute tolerance for nonzero currents/charges), global residual sum bounded by 1e-14 times absolute expected terminal current; existing split EQS tests pass, including planar comparisons and stored-state diagnostics. The complete pytest suite already passed on CI, so no duplicate full campaign is required. Collect actual command outputs, exit codes, test counts, platform, dependency versions, longdouble precision, checkout SHA and any warnings. Do not fabricate numeric outputs not emitted by tests. Stop on any failure, unexpected tracked file modification, missing dependency or mismatched checkpoint; do not fix locally. Record status EXECUTED on successful validation or BLOCKED with concrete evidence on failure; next owner ChatGPT.
+Acceptance: compilation exit 0; both signed capacitor cases pass (relative tolerance 1e-14, zero absolute tolerance for nonzero currents/charges), global residual sum bounded by 1e-14 times absolute expected terminal current; existing split EQS tests pass, including planar comparisons and stored-state diagnostics. The complete pytest suite already passed on CI, so no duplicate full campaign is required. Collect the original reported exit-127 attempt, interpreter probes, actual command outputs, exit codes, test counts, platform, dependency versions, longdouble precision, checkout SHA and any warnings. Publish evidence and update status even if no compatible interpreter is available; the discovery shell exit is not a reason to omit the handover. Do not fabricate numeric outputs not emitted by tests. Stop on any failure, unexpected tracked file modification, missing dependency or mismatched checkpoint; do not fix locally. Record status EXECUTED on successful validation or BLOCKED with concrete evidence on failure; next owner ChatGPT.
 
 Before publishing evidence, fetch again and verify origin/audit/rpc-eqs-scientific still equals head_sha. If changed, preserve evidence locally and stop without pushing. Otherwise stage only docs/audit/RPC-001.md and CONTINUATION.md, review staged diff, commit e.g. "Validate RPC-001 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote and record observed Actions status if available. Preserve worktree if needed for evidence; do not remove user data. ChatGPT must review evidence before further source modifications.
