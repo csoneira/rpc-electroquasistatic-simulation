@@ -1,14 +1,12 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-021, 2026-12-07
+## Checkpoint: RPC-022, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-014 closed. RPC-015 through RPC-020 reviewed. RPC-019 focused checks passed in RPC-020. Original Abbrescia stationary physical validation reproduced; finite scheduled transient remains blocked.
-- Latest substantive source: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass; source push 47834787279 and PR 47834799901 success).
-- RPC-021 evidence push CI run `47842193301` was queued when checked; the pull-request event query returned no run.
-- Next responsible agent: ChatGPT (review RPC-021 seed and ramp failures and choose any follow-up). No solver or production config changes.
-- RPC-021 completed from starting HEAD `ce14fe3911ce7da65a9e251c0b4c1499429497e9`; evidence: [docs/audit/RPC-021.md](docs/audit/RPC-021.md). The full passive stationary seed failed direct linear residual verification before seed output. The uncharged HV staircase completed to 20 s; first flux update at 100.1 s was followed by Newton failure down to native dt_min=2 ms. Neither protocol completed; no plateau or held-out outputs. Packet status EXECUTED; local/remote commit to be recorded after publishing.
-- User direction: try a stationary seed, omit abrupt turn-on events if useful, or use physically motivated smooth HV and irradiation ramps. Prioritize physical observables and practical completion over numerical complexity. AGENTS.md controls.
+- RPC-001 through RPC-014 closed. RPC-015 through RPC-021 reviewed. Original Abbrescia stationary physical validation reproduced in RPC-020; finite scheduled transient remains blocked. RPC-019 focused checks passed in RPC-020.
+- Latest substantive source: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass; source CI successful).
+- Next responsible agent: local Codex (bounded physical-model sensitivity diagnostic). No source or production config changes.
+- User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
 ## RPC-001 implemented correction
@@ -211,9 +209,19 @@ The user explicitly suggested seeded operation, starting at nominal operating co
 
 The existing OperationSchedule/OperationEvent API implements piecewise constant setpoints, not continuous ramps. For a minimal diagnostic approximate a smooth sigmoid-like finite-duration smoothstep s(u)=3u^2-2u^3 on u in [0,1] with 100 equal intervals over 10 s (0.1 s each), monotonically from 0 to 1 with zero endpoint slopes in the underlying continuous curve. Events at right endpoints, starting 10 s for HV and 100 s for flux, complete at 20 s and 110 s respectively. Separate HV and flux ramps so irradiation is not imposed at nearly zero applied HV. Maximum setpoint step about 1.5% of nominal. The 10 s duration is an assumed diagnostic, not measured apparatus response; the actual implemented staircase retains finite jumps and is not a continuous boundary law. No ramp API, solver, precision or tolerance changes. Native dt_min=2 ms remains unchanged, so event spacing exceeds minimum. Stop at 1000 s, retain 999 s plateau snapshot; intentionally omit later turn-off events in all variants. This tests the observable relevant to original experimental validation before attempting full original schedule. Do not call it successful reproduction of the original 11000 s program. Native physical geometry, resistivity, nominal voltage/rate, charge closure and all solver settings unchanged. Use separate output per mode and keep temporary schedules outside tracked configs. If plateau succeeds, investigate source and gap-voltage comparison with archived experimental support and report any discrepancy, not tune.
 
+
+RPC-021 evidence at 1debfc95d849f6664a6a897e460f7efe5cb8fe5b reviewed; only permitted documentation changed. Evidence CI at inspection: pull_request 47842320808: completed/success; push 47842305556: completed/success. Seeded preparation failed passive charge-constrained direct solve, relative residual 1.071845e-7, backward error 7.008303e-18; no seed. HV staircase successfully completed all 100 events by 20 s and accepted 1451 steps up to 100.1 s. The first flux scale 0.000298 (0.021398 Hz/cm2) failed Newton for every attempted timestep down to 2 ms, last raw residual 2.268056e-3 A. No accepted step under nonzero flux and no plateau snapshot. This makes abrupt HV turn-on a successfully mitigated problem but demonstrates that a very small first irradiation increase does not cure the separate active finite-feed issue. No proven complete transient. Do not retry the same seeds or ramps unchanged.
+
+## RPC-022: distinguish detector physics from extreme feed conditioning
+Inspection of actual stage0_setup/hv_feed_2d.py confirms that finite-routing model defaults to a local contact span equal to routing width (0.1 mm here), with natural boundary conditions on detector surfaces and prescribed voltages only at source terminal points. A full-face metal contact is a different explicitly requested model (electrode_contact_span_mm=null), not default. Inherited Abbrescia configuration represents a narrow finite-material contact, not the uniform through-thickness resistance approximation in the published RI correction. The actual published electrode/contact details and finite apparatus resistance have not been independently established by this inspection. The local contact and lateral glass transport can affect gas fields even if metal resistance is negligible. Never infer that a changed feed is the same physical geometry.
+
+Two distinct diagnostic objectives:
+A. Reproduce the measured irradiation plateau using the existing direct outer-electrode boundary model on a finite detector mesh, literature-equivalent rho=6.25e10 ohm cm, same nominal voltages, fluxes, gap, glass thickness, closure and other resolved settings. Set hv_feed=None on temporary copied cfg only; build fresh model, no projection from another mesh. Direct electrode branch is explicitly supported by build_rpc_world_setup (no finite routing attached if None). Use existing passive stationary and eight-level active continuation, then seeded hold 1000 s, snapshot 999 s. This is a new controlled finite-mesh approximation of the historical planar experiment, not a repair or equivalent execution of the original finite-routing proposal. The rho change is derived from published R*A/d, not fitted to force agreement. Report actual resolved geometry/blocked cells and whether finite boundaries/side closure affect prediction. Compare both matched points only if low-rate completes.
+B. Preserve the actual finite routing geometry and local contact, original rho=1.5625e10 ohm cm, and native numerical controls. Use the same RPC-021 HV/flux staircase with a temporary effective feed conductivity 58 S/m, then 580 S/m only if 58 succeeds. These are deliberately reduced effective conductivities (not physical copper values), a diagnostic for a high-conductance limiting model, not an unconditional recommendation. At fixed geometry the largest feed-dominated G diagonal previously measured 2.761e9 S scales approximately with sigma, so 58 S/m yields about 2.761e3 S, and 580 about 2.761e4 S; at 10 kV ulp-scale branch-current errors then about 5 nA and 50 nA respectively instead of 5 mA. For a rough straight 4 cm total routing length, width 0.1 mm and 2D unit depth, R=L/(sigma A) is about 6.9 ohm at 58 S/m and 0.69 ohm at 580 S/m. At tens of microamperes the estimated routing voltage drop is sub-millivolt, small relative to 10 kV and tens of volts expected across resistive plates. This estimate ignores mesh geometry, spreading/contact resistance, leakage and transient charging; check actual model fields and terminal/DC balance, not just this estimate. The effective metal Maxwell time is still much smaller than ms, but full-system modes are not guaranteed unchanged. A successful low/high conductivity pair with stable gap observables supports a practical approximation for those observables only, not preservation of precise metallic current, transient impulse or actual copper physics. If failure persists, no further arbitrary conductivity reductions or acceptance relaxation. Do not change production files. No new algorithm. These diagnostic assumptions were selected by ChatGPT for physical scale and conditioning, not measured apparatus material.
+
 ## Immediate practical validation queue
-1. RPC-021: first matched p0001 operating point using full stationary seed at nominal HV and rate, hold through 1000 s. Independently try both HV and flux gradual ramps from uncharged state. If ramp fails during HV preparation, try prebiased passive stationary seed plus gradual flux only (one attempt). If a protocol succeeds, reproduce held-out p0007 using one successful protocol (prefer seeded for plateau, ramp for startup validation if both complete). No repeated attempts or parameter searches.
-2. Review exact outcomes and plateau physical observables. If a valid protocol works, consider a documented production proposal adjustment only with explicit scope/approval; maintain separate evidence for original abrupt program and actual ramp sensitivity. If all fail, inspect actual source and physical feed model; do not add acceptance exceptions or decrease tolerances automatically.
+1. RPC-022 direct-literature low point and conditional held-out, and finite-feed 58 S/m low point with conditional 580 S/m sensitivity; isolated schedules/physical inputs explicitly recorded. Compare actual plateau observables and independent DC nodal/terminal balance. Stop on failure per variant, no repeats.
+2. If a valid approximation completes, review whether to introduce a separate physically validated direct-electrode proposal or a documented effective-conductivity approximation after user approval. Keep original copper finite-feed case separately identified as unresolved. Do not substitute experimental predictions silently. If both variants fail, inspect actual source/geometry and available evidence rather than adding numerical complexity.
 3. Resume finite-spacer comparison after Abbrescia issue addressed or user reprioritizes. Review practical performance and cumulative complexity later.
 
 ## Deferred scientific/architecture investigations (historical queue; not automatic implementation tasks)
@@ -224,8 +232,8 @@ The existing OperationSchedule/OperationEvent API implements piecewise constant 
 5. Review remaining spacer geometry and effective gas-field/deposition reconstruction, distinguishing 2D and 3D models and empirical assumptions. Verify Gaussian vs MC discretization convergence on nonuniform meshes; they currently use different discrete weighting rules. Consider caching deterministic transport only after profiling. Review physical current/charge closure inputs, geometry provenance and supported rate programs.
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
-## Active local execution packet RPC-021
-Status: EXECUTED. Starting audit HEAD `ce14fe3911ce7da65a9e251c0b4c1499429497e9`; substantive source `45e295b26f6ad70125e7e554747aeac5635e1bcf`; ancestor `73c6245bdc8720591633de73f5442701a2b9a41d`. Evidence in `docs/audit/RPC-021.md`. The p0001 full passive stationary seed failed in preparation with direct linear relative residual 1.071845e-7. The uncharged ramps accepted 1,451 steps through 100.1 s, applied all 100 HV staircase events and the first flux event, then failed Newton at that time after reductions to native dt_min=0.002 s (residual 2.268056e-3 A). No transient protocol completed; no p0007 held-out run, biased-ramp conditional run, 999 s snapshot or plateau observable. No source, tests, production settings, tolerances or existing data were changed; original checkout user changes and prior worktrees were preserved. Next responsible agent: **ChatGPT**. No more local runs are authorized by RPC-021.
+## Active local execution packet RPC-022
+Status: READY. Starting ancestor 1debfc95d849f6664a6a897e460f7efe5cb8fe5b. Latest substantive source 45e295b26f6ad70125e7e554747aeac5635e1bcf; verified source CI. If evidence CI pending, proceed independently unless known failed. Only permitted committed changes: docs/audit/RPC-022.md and CONTINUATION.md status/evidence/owner. No source, tests, production config, historical results or original checkout modifications. Temporary alternative physical-model configurations explicitly diagnostic only, never persisted to production. Use existing .venv, fresh sparse detached worktree, isolated temporary output. Preserve prior worktrees and user deletions. No broad sweep, 3D solve, repeated retries, increased timeout or changed numerical tolerances. No repeat of existing passing tests on unchanged source.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -233,8 +241,8 @@ git remote -v
 git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 73c6245bdc8720591633de73f5442701a2b9a41d "$head_sha"
-git diff --name-only 73c6245bdc8720591633de73f5442701a2b9a41d "$head_sha"
+git merge-base --is-ancestor 1debfc95d849f6664a6a897e460f7efe5cb8fe5b "$head_sha"
+git diff --name-only 1debfc95d849f6664a6a897e460f7efe5cb8fe5b "$head_sha"
 # Inspect: only CONTINUATION.md beyond prior evidence checkpoint.
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
@@ -245,16 +253,17 @@ git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
 git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
 git -C "$audit_dir" checkout --detach "$head_sha"
 cd "$audit_dir"
-test -f pyproject.toml
 export PYTHONPATH="$PWD/software/src"
 export MPLBACKEND=Agg
 "$PY" -c 'import sys, platform, numpy, scipy; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__)'
 ```
 
-Create "$run_root/abbrescia_protocols.py" outside Git. Existing current production API; no monkeypatch or acceptance changes. Modes "seeded", "ramps", "biased_ramp". Both points use the original resolved configuration. Seeded mode prepares passive stationary state at nominal HV, then existing stationary flux continuation in eight increments. Biased_ramp uses passive stationary state only, then ramps flux. Ramps uses both smoothstep staircases. All use identical diagnostic plateau endpoint and record snapshots with no full potential history (only to reduce storage; no history-dependent stop policy is used). Record actual preparation and steady-state residuals including independent edge balance, do not claim high-conductance feed current resolution. Save each seed/snapshot in outside-Git NPZ. If stationary solve fails, emit failure phase and stop that invocation rather than use invalid seed. A successful stationary seed may be reported even if hold fails. Report actual applied event schedule, all rejection events, last accepted step, field/current observables and exact completion status. The output path must be fresh. No existing results overwritten.
+Create "$run_root/abbrescia_models.py" outside Git. Uses RPC-021 runner with three explicit diagnostic modes. For direct mode rho from spec (6.25e10 ohm cm) is converted by backend to SI; record actual material map to verify no unexpected per-plate override. For feed modes only sigma differs from original; actual same mesh/geometry/other material properties must be verified. For each completed plateau, stationary-edge and terminal DC residuals are computed from G and deposition, not full dynamic C*dV/dt; interpretation valid for stationary state only, report 999-to-1000 s change. Save actual field/current observables and primitive potentials, no persistent changes. If preparation fails do not replace failed seed with arbitrary initial condition. Each independent case can proceed even if another fails.
 
 ```python
 from pathlib import Path
+from copy import deepcopy
+from dataclasses import replace
 import hashlib
 import json
 import sys
@@ -269,7 +278,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_b
 from mrpc_analysis.shared.derived_point import _evaluate_state
 
 mode, point_id, out = sys.argv[1:]
-assert mode in {"seeded", "ramps", "biased_ramp"}
+assert mode in {"direct_literature", "feed_58", "feed_580"}
 out = Path(out)
 out.mkdir(parents=True, exist_ok=False)
 def emit(kind, **values):
@@ -279,6 +288,17 @@ plan = build_proposal_plan(Path("configs/specific/proposals"), "abbrescia_alice"
     abstract_experiment_ids={"reference_geometry"}, dimensions={"2D"})
 p = next(p for p in plan.region.points if p.point_id == point_id)
 assert p.cfg["temporal2d"]["adaptive_time"]["dt_min_s"] == 0.002
+native_cfg = deepcopy(p.cfg)
+cfg = deepcopy(p.cfg)
+if mode == "direct_literature":
+    cfg["hv_feed"] = None
+    p = replace(p, cfg=cfg, rho_ohm_cm=6.25e10)
+else:
+    assert float(cfg["hv_feed"]["sigma_S_m"]) == 5.8e7
+    cfg["hv_feed"]["sigma_S_m"] = 58. if mode == "feed_58" else 580.
+    p = replace(p, cfg=cfg)
+emit("diagnostic_override", mode=mode, native_feed=native_cfg.get("hv_feed"),
+     actual_feed=p.cfg.get("hv_feed"), rho_ohm_cm=p.rho_ohm_cm)
 cfg_text = json.dumps(p.cfg, sort_keys=True, default=str)
 emit("settings", mode=mode, point=p.point_id, rate_Hz_cm2=p.rate_hz_cm2,
      rho_ohm_cm=p.rho_ohm_cm, cfg=p.cfg,
@@ -292,17 +312,17 @@ def ramp(start, key, duration=10., n=100):
         events.append(OperationEvent(start+duration*u, **{key:scale}))
     return tuple(events)
 
-if mode == "seeded":
+if mode == "direct_literature":
     schedule = OperationSchedule(events=(),initial_hv_scale=1.,initial_flux_scale=1.)
-elif mode == "biased_ramp":
-    schedule = OperationSchedule(events=ramp(100.,"flux_scale"),
-        initial_hv_scale=1.,initial_flux_scale=0.)
 else:
     schedule = OperationSchedule(events=ramp(10.,"hv_scale")+ramp(100.,"flux_scale"),
         initial_hv_scale=0.,initial_flux_scale=0.)
 emit("schedule", data=schedule.as_dict(), horizon_s=1000.)
 sim = SlowRPCSimulation(p)
 model = sim.model
+emit("mesh", N=model.N, nx=model.nx, nz=len(model.z), depth_m=model.depth,
+     fixed_count=len(model.fixed_idx), G_diagonal_max_S=float(np.max(model.G.diagonal())),
+     material_conductivities_S_m=np.unique(model.sigma_elem).tolist())
 def observe(V):
     state,_ = _evaluate_state(model,V,"2D")
     weights = state["active_source_area_m2"]
@@ -310,7 +330,10 @@ def observe(V):
     e = np.abs(state["gap_effective_fields_V_m"])
     j = np.abs(state["gap_current_density_A_cm2"])
     I = state["deposition_current_A"]
-    residual = (laplacian_edge_balance(model.G,V)-I)[model.free_idx]
+    balance = laplacian_edge_balance(model.G,V)-I
+    residual = balance[model.free_idx]
+    terminal = balance[model.fixed_idx]
+    positive = model.fixed_V > 0.
     field = float(np.average(e[mask],weights=weights[mask]))
     return dict(mean_active_gap_voltage_V=field*float(p.cfg["geometry"]["gap_mm"])*1e-3,
         mean_active_field_kV_cm=field/1e5,
@@ -319,7 +342,10 @@ def observe(V):
         active_max_field_kV_cm=float(e[mask].max()/1e5),
         active_area_m2=float(weights.sum()),
         net_deposition_A=float(I.sum()), positive_deposition_A=float(I[I>0].sum()),
-        stationary_edge_residual_inf_A=float(np.max(np.abs(residual),initial=0.)))
+        stationary_edge_residual_inf_A=float(np.max(np.abs(residual),initial=0.)),
+        positive_terminal_DC_A=float(terminal[positive].sum()),
+        return_terminal_DC_A=float(terminal[~positive].sum()),
+        terminal_DC_sum_A=float(terminal.sum()))
 
 phase = "preparation"
 start = time.perf_counter()
@@ -337,22 +363,21 @@ def timing(event):
         emit("event",data=event)
 try:
     seed = None
-    if mode in {"seeded","biased_ramp"}:
+    if mode == "direct_literature":
         model.apply_operations(hv_scale=1.,flux_scale=0.)
         solved = sim.solve_stationary(initial_potential_V=model.initial_state())
         seed = solved.V.copy()
         emit("passive_seed",iterations=solved.iterations,
              raw_residual_inf_A=solved.residual_inf_A, **observe(seed))
         np.savez(out/"passive_seed.npz",potential_V=seed)
-        if mode == "seeded":
-            phase = "active_seed"
-            for scale in np.linspace(0.,1.,9)[1:]:
-                model.apply_operations(hv_scale=1.,flux_scale=float(scale))
-                solved = sim.solve_stationary(initial_potential_V=seed)
-                seed = solved.V.copy()
-                emit("active_seed",scale=float(scale),iterations=solved.iterations,
-                     raw_residual_inf_A=solved.residual_inf_A, **observe(seed))
-            np.savez(out/"active_seed.npz",potential_V=seed)
+        phase = "active_seed"
+        for scale in np.linspace(0.,1.,9)[1:]:
+            model.apply_operations(hv_scale=1.,flux_scale=float(scale))
+            solved = sim.solve_stationary(initial_potential_V=seed)
+            seed = solved.V.copy()
+            emit("active_seed",scale=float(scale),iterations=solved.iterations,
+                 raw_residual_inf_A=solved.residual_inf_A, **observe(seed))
+        np.savez(out/"active_seed.npz",potential_V=seed)
         np.testing.assert_array_equal(seed[model.fixed_idx],model.fixed_V)
         assert np.all(np.isfinite(seed))
     phase = "transient"
@@ -382,18 +407,18 @@ except Exception as error:
     raise
 ```
 
-Run the following invocations independently once, record actual exit, wall time and final logs. 240 s per invocation, no retry/extension. If both-ramp fails during HV turn-on (before 100 s), and passive seed succeeded in seeded run, authorize biased_ramp once. If seeded preparation fails but passive seed was never produced, no repeated passive attempt; rely on independent ramps. If seeded and ramps both succeed, prefer ramps for held-out replication because it verifies a nontrivial transient, and record seeded plateau separately. If only one succeeds, use that mode on p0007. If neither succeeds, no held-out run. Do not treat successful seed preparation alone as full protocol success.
+Execute direct-literature low point and feed_58 low independently once, 240 s timeout per invocation. If direct low completes, repeat direct-literature on held-out p0007 once. If feed_58 low completes, run feed_580 low once to compare sensitivity. No repeat if failed. Do not execute held-out finite-feed until sensitivity reviewed. Record exit code and wall time for each; if analysis failed after a completed simulation distinguish the outcomes. Preserve all artifacts outside Git.
 
 ```bash
-timeout 240s "$PY" "$run_root/abbrescia_protocols.py" seeded reference_geometry__p0001 "$run_root/seeded_low" >"$run_root/seeded_low.log" 2>&1
-timeout 240s "$PY" "$run_root/abbrescia_protocols.py" ramps reference_geometry__p0001 "$run_root/ramps_low" >"$run_root/ramps_low.log" 2>&1
-# Conditional only as specified above:
-timeout 240s "$PY" "$run_root/abbrescia_protocols.py" biased_ramp reference_geometry__p0001 "$run_root/biased_ramp_low" >"$run_root/biased_ramp_low.log" 2>&1
-# If at least one full protocol succeeds, set mode to the selected successful protocol:
-timeout 240s "$PY" "$run_root/abbrescia_protocols.py" "$mode" reference_geometry__p0007 "$run_root/held_out" >"$run_root/held_out.log" 2>&1
+timeout 240s "$PY" "$run_root/abbrescia_models.py" direct_literature reference_geometry__p0001 "$run_root/direct_low" >"$run_root/direct_low.log" 2>&1
+# If direct low completes:
+timeout 240s "$PY" "$run_root/abbrescia_models.py" direct_literature reference_geometry__p0007 "$run_root/direct_high" >"$run_root/direct_high.log" 2>&1
+timeout 240s "$PY" "$run_root/abbrescia_models.py" feed_58 reference_geometry__p0001 "$run_root/feed58_low" >"$run_root/feed58_low.log" 2>&1
+# If feed_58 completes:
+timeout 240s "$PY" "$run_root/abbrescia_models.py" feed_580 reference_geometry__p0001 "$run_root/feed580_low" >"$run_root/feed580_low.log" 2>&1
 git status --short
 ```
 
-Acceptance for this diagnostic: record actual prep and transient success/failure, specific failure phase/time/dt/last accepted attempt, actual number of HV/flux events, observed supersteps, 999 s and final field/current/charge observables if available, seed residual and independent edge current imbalance, wall time and exact exits, warnings. Compare p0001 to measured 3.237851 nA/cm2 and gas knee 9795.412765 V; p0007 to measured 12.613750 nA/cm2 and gas knee 10038.278730 V. Nominal constant closure predicts 3.237851 and 12.083319 nA/cm2; source current is not independent terminal current. Document any discrepancy and existing factor-of-four resistivity difference, do not tune. No inference of physical convergence from small voltage updates or current-only model; distinguish stationary seed, plateau hold, stepped ramp and actual original switching program. Report any difference between ramp and seeded plateau when both complete. If runner/analysis fails after a completed simulation distinguish that from transient failure; keep raw outputs. No claims of continuous ramp convergence, full original proposal completion, or new experimental validation. No source modifications, tolerance or production config changes, large committed data, or repeat runs.
+Acceptance for this diagnostic: record all actual exits, settings, material conductivities, geometry, event/step/failure information and 999/1000 s observables if available. Compare direct low/high to historical measured and modeled knees and currents: low 9795.412765 V and 3.237851 nA/cm2; high 10038.278730 V and 12.613750 nA/cm2 measured, 10051.539509 V and 12.083319 nA/cm2 from historical ABS=10 anchor. Record differences and explain if direct finite geometry differs. For feed pair report max/mean field differences, actual terminal current, net deposition, edge residual and steady-state variation; no claim of copper equivalence from two reduced conductivities. If feasible read potential arrays to compare on identical finite mesh; disclose if mesh differs. No claim of original 11000 s schedule completion or experimental validation of feed. No parameter tuning, additional runs, source/config changes or large committed artifacts. Return actual evidence even if blocked.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-021.md and CONTINUATION.md, review staged diff, commit "Validate Abbrescia seeded and gradual operating protocols on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-022.md and CONTINUATION.md, review staged diff, commit "Validate Abbrescia direct-electrode and feed sensitivity models on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
