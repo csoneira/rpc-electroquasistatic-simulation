@@ -1,0 +1,23 @@
+# RPC EQS scientific audit: agent protocol
+
+## Repository and coordination
+- Repository: `csoneira/rpc-electroquasistatic-simulation`.
+- Local checkout: `csoneira@manzanita:~/REPOSITORIES/rpc-electroquasistatic-simulation`.
+- Audit branch: `audit/rpc-eqs-scientific`; draft PR [#34](https://github.com/csoneira/rpc-electroquasistatic-simulation/pull/34), base `main`.
+- This audit is independent of other repositories. Do not modify other repositories or merge this PR without explicit user authorization.
+- Read this file and CONTINUATION.md at every session start, then inspect current branch HEAD, PR, actual commit diffs and CI. The latest committed handover controls ownership. No overlapping source edits.
+
+## Agent responsibilities
+ChatGPT leads scientific derivation, numerical analysis, defect diagnosis, architectural decisions, source implementation, regression-test design and review of evidence. Local Codex synchronizes, compiles, runs specified tests/simulations, compares numeric outputs and records results. Codex may modify only the evidence file and CONTINUATION.md designated by an active execution packet unless an explicit narrow exception specifies otherwise. Do not repair failing code or weaken tests locally; record failures and return ownership to ChatGPT.
+
+## Git and data safety
+Verify remote URL and branch identity, fetch (without resetting or cleaning), inspect status and diffs. Never overwrite dirty working trees, existing results, configurations, archives or user changes. Prefer a separate worktree for packet execution, with isolated output directories; do not check out over a dirty tree. Before committing or pushing, fetch and confirm that the remote audit branch still equals the session's starting HEAD. If it advanced, stop and report rather than overwrite or rebase automatically. Use normal fast-forward pushes, no force push, no reset, no merge into main. Preserve historical results; analysis may not mutate primitive physics data. Do not alter production configs in the audit without user authorization.
+
+## Scientific invariants
+The production workflow resolves fixed experiments into WORLDs, advances physics, persists primitive results, then separately analyzes them. Preserve this dependency direction. For the present linear passive EQS bulk formulation, E=-grad(V), J_cond=sigma E, J_disp=d(epsilon E)/dt; nodal balance is C dV/dt + G V = I_dep plus prescribed-terminal reactions. Include explicit deposition/transport currents when interpreting total charge balance. Respect prescribed voltages and material-interface fluxes, SI units internally, and explicit conversions of flux in Hz/cm² and resistivity in ohm cm. Deposition signs, source neutrality when appropriate, graph edge reciprocity and free-node current balance must be tested. For ideal HV jumps distinguish charge impulse from finite-time current. Preserve split potentials for small electrical differences; rounded plotting exports are not authoritative electrical state. Do not silently add conductivity or gauge constraints to remove physical floating modes. Distinguish model assumptions (including empirical charge closure, 2D depth, spacer approximation and 3D restrictions) from verification and experimental validation.
+
+## Tests and changes
+Inspect production code under software/src, not legacy workflows unless explicitly investigating a historical reference. Separate behavior-preserving refactoring from intentional numerical changes. Add targeted regression tests with analytical or independently established acceptance criteria. Compile changed modules, run targeted pytest and applicable full suite and review CI. Require equivalent numerical outputs for refactoring where feasible; document expected differences for numerical fixes. No test weakening, invented evidence, unmeasured performance claims, or conflation of passing tests with detector validation.
+
+## Handover and continue
+CONTINUATION.md must record checkpoint, substantive commit, current branch/PR, completed work, exact verified evidence, limitations, priority queue, active packet (ID/status/code checkpoint/commands/criteria/stop conditions/allowed changes) and next agent. Update it at every productive handover, commit with a clear message, push, verify remote HEAD and record observed CI. Codex commits bounded evidence even for test failures if safe; no raw large output or confidential information. The command `continue` means resume from the latest remote handover, verify prior work, and do the next owned task without repeating completed work. If the other agent owns a READY packet, do not overwrite or extend its source checkpoint; hand off explicitly or review evidence once EXECUTED/BLOCKED. No background work is implied.
