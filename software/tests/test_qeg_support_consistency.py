@@ -92,3 +92,30 @@ def test_overflowed_absolute_field_is_not_endpoint_extension(monkeypatch,mode):
     cfg = _cfg(mode=mode)
     with pytest.raises(ValueError,match="absolute field must be finite"):
         evaluate_charge_closure(np.array([np.finfo(float).max]),cfg)
+
+
+@pytest.mark.parametrize("override",[None,"","  "])
+def test_blank_override_uses_catalog_table_for_both_paths(monkeypatch,override):
+    calls = []
+    def load(path, columns):
+        calls.append(path)
+        assert path == "alice_250um_empirical.csv"
+        return dict(zip(columns,np.array([[0.2,1000.,0.,0.],
+                                         [0.2,1000.,120.,4.]]).T))
+    monkeypatch.setattr(rate,"load_numeric_charge_closure_input",load)
+    cfg = _cfg()
+    cfg["rate_loading"]["tabulated_qEg_lut"]["table_file"] = override
+    assert not charge_closure_scope_warnings(cfg)
+    q,dq = evaluate_charge_closure(np.array([1.]),cfg)
+    assert q[0]/1e-12 == pytest.approx(100./30.,rel=1e-14)
+    assert calls == ["alice_250um_empirical.csv"]*2
+
+
+def test_interior_exact_axis_coordinate_ignores_zero_weight_neighbor(monkeypatch):
+    rows = [(g,p,e,q) for g in (0.1,0.2,0.3) for p in (900.,1000.,1100.)
+            for e,q in [(0.,0.),(120. if (g,p)==(0.2,1000.) else 80.,2.)]]
+    _mock_table(monkeypatch,rows)
+    cfg = _cfg()
+    assert not charge_closure_scope_warnings(cfg)
+    q,dq = evaluate_charge_closure(np.array([1.]),cfg)
+    np.testing.assert_allclose(q/1e-12,[100./60.],rtol=1e-14)

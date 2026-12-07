@@ -187,6 +187,17 @@ def configured_charge_closure_spec(cfg: dict) -> ChargeClosureSpec:
     return get_charge_closure_spec(configured_charge_closure_id(cfg))
 
 
+def _effective_qeg_parameters(cfg, spec):
+    """Resolve the actual prepared table, including an explicit override."""
+    parameters = dict(cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {}))
+    override = parameters.get("table_file")
+    if override is not None and not isinstance(override, str):
+        raise ValueError("tabulated_qEg_lut.table_file must be a relative path string")
+    if (override is None or not override.strip()) and spec is not None and spec.table_file:
+        parameters["table_file"] = spec.table_file
+    return parameters
+
+
 def evaluate_charge_closure(
     E_over_E0,
     cfg: dict,
@@ -218,10 +229,7 @@ def evaluate_charge_closure(
             "deposited_charge_model": implementation_model,
         }
         if spec.table_file:
-            model_parameters = dict(rate_loading.get(implementation_model, {}))
-            if not model_parameters.get("table_file"):
-                model_parameters["table_file"] = spec.table_file
-            rate_loading[implementation_model] = model_parameters
+            rate_loading[implementation_model] = _effective_qeg_parameters(cfg, spec)
         evaluation_cfg = {**cfg, "rate_loading": rate_loading}
     return deposited_charge_and_derivative_C(E_over_E0, evaluation_cfg)
 
@@ -235,9 +243,7 @@ def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
     ):
         return ()
     policy = (spec.extrapolation_policy or {}) if spec is not None else {}
-    table_config = dict(cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {}))
-    if spec is not None and spec.table_file and not table_config.get("table_file"):
-        table_config["table_file"] = spec.table_file
+    table_config = _effective_qeg_parameters(cfg, spec)
     evaluation_cfg = {**cfg, "rate_loading": {
         **cfg.get("rate_loading", {}), "tabulated_qEg_lut": table_config,
     }}
