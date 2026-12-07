@@ -5,6 +5,7 @@
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
 - RPC-001 through RPC-014 closed. RPC-015/016 physical benchmarks blocked and reviewed; RPC-016 ordinary startup regression correction verified locally. RPC-017 diagnostic executed and reviewed.
 - Latest substantive source: cc499b78cd00bd5ab7f833fb342348f1545f4109. RPC-018 narrowly corrects the observed 2D ordinary Newton acceptance inconsistency.
+- RPC-018 evidence commit `e58988f06376eb5cd13dac55e475733c8d225513` is on the remote audit branch. Push CI run `47832800873` was in progress at handover: `verify` job was installing editable dev dependencies and pytest was pending; no pull-request event run was returned at that check.
 - Next responsible agent: ChatGPT (review RPC-018 validation failure and decide the next scientific action).
 - User direction: physical validation, practical bug-free operation and simplicity; AGENTS.md controls. Do not invent numerical changes without a practical defect.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
