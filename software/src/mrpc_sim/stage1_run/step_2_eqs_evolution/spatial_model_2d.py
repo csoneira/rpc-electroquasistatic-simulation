@@ -208,16 +208,20 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             raise ValueError("hv_scale must be finite and non-negative")
         if not np.isfinite(flux_scale) or flux_scale < 0.0:
             raise ValueError("flux_scale must be finite and non-negative")
-        previous_fixed_V = self.fixed_V.copy()
-        self.fixed_V = self._nominal_fixed_V * hv_scale
-        self.flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * flux_scale
+        with np.errstate(over="ignore", invalid="ignore"):
+            next_fixed = self._nominal_fixed_V * hv_scale
+            next_flux = self._nominal_flux_Hz_cm2 * flux_scale
+        if not np.all(np.isfinite(next_fixed)) or not np.isfinite(next_flux):
+            raise ValueError("scaled operation setpoints must be finite")
+        self._last_operation_timing = {}
         if potential_V is None:
+            self.flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
             return None
         V = np.asarray(potential_V, dtype=float).copy()
         if V.shape != (self.N,) or not np.all(np.isfinite(V)):
             raise ValueError("potential_V has incompatible shape or values for operation update")
-        fixed_delta = self.fixed_V - previous_fixed_V
-        self._last_operation_timing = {}
+        fixed_delta = next_fixed - self.fixed_V
         if np.any(fixed_delta):
             free_delta = self._solve_capacitance(-(self.Cfb @ fixed_delta))
             jump = np.zeros(self.N)
@@ -228,7 +232,11 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
                 **self._last_capacitance_solver_timing, **certificate,
             }
             V[self.free_idx] += free_delta
-        V[self.fixed_idx] = self.fixed_V
+        V[self.fixed_idx] = next_fixed
+        if not np.all(np.isfinite(V)):
+            raise ValueError("operation update produced nonfinite potential")
+        self.flux_Hz_cm2 = next_flux
+        self.fixed_V = next_fixed
         return V
 
     def potential_grid(self, V):

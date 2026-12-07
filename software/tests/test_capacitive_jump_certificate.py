@@ -87,3 +87,27 @@ def test_driver_reports_realized_charge_certificate_without_terminal_history(rep
     operation = next(e for e in events if e["event"] == "operation_update" and e["status"] == "scheduled")
     assert operation["details"]["realized_hv_jump_free_charge_relative_error"] < 1e-6
     assert result.terminal_reaction_history is None
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("failure", ["bad_jump", "bad_shape", "overflow"])
+def test_failed_backend_operation_does_not_publish_setpoints(dimension, failure, monkeypatch):
+    model = planar_model(dimension, 1, active=True)
+    state = model.initial_state()
+    fixed = model.fixed_V.copy()
+    flux = model._flux_Hz_cm2
+    if failure == "bad_jump":
+        if dimension == "2D":
+            monkeypatch.setattr(model, "_solve_capacitance", lambda rhs: np.zeros_like(rhs))
+        else:
+            monkeypatch.setattr(model, "_capacitance_solve", lambda rhs: (np.zeros_like(rhs), 0.))
+        with pytest.raises(RuntimeError, match="free-node charge conservation"):
+            model.apply_operations(hv_scale=0.5, flux_scale=0., potential_V=state)
+    elif failure == "bad_shape":
+        with pytest.raises(ValueError, match="incompatible shape"):
+            model.apply_operations(hv_scale=0.5, flux_scale=0., potential_V=state[:1])
+    else:
+        with pytest.raises(ValueError, match="setpoints must be finite"):
+            model.apply_operations(hv_scale=np.finfo(float).max, flux_scale=0.)
+    np.testing.assert_array_equal(model.fixed_V, fixed)
+    assert model._flux_Hz_cm2 == flux

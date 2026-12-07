@@ -167,10 +167,14 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             raise ValueError("flux_scale must be finite and non-negative")
         factorization_s = 0.0
         capacitance_solve_s = 0.0
-        self._flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * flux_scale
-        previous_fixed = self.fixed_V.copy()
-        self.fixed_V = self._nominal_fixed_V * hv_scale
+        with np.errstate(over="ignore", invalid="ignore"):
+            next_fixed = self._nominal_fixed_V * hv_scale
+            next_flux = self._nominal_flux_Hz_cm2 * flux_scale
+        if not np.all(np.isfinite(next_fixed)) or not np.isfinite(next_flux):
+            raise ValueError("scaled operation setpoints must be finite")
         if potential_V is None:
+            self._flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
             self._last_operation_timing = {
                 "capacitance_factorization_s": 0.0,
                 "capacitance_solve_s": 0.0,
@@ -180,7 +184,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         updated = np.asarray(potential_V, dtype=float).copy()
         if updated.shape != (self.N,) or not np.all(np.isfinite(updated)):
             raise ValueError("potential_V has incompatible shape or values for operation update")
-        delta = self.fixed_V - previous_fixed
+        delta = next_fixed - self.fixed_V
         certificate = {}
         if np.any(delta):
             free_delta, capacitance_solve_s = self._capacitance_solve(-(self.Cfb @ delta))
@@ -190,7 +194,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             jump[self.free_idx] = free_delta
             certificate = certify_capacitive_jump(self, jump)
             updated[self.free_idx] += free_delta
-        updated[self.fixed_idx] = self.fixed_V
+        updated[self.fixed_idx] = next_fixed
+        if not np.all(np.isfinite(updated)):
+            raise ValueError("operation update produced nonfinite potential")
+        self._flux_Hz_cm2 = next_flux
+        self.fixed_V = next_fixed
         self._last_operation_timing = {
             "capacitance_factorization_s": factorization_s,
             "capacitance_solve_s": capacitance_solve_s,
