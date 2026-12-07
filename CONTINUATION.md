@@ -1,12 +1,11 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-018, 2026-12-07
+## Checkpoint: RPC-019, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-014 closed. RPC-015/016 physical benchmarks blocked and reviewed; RPC-016 ordinary startup regression correction verified locally. RPC-017 diagnostic executed and reviewed.
-- Latest substantive source: cc499b78cd00bd5ab7f833fb342348f1545f4109. RPC-018 narrowly corrects the observed 2D ordinary Newton acceptance inconsistency.
-- RPC-018 evidence commit `e58988f06376eb5cd13dac55e475733c8d225513` is on the remote audit branch. Push CI run `47832800873` completed successfully, including `python -m pytest -q software/tests`; no pull-request event run was returned.
-- Next responsible agent: ChatGPT (review RPC-018 validation failure and decide the next scientific action).
+- RPC-001 through RPC-014 closed. RPC-015 through RPC-018 reviewed; Abbrescia physical benchmark remains blocked, ordinary startup regression fixed, Newton no-descent correction verified in tests and one actual full implicit stage, but not a complete timestep.
+- Latest substantive source: 45e295b26f6ad70125e7e554747aeac5635e1bcf. RPC-019 fixes a practical experimental-analysis defect; no solver changes.
+- Next responsible agent: local Codex (bounded measurement analysis and finite-spacer physical comparison; gate below).
 - User direction: physical validation, practical bug-free operation and simplicity; AGENTS.md controls. Do not invent numerical changes without a practical defect.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
@@ -184,10 +183,18 @@ RPC-017 local evidence commit 9267b25bacd23f44f3044dd82fe41c3eddee57bf reviewed;
 ## RPC-018: minimal ordinary 2D Newton convergence control correction
 Both existing 3D transient and stationary solvers already allow accepting the current iterate before line search if the full Newton correction is below tol_V and current-balance predicate passes. 2D transient formerly required raw residual descent even when those conditions were already met. RPC-017 reproduced exactly that inconsistent rejection on the real Abbrescia point. Modify only spatial_model_2d_linear_solver.py: after all eight trials fail, accept the original current iterate (not a rejected trial) only if the full undamped correction infinity norm <= existing tol and existing newton_current_balanced predicate passes for that original iterate. All previously successful line-search paths unchanged; no changes to tolerances, linear solve, residual definition, closure, timestep policy or production config. Record newton_converged_without_descent Boolean in existing telemetry. Three regression cases in test_newton_contract.py isolate the control path with a scripted linear correction and real sparse residual/balance calculation: small balanced update accepted, unbalanced residual rejected, full large correction rejected even when damped corrections could be small. These are control-flow tests, not physical Newton trajectories. CI source push 47830407646 and PR 47830420780 completed/success, PR job 146667517957: 460 passed in 29.35 s, no unhandled pytest warnings. No direct full repository execution by ChatGPT or new production reproduction yet. Important limitation: this correction restores the existing ordinary numerical acceptance contract; it does not resolve high-conductance voltage representability or establish independently small physical edge current residuals. In the actual failed state the 2.12 mA edge residual is larger than total deposition current, so terminal/feed current accuracy remains unverified. Do not treat successful run as precise terminal-current validation. Focus on active gap observables and comparison to experimental data. No claim that this alone fixes full campaign. Split failure separate and deferred absent practical need.
 
+
+RPC-018 local evidence commit e58988f06376eb5cd13dac55e475733c8d225513 and subsequent documentation updates through d7cf497a2f5d069773ca15b6787db5dadae42645 reviewed. Source push 47830407646 and PR 47830420780 passed (460 tests). Latest evidence push 47833798367 and PR 47833811691 succeeded. Local compile and 38 focused tests passed (25.37 s). One prescribed diagnostic two-point run exited 1 in about 64.4 s, not timeout. First point accepted 1382 supersteps through t=100.01 s. At dt_min=0.00025 s the full implicit stage accepted the new no-descent condition, but first half-step (0.000125 s) failed with raw residual 4.910626e-4 A. Zero accepted outer steps used new fallback. No completed points, 999 s snapshots, analyzer or second point; no physical comparison. Original minimum timestep 2 ms still incompatible with observed temporal accuracy. Independent feed current imbalance remains unresolved. Do not continue adjusting acceptance or rerun the same campaign without a new physically justified approach. Preserve explicit open issue; revisit realistic feed modeling/representation only with appropriate evidence and approval. No permanent parameter changes.
+
+## RPC-019: experimental comparison uses common measured current support
+Actual Fig. 12 digitized source-off data terminate at gas voltage 10057.04099821747 V; irradiated curves extend to 10459.893048128342 V (ABS=10) and 10663.101604278076 V (ABS=2.2). Previous _measured_evidence subtracts np.interp dark current on the full irradiated sample grid, silently extending dark current outside measured support. It also omits dark-current breakpoints when interpolating the difference; reconstructed curve values at a fitted knee can differ from the separately calculated knee values. Correct using the union of both measured voltage knot sets restricted to intersection of their supports. Reconstruct source voltage using the existing gamma-only RI convention (unchanged); reject nonmonotone mapping rather than sort a potentially multivalued inverse. Both real curves are monotone on common support by independent arithmetic. Supported gas-voltage intervals: ABS=10 [9062.388591800356,10057.04099821747] V; ABS=2.2 [9055.258467023174,10057.04099821747] V. Approximate reconstructed source-voltage intervals from actual CSVs: [9085.23,10165.44] V and [9133.24,10377.28] V respectively. No new measured data or extrapolation assumptions. Both matched knees remain supported and retain their original separately inferred values. One actual production cross-combination, lower rate 71.80591805289168 Hz/cm2 and higher source voltage 10353.622483012701 V, is unsupported. Retain its simulated observables, leave measurement-only fields and residual blank, add measurement_comparison_status and comparison count in JSON, rather than abort the entire analyzer or fabricate a value. Other CSV field names retained. Consumers of previously always-numeric measurement columns must tolerate blank values. The configured constant charge model prediction is still a nominal Phi*q prediction, not a measured terminal current. Actual finite-geometry Abbrescia run still blocked; the tests use minimal stored-state fixtures, not completed physical simulations.
+
+Source commit 45e295b26f6ad70125e7e554747aeac5635e1bcf changes only analyze_campaign.py and adds test_abbrescia_measurement_support.py. Three cases: actual measurement support and knee consistency for both ABS settings; end-to-end analyzer on all four actual voltage/rate combinations using synthetic stored potentials (retains four rows, three supported comparisons, one unsupported with blank measurement fields; real data and plots). Final source CI at handover: pull_request 47834799901: completed/success; push 47834787279: completed/success. Full-suite job 146682752123: 463 passed in 27.17s. No direct local repository execution by ChatGPT, no numerical solver or production config/data modifications. Next practical validation: use the already successful RPC-014 two-point runner with only the abstract experiment selector changed from planar to finite_spacers. This is a controlled comparison geometry, not an experimentally established spacer layout.
+
 ## Immediate practical validation queue
-1. RPC-018: compile and focused tests, retry existing two-point Abbrescia diagnostic smaller-minimum-timestep run with the new acceptance fix once, no other changes. Inspect actual operation/solver telemetry and any further failures. If complete, analyze actual persisted snapshots and compare physical observables, historical resistance discrepancy and measurements. Original dt_min=2 ms pre-existing temporal failure remains; do not retry unchanged original config or call diagnostic a production fix.
-2. If practical run still fails, isolate cause or report remaining limitation, avoid escalating numerical complexity automatically. Request explicit approval before permanent config changes.
-3. Next realistic spacer/HV-feed and operation checks, cumulative audit simplicity and performance review, then other existing physical validations.
+1. RPC-019: compile and focused measurement analysis tests; independently reproduce the existing finite_spacers 2D passive and active production cases on audit vs exact main baseline. No physical or numerical settings changes. Inspect observable differences and actual analysis completion. If a failure arises, identify whether pre-existing before correcting.
+2. Keep Abbrescia external-feed high-conductance convergence limitation and resistivity discrepancy explicitly open. Do not rerun without new evidence. Next practical HV-feed/spacer operation check or another existing literature/experimental benchmark that does not repeat the same failure.
+3. Review accumulated audit changes for necessity and practical cost; only simplify through evidence-based changes that retain bug fixes.
 4. Defer theoretical numerical generalizations and architecture growth unless justified by real problems.
 
 ## Deferred scientific/architecture investigations (historical queue; not automatic implementation tasks)
@@ -203,8 +210,9 @@ Both existing 3D transient and stationary solvers already allow accepting the cu
 
 
 
-## Active local execution packet RPC-018
-Status: EXECUTED. Starting audit HEAD `cccc2b43acf91b7cd3c1d6b3cbe5ad047216c281`; source checkpoint `cc499b78cd00bd5ab7f833fb342348f1545f4109`. Evidence: [docs/audit/RPC-018.md](docs/audit/RPC-018.md). Compilation passed; six focused test files passed (38 tests, 25.37 s). The single diagnostic-only two-point run exited 1 (not timeout), after the lower-rate point reached 100.01 s and failed at the flux-on transient; 1,382 supersteps were accepted through 100.01 s. One full implicit stage used `newton_converged_without_descent`, but its enclosing timestep attempt failed in the first-half solve at dt 0.000125 s. The second point was not started; no snapshots or physical observable comparison are available. No source/tests/config/historical data or original checkout changes. Raw evidence at `/tmp/rpc-eqs-rpc018-runs`. Next responsible agent: **ChatGPT**. No more local runs are authorized by RPC-018.
+
+## Active local execution packet RPC-019
+Status: READY. Code checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf. Local validation may proceed independently if source CI is pending; stop on known source failure. ChatGPT must verify full source CI before accepting the packet. Next owner local Codex. Only permitted committed changes: docs/audit/RPC-019.md and CONTINUATION.md status/evidence/owner. No source, tests, production config, historical data or original checkout changes. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions. No full proposal sweep, 3D solve, repeated retries or timeout extension. Do not rerun Abbrescia physics. Record exact exits/times/warnings; if audit finite-spacer fails, run bounded baseline comparison independently when safe. Do not repair locally.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
@@ -212,9 +220,10 @@ git remote -v
 git status --short --branch
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor cc499b78cd00bd5ab7f833fb342348f1545f4109 "$head_sha"
-git diff --name-only cc499b78cd00bd5ab7f833fb342348f1545f4109 "$head_sha"
+git merge-base --is-ancestor 45e295b26f6ad70125e7e554747aeac5635e1bcf "$head_sha"
+git diff --name-only 45e295b26f6ad70125e7e554747aeac5635e1bcf "$head_sha"
 # Inspect: only CONTINUATION.md allowed beyond source checkpoint.
+base_sha=c91398a3f3bf2dc5fe909997a5750cc9742ee7a4
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
 df -h /tmp "$PWD"
@@ -227,36 +236,33 @@ cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 export MPLBACKEND=Agg
 "$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable,sys.version,platform.platform(),numpy.__version__,scipy.__version__,pytest.__version__)'
-"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/spatial_model_2d_linear_solver.py software/tests/test_newton_contract.py
-timeout 120s "$PY" -m pytest -q software/tests/test_newton_contract.py software/tests/test_linear_solver.py software/tests/test_adaptive_time_accuracy.py software/tests/test_active_transient_convergence.py software/tests/test_abbrescia_hv_startup.py software/tests/test_planar_eqs_verification.py
+"$PY" -m py_compile software/src/mrpc_analysis/specific/abbrescia_alice/analyze_campaign.py software/tests/test_abbrescia_measurement_support.py
+timeout 120s "$PY" -m pytest -q software/tests/test_abbrescia_measurement_support.py software/tests/test_external_data.py software/tests/test_lippmann_riegler_analysis.py software/tests/test_abbrescia_hv_startup.py software/tests/test_planar_eqs_verification.py
 git status --short
 ```
 
-If targeted checks pass, create this existing RPC-016 runner at "$run_root/compare_abbrescia.py", outside Git. Only use smaller_min_dt mode. It resolves the same two production points with the same diagnostic-only minimum timestep, unchanged error tolerances and physical schedule, and recomputes numerical metadata. Run once with 240 s timeout; capture stdout/stderr. Existing execution_timing.csv under output parent metadata records accepted/rejected attempts, operation events and newton_converged_without_descent telemetry. Preserve partial evidence if failure or timeout. If a point completed before another failed, report available stored snapshot from that point using the same read-only extraction in runner; no claim complete region or rerun. Analyze normal completed region only. If postprocessing fails after a physical run, retain completed stores and report that distinction.
+If targeted checks pass, create this runner at "$run_root/compare_spacers.py", outside Git. Identical RPC-014 runner except abstract experiment selector finite_spacers; select existing 2D passive zero closure at 0 Hz/cm2 and active Lippmann-Riegler at 500 Hz/cm2, unchanged physical configs and equilibrium stop policy. Print full resolved geometry and numerical policy as additional evidence if desired (observational only). This is a controlled two 1 mm full-width spacer bar benchmark on 30 mm footprint, not an experimental spacer validation. Do not equate exact planar reference with expected finite-spacer fields. Use same interpreter/runner and identical config for both versions.
 
 ```python
 from dataclasses import replace
-from copy import deepcopy
 from pathlib import Path
 from collections.abc import Mapping
 import json
 import sys
 import time
 import numpy as np
-from mrpc_sim.proposal.plan import build_proposal_plan, numerical_policy_from_config
+from mrpc_sim.proposal.plan import build_proposal_plan
 from mrpc_sim.proposal.run import execute_proposal_to_store
-from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
-from mrpc_analysis.shared.derived_point import _evaluate_state
-from mrpc_analysis.specific.abbrescia_alice.analyze_campaign import _measured_evidence
+from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs, point_analysis_directory
+from mrpc_analysis.shared.store import load_stored_region
+from mrpc_analysis.shared.region_summary import summarize_stored_region
 
-plan = build_proposal_plan(Path("configs/specific/proposals"), "abbrescia_alice",
-                           abstract_experiment_ids={"reference_geometry"}, dimensions={"2D"})
-targets = [(71.80591805289168,9876.359042607131),
-           (267.97211565673985,10353.622483012701)]
-points = tuple(p for p in plan.region.points if any(
-    p.rate_hz_cm2 == f and float(p.cfg["electrical"]["voltage_per_gap_V"]) == v
-    for f,v in targets))
-assert len(points) == 2, [p.point_id for p in points]
+plan = build_proposal_plan(Path("configs/specific/proposals"), "lippmann_riegler",
+                           abstract_experiment_ids={"finite_spacers"}, dimensions={"2D"})
+points = tuple(p for p in plan.region.points if
+    (p.rate_hz_cm2, p.cfg["rate_loading"]["deposited_charge_model"]) in
+    {(0., "zero"), (500., "lippmann_riegler_qEg_lut")})
+assert len(points) == 2
 ids = {p.point_id for p in points}
 meta = dict(plan.region.metadata)
 for key in ("fixed_experiments", "dimensions_by_point"):
@@ -267,63 +273,42 @@ plan = replace(plan, region=replace(plan.region, points=points, metadata=meta),
                fixed_experiment_parameters=subset(plan.fixed_experiment_parameters),
                numerical_policy=subset(plan.numerical_policy),
                operation_schedule=subset(plan.operation_schedule))
-# A diagnostic-only variant, not a production config edit. Re-resolve
-# numerical metadata as well as the actual simulation point config.
-mode = sys.argv[2]
-assert mode in {"original", "smaller_min_dt"}
-if mode == "smaller_min_dt":
-    modified = []
-    for p in points:
-        cfg = deepcopy(p.cfg)
-        assert cfg["temporal2d"]["adaptive_time"]["dt_min_s"] == 0.002
-        cfg["temporal2d"]["adaptive_time"]["dt_min_s"] = 0.00025
-        modified.append(replace(p, cfg=cfg))
-    points = tuple(modified)
-    plan = replace(plan, region=replace(plan.region, points=points),
-                   numerical_policy={p.point_id: numerical_policy_from_config(
-                       p.cfg, dimension=p.dimension) for p in points})
-print("mode",mode,"numerical policy",plan.numerical_policy,flush=True)
 for p in points:
-    print("point",p.point_id,dict(plan.fixed_experiment_parameters[p.point_id]),flush=True)
-    print("resolved electrical",p.rho_ohm_cm,p.cfg["electrical"],flush=True)
-    print("geometry",p.cfg["geometry"],"hv_feed",p.cfg.get("hv_feed"),flush=True)
-print("stop",plan.stop_policy,"schedule",plan.operation_schedule,flush=True)
-measured,_ = _measured_evidence()
-print("measured_knees",json.dumps(measured),flush=True)
+    print(p.point_id, dict(plan.fixed_experiment_parameters[p.point_id]), flush=True)
 root = Path(sys.argv[1]).resolve()
 start = time.perf_counter()
-result = execute_proposal_to_store(plan,root,recording_policy=plan.recording_policy)
+result = execute_proposal_to_store(plan, root, recording_policy=plan.recording_policy)
 assert result.completed
-print("simulation_wall_s",time.perf_counter()-start,flush=True)
-for p in points:
-    directory = root/"points"/p.point_id
-    manifest = json.loads((directory/"manifest.json").read_text())
-    print("execution",p.point_id,manifest["execution"],flush=True)
-    with np.load(directory/"snapshots.npz",allow_pickle=False) as data:
-        idx = np.flatnonzero(np.isclose(data["time_s"],999.,rtol=0.,atol=1e-12))
-        assert idx.size == 1
-        voltage = data["potential_V"][idx[0]]
-    model = build_model(p)
-    model.apply_operations(hv_scale=1.,flux_scale=1.)
-    np.testing.assert_allclose(voltage[model.fixed_idx],model.fixed_V,rtol=0.,atol=1e-8)
-    state,_ = _evaluate_state(model,voltage,"2D")
-    weights = state["active_source_area_m2"]
-    mask = weights > 0
-    j = float(np.average(np.abs(state["gap_current_density_A_cm2"][mask]),weights=weights[mask]))
-    e = float(np.average(np.abs(state["gap_effective_fields_V_m"][mask]),weights=weights[mask]))
-    print("snapshot",json.dumps({"point_id":p.point_id,"time_s":999.,
-          "active_area_weighted_j_nAcm2":j*1e9,"active_area_weighted_E_kVcm":e/1e5,
-          "active_area_weighted_gap_voltage_V":e*float(p.cfg["geometry"]["gap_mm"])*1e-3,
-          "net_deposition_A":float(np.sum(state["deposition_current_A"]))}),flush=True)
+print("simulation_wall_s", time.perf_counter()-start, flush=True)
+derive_proposal_run_outputs(root)
+rows = summarize_stored_region(load_stored_region(root, require_complete=True))
+for row in rows:
+    point = root / "points" / row["point_id"]
+    manifest = json.loads((point / "manifest.json").read_text())
+    cfg = manifest["point"]["cfg"]
+    center_x = (float(cfg["world"].get("detector_origin_x_mm",0.))
+                + 0.5*float(cfg["geometry"]["domain_mm"])) * 1e-3
+    with np.load(point / "final_state.npz") as raw:
+        x = raw["x_nodes_m"]
+    with np.load(point_analysis_directory(point) / "derived_state.npz") as state:
+        field = float(np.mean(np.abs(state["gap_effective_fields_V_m"][...,np.argmin(abs(x-center_x))])))
+    nominal = float(cfg["electrical"]["voltage_per_gap_V"]) / (float(cfg["geometry"]["gap_mm"])*1e-3)
+    print(json.dumps({**row,"center_field_change_percent":100*(field/nominal-1)}),flush=True)
 ```
 
 ```bash
-timeout 240s "$PY" "$run_root/compare_abbrescia.py" "$run_root/audit_small_dt/run" smaller_min_dt >"$run_root/compare.log" 2>&1
+timeout 180s "$PY" "$run_root/compare_spacers.py" "$run_root/audit/run" >"$run_root/audit.log" 2>&1
 # If complete:
-timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit_small_dt/run"
+timeout 120s "$PY" software/orchestration/analyze_proposal.py "$run_root/audit/run"
+git status --short
+# Require clean new worktree before switching, never switch original checkout.
+git switch --detach "$base_sha"
+timeout 180s "$PY" "$run_root/compare_spacers.py" "$run_root/baseline/run" >"$run_root/baseline.log" 2>&1
+git status --short
+git switch --detach "$head_sha"
 git status --short
 ```
 
-Acceptance: compile and focused tests pass. Report exact run status, number of accepted supersteps and final reached simulated time per point, event/attempt status at 100 s flux-on and any later failure, number of accepted solver attempts using new fallback (and per implicit advance if available), normalized temporal error and timestep. Confirm no rejected temporal step accepted, no acceptance-tolerance changes. If full points completed, report both 999 s snapshot observables and actual analyzer CSV/plots, comparison against published knee current/gas voltage and historical model assumptions. The comparison to original main remains blocked because it failed both previous variants; no baseline-equivalence claim. The ordinary high-conductance edge current limitation remains; no strict physical terminal-current certification claim. Record exact exit codes/times/warnings; distinguish completed simulation, extraction failure, analyzer failure, timeout and diagnostic-only config. No permanent config change or new experimental data. If actual failure occurs, stop and return evidence rather than adjust parameters or acceptance. Preserve raw outputs outside Git.
+Acceptance: compile and focused tests pass; actual finite-spacer points complete under existing stop policy, audit analysis produces output, record exact statuses, stop reasons, supersteps, field mean and center field change, current density, net deposition and measured wall times, baseline/audit differences by point ID. Verify blocked/nonblocked deposition geometry and report geometry if available; distinguish actual physical observables from mock analyzer fixture values. Compare with RPC-014 planar reference descriptively (do not impose equality). If either bounded run fails/timeout, mark physical comparison BLOCKED and preserve partial evidence, not success. No config tuning, source edits, large files or new experimental claims.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-018.md and CONTINUATION.md, review staged diff, commit "Validate RPC-018 Newton convergence on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise ensure clean detached audit checkout before evidence, stage only docs/audit/RPC-019.md and CONTINUATION.md, review staged diff, commit "Validate RPC-019 measurement support and finite spacers on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Record EXECUTED or BLOCKED and return ownership to ChatGPT even on failure. Verify remote HEAD with git ls-remote; record observed CI if available. After publishing, tell user to enter continue in ChatGPT, not again in Codex.
