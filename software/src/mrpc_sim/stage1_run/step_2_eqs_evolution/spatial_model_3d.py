@@ -18,7 +18,7 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
 )
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
-    certify_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
+    certify_ordinary_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
     electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
@@ -238,7 +238,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             jump = np.zeros(self.N)
             jump[self.fixed_idx] = delta
             jump[self.free_idx] = free_delta
-            certificate = certify_capacitive_jump(self, jump)
+            certificate = certify_ordinary_capacitive_jump(self, jump)
             updated[self.free_idx] += free_delta
         updated[self.fixed_idx] = next_fixed
         if not np.all(np.isfinite(updated)):

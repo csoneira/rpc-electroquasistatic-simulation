@@ -6,7 +6,7 @@ from time import perf_counter
 import numpy as np
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
-    certify_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
+    certify_ordinary_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
     electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
@@ -256,7 +256,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             jump = np.zeros(self.N)
             jump[self.fixed_idx] = fixed_delta
             jump[self.free_idx] = free_delta
-            certificate = certify_capacitive_jump(self, jump)
+            certificate = certify_ordinary_capacitive_jump(self, jump)
             self._last_operation_timing = {
                 **self._last_capacitance_solver_timing, **certificate,
             }

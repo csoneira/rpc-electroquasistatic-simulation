@@ -43,6 +43,38 @@ def certify_capacitive_jump(model, increment_V, correction_increment_V=None,
     return _certify_balance(model, balance, scale, rtol, atol_C)
 
 
+def certify_ordinary_capacitive_jump(model, increment_V, *, voltage_scale_V=None):
+    """Check an ordinary float64 jump to its attainable charge accuracy.
+
+    Nearly equipotential nodes can have a tiny incident edge-charge scale,
+    even at large absolute voltage. Include a local float64 backward-error
+    allowance based on |C| times voltage magnitude, rather than demanding
+    sub-resolution cancellation of those edge charges. The fixed factor
+    is a numerical margin, not a physical charge tolerance or a rigorous
+    forward-error bound. Keep the strict certificate result visible.
+    For realized updates the caller supplies the magnitudes of both states.
+    """
+    increment = np.asarray(increment_V, dtype=np.longdouble)
+    balance, scale = _jump_edge_balance(model, increment)
+    voltage_scale = (np.abs(increment) if voltage_scale_V is None
+                     else np.asarray(voltage_scale_V, dtype=np.longdouble))
+    if (voltage_scale.shape != (model.N,) or not np.all(np.isfinite(voltage_scale))
+            or np.any(voltage_scale < np.abs(increment))):
+        raise ValueError("invalid ordinary jump voltage scale")
+    free = model.free_idx
+    allowance = 64 * np.finfo(float).eps * (abs(model.C) @ voltage_scale)[free]
+    if not np.all(np.isfinite(allowance)):
+        raise RuntimeError("nonfinite ordinary HV jump charge allowance")
+    metrics = _certify_balance(model, balance, scale, 1e-6, 1e-30 + allowance)
+    return {
+        **metrics,
+        "hv_jump_strict_charge_certified": bool(
+            np.all(np.abs(balance[free]) <= 1e-30 + 1e-6 * scale[free])
+        ),
+        "hv_jump_roundoff_allowance_inf_C": float(np.max(allowance, initial=0.)),
+    }
+
+
 def _certify_balance(model, balance, scale, rtol, atol_C, *, context="ideal HV jump"):
     free = model.free_idx
     error = np.abs(balance[free])

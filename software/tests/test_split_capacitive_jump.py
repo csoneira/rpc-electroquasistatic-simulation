@@ -94,9 +94,14 @@ def test_split_backend_recovers_extreme_weak_edge(dimension):
     else:
         model._factorized_capacitance = None
     old = SplitVoltageState.from_reference(np.zeros(model.N))
+    ordinary = model.apply_operations(
+        hv_scale=1.,flux_scale=0.,potential_V=old.rounded_potential_V())
+    # Ordinary precision cannot resolve this extreme correction. Its
+    # backward-error check may pass but the strict certificate must not.
+    assert model._last_operation_timing["hv_jump_strict_charge_certified"] is False
     with pytest.raises(RuntimeError,match="free-node charge conservation"):
-        model.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=old.rounded_potential_V())
-    assert not np.any(model.fixed_V)
+        certify_capacitive_jump(model,ordinary)
+    model.apply_operations(hv_scale=0.,flux_scale=0.)
     state = model.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=old)
     span = model._nominal_fixed_V.max()-model._nominal_fixed_V.min()
     np.testing.assert_allclose(state.correction_V[f],-span*1e-18,rtol=1e-14,atol=0.)

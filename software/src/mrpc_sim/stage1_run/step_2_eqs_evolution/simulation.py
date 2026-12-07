@@ -47,7 +47,7 @@ from .split_eqs import (
     equipotential_reference_state, split_newton_controls,
 )
 from .terminal_reactions import TerminalReactionRecorder
-from .capacitive_jump import certify_capacitive_jump
+from .capacitive_jump import certify_capacitive_jump, certify_ordinary_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.storage.potential_history import DiskPotentialHistory
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
@@ -431,7 +431,13 @@ class SlowRPCSimulation:
                 if old_split is None:
                     increment = (np.asarray(updated, dtype=np.longdouble)
                                  - np.asarray(potential_V, dtype=np.longdouble))
-                    certificate = certify_capacitive_jump(self.model, increment)
+                    voltage_scale = (
+                        np.abs(np.asarray(updated, dtype=np.longdouble))
+                        + np.abs(np.asarray(potential_V, dtype=np.longdouble))
+                    )
+                    certificate = certify_ordinary_capacitive_jump(
+                        self.model, increment, voltage_scale_V=voltage_scale,
+                    )
                 else:
                     ref_increment = split_state.reference_V.astype(np.longdouble) - old_split.reference_V
                     corr_increment = split_state.correction_V.astype(np.longdouble) - old_split.correction_V
