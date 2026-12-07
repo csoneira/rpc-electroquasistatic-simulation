@@ -1,13 +1,13 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-025 local execution complete, 2026-12-07
+## Checkpoint: RPC-026, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-024 reviewed. RPC-025 completed the one authorized high-rate direct-electrode full-cycle run; see [docs/audit/RPC-025.md](docs/audit/RPC-025.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-025 reviewed. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. Native finite copper feed remains unresolved. RPC-026 moves to native passive fishing-line microgap proposal validation.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
-- Tested audit head: `a990d0c0e3c8dd8fdccbd1f2c1fb7a5e135c7264`; execution exited 0. Evidence commit `4c0f8768d30777d837f6322ce1875d465b3cae49` was pushed and matched remote. Its push CI run `47857797449` was in progress and PR CI run `47857815760` was queued at handover. Next responsible agent: CHATGPT.
+- Next responsible agent: local Codex (RPC-026 native 2D local microgap proposal, one bounded run, no source/config edits).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. Permanent production proposal changes require explicit approval; do not silently substitute the direct model for the native finite feed.
-- Remote HEAD is authoritative. RPC-025 is EXECUTED; stop local validation and tell the user to enter `continue` in ChatGPT, not Codex. No background work is implied.
+- Remote HEAD is authoritative. After RPC-026 is EXECUTED or BLOCKED return ownership to ChatGPT and tell user to enter continue in ChatGPT.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -226,7 +226,7 @@ RPC-022 evidence 0646279b45600e6c677a9dbd742d71abbf3d5d44 reviewed; only authori
 New test-only commit 1e2da61d62b84bba90cb20aa070210685cbfb8c8 adds two parameterized real finite-mesh seeded plateau tests in software/tests/test_abbrescia_direct_plateau.py. Resolve actual proposal points, explicitly use direct outer electrodes and literature rho derived from R*A/d, same production stationary solver and eight-level flux continuation, hold to 1000 s. Independently check historical planar gap voltage within 1 V (observed difference <0.43 V), nominal charge-current law, stationary voltage stability, deposited-current neutrality, edge free-node residual and terminal current. The 1 V comparison is a regression allowance for finite boundary effects, not a measurement uncertainty or numerical solver tolerance. No mocks, production source, config or tolerance changes. Source CI pull_request 47845904598: completed/success; push 47845883971: completed/success. Do not claim new test results until logs verified. If CI known failure, stop and return to ChatGPT. The native full cycle has not yet been restored; verify direct alternative full 11000 s cycle with gradual switching and normal persisted output/analysis. This tests a distinct model and explicitly assumed operation program, not the published switching response or original native finite routing. Use existing OperationEvent staircase approximation of cubic smoothstep for all four transitions: HV on 10-20 s, flux on 100-110 s, flux off 1000-1010 s, HV off 10000-10010 s. Original plateau snapshot 999 s retained. Initial zero HV and flux, fixed 11000 s endpoint, no seed. Durations 10 s and 100 increments are diagnostic choices not measured apparatus response. No new solver. Only direct-model low point first; high point if low completes. Use standard production run/store/analysis, update explicit metadata to reflect rho and diagnostic variant. If full cycle fails, retain already validated seeded plateau, no further attempts without new evidence. User approval needed to make a named permanent direct-electrode proposal (recommended) or alter existing proposal; preserve native finite-feed configuration separately.
 
 ## Immediate practical validation queue
-1. RPC-025: one high-rate direct-electrode full-cycle run with the identical RPC-023 model, schedule, recording and analysis, bounded by 360 s; retain old artifacts. No low-point rerun or native-feed retry.
+1. RPC-026: one native 2D local-domain fishing-line microgap proposal run and common analysis, no configuration changes. Abbrescia direct cycles completed; no further repetition.
 2. Review results and request approval for a separate explicitly named direct-electrode production validation proposal or scoped change to existing proposal. Preserve validated plateau even if full cycle fails; separate numerical and physical model issues.
 3. Return to finite-spacer comparison, practical performance and cumulative complexity review. Native finite-feed issue open, no further speculative numerical complexity.
 
@@ -431,7 +431,7 @@ RPC-024 demonstrates that the previous high-rate external timeout is a budget li
 
 One new 360 s outer timeout is authorized for the unchanged high-rate diagnostic because the previous 240 s execution already made normal progress into the final HV ramp. This is a bounded validation-budget decision based on measured evidence, not a numerical tolerance change, predicted completion guarantee or permission for indefinite retries. Keep exactly the prior 400 smoothstep events and all original recording/analysis requests. No coarser switching, seed, altered empirical charge, conductivities, timestep or solver controls. No native-feed retry or low-rate repeat. Permanent named proposal still requires user authorization. Direct-electrode physical validation is not copper-feed equivalence or validation of the experimental switching waveform.
 
-## Active local execution packet RPC-025
+## Historical local execution packet RPC-025
 Status: EXECUTED (2026-12-07). Starting audit head `a990d0c0e3c8dd8fdccbd1f2c1fb7a5e135c7264`; tested the same code head. Single authorized RPC-023 p0007 runner invocation completed with exit 0 in 207.377 s, including analysis. See [docs/audit/RPC-025.md](docs/audit/RPC-025.md) for command, numerical evidence, timings, artifact paths and hashes. Only this report and this handover were changed. Next responsible agent: CHATGPT.
 
 ```bash
@@ -471,3 +471,103 @@ Record actual exit code, wall time, source revision/digest, runner SHA, environm
 Acceptance for completed full cycle: fixed endpoint 11000 s, initial zero HV/flux, 400 scheduled events and all four transition endpoints, finite stored snapshots and final state, actual 999 s active-area gap and deposited current compared separately to RPC-022 high-rate seeded plateau (10051.967079 V and 12.083319 nA/cm2) and matched experimental values (10038.278730 V, 12.613750 nA/cm2). Historical planar prediction 10051.539509 V. Report differences explicitly; plateau regression allowance 1 V relative to historical planar prediction is not experimental uncertainty. Independently evaluate DC residual/terminal balance at 999 s, net deposition, positive terminal vs positive deposition and 999-to-1000 s voltage stability using stored states only. Report analyzer footprint and center metrics separately; no assumption that footprint equals active mean. For final state report actual electrode levels and interior extrema, finite history coverage, final snapshot/state consistency; do not require interior voltage exactly zero or call DC diagnostics dynamic charge conservation. Preserve expected 2 mm closure-domain warning, do not suppress. All read-only post-run inspection bounded by 120 s total; no new simulation calls.
 
 Execution handover: complete run to 11000 s with 2010 supersteps, all 400 scheduled events and expected closure warning; exact command and quantitative results are in the linked RPC-025 report. No failed command or code change. Remote was unchanged at starting head before evidence publication. Next ChatGPT decision: review direct-cycle evidence, consider whether to request explicit approval for a separate permanent direct-electrode proposal, and choose subsequent representative spacer/production workflow validation. Avoid further performance machinery absent a reproducible practical defect. Do not merge to main.
+
+
+## RPC-026: close direct-electrode Abbrescia diagnostic and validate existing fishing-line microgap proposal
+ChatGPT reviewed RPC-025 evidence commit 4c0f8768d30777d837f6322ce1875d465b3cae49 and documentation head b196361b5b9150eb9def186865ce924ecd0089eb; only evidence and handover files changed. CI observed 47857797449: completed/success, 47857815760: completed/success, 47857922770: completed/success, 47857949504: completed/success. Previous source suite 465 passed with 4 retained expected closure-domain warnings. Both 4625-node unseeded direct cycles completed to 11000 s with 2010 accepted attempts, no recorded rejects, 400 events. Low/high active-area voltage 9795.527336/10051.967079 V and current 3.237851/12.083319 nA/cm2. High independent prediction relative to measured 10038.278729 V and 12.613750159 nA/cm2: +13.688350 V (+0.1364%) and -4.2052%. Seeded vs unseeded high voltage delta within 1.1e-11 V (not experimental uncertainty). High plateau DC free-node residual 2.28e-16 A, terminal sum -1.62e-20 A, net deposition 1.36e-20 A, 999-to-1000 s voltage excursion 1.622672e-6 V. Both final states have zero fixed electrodes and small nonzero interior potentials. Both stored full histories and analysis complete. High runtime 207.377 s versus original partial 240 s timeout; shared accepted sequence identical and prior/new shared attempt runtimes 235.456/193.006 s. Timing variation not a demonstrated algorithmic defect. Close this bounded direct-electrode objective; no solver optimization or repeat justified. No claim of dynamic conservation certification, measured switching waveform validation, closure validity beyond nominal 0.25 mm table, or equivalence to native finite copper feed. Permanent separate named direct proposal recommended but explicit user approval still needed. Do not edit any production proposal.
+
+Next practical scientific investigation: existing microgap_field_redistribution proposal, local_domain_25um_clearance 2D. Actual config defines 0.25 mm gas gap, 0.225 mm nylon lower-contact line, 25 um nominal clearance, 0.35 mm glass, rho=1e12 ohm cm, 3000 V/gap, zero irradiation/zero avalanche closure; HV on at 10 s and off at 100 s; local DOMAIN and existing equilibrium-after-HV-off rule, maximum horizon 1000 s, original snapshots. This is a passive field-redistribution study, not experimental validation. Existing test_microgap_local.py tests a legacy isolated dielectric solver, not the current production geometry; do not treat its enhancement threshold as a production acceptance criterion. A local field maximum is mesh-dependent and may be affected by near-contact geometry. Element field magnitude and effective gap field are different observables; do not conflate. Establish native production evidence before comparing spacer shapes or changing geometry. Nominal reference E0=3000/0.00025=12e6 V/m; use only for normalization, not as measured far-field. No comparison to an unmatched disk or earlier historical plot.
+
+## Active local execution packet RPC-026
+Status: READY. Code checkpoint b196361b5b9150eb9def186865ce924ecd0089eb; no source changes since RPC-023. Owner local Codex. Only committed changes allowed docs/audit/RPC-026.md and CONTINUATION.md. One native 2D point, unchanged proposal setup/operation/stop/recording/numerical policy, isolated outputs. No 3D, no sweep, no retry, no modifications to prior artifacts or original checkout. If known CI failure stop and report. Existing .venv, fresh detached sparse checkout. Use 240 s outer timeout including common analysis; bounded read-only post-run inspection 120 s total. This budget selected by ChatGPT for initial representative validation, not a measured runtime guarantee.
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor b196361b5b9150eb9def186865ce924ecd0089eb "$head_sha"
+git diff --name-only b196361b5b9150eb9def186865ce924ecd0089eb "$head_sha"
+# Only CONTINUATION.md allowed beyond evidence checkpoint.
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+df -h /tmp "$PWD"
+audit_dir=$(mktemp -d)
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+```
+
+Create runner "$run_root/microgap.py" outside Git. Uses native unchanged plan, common production analysis, actual stored state at 99 s (before HV-off). No extra evolution in analysis. If plan unexpectedly contains multiple points or wrong physical clearance, stop and record rather than override. The common derived product is distinct from any optional proposal-specific analysis.
+
+```python
+from pathlib import Path
+import json
+import sys
+import time
+import numpy as np
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_geometry import REGION_GAS, REGION_SPACER
+from mrpc_analysis.shared.derived_point import derive_proposal_run_outputs, _evaluate_state
+from mrpc_analysis.shared.operating_state import restore_scales
+root = Path(sys.argv[1]).resolve()
+assert not root.exists()
+plan = build_proposal_plan(Path("configs/specific/proposals"),
+    "microgap_field_redistribution",
+    abstract_experiment_ids={"local_domain_25um_clearance"}, dimensions={"2D"})
+assert len(plan.region.points) == 1
+p = plan.region.points[0]
+params = dict(plan.fixed_experiment_parameters[p.point_id])
+print(json.dumps({"point":p.point_id,"parameters":params,"cfg":p.cfg,
+    "stop":str(plan.stop_policy),"recording":str(plan.recording_policy),
+    "schedule":str(plan.operation_schedule)},default=str),flush=True)
+assert float(params["fishing_line_diameter_mm"]) == 0.225
+assert float(params["gap_mm"]) == 0.25
+assert p.rate_hz_cm2 == 0 and p.spacer_shape == "fishing_line"
+t = time.perf_counter()
+result = execute_proposal_to_store(plan,root,recording_policy=plan.recording_policy)
+print("executor_wall_s",time.perf_counter()-t,"completed",result.completed,flush=True)
+assert result.completed
+point_dir = root/"points"/p.point_id
+manifest = json.loads((point_dir/"manifest.json").read_text())
+print("execution",json.dumps(manifest["execution"],default=str),flush=True)
+print("common_analysis",derive_proposal_run_outputs(root),flush=True)
+with np.load(point_dir/"snapshots.npz",allow_pickle=False) as raw:
+    idx = np.flatnonzero(raw["time_s"] == 99.)
+    assert idx.size == 1
+    V = raw["potential_V"][idx[0]]
+model = build_model(p)
+restore_scales(model,(1.,0.))
+assert np.isfinite(V).all()
+np.testing.assert_allclose(V[model.fixed_idx],model.fixed_V,atol=1e-8,rtol=0.)
+state,_ = _evaluate_state(model,V,"2D")
+E = state["element_E_magnitude_V_m"]
+gas = model.region_elem == REGION_GAS
+spacer = model.region_elem == REGION_SPACER
+assert E.shape == gas.shape and gas.any() and spacer.any()
+assert np.isfinite(E).all()
+E0 = 12e6
+print(json.dumps({"N":model.N,"gas_cells":int(gas.sum()),
+    "spacer_cells":int(spacer.sum()),
+    "gas_E_over_nominal_max":float(E[gas].max()/E0),
+    "gas_E_over_nominal_cell_quantiles":(np.quantile(E[gas],[.5,.9,.99])/E0).tolist(),
+    "max_abs_deposition_A":float(np.max(np.abs(state["deposition_current_A"]))),
+    "fixed_voltage_min_max":[float(model.fixed_V.min()),float(model.fixed_V.max())]}),flush=True)
+```
+
+```bash
+timeout 240s "$PY" "$run_root/microgap.py" "$run_root/local/run" >"$run_root/local.log" 2>&1
+# Record actual exit status immediately; inspect preserved outputs even if failed.
+git status --short
+```
+
+Report exact commands, environment, hashes, source revision/digest, resolved geometry/DOMAIN bounds, material and gap maps, mesh spacings including clearance resolution, native schedule and applied events, completion/stop reason/end time, accepted/rejected steps and phase costs. Check actual recorded final time (equilibrium early stop permitted by native configuration, do not require exactly 1000 s). Verify finite stored history/snapshots, raw payload integrity and derived provenance; record initial/final electrode values and zero source (exact zero expected from zero closure/flux). At 99 s report gas-cell field quantiles (explicitly unweighted cell statistics), max, location of peak from actual cell centers and material/gap classification; if feasible report volume/area-weighted gas mean and a defined away-from-spacer reference using physical distance and actual mesh coordinates, not arbitrary column indices. Describe whether local DOMAIN truncation and mesh resolve the nominal 25 um clearance; no claim of continuum-converged maximum. If shape/coordinate semantics uncertain, report raw maps and extrema only. No claim that a high local field predicts gain or breakdown. If solver or analysis fails, report exact stage/exception and partial timing evidence; do not repair or change settings locally. If runner assertions fail after simulation/analysis completed, distinguish completed store from diagnostic failure. No retries. Do not require comparison to legacy enhancement threshold or assume no exterior-field influence. After review, choose matched geometry or refinement only if justified.
+
+Before publication fetch and confirm remote unchanged, stage only docs/audit/RPC-026.md and CONTINUATION.md, update top-level owner and active status to EXECUTED/BLOCKED and CHATGPT, review diff, normal fast-forward push, verify remote HEAD and record observed CI. Ask user to enter continue in ChatGPT. No merge to main.
