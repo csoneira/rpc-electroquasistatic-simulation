@@ -71,3 +71,31 @@ def test_analysis_retains_unsupported_production_cross_combination(tmp_path):
     assert summary["simulation_points"] == 4
     assert summary["measurement_comparison_points"] == 3
     assert (out/"gap_voltage_comparison.png").is_file()
+
+
+def test_direct_proposal_analysis_identity_and_matched_points(tmp_path):
+    # Synthetic persisted fixtures for analyzer metadata, not physical evidence.
+    proposal_id = "abbrescia_alice_direct_electrode"
+    params, experiments = {}, {}
+    for rate, voltage in ((71.80591805289168, 9876.359042607131),
+                          (267.97211565673985, 10353.622483012701)):
+        key = f"p{len(params)}"
+        params[key] = {"rate_Hz_cm2": rate, "voltage_per_gap_V": voltage}
+        experiments[key] = {"computational_dimension": "2D"}
+        point = tmp_path / "points" / key
+        point.mkdir(parents=True)
+        cfg = {"geometry": {"domain_mm": 500., "glass_thickness_mm": 2., "gap_mm": 2.}}
+        (point / "manifest.json").write_text(json.dumps({
+            "point": {"dimension": "2D", "cfg": cfg}, "execution": {"completed": True}}))
+        np.savez(point / "final_state.npz", x_nodes_m=[0., .5], z_nodes_m=[0., .002, .004, .006])
+        np.savez(point / "snapshots.npz", time_s=[999.],
+                 potential_V=[[0., 0., 0., 0., 9750., 9750., voltage, voltage]])
+    (tmp_path / "region_manifest.json").write_text(json.dumps({
+        "proposal_id": proposal_id, "fixed_experiment_parameters": params,
+        "fixed_experiments": experiments}))
+    out = analysis.analyze(tmp_path, "2D")
+    summary = json.loads((out / "comparison_summary.json").read_text())
+    assert summary["proposal_id"] == proposal_id
+    assert summary["simulation_points"] == summary["measurement_comparison_points"] == 2
+    assert summary["elapsed_full_flux_time_s"] == 889.
+    assert summary["configured_constant_q_pC"] == pytest.approx(45.091702815832456)

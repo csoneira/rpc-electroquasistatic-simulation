@@ -227,7 +227,8 @@ def analyze(run_directory: Path, dimension: str) -> Path:
     region = json.loads((run_directory / "region_manifest.json").read_text(encoding="utf-8"))
     selected = fixed_experiment_ids_for_dimension(run_directory, dimension)
     measured, response_curves = _measured_evidence()
-    q_table = _table_charge_pC("abbrescia_alice")
+    proposal_id = str(region.get("proposal_id", "abbrescia_alice"))
+    q_table = _table_charge_pC(proposal_id)
     data_root = run_directory / "analysis" / "abbrescia_comparison" / dimension.lower()
     data_root.mkdir(parents=True, exist_ok=True)
 
@@ -357,7 +358,7 @@ def analyze(run_directory: Path, dimension: str) -> Path:
     plt.close(fig)
 
     summary = {
-        "proposal_id": "abbrescia_alice",
+        "proposal_id": proposal_id,
         "dimension": dimension,
         "snapshot_time_s": SNAPSHOT_TIME_S,
         "elapsed_irradiation_time_s": SNAPSHOT_TIME_S - 100.0,
@@ -374,9 +375,15 @@ def analyze(run_directory: Path, dimension: str) -> Path:
             "are blank in the CSV; simulated observables are retained. The charge plot shows that the configured constant "
             "closure is anchored at ABS=10 and tests its transfer to ABS=2.2. The "
             "simulation point is the finite-time state at 999 s, 899 s after flux "
-            "turn-on; this analysis does not claim that it has reached equilibrium."
+            "turn-on begins; this analysis does not claim that it has reached equilibrium."
         ),
     }
+    if proposal_id == "abbrescia_alice_direct_electrode":
+        summary["elapsed_full_flux_time_s"] = SNAPSHOT_TIME_S - 110.0
+        summary["interpretation"] += (
+            " For the direct-electrode diagnostic, flux ramps from 100 to 110 s; "
+            "the snapshot is 889 s after full flux. Switching times are assumed, not measured."
+        )
     (data_root / "comparison_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"Abbrescia {dimension} comparison: {csv_path}")
     return data_root

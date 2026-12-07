@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "proposal_id": "abbrescia_alice_direct_electrode",
+  "display_name": "Abbrescia ALICE RPC validation (direct electrodes, 2D)",
+  "description": "Literature-equivalent resistivity and full-face prescribed electrodes, restricted to the two matched measured operating points. ABS=10 is the constant-charge calibration anchor; ABS=2.2 is the held-out prediction. The gradual switching program is a diagnostic assumption, not a measured switching waveform. The native finite-feed proposal is unchanged.",
+  "end_time_s": 11000,
+  "fixed": {
+    "rho_ohm_cm": 62500000000,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 2,
+    "glass_thickness_mm": 2,
+    "deposited_charge_model": "abbrescia_2024_alice_std_anchor"
+  },
+  "coupled_axes": {
+    "voltage_per_gap_V": [
+      9876.359042607131,
+      10353.622483012701
+    ],
+    "rate_Hz_cm2": [
+      71.80591805289168,
+      267.97211565673985
+    ]
+  },
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      10,
+      100,
+      999,
+      1000,
+      1001,
+      9999,
+      10000,
+      10001,
+      11000
+    ]
+  },
+  "abstract_experiments": {
+    "reference_geometry": {
+      "display_name": "Matched 2D direct-electrode reference geometry",
+      "physical_setup": "setups/physical/direct_electrode.json",
+      "computational_setup": "../abbrescia_alice/setups/computational/abbrescia_alice_2d3d.json",
+      "axes": {
+        "dimension": [
+          "2D"
+        ]
+      },
+      "setup_label": "reference_geometry"
+    }
+  },
+  "post_analysis": {
+    "2D": {
+      "script": "software/src/mrpc_analysis/specific/abbrescia_alice/analyze_2d.py"
+    }
+  }
+}
