@@ -5,7 +5,7 @@ import numpy as np
 from scipy.sparse import triu
 
 
-from .split_eqs import SplitVoltageState
+from .split_eqs import SplitVoltageState, equipotential_reference_state
 
 
 def _jump_edge_balance(model, increment_V, correction_increment_V=None):
@@ -43,7 +43,7 @@ def certify_capacitive_jump(model, increment_V, correction_increment_V=None,
     return _certify_balance(model, balance, scale, rtol, atol_C)
 
 
-def _certify_balance(model, balance, scale, rtol, atol_C):
+def _certify_balance(model, balance, scale, rtol, atol_C, *, context="ideal HV jump"):
     free = model.free_idx
     error = np.abs(balance[free])
     limit = atol_C + rtol * scale[free]
@@ -52,7 +52,7 @@ def _certify_balance(model, balance, scale, rtol, atol_C):
         worst = int(np.argmax(np.divide(error, limit, out=np.full_like(error, np.inf),
                                         where=limit > 0))) if error.size else 0
         raise RuntimeError(
-            "ideal HV jump failed free-node charge conservation"
+            f"{context} failed free-node charge conservation"
             + (f" at node {free[worst]}: residual={float(error[worst]):.6e} C, "
                f"limit={float(limit[worst]):.6e} C" if error.size else "")
         )
@@ -89,16 +89,23 @@ def solve_split_capacitive_jump(model, next_fixed, solve_free, *, max_refinement
     if not np.any(ref[fixed]) and not np.any(corr[fixed]):
         return SplitVoltageState(ref, corr), {"hv_jump_refinements": 0}
     ref[free] = solve_free(-(model.Cfb @ ref[fixed]))
+    return _refine_split_capacitance(model, ref, corr, solve_free, max_refinements)
+
+
+def _refine_split_capacitance(model, ref, corr, solve_free, max_refinements,
+                              *, context="ideal HV jump"):
+    """Shared edge-residual correction of a zero-free-charge problem."""
+    free = model.free_idx
     for count in range(max_refinements + 1):
         balance, scale = _jump_edge_balance(model, ref, corr)
         try:
-            certificate = _certify_balance(model, balance, scale, 1e-6, 1e-30)
+            certificate = _certify_balance(model, balance, scale, 1e-6, 1e-30, context=context)
         except RuntimeError:
             if count == max_refinements:
                 raise
             increment = solve_free(-np.asarray(balance[free], dtype=float))
             if not np.all(np.isfinite(increment)):
-                raise RuntimeError("split HV jump refinement produced nonfinite correction")
+                raise RuntimeError(f"{context} refinement produced nonfinite correction")
             corr[free] += increment
         else:
             return SplitVoltageState(ref, corr), {**certificate, "hv_jump_refinements": count}
@@ -133,3 +140,34 @@ def apply_split_capacitive_jump(model, state, next_fixed, solve_free):
     corr_delta = updated.correction_V.astype(np.longdouble) - state.correction_V
     certificate = certify_capacitive_jump(model, ref_delta, corr_delta)
     return updated, {**metrics, **{f"realized_{k}": v for k, v in certificate.items()}}
+
+
+def _initial_metrics(metrics):
+    return {key.replace("hv_jump_", "initial_"): value for key, value in metrics.items()}
+
+
+def certify_electrostatic_initial_state(model, voltage, correction=None):
+    """Certify the uncharged model-default state, not an arbitrary seed."""
+    balance, scale = _jump_edge_balance(model, voltage, correction)
+    return _initial_metrics(_certify_balance(
+        model, balance, scale, 1e-6, 1e-30, context="electrostatic initialization",
+    ))
+
+
+def solve_split_electrostatic_state(model, solve_free, *, min_conductance_S=None):
+    """Zero free-node charge with the model's actual fixed potentials.
+
+    Select optional flat conductive reference coordinates before refinement.
+    Never change material coefficients or mutate the prescribed setpoints.
+    """
+    voltage = np.zeros(model.N)
+    voltage[model.fixed_idx] = model.fixed_V
+    if np.any(model.fixed_V) and model.free_idx.size:
+        voltage[model.free_idx] = solve_free(-(model.Cfb @ model.fixed_V))
+    state = (SplitVoltageState.from_reference(voltage) if min_conductance_S is None
+             else equipotential_reference_state(model, voltage, min_conductance_S))
+    state, metrics = _refine_split_capacitance(
+        model, state.reference_V.copy(), state.correction_V.copy(),
+        solve_free, 4, context="electrostatic initialization",
+    )
+    return state, _initial_metrics(metrics)

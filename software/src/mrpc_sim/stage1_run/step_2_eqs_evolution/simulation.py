@@ -325,7 +325,8 @@ class SlowRPCSimulation:
         ``end_time_s`` remains as a compatibility shorthand for FixedTimeStop.
 
         ``initial_potential_V`` is an explicit preparation/initial-condition hook.
-        When omitted, the production model's ordinary initial state is used.
+        When omitted, the model's uncharged electrostatic state is solved in
+        the requested potential representation.
         """
 
         transient_started = perf_counter()
@@ -483,11 +484,17 @@ class SlowRPCSimulation:
         ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
         dt = ctl.dt_initial_s
         initialization_started = perf_counter()
+        default_split = None
         if resume_state is not None:
             # The checkpoint already contains the physical initial condition.
             V = None
         elif initial_potential_V is None:
-            V = self.model.initial_state()
+            if representation == "split":
+                threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
+                default_split = self.model.initial_split_state(min_conductance_S=threshold)
+                V = default_split.rounded_potential_V()
+            else:
+                V = self.model.initial_state()
             initial_state_source = "model_default"
         else:
             V = supplied_split.rounded_potential_V() if supplied_split is not None else np.asarray(initial_potential_V, dtype=float).copy()
@@ -528,10 +535,12 @@ class SlowRPCSimulation:
             split_solver = SplitEQSSolver(self.model)
             if resume_state is None:
                 threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
-                split_state = supplied_split if supplied_split is not None else (
-                    SplitVoltageState.from_reference(V) if threshold is None
-                    else equipotential_reference_state(self.model, V, float(threshold))
-                )
+                split_state = default_split if default_split is not None else supplied_split
+                if split_state is None:
+                    split_state = (
+                        SplitVoltageState.from_reference(V) if threshold is None
+                        else equipotential_reference_state(self.model, V, float(threshold))
+                    )
             else:
                 split_state = SplitVoltageState(
                     resume_state["potential_reference_V"], resume_state["potential_correction_V"],

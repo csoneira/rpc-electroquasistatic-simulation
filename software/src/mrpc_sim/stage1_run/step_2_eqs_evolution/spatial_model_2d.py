@@ -7,6 +7,7 @@ import numpy as np
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
     certify_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
+    certify_electrostatic_initial_state, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
@@ -193,7 +194,22 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
     def initial_state(self):
         vf = self._solve_capacitance(-self.Cfb @ self.fixed_V)
-        return self.full_from_free(vf)
+        voltage = self.full_from_free(vf)
+        self._last_operation_timing = {
+            **self._last_capacitance_solver_timing,
+            **certify_electrostatic_initial_state(self, voltage),
+        }
+        return voltage
+
+    def initial_split_state(self, *, min_conductance_S=None):
+        state, metrics = solve_split_electrostatic_state(
+            self, self._solve_capacitance, min_conductance_S=min_conductance_S,
+        )
+        self._last_operation_timing = {
+            **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
+            **metrics,
+        }
+        return state
 
     def apply_operations(
         self,
