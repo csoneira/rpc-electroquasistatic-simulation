@@ -17,7 +17,10 @@ from typing import Any
 
 import numpy as np
 
-from mrpc_sim.stage1_run.step_1_deposition.rate_loading import CHARGE_MODELS, deposited_charge_and_derivative_C
+from mrpc_sim.stage1_run.step_1_deposition.rate_loading import (
+    CHARGE_MODELS, deposited_charge_and_derivative_C,
+    _qeg_table_context, _qeg_field_support, _qeg_axis_outside,
+)
 
 
 class ChargeClosureRegistryError(ValueError):
@@ -216,35 +219,34 @@ def evaluate_charge_closure(
         }
         if spec.table_file:
             model_parameters = dict(rate_loading.get(implementation_model, {}))
-            model_parameters.setdefault("table_file", spec.table_file)
+            if not model_parameters.get("table_file"):
+                model_parameters["table_file"] = spec.table_file
             rate_loading[implementation_model] = model_parameters
         evaluation_cfg = {**cfg, "rate_loading": rate_loading}
     return deposited_charge_and_derivative_C(E_over_E0, evaluation_cfg)
 
 
 def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
-    """Describe nominal q(E,P,g) coordinates outside the prepared table support."""
-
+    """Describe nominal support using the same effective LUT as runtime."""
     closure_id = configured_charge_closure_id(cfg)
     spec = load_charge_closure_registry().get(closure_id)
-    if spec is None or not spec.table_file:
+    if closure_id != "tabulated_qEg_lut" and (
+        spec is None or spec.implementation_model != "tabulated_qEg_lut"
+    ):
         return ()
-
-    from mrpc_sim.stage1_run.step_1_deposition.closure_inputs import (
-        load_numeric_charge_closure_input,
-    )
-
-    table = load_numeric_charge_closure_input(
-        spec.table_file,
-        ("gap_mm", "pressure_mbar", "field_kV_cm", "q_pC_per_gap"),
-    )
-    policy = spec.extrapolation_policy or {}
+    policy = (spec.extrapolation_policy or {}) if spec is not None else {}
+    table_config = dict(cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {}))
+    if spec is not None and spec.table_file and not table_config.get("table_file"):
+        table_config["table_file"] = spec.table_file
+    evaluation_cfg = {**cfg, "rate_loading": {
+        **cfg.get("rate_loading", {}), "tabulated_qEg_lut": table_config,
+    }}
+    context = _qeg_table_context(evaluation_cfg, closure_id)
+    gaps, pressures, _, gap_mm, pressure, nominal_field = context
     messages = []
-    gap_mm = float(cfg["geometry"]["gap_mm"])
-    gaps = np.unique(table["gap_mm"])
-    if gap_mm < gaps[0] or gap_mm > gaps[-1]:
+    if _qeg_axis_outside(gap_mm, gaps):
         mode = policy.get("gap_outside", "clamp")
-        if mode == "constant_assumption":
+        if mode == "constant_assumption" and len(gaps) == 1:
             messages.append(
                 f"closure {closure_id}: gap {gap_mm:g} mm is outside the single-gap table anchor "
                 f"({gaps[0]:g} mm); the catalog declares constant gap extension as a modeling assumption"
@@ -252,30 +254,26 @@ def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
         else:
             messages.append(
                 f"closure {closure_id}: gap {gap_mm:g} mm is outside table support "
-                f"[{gaps[0]:g}, {gaps[-1]:g}] mm; runtime policy is {mode}"
+                f"[{gaps[0]:g}, {gaps[-1]:g}] mm; runtime policy is clamp"
             )
-
-    environment = cfg.get("environment", {})
-    table_config = cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {})
-    pressure = environment.get("internal_pressure_mbar")
-    if pressure is None:
-        pressure = table_config.get("pressure_mbar", 1013.0)
-    pressure = float(pressure)
-    pressures = np.unique(table["pressure_mbar"])
-    if pressure < pressures[0] or pressure > pressures[-1]:
+    if _qeg_axis_outside(pressure, pressures):
         messages.append(
             f"closure {closure_id}: pressure {pressure:g} mbar is outside table support "
-            f"[{pressures[0]:g}, {pressures[-1]:g}] mbar; runtime policy is "
-            f"{policy.get('pressure_outside', 'clamp')}"
+            f"[{pressures[0]:g}, {pressures[-1]:g}] mbar; runtime policy is clamp"
         )
 
-    nominal_field = float(cfg["electrical"]["voltage_per_gap_V"]) / gap_mm / 100.0
-    fields = np.unique(table["field_kV_cm"])
-    if nominal_field < fields[0] or nominal_field > fields[-1]:
-        mode = "zero" if nominal_field < fields[0] else policy.get("field_above", "clamp")
+    lower, upper = _qeg_field_support(context)
+    if nominal_field < lower:
         messages.append(
-            f"closure {closure_id}: nominal field {nominal_field:g} kV/cm is outside table support "
-            f"[{fields[0]:g}, {fields[-1]:g}] kV/cm; runtime policy is {mode}"
+            f"closure {closure_id}: nominal field {nominal_field:g} kV/cm is below "
+            f"a contributing table curve's lower limit ({lower:g} kV/cm); "
+            "runtime policy is zero below that curve (declared turnoff convention)"
+        )
+    if nominal_field > upper + 1e-10:
+        messages.append(
+            f"closure {closure_id}: nominal field {nominal_field:g} kV/cm exceeds "
+            f"a contributing table curve's upper limit ({upper:g} kV/cm); "
+            "runtime policy is clamp"
         )
     return tuple(messages)
 
