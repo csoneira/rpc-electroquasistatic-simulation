@@ -69,6 +69,25 @@ def _potential_window_span_V(times, potentials, start_s):
     return float(np.max(high - low, initial=0.0))
 
 
+def _correction_window_span_V(times, corrections, start_s):
+    """Fixed-reference voltage span; interpolate differences, not voltages."""
+    left = bisect_right(times, start_s) - 1
+    if left < 0:
+        return float("inf")
+    anchor = np.asarray(corrections[left], dtype=np.longdouble)
+    offset = np.zeros_like(anchor)
+    if times[left] != start_s:
+        right = left + 1
+        fraction = (start_s - times[left]) / (times[right] - times[left])
+        offset = fraction * (np.asarray(corrections[right], dtype=np.longdouble) - anchor)
+    low, high = offset.copy(), offset.copy()
+    for index in range(left + 1, len(corrections)):
+        delta = np.asarray(corrections[index], dtype=np.longdouble) - anchor
+        np.minimum(low, delta, out=low)
+        np.maximum(high, delta, out=high)
+    return float(np.max(high - low, initial=0.0))
+
+
 def _step_doubling_timing(advances):
     """Combine work counters while retaining each advance's diagnostics."""
     totals = {}
@@ -532,6 +551,21 @@ class SlowRPCSimulation:
         if history_buffer not in {"memory", "disk"}:
             raise ValueError("storage.potential_history_buffer must be memory or disk")
         potentials = DiskPotentialHistory(self.model.N) if history_buffer == "disk" else []
+        split_stability = split_state is not None and (
+            stability_window_s is not None or (
+                operation_schedule is not None and (
+                    operation_schedule.equilibrium_hv_off is not None
+                    or operation_schedule.equilibrium_stop_after_hv_off is not None
+                )
+            )
+        )
+
+        def new_stability_buffer():
+            return DiskPotentialHistory(self.model.N) if history_buffer == "disk" else []
+
+        corrections = new_stability_buffer() if split_stability else None
+        epoch_start = 0
+        epoch_reference = None
         previous_E = np.abs(gap_fields(V))
         if resume_state is None:
             snapshots: dict[float, np.ndarray] = {}
@@ -579,6 +613,35 @@ class SlowRPCSimulation:
             stopped_at_hv_equilibrium = bool(
                 controller.get("stopped_at_hv_equilibrium", False)
             )
+        if split_stability and resume_state is not None:
+            stored_corrections = resume_state.get("stability_correction_history_V")
+            start = controller.get("stability_epoch_start_index")
+            # A post-operation epoch begins at the last zero-duration record,
+            # including initialization. Never reconstruct corrections from V.
+            zero_rows = np.flatnonzero(np.asarray(dts) == 0.)
+            if (controller.get("version") != 3 or stored_corrections is None
+                    or not isinstance(start, int) or isinstance(start, bool)
+                    or not zero_rows.size or start != zero_rows[-1]
+                    or len(times) != len(dts) or len(potentials) != len(times)
+                    or stored_corrections.shape != (len(times) - start, self.model.N)
+                    or stored_corrections.dtype != np.dtype(float)
+                    or not np.array_equal(stored_corrections[-1], split_state.correction_V)):
+                raise ValueError("split stability checkpoint lacks a compatible correction epoch")
+            epoch_start = start
+            epoch_reference = split_state.reference_V
+            for index, row in enumerate(stored_corrections):
+                if (not np.all(np.isfinite(row)) or np.any(row[self.model.fixed_idx] != 0.)
+                        or not np.array_equal(epoch_reference + row, potentials[start + index])):
+                    raise ValueError("split stability checkpoint correction epoch is inconsistent")
+                corrections.append(row if history_buffer == "disk" else row.copy())
+
+        def window_span(start_s):
+            if corrections is None:
+                return _potential_window_span_V(times, potentials, start_s)
+            # All policies require a window after the most recent operation.
+            # Do not certify a window lacking complete fixed-reference data.
+            return _correction_window_span_V(times[epoch_start:], corrections, start_s)
+
         if recording_policy.record_terminal_reaction_history:
             terminal_recorder = TerminalReactionRecorder(self.model)
             if resume_state is not None:
@@ -593,7 +656,7 @@ class SlowRPCSimulation:
         completed = isinstance(physical_stop_policy, FixedTimeStop) and horizon_s <= 0.0
 
         def record(time_s: float, accepted_dt_s: float, change: float, terminal_charge=None) -> None:
-            nonlocal pending_event_charge
+            nonlocal pending_event_charge, corrections, epoch_start, epoch_reference
             record_started = perf_counter()
             if terminal_recorder is not None:
                 if accepted_dt_s == 0.0:
@@ -603,6 +666,14 @@ class SlowRPCSimulation:
             times.append(float(time_s))
             dts.append(float(accepted_dt_s))
             changes.append(float(change))
+            if corrections is not None:
+                if accepted_dt_s == 0.0:
+                    corrections = new_stability_buffer()
+                    epoch_start = len(times) - 1
+                    epoch_reference = split_state.reference_V
+                elif not np.array_equal(epoch_reference, split_state.reference_V):
+                    raise RuntimeError("split stability reference changed outside an operation")
+                corrections.append(split_state.correction_V)
             if any((
                 recording_policy.record_potential_history,
                 recording_policy.record_gap_field_history,
@@ -645,9 +716,7 @@ class SlowRPCSimulation:
                 or t - last_operation_time_s < cutoff.window_s
             ):
                 return
-            max_delta_V = _potential_window_span_V(
-                times, potentials, t - cutoff.window_s
-            )
+            max_delta_V = window_span(t - cutoff.window_s)
             nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
             voltage_scale = (
                 float(np.max(np.abs(nominal_fixed)))
@@ -697,9 +766,7 @@ class SlowRPCSimulation:
                 or t - last_operation_time_s < cutoff.window_s
             ):
                 return False
-            max_delta_V = _potential_window_span_V(
-                times, potentials, t - cutoff.window_s
-            )
+            max_delta_V = window_span(t - cutoff.window_s)
             nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
             voltage_scale = (
                 float(np.max(np.abs(nominal_fixed)))
@@ -1064,7 +1131,7 @@ class SlowRPCSimulation:
                     if stability_window_s is not None:
                         start_s = t - stability_window_s
                         if start_s >= max(last_operation_time_s, hv_off_time_s or 0.0):
-                            span = _potential_window_span_V(times, potentials, start_s)
+                            span = window_span(start_s)
                             stable = span <= physical_stop_policy.stability_atol_V
                     if stable:
                         stop_reason = "equilibrium_reached"
@@ -1103,7 +1170,8 @@ class SlowRPCSimulation:
         resume_checkpoint = None
         if isinstance(stop_policy, WallClockStop) and stop_reason == "wall_clock_limit_reached":
             resume_checkpoint = {
-                "version": 2 if split_state is not None else 1,
+                "version": 3 if split_stability else (2 if split_state is not None else 1),
+                **({"stability_epoch_start_index": epoch_start} if split_stability else {}),
                 "time_s": float(t),
                 "next_dt_s": float(dt),
                 "accepted_steps": int(accepted_steps),
@@ -1146,6 +1214,10 @@ class SlowRPCSimulation:
             initial_seed_provenance=initial_seed_provenance,
             step3_status="idle",
             resume_checkpoint=resume_checkpoint,
+            stability_correction_history_V=(
+                None if resume_checkpoint is None or corrections is None else
+                (corrections.array() if history_buffer == "disk" else np.stack(corrections))
+            ),
             simulation_input_digest=self._simulation_input_digest,
             execution_environment=environment,
             effective_solver_settings={

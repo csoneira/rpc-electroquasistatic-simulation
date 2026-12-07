@@ -304,6 +304,10 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     history = {}
     if result.potential_history_V is not None:
         history["potential_V"] = np.asarray(result.potential_history_V, dtype=float)
+    if result.stability_correction_history_V is not None:
+        history["stability_correction_V"] = np.asarray(
+            result.stability_correction_history_V, dtype=float
+        )
     if history:
         history["time_s"] = np.asarray(result.times_s, dtype=float)
         save_history = np.savez_compressed if history_compressed else np.savez
@@ -480,7 +484,7 @@ def load_wall_clock_resume_state(
             return None
         if execution.get("completed") or execution.get("stop_reason") != "wall_clock_limit_reached":
             return None
-        if controller.get("version") not in {1, 2}:
+        if controller.get("version") not in {1, 2, 3}:
             return None
         if point_manifest.get("physical_fingerprint") != world_point_physical_fingerprint(point):
             return None
@@ -494,18 +498,25 @@ def load_wall_clock_resume_state(
         with np.load(final_path, allow_pickle=False) as stored:
             potential = np.asarray(stored["potential_V"], dtype=float)
             split = {key: np.asarray(stored[key], dtype=float)
-                     for key in ("potential_reference_V", "potential_correction_V")} if controller["version"] == 2 else {}
+                     for key in ("potential_reference_V", "potential_correction_V")} if controller["version"] in {2, 3} else {}
         with np.load(diagnostics_path, allow_pickle=False) as stored:
             diagnostics = {key: np.asarray(stored[key]).copy() for key in stored.files}
         history_path = directory / "history.npz"
         potential_history = None
+        stability_history = None
         if history_path.is_file():
             if point.cfg.get("storage", {}).get("potential_history_buffer") == "disk":
                 potential_history = load_history_memmap(history_path)
+                if controller["version"] == 3:
+                    stability_history = load_history_memmap(history_path, "stability_correction_V")
             else:
                 with np.load(history_path, allow_pickle=False) as stored:
                     if "potential_V" in stored:
                         potential_history = stored["potential_V"]
+                    if controller["version"] == 3:
+                        stability_history = stored["stability_correction_V"]
+        if controller["version"] == 3 and stability_history is None:
+            return None
         snapshots_path = directory / "snapshots.npz"
         snapshots: dict[float, np.ndarray] = {}
         if snapshots_path.is_file():
@@ -526,6 +537,7 @@ def load_wall_clock_resume_state(
                 "max_gap_field_change_fraction"
             ],
             "potential_history_V": potential_history,
+            "stability_correction_history_V": stability_history,
             "terminal_reaction_history": {key: diagnostics[key] for key in TERMINAL_HISTORY_KEYS | {TERMINAL_ID_KEY} if key in diagnostics},
             "snapshots": snapshots,
         }
