@@ -100,3 +100,29 @@ def test_zero_hv_split_initial_state_does_not_solve(dimension, monkeypatch):
     assert not np.any(state.reference_V)
     assert not np.any(state.correction_V)
     assert model._last_operation_timing["initial_free_charge_residual_inf_C"] == 0.
+
+
+@pytest.mark.parametrize("dimension", ["2D","3D"])
+def test_stationary_continuation_receives_certified_split_default(dimension, monkeypatch):
+    from types import SimpleNamespace
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver
+    sim = SlowRPCSimulation(planar_spec(dimension, 1))
+    model = sim.model
+    _extreme_graph(model)
+    captured = []
+    def capture(self, seed, **kwargs):
+        captured.append(seed)
+        # Isolate the initialization contract, not the stationary root solve.
+        return SimpleNamespace(stationary=SimpleNamespace(
+            state=seed, iterations=0, free_residual_inf_A=0.))
+    monkeypatch.setattr(SplitEQSSolver, "continue_stationary", capture)
+    sim.solve_stationary(continuation_dt_s=1e-3, continuation_max_steps=1)
+    span = model.fixed_V.max()-model.fixed_V.min()
+    np.testing.assert_allclose(captured[0].correction_V[model.free_idx],
+                               -span*1e-18,rtol=1e-14,atol=0.)
+    ref = captured[0].reference_V.copy()
+    corr = np.zeros(model.N)
+    corr[model.free_idx] = 2.
+    supplied = SplitVoltageState(ref, corr)
+    sim.solve_stationary(supplied, continuation_dt_s=1e-3, continuation_max_steps=1)
+    assert captured[1] is supplied

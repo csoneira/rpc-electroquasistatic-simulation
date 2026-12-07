@@ -491,7 +491,9 @@ class SlowRPCSimulation:
         elif initial_potential_V is None:
             if representation == "split":
                 threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
-                default_split = self.model.initial_split_state(min_conductance_S=threshold)
+                default_split = self.model.initial_split_state(
+                    min_conductance_S=None if threshold is None else float(threshold),
+                )
                 V = default_split.rounded_potential_V()
             else:
                 V = self.model.initial_state()
@@ -1273,9 +1275,12 @@ class SlowRPCSimulation:
             if continuation_dt_s is None or continuation_max_steps is None:
                 raise ValueError("specify both continuation_dt_s and continuation_max_steps")
             seed = initial_potential_V
-            if seed is None:
-                seed = self.model.initial_state()
             settings = self.backend.numerical_policy(self.spec.cfg)["solver"]
+            if seed is None:
+                threshold = settings.get("split_reference_min_conductance_S")
+                seed = self.model.initial_split_state(
+                    min_conductance_S=None if threshold is None else float(threshold),
+                )
             if not isinstance(seed, SplitVoltageState):
                 ref = np.asarray(seed, dtype=float).copy()
                 if ref.shape != (self.model.N,):
