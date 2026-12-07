@@ -1,11 +1,11 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-005, 2026-12-07
+## Checkpoint: RPC-006, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-004: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-004.md.
-- Latest substantive code/test checkpoint: 1502567b97211c22a4edf6892efb0eb9d23228c1.
-- Next responsible agent: local Codex (RPC-005 validation only; see explicit gate below).
+- RPC-001 through RPC-005: EXECUTED and reviewed by ChatGPT; evidence docs/audit/RPC-001.md through RPC-005.md.
+- Latest substantive code/test checkpoint: 51ee33087e6a732c30e509c1c5cf34ca5db4bb13.
+- Next responsible agent: local Codex (RPC-006 validation only; see explicit gate below).
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. Repeated local continue cannot create a new packet. This is a sequential, user-mediated workflow.
 
 ## RPC-001 implemented correction
@@ -59,16 +59,25 @@ New test_transport_interception_and_sampling.py: eight cases (four first-hit lef
 
 Source-checkpoint CI observed at handover: pull_request 47796085404: in_progress; push 47796070558: completed/success. Full-suite job 146550007640: 355 passed, 1 warning in 15.94s. No direct local Python compilation or full repository execution by ChatGPT. No production simulation or experimental validation.
 
+RPC-005 local evidence commit 038404e14a190caca3c58522513650124ff8ac20 reviewed: only authorized docs changed. Python 3.10.12 existing .venv, compilation passed, eight new tests passed in 1.09 s, 29 existing tests passed in 22.48 s; no warnings or timeouts, clean worktree before evidence. Source PR 47796085404 and push 47796070558 both verified successful; full suite 355 passed, 1 warning. Evidence HEAD push 47796636726 and PR 47796649645 succeeded. RPC-005 closed.
+
+## RPC-006: consistent Dirichlet enforcement and independent network energy verification
+Production 2D and default interface-preserving 3D assembly sum adjacent transverse material sections in parallel onto an edge spanning a single mesh interval; series interfaces along edge direction are represented by distinct intervals. Do not replace transverse area-weighted arithmetic coefficients by harmonic averages. Legacy 3D nodal-smearing mode is unchanged. For mesh-aligned cell-constant coefficient m (epsilon or sigma), cell-local edge weight is m*cell_volume/(edge_length^2*2^(dimension-1)); in 2D include extrusion depth in cell volume. Sum weights for shared edges. Consequently V^T M V equals the sum of those weights times squared potential differences (twice electrostatic stored energy for M=C, Joule power for M=G). Added independent cellwise sum and reciprocity, row-nullspace and nonpositive off-diagonal checks for nonuniform heterogeneous 2D and fully heterogeneous 3D meshes, including zero conductivity. This is discrete operator verification, not a proof of accuracy for unresolved curved or nonconforming material interfaces.
+
+Found and corrected inconsistent boundary enforcement. 2D _setup_fixed used np.isclose with default relative tolerance 1e-5, so a 9000 V prescription and a conflicting 9000.01 V prescription on one node could silently overwrite each other. Set rtol=0 with existing absolute tolerance 1e-12 V for surfaces and points, consistent with 3D. 3D _setup_fixed_values selected nearest x/z plane without checking distance and silently accepted surfaces with empty spans or empty detector-y intersection when other terminals were present. Reject missing normal planes beyond 1e-10 m and surfaces containing no mesh nodes, consistent with 2D surface enforcement. Preserve existing span tolerance 1e-12 m, y footprint convention, point matching, terminal IDs and valid boundary values. No assembly coefficient changes, physics parameter changes or new mesh constraints for valid cases. Previously accepted invalid geometry may now fail explicitly. A surface clipped to a domain outside the detector y footprint needs an explicit representation/policy rather than silent omission; current tests use synthetic malformed setups.
+
+Modified spatial_model_2d_network.py, spatial_model_3d_network.py; new test_eqs_network_contracts.py contains twelve cases: four surface/point voltage-conflict tests across dimensions, six missing-plane/empty-span/empty-y tests for both surface orientations, and two independent cell-energy/Laplacian tests. No production simulation, no profiling or experimental validation. Source diff and HEAD verified. Source-checkpoint CI observed at handover: pull_request 47797138642: completed/success; push 47797125980: in_progress. Full-suite job 146553621613: 367 passed, 1 warning in 14.51s. No direct local Python compilation or full repository execution by ChatGPT.
+
 ## Open scientific/architecture queue (not diagnosed defects unless noted)
 1. RPC-003 addresses fixed-reference split step field excursions. Remaining: ordinary-state field changes, ideal HV event field changes and split voltage-history stability policies. The latter currently use rounded potential histories, so a sub-resolution stability tolerance could certify premature stabilization. Investigate storage/resume compatibility before changing; do not silently infer split history from rounded data. Review ideal HV impulses and storage/analysis provenance, including versioned invalidation. Prioritize nonlinear deposition Jacobian audit next if no immediate blocker.
 2. RPC-004 corrects symmetric zero-field Jacobian and independent spacer derivative assembly; RPC-005 corrects first-hit routing and degenerate MC sampling. Continue nonlinear deposition audit: nonsmooth unequal transport, directional/generalized Jacobian policy and Newton convergence across polarity reversals, additional closure knots/endpoints and empirical validity. Verify physical and assembled source neutrality and units, including nonlocal spacer cases. Review empirical endpoint-extension warning.
-3. Audit C/G assembly, passive floating component charge constraints, material-interface effective coefficients and boundary treatment in both dimensions against planar layered dielectric benchmarks; verify initial conditions, terminal signs and conservation.
+3. RPC-006 verifies cellwise C/G energy for heterogeneous nonuniform meshes and corrects inconsistent Dirichlet enforcement. Continue passive floating component charge constraints, ideal HV jump charge conservation, unresolved material interfaces and geometry clipping, and high-contrast conditioning. Existing aligned planar and sheet-resistance tests are preserved.
 4. Audit adaptive time stepping and stop policies, temporal and spatial refinement against analytical relaxation and numerical references; assess mesh/contact sensitivity and computational cost.
 5. Review remaining spacer geometry and effective gas-field/deposition reconstruction, distinguishing 2D and 3D models and empirical assumptions. Verify Gaussian vs MC discretization convergence on nonuniform meshes; they currently use different discrete weighting rules. Consider caching deterministic transport only after profiling. Review physical current/charge closure inputs, geometry provenance and supported rate programs.
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
-## Active local execution packet RPC-005
-Status: EXECUTED. Code checkpoint: 1502567b97211c22a4edf6892efb0eb9d23228c1. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Local validation is authorized now. A recorded successful source CI satisfies the prerequisite. If source CI is pending or inaccessible, run the bounded local checks independently and record actual CI status; do not stop solely because a historical handover reports pending. Stop if a source-checkpoint failure is known. ChatGPT must verify full source CI before accepting the packet and advancing source. Objective: validate both related transport corrections in one batch. Permitted committed changes: docs/audit/RPC-005.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
+## Active local execution packet RPC-006
+Status: READY. Code checkpoint: 51ee33087e6a732c30e509c1c5cf34ca5db4bb13. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Local validation is authorized now. A recorded successful source CI satisfies the prerequisite. If source CI is pending or inaccessible, run the bounded local checks independently and record actual CI status; do not stop solely because a historical handover reports pending. Stop if a source-checkpoint failure is known. ChatGPT must verify full source CI before accepting the packet and advancing source. Objective: validate consistent Dirichlet enforcement and the independent material-network verification. Permitted committed changes: docs/audit/RPC-006.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
 
 Use verified repository .venv, detached worktree, preserve user checkout, stashes, previous worktrees and results. Run separately, stop on failed prerequisite or test, publish evidence even on failures if safe.
 
@@ -78,8 +87,8 @@ git remote -v
 git status --short
 git fetch origin
 head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
-git merge-base --is-ancestor 1502567b97211c22a4edf6892efb0eb9d23228c1 "$head_sha"
-git diff --name-only 1502567b97211c22a4edf6892efb0eb9d23228c1 "$head_sha"
+git merge-base --is-ancestor 51ee33087e6a732c30e509c1c5cf34ca5db4bb13 "$head_sha"
+git diff --name-only 51ee33087e6a732c30e509c1c5cf34ca5db4bb13 "$head_sha"
 # Inspect: only CONTINUATION.md allowed beyond source checkpoint.
 PY="$PWD/.venv/bin/python"
 test -x "$PY"
@@ -88,16 +97,12 @@ git worktree add --detach "$audit_dir" "$head_sha"
 cd "$audit_dir"
 export PYTHONPATH="$PWD/software/src"
 "$PY" -c 'import sys, platform, numpy, scipy, pytest; print(sys.executable, sys.version, platform.platform(), numpy.__version__, scipy.__version__, pytest.__version__); print(numpy.finfo(numpy.longdouble))'
-"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_1_deposition/deposition_geometry.py software/tests/test_transport_interception_and_sampling.py
-timeout 120s "$PY" -m pytest -q software/tests/test_transport_interception_and_sampling.py
-timeout 180s "$PY" -m pytest -q software/tests/test_deposition_step1.py software/tests/test_deposition_zero_field_jacobian.py software/tests/test_spacer_idep.py software/tests/test_spacer_zero_charge_derivative.py software/tests/test_active_transient_convergence.py
+"$PY" -m py_compile software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/spatial_model_2d_network.py software/src/mrpc_sim/stage1_run/step_2_eqs_evolution/spatial_model_3d_network.py software/tests/test_eqs_network_contracts.py
+timeout 120s "$PY" -m pytest -q software/tests/test_eqs_network_contracts.py
+timeout 180s "$PY" -m pytest -q software/tests/test_3d_material_mapping.py software/tests/test_planar_eqs_verification.py software/tests/test_terminal_identifiers.py software/tests/test_passive_dc_currents.py software/tests/test_split_boundary_flux.py
 git status --short
 ```
 
-Acceptance: compilation exit 0; all eight new cases and all specified existing regression tests pass. Treat timeout as failure, not success. Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
+Acceptance: compilation exit 0; all twelve new cases and all specified existing regression tests pass. Treat timeout as failure, not success. Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
 
-Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-005.md and CONTINUATION.md, review staged diff, commit "Validate RPC-005 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications. After publishing, tell the user to enter continue in ChatGPT, not again in Codex.
-
-
-### RPC-005 execution handover (2026-12-07)
-Status: EXECUTED. Evidence report: docs/audit/RPC-005.md. At audit HEAD e4f19bd, compilation passed; transport interception/sampling tests: 8 passed in 1.09 s; deposition, Jacobian, spacer and active transient tests: 29 passed in 22.48 s. Source CI handover listed PR 47796085404 in progress and push 47796070558 successful (355 passed, 1 warning); local tests ran under the packet rule. No source or data changes and no production simulation. Next responsible agent: ChatGPT to review evidence and determine the next packet. Per the sequential workflow, continue from ChatGPT for the next task.
+Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-006.md and CONTINUATION.md, review staged diff, commit "Validate RPC-006 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications. After publishing, tell the user to enter continue in ChatGPT, not again in Codex.
