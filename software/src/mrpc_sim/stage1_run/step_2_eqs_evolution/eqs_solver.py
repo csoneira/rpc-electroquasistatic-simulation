@@ -11,7 +11,7 @@ Step-1 physics contract.
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.sparse import bmat, csc_matrix, diags, triu
+from scipy.sparse import bmat, coo_matrix, csc_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
@@ -147,12 +147,19 @@ def _crossing_capacitance_rows(model, membership):
 
 
 def _floating_charge_constraints(model, structural_kernels=()):
-    """Find floating conductive components with structurally zero net source."""
+    """Find individually or jointly charge-conserving floating components.
+
+    Exact equal/opposite projected source pairs exchange charge internally.
+    Join such components across both structural polarities. A group touching
+    a prescribed conductive component, or any other nonzero source column,
+    cannot be certified by this pairwise construction. General nonlocal
+    weighted nullspace invariants are not inferred.
+    """
     labels, anchored = _conductive_components(model)
     component_count = anchored.size
+    pair_from, pair_to = [], []
     for kernel in structural_kernels:
         # Project each independent deposition source onto conductive components.
-        # Only a component with zero net source for every column conserves charge.
         free_row = np.full(model.N, -1, dtype=int)
         free_row[model.free_idx] = np.arange(labels.size)
         assembled = kernel.receiver_nodes >= 0
@@ -164,9 +171,30 @@ def _floating_charge_constraints(model, structural_kernels=()):
             (kernel.receiver_area_m2[receiver_rows], (labels[receiver_free], receiver_rows)),
             shape=(component_count, kernel.receiver_nodes.size),
         )
-        net_source = projector @ kernel.K_sigma_C_m2_per_event
+        net_source = (projector @ kernel.K_sigma_C_m2_per_event).tocsc()
         net_source.eliminate_zeros()
-        anchored |= np.asarray(net_source.getnnz(axis=1)).ravel() > 0
+        # Pairwise balance must be exact for the represented operator:
+        # no relative floor may erase a small but genuine external source.
+        for col in np.flatnonzero(np.diff(net_source.indptr)):
+            start, end = net_source.indptr[col:col+2]
+            ids = net_source.indices[start:end]
+            values = net_source.data[start:end]
+            if len(ids) == 2 and values[0] == -values[1]:
+                pair_from.append(ids[0])
+                pair_to.append(ids[1])
+            else:
+                anchored[ids] = True
+    if pair_from:
+        graph = coo_matrix(
+            (np.ones(len(pair_from)), (pair_from, pair_to)),
+            shape=(component_count, component_count),
+        )
+        group_count, groups = connected_components(graph, directed=False)
+        group_anchored = np.zeros(group_count, dtype=bool)
+        group_anchored[groups[anchored]] = True
+        labels = groups[labels]
+        anchored = group_anchored
+        component_count = group_count
     floating = np.flatnonzero(~anchored)
     if floating.size == 0:
         return None
@@ -193,8 +221,14 @@ def _unconstrained_floating_membership(model, constraints):
     labels, anchored = _conductive_components(model)
     floating = ~anchored
     if constraints is not None:
-        constrained_rows = np.asarray(constraints[0].getnnz(axis=1)).ravel() > 0
-        floating[labels[constrained_rows]] = False
+        # A collective charge constraint removes only one mode of a group.
+        # Its constituent conductive components still need a differential
+        # source coupling; do not suppress the local flat-branch check.
+        rows, cols = constraints[0].nonzero()
+        pairs = np.unique(np.column_stack((labels[rows], cols)), axis=0)
+        counts = np.bincount(pairs[:, 1], minlength=constraints[0].shape[1])
+        individual = pairs[counts[pairs[:, 1]] == 1, 0]
+        floating[individual] = False
     ids = np.flatnonzero(floating)
     if not ids.size:
         return None
