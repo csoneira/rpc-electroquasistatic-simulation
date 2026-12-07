@@ -472,6 +472,9 @@ class DepositionResult:
     kernel: SurfaceDepositionKernel
     closure_id: str
     receiver_current_A: np.ndarray
+    # Retain physical derivative rows when some receivers still need EQS
+    # assembly. This is a derivative operator, not deposited charge.
+    derivative_kernel: SurfaceDepositionKernel | None = None
 
     @property
     def net_deposition_current_A(self) -> float:

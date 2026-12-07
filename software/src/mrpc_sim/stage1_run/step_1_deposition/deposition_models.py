@@ -417,6 +417,8 @@ def _evaluate_qe_backend(
         kernel=kernel,
         closure_id=configured_charge_closure_id(cfg),
         receiver_current_A=receiver_current_A,
+        derivative_kernel=(derivative_kernel if np.any(kernel.unassembled_receiver_mask)
+                           else None),
     )
 
 def evaluate_local_gap_column_deposition(
