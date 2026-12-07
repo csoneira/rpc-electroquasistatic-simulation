@@ -20,7 +20,7 @@ def main() -> None:
     region = json.loads((root / "region_manifest.json").read_text())
     reference = np.genfromtxt(
         Path(__file__).resolve().parents[5]
-        / "docs/publication/reference_data/lippmann_riegler_fig3b_validation.csv",
+        / "docs/legacy/publication/reference_data/lippmann_riegler_fig3b_validation.csv",
         delimiter=",", names=True,
     )
     rows = []
@@ -48,6 +48,8 @@ def main() -> None:
             "deposited_charge_model": physical["deposited_charge_model"],
             "center_field_V_m": center_field,
             "center_field_change_percent": 100.0 * (center_field / nominal - 1.0),
+            # Historical CSV column name: this is a repository DC reconstruction,
+            # not the digitized published Monte Carlo mean.
             "published_planar_DC_percent": (
                 (0.0 if float(physical["rate_Hz_cm2"]) == 0.0 else float(np.interp(
                         float(physical["rate_Hz_cm2"]),
@@ -79,7 +81,7 @@ def main() -> None:
         ax.plot(
             [r["rate_Hz_cm2"] for r in published],
             [r["published_planar_DC_percent"] for r in published],
-            color="black", linestyle=":", marker="s", label="Riegler planar DC reference",
+            color="black", linestyle=":", marker="s", label="Archived planar DC reconstruction",
         )
     ax.set(xlabel="Particle flux [Hz/cm²]", ylabel="Center gap-field change [%]", title="Lippmann–Riegler: 3D stationary EQS response")
     ax.grid(alpha=0.25)
