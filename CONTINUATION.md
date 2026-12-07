@@ -1,11 +1,11 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-024, 2026-12-07
+## Checkpoint: RPC-025, 2026-12-07
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-014 closed. RPC-015 through RPC-023 reviewed. Low-rate direct-electrode full cycle completed; high-rate full cycle timed out without a completed store. Historical stationary Abbrescia reproduced and finite-mesh direct-electrode seeded plateau completed for both matched points in RPC-022. Native finite copper feed remains unresolved.
+- RPC-001 through RPC-014 closed. RPC-015 through RPC-024 reviewed. High-rate partial timing log shows normal accepted progress through 10004.83 s with no recorded rejections; a single bounded completion run is justified. Low-rate direct-electrode full cycle completed; high-rate full cycle timed out without a completed store. Historical stationary Abbrescia reproduced and finite-mesh direct-electrode seeded plateau completed for both matched points in RPC-022. Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
-- Next responsible agent: local Codex (RPC-024 read-only review of existing RPC-023 timing and physical artifacts; no new simulations or source changes).
+- Next responsible agent: local Codex (RPC-025 single high-rate direct-electrode full-cycle completion run, unchanged physics and numerical controls, fresh output, no source changes).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. Permanent production proposal changes require explicit approval; do not silently substitute the direct model for the native finite feed.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
@@ -226,7 +226,7 @@ RPC-022 evidence 0646279b45600e6c677a9dbd742d71abbf3d5d44 reviewed; only authori
 New test-only commit 1e2da61d62b84bba90cb20aa070210685cbfb8c8 adds two parameterized real finite-mesh seeded plateau tests in software/tests/test_abbrescia_direct_plateau.py. Resolve actual proposal points, explicitly use direct outer electrodes and literature rho derived from R*A/d, same production stationary solver and eight-level flux continuation, hold to 1000 s. Independently check historical planar gap voltage within 1 V (observed difference <0.43 V), nominal charge-current law, stationary voltage stability, deposited-current neutrality, edge free-node residual and terminal current. The 1 V comparison is a regression allowance for finite boundary effects, not a measurement uncertainty or numerical solver tolerance. No mocks, production source, config or tolerance changes. Source CI pull_request 47845904598: completed/success; push 47845883971: completed/success. Do not claim new test results until logs verified. If CI known failure, stop and return to ChatGPT. The native full cycle has not yet been restored; verify direct alternative full 11000 s cycle with gradual switching and normal persisted output/analysis. This tests a distinct model and explicitly assumed operation program, not the published switching response or original native finite routing. Use existing OperationEvent staircase approximation of cubic smoothstep for all four transitions: HV on 10-20 s, flux on 100-110 s, flux off 1000-1010 s, HV off 10000-10010 s. Original plateau snapshot 999 s retained. Initial zero HV and flux, fixed 11000 s endpoint, no seed. Durations 10 s and 100 increments are diagnostic choices not measured apparatus response. No new solver. Only direct-model low point first; high point if low completes. Use standard production run/store/analysis, update explicit metadata to reflect rho and diagnostic variant. If full cycle fails, retain already validated seeded plateau, no further attempts without new evidence. User approval needed to make a named permanent direct-electrode proposal (recommended) or alter existing proposal; preserve native finite-feed configuration separately.
 
 ## Immediate practical validation queue
-1. RPC-024: inspect the already persisted timing logs and completed low-point trajectory; diagnose high-rate timeout from existing evidence before deciding whether another execution is justified. Do not retry either point or native feed in this packet.
+1. RPC-025: one high-rate direct-electrode full-cycle run with the identical RPC-023 model, schedule, recording and analysis, bounded by 360 s; retain old artifacts. No low-point rerun or native-feed retry.
 2. Review results and request approval for a separate explicitly named direct-electrode production validation proposal or scoped change to existing proposal. Preserve validated plateau even if full cycle fails; separate numerical and physical model issues.
 3. Return to finite-spacer comparison, practical performance and cumulative complexity review. Native finite-feed issue open, no further speculative numerical complexity.
 
@@ -379,7 +379,7 @@ ChatGPT reviewed evidence commit 68ca68ea043e4e838f05ad77fb84e70651bfb5f9: only 
 
 Code inspection: proposal/run.py writes root.parent/metadata/execution_timing.csv for each point, including before persistence; storage/timing_log.py flushes every 64 rows, so an externally killed process can retain most timing rows without a point store or final summary (tail may be missing). simulation.py logs solver_attempt (start time, dt, status, implicit_solve_s, field_update_s, normalized errors, iteration data), operation_update, recording and persistence events. Each scheduled operation resets dt to configured initial value. Step doubling invokes three implicit advances per attempt. Thus the 400 diagnostic staircase events may contribute to runtime, but this is a hypothesis, not a measured bottleneck. Read the actual logs before optimization, or authorizing a fresh bounded run. No new instrumentation or solver changes justified yet.
 
-## Active local execution packet RPC-024
+## Historical local execution packet RPC-024
 Status: EXECUTED (2026-12-07). Source checkpoint `f2b9ddff4f09573def0695613e38aaa1d8ab9181`; handover checkpoint before execution `345ee45765c771b17e32c1d7526bc7869762d39a`. Read-only timing/artifact investigation only; no simulations, source/test/config changes, or writes to RPC-023 outputs. See [docs/audit/RPC-024.md](docs/audit/RPC-024.md) for measurements and preserved paths. Next responsible agent: CHATGPT.
 
 ```bash
@@ -422,3 +422,52 @@ Stored p0001 history starts at an identically zero 0 s state and reaches 11000 s
 **Packet status: EXECUTED. Next responsible agent: CHATGPT.** Review the measured phase costs and decide the next bounded action. No solver change or new simulation is justified or authorized by this artifact-only packet.
 
 Next ChatGPT decision: assess performance from measured data, then choose the smallest justified practical step. A separate named direct-electrode permanent proposal remains recommended but requires explicit user authorization. If no meaningful timing bottleneck is demonstrated, avoid new solver complexity. Return to finite-spacer/production validation and cumulative review as appropriate.
+
+
+## RPC-025: review performance evidence and complete the held-out full cycle
+ChatGPT reviewed RPC-024 evidence commit f13204a6ff401abc793c0c941470eb167a635bba; only CONTINUATION.md and docs/audit/RPC-024.md changed. Push CI 47853949437 and PR CI 47853975219 both completed/success. Source regression remains the previously verified 465 passed, 4 expected closure-domain warnings. No solver changes in RPC-024.
+
+RPC-024 demonstrates that the previous high-rate external timeout is a budget limitation with normal recorded progress, not evidence of nonlinear divergence. Both timing logs are integrity-checked, the high log is partial with a possibly unflushed tail. Its last accepted end estimate is 10004.83 s, after the full irradiation plateau and flux-off ramp, with 1694 accepted steps and no observed rejections. Common interval low/high attempt costs 208.385/235.456 s (12.99% higher for high); same accepted count, dt range and recorded nested nonlinear iteration total. Low total attempt 215.995 s, implicit solve 215.710 s, flux-on 92.584 s and flux-off 89.894 s (84.48% combined). High flux-on/off costs 91.004/117.323 s. Operation updates only 1.447/1.079 s in retained logs. No measured justification for a more elaborate solver, changed tolerances, modified switching schedule or speculative optimization. Per-attempt cost difference is not diagnosed and may reflect runtime variability. Low persisted final electrodes are zero and interior extrema approximately +/-0.01121 V, consistent with retained charge; final state/history/snapshot identical, all finite; not a dynamic conservation proof.
+
+One new 360 s outer timeout is authorized for the unchanged high-rate diagnostic because the previous 240 s execution already made normal progress into the final HV ramp. This is a bounded validation-budget decision based on measured evidence, not a numerical tolerance change, predicted completion guarantee or permission for indefinite retries. Keep exactly the prior 400 smoothstep events and all original recording/analysis requests. No coarser switching, seed, altered empirical charge, conductivities, timestep or solver controls. No native-feed retry or low-rate repeat. Permanent named proposal still requires user authorization. Direct-electrode physical validation is not copper-feed equivalence or validation of the experimental switching waveform.
+
+## Active local execution packet RPC-025
+Status: READY. Code checkpoint f13204a6ff401abc793c0c941470eb167a635bba (no source changes since RPC-023). Next responsible agent: local Codex. Only committed changes allowed: docs/audit/RPC-025.md and CONTINUATION.md evidence/status/owner. Do not edit source, production configs, tests, old outputs or original checkout. Single invocation of the identical RPC-023 p0007 runner with fresh isolated output, 360 s total outer timeout including analysis. No second attempt if blocked, failed or timed out. Use existing .venv; no new dependencies. Preserve old run and all new artifacts.
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor f13204a6ff401abc793c0c941470eb167a635bba "$head_sha"
+git diff --name-only f13204a6ff401abc793c0c941470eb167a635bba "$head_sha"
+# Only CONTINUATION.md allowed beyond evidence checkpoint.
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+df -h /tmp "$PWD"
+audit_dir=$(mktemp -d)
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+runner=/tmp/rpc-eqs-rpc023-runs/direct_cycle.py
+test -f "$runner"
+sha256sum "$runner"
+# Inspect runner against historical RPC-023 packet in CONTINUATION.md.
+# If missing or materially different, STOP and report BLOCKED. Do not improvise.
+# Verify original full schedule, rho, direct electrodes, point ID, fixed endpoint,
+# normal store and analyzer, no seed, and no new solver controls.
+timeout 360s "$PY" "$runner" reference_geometry__p0007 "$run_root/high/run" >"$run_root/high.log" 2>&1
+# Record actual exit status immediately; inspect output even on failure.
+git status --short
+```
+
+Record actual exit code, wall time, source revision/digest, runner SHA, environment, new artifact paths and hashes, stop reason, end time, mesh/material map, accepted steps and all operation endpoints/events if complete. Inspect existing timing CSV at "$run_root/high/metadata/execution_timing.csv" whether completed or timed out. If complete, compare attempt count and phase costs with original high partial log over shared interval; report any numerical/step differences without attributing uncontrolled timing variation to physics. If timeout, report latest retained accepted end estimate, rejection counts and final log status with missing-tail caveat. Do not repeat the run. If simulation persists a completed point but analysis fails/times out, distinguish the two outcomes and retain the store, do not rerun or repair.
+
+Acceptance for completed full cycle: fixed endpoint 11000 s, initial zero HV/flux, 400 scheduled events and all four transition endpoints, finite stored snapshots and final state, actual 999 s active-area gap and deposited current compared separately to RPC-022 high-rate seeded plateau (10051.967079 V and 12.083319 nA/cm2) and matched experimental values (10038.278730 V, 12.613750 nA/cm2). Historical planar prediction 10051.539509 V. Report differences explicitly; plateau regression allowance 1 V relative to historical planar prediction is not experimental uncertainty. Independently evaluate DC residual/terminal balance at 999 s, net deposition, positive terminal vs positive deposition and 999-to-1000 s voltage stability using stored states only. Report analyzer footprint and center metrics separately; no assumption that footprint equals active mean. For final state report actual electrode levels and interior extrema, finite history coverage, final snapshot/state consistency; do not require interior voltage exactly zero or call DC diagnostics dynamic charge conservation. Preserve expected 2 mm closure-domain warning, do not suppress. All read-only post-run inspection bounded by 120 s total; no new simulation calls.
+
+If any command fails, record exact failure and preserve partial evidence, no local code repair. Fetch and confirm remote unchanged before publication, stage only docs/audit/RPC-025.md and CONTINUATION.md, review staged diff, commit and push normal fast-forward to audit branch. Update top-level next owner and active packet to EXECUTED or BLOCKED and CHATGPT, verify remote HEAD and record observed CI. Ask user to enter continue in ChatGPT, not Codex. Next ChatGPT decision: close direct-cycle validation if warranted, request explicit approval for permanent direct-electrode proposal, proceed to representative spacer and production workflow validation. Avoid further performance machinery absent a reproducible practical defect.
