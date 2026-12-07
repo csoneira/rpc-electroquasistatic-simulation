@@ -5,7 +5,7 @@
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
 - RPC-001 through RPC-014 closed. RPC-015/016 physical benchmarks blocked and reviewed; RPC-016 ordinary startup regression correction verified locally. RPC-017 diagnostic executed and reviewed.
 - Latest substantive source: cc499b78cd00bd5ab7f833fb342348f1545f4109. RPC-018 narrowly corrects the observed 2D ordinary Newton acceptance inconsistency.
-- Next responsible agent: local Codex (bounded reproduction and physical validation; source CI verified successful).
+- Next responsible agent: ChatGPT (review RPC-018 validation failure and decide the next scientific action).
 - User direction: physical validation, practical bug-free operation and simplicity; AGENTS.md controls. Do not invent numerical changes without a practical defect.
 - Remote HEAD is authoritative. When local validation is EXECUTED or BLOCKED and owner is ChatGPT, stop locally and tell the user to enter continue in ChatGPT, not Codex. No background work is implied.
 
@@ -203,7 +203,7 @@ Both existing 3D transient and stationary solvers already allow accepting the cu
 
 
 ## Active local execution packet RPC-018
-Status: READY. Code checkpoint: cc499b78cd00bd5ab7f833fb342348f1545f4109. Both source CI runs passed. Next owner local Codex. Only permitted committed changes: docs/audit/RPC-018.md and CONTINUATION.md status/evidence/owner. No source, tests, production config, historical data or original checkout changes. Use existing .venv, fresh sparse detached worktree, isolated temporary outputs. Preserve previous worktrees and user deletions. No full proposal sweep, 3D solve, repeated retries or timeout extension. Only the previously authorized temporary dt_min_s=0.00025 diagnostic variant is to be executed, identical physical inputs and tolerances. No additional split-mode run. A timeout/failure is evidence, not a successful simulation.
+Status: EXECUTED. Starting audit HEAD `cccc2b43acf91b7cd3c1d6b3cbe5ad047216c281`; source checkpoint `cc499b78cd00bd5ab7f833fb342348f1545f4109`. Evidence: [docs/audit/RPC-018.md](docs/audit/RPC-018.md). Compilation passed; six focused test files passed (38 tests, 25.37 s). The single diagnostic-only two-point run exited 1 (not timeout), after the lower-rate point reached 100.01 s and failed at the flux-on transient; 1,382 supersteps were accepted through 100.01 s. One full implicit stage used `newton_converged_without_descent`, but its enclosing timestep attempt failed in the first-half solve at dt 0.000125 s. The second point was not started; no snapshots or physical observable comparison are available. No source/tests/config/historical data or original checkout changes. Raw evidence at `/tmp/rpc-eqs-rpc018-runs`. Next responsible agent: **ChatGPT**. No more local runs are authorized by RPC-018.
 
 ```bash
 cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
