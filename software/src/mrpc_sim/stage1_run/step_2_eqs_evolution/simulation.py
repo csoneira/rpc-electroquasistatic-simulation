@@ -175,6 +175,32 @@ def _signed_gap_field_change(model, old, new):
     return float(np.max(np.abs(after[active] - before[active]), initial=0.0) / model.E0)
 
 
+def _split_gap_field_excursions(model, geometry, old, new):
+    """Signed active and magnitude all-gap excursions for a fixed-reference step.
+
+    For scalar fields a and b, ||b|-|a|| = min(|b-a|, |b+a|).
+    Evaluate the difference from temporal nodal increments, and the sum
+    from separate reference/correction drops. This avoids subtracting
+    rounded absolute fields and preserves the magnitude metric at reversals.
+    """
+    if not np.array_equal(old.reference_V, new.reference_V):
+        raise ValueError("split step field excursions require an unchanged reference")
+    upper, lower = geometry.upper_nodes, geometry.lower_nodes
+    ref = old.reference_V.astype(np.longdouble)
+    before = old.correction_V.astype(np.longdouble)
+    after = new.correction_V.astype(np.longdouble)
+    increment = after - before
+    delta = increment[upper] - increment[lower]
+    summed = (2 * (ref[upper] - ref[lower])
+              + (before[upper] - before[lower])
+              + (after[upper] - after[lower]))
+    magnitude = np.minimum(np.abs(delta), np.abs(summed))
+    active = _active_gap_mask(model, delta.shape)
+    scale = np.longdouble(model.gap) * model.E0
+    return (float(np.max(np.abs(delta[active]), initial=0.0) / scale),
+            float(np.max(magnitude, initial=0.0) / scale))
+
+
 def _normalized_gap_field_error(model, old, full, candidate, control):
     """Step-doubling error in signed effective gap fields on active patches."""
     if control.gap_field_atol_V_m is None:
@@ -843,10 +869,13 @@ class SlowRPCSimulation:
                         field_error = float(np.max(
                             np.abs(field_difference[active]) / field_scale[active], initial=0,
                         ))
-                    signed_change = (float(np.max(np.abs(after[active] - before[active]), initial=0) / self.model.E0)
-                                     if ctl.enforce_max_gap_field_change else None)
+                    signed_excursion, change = _split_gap_field_excursions(
+                        self.model, g, split_state, candidate,
+                    )
+                    signed_change = signed_excursion if ctl.enforce_max_gap_field_change else None
                 field_elapsed = perf_counter() - field_started
-                change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
+                if split_state is None:
+                    change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
                 step_error = max(potential_error, field_error)
                 temporal_ok = (
                     np.isfinite(potential_error) and np.isfinite(field_error)
