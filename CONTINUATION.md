@@ -95,7 +95,7 @@ Read-only follow-up on split voltage-window certification: simulation.py records
 6. Review code duplication and long numerical functions after correctness contracts are established. Prefer independently testable kernels, preserve package dependency direction, and separate refactors from scientific corrections. Profile before optimizing.
 
 ## Active local execution packet RPC-008
-Status: READY. Code checkpoint: 64d8a0d0a12aff8f5afb5c6e5eb0e90ee93d8077. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Local validation is authorized now; source-checkpoint push and PR CI are verified successful. Stop if a source-checkpoint failure is known. Objective: verify collective pairwise charge constraints and ordinary/split stationary regression. Permitted committed changes: docs/audit/RPC-008.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
+Status: EXECUTED. Code checkpoint: 64d8a0d0a12aff8f5afb5c6e5eb0e90ee93d8077. Use latest audit HEAD containing that ancestor and only CONTINUATION.md changes beyond it. Local validation is authorized now; source-checkpoint push and PR CI are verified successful. Stop if a source-checkpoint failure is known. Objective: verify collective pairwise charge constraints and ordinary/split stationary regression. Permitted committed changes: docs/audit/RPC-008.md and CONTINUATION.md (status/evidence/next owner only). No source/tests/config/data/environment changes or expensive production simulation.
 
 Use verified repository .venv, detached worktree, preserve user checkout, stashes, previous worktrees and results. Run separately, stop on failed prerequisite or test, publish evidence even on failures if safe.
 
@@ -124,3 +124,7 @@ git status --short
 Acceptance: compilation exit 0; all eight new cases and all specified existing regression tests pass. Treat timeout as failure, not success. Record actual counts, exits, timing, warnings, environment, exact checkout SHA and CI status. Do not change tolerances or fix failures. Record EXECUTED or BLOCKED and return ownership to ChatGPT even on test/environment failure.
 
 Before publishing, fetch again and verify remote audit HEAD still equals head_sha. If advanced unexpectedly, preserve evidence locally, stop without pushing. Otherwise stage only docs/audit/RPC-008.md and CONTINUATION.md, review staged diff, commit "Validate RPC-008 on manzanita", and push via git push origin HEAD:refs/heads/audit/rpc-eqs-scientific (normal fast-forward only). Verify remote HEAD with git ls-remote; record observed CI if available. ChatGPT must review evidence before further source modifications. After publishing, tell the user to enter continue in ChatGPT, not again in Codex.
+
+
+### RPC-008 execution handover (2026-12-07)
+Status: EXECUTED. Evidence report: docs/audit/RPC-008.md. On audit HEAD f9e5a27, compilation passed; collective floating charge tests: 8 passed in 0.75 s; specified stationary, split EQS, floating-charge/HV precision, and planar tests: 60 passed in 8.21 s. Source CI was recorded successful. No source or data changes and no production simulation. Next responsible agent: ChatGPT to review evidence and determine the next packet. Per the sequential workflow, continue from ChatGPT for the next task.
