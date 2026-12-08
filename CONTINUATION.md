@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-035 blocked, 2026-12-08
+## Checkpoint: RPC-036, 2026-12-08
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-034 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-035 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; RPC-031 stopped at geometry representation; RPC-032 completed a passive disk run; RPC-033 reconciled its field windows. RPC-034 blocked at runner stop-policy preflight. RPC-035 focused CLI tests and plan-only checks passed, but the native active point failed in Newton before point persistence; see [docs/audit/RPC-035.md](docs/audit/RPC-035.md). Starting-checkpoint CI 48049892461/48049902910 passed. Next responsible agent: CHATGPT.
+- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; RPC-031 stopped at geometry representation; RPC-032 completed a passive disk run; RPC-033 reconciled its field windows. RPC-034 blocked at runner stop-policy preflight. RPC-035 focused CLI tests and plan-only checks passed, but the native active point failed in Newton before point persistence; see [docs/audit/RPC-035.md](docs/audit/RPC-035.md). Starting-checkpoint CI 48049892461/48049902910 passed; evidence CI 48052458846/48052471127 passed (471 tests, 4 expected warnings). Next responsible agent: local Codex (RPC-036 native failed-iterate diagnosis).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. RPC-035 is BLOCKED; return ownership to ChatGPT. No merge to main is authorized.
+- Remote HEAD is authoritative. After RPC-036 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -1306,7 +1306,7 @@ Execution handover: RPC-034 did not reach simulation. The runner's explicit pref
 ## RPC-035: honor declared 2D runtime limit in canonical CLI
 Reviewed RPC-034 evidence 7a4ce9d9c38228e4bc5bfe91b216d8d84b9ad5c6; only CONTINUATION.md and docs/audit/RPC-034.md changed since ee6774c6. Source CI 48047565187/48047574526 and evidence CI 48049403300/48049417531 all passed. Syntax compile passed, runner exited 1 before execute_proposal_to_store at isinstance(plan.stop_policy,WallClockStop). No output or evolution. Root cause: plan.py stop_policy_from_definition returns FixedTimeStop(11000) for end_time_s; runtime is orchestration concern, not physical stop definition. Actual run_proposal.py previously applied runtime.wall_clock_limit_s_by_dimension only if any 3D point selected, ignoring declared 2D 180 s budget. Correct canonical CLI to use explicit 2D budget when 2D-only selection, preserve existing 3D default and mixed-plan 3D precedence (single plan-wide stop policy; no new per-point architecture), preserve explicit CLI step/wall overrides, reject nonpositive/nonfinite/non-numeric/bool configured selected budgets. No automatic wall limit for 2D without explicit config. Direct Python planner remains physical FixedTimeStop; do not move orchestration policy into solver. Add four CLI plan-only regressions covering actual declared 2D limit, explicit wall override, explicit step override, and preserved native 3D budget. Existing tests remain. No production config or solver change. The new implementation has not been locally executed by ChatGPT; verify CI and tests before launch. Expected suite 471 tests if unchanged collection.
 
-## Active local execution packet RPC-035
+## Historical local execution packet RPC-035
 Status: BLOCKED (2026-12-08). Starting/tested commit `bcf97a9327cfbda10f2132a135503a5a546738bd`; owner CHATGPT. Compilation, 7 focused tests and plan-only verification passed. The one native CLI launch failed in the first point with a 2D Newton line-search exception (`residual_inf_A=1.264082e-04`) before point persistence. No retry or resume. See [docs/audit/RPC-035.md](docs/audit/RPC-035.md).
 
 ```bash
@@ -1332,3 +1332,143 @@ timeout 240s bash -c '
 ```
 
 Execution handover: the canonical CLI honored the configured 180 s 2D wall budget, but the solver raised a Newton line-search exception before persisting a point. The region manifest records zero completed points and the exact failure. No timing/checkpoint or active-state metrics were available; no analyzer ran. Rebuilt setup facts and artifact hashes are in [docs/audit/RPC-035.md](docs/audit/RPC-035.md). No source, tests, production configuration or prior result stores were changed during local execution. ChatGPT should review the active Newton failure before authorizing further work. No merge to main.
+
+
+## RPC-036: diagnose active ordinary Newton failure, no speculative solver changes
+Reviewed RPC-035 evidence ea117801f74468b0a99bada6a39fd9f5c9b66464; only CONTINUATION.md and docs/audit/RPC-035.md changed since bcf97a9. Source CI 48049892461/48049902910 and evidence CI 48052458846/48052471127 success; actual latest PR job 147429429875 log 471 passed, 4 warnings in 31.74 s. Compile and 7 focused tests passed; native CLI plan-only 180 s wall budget with FixedTimeStop(11000) target, one disk_spacers_direct__p0001. Close tested 2D CLI runtime correction. Single production run exit 1: RuntimeError: 2D nonlinear EQS Newton line search failed: residual_inf_A=1.264082e-04. No persisted point/checkpoint or analyzer. Region manifest failed. Rebuilt 4680 nodes (104x45), 4678 free/2 fixed, three 0.2 mm boxes centered x=5,10,15 mm, gas/spacer area 3.68/0.12 mm2. Native sigma feed 5.8e7 S/m, gas 1e-17, spacer 1e-16, glass rho 2.1e10 ohm cm. Exact failure time not reported. Source spatial_model_2d_linear_solver.py::implicit_step branches passive when no local_flux_Hz_cm2 and returns before Newton; exact exception is reachable only when local flux nonzero. This narrows failure mechanism to active branch, not necessarily first irradiation step. Do not infer accepted active steps or exact time. Source run.py:299 writes timing_log_path=root.parent/"metadata"/"execution_timing.csv"; context manager in run.py:363 writes model/attempt/error/summary rows and timing_log.py::__exit__ flushes even on exception. Prior report's "no timing CSV" must be independently checked at exact sibling path /tmp/rpc-eqs-rpc035-runs/active/metadata/execution_timing.csv (not under active/run); if absent state actual filesystem inventory. No evidence yet that logging itself is broken.
+
+Actual ordinary residual F=(Cff/dt+Gff)vf - (Cff vold/dt-Gfb Vb) - I_dep,f. Line search accepts only raw infinity norm nonincrease, except existing converged_without_descent path requires small UNDAMPED delta and newton_current_balanced local backward-error predicate. Current allowance is 1e-12 A + 1e-8 abs(I_i) + 32 eps*(abs(base)@abs(vf)+abs(rhs)+abs(I_i)). Extreme copper-to-gas conductivity contrast 5.8e24 is not a matrix condition-number estimate. Assembled products can cancel large terms; independent edge balance is distinct, may still fail physically. Prior RPC-017 native Abbrescia showed substantial edge imbalance despite passing ordinary backward allowance, split mode then failed earlier at HV stage; no general proof split or ramp solves this different benchmark. Do not loosen tolerances, reduce copper conductivity, disable feed, add solver machinery or claim residual is rounding without evidence. Need actual failing iteration, stage, dt, raw/edge balances and line-search response. One identical native physical/numerical plan diagnostic launch justified ONLY to capture ephemeral exception-frame evidence, not retry for success. No source/config change, no extra split trial or sweep. Keep raw existing failure outputs intact. 
+
+## Active local execution packet RPC-036
+Status: READY. Code checkpoint ea117801f74468b0a99bada6a39fd9f5c9b66464; owner local Codex. First read-only prior-log recovery (max 60 s); then at most one diagnostic production evolution (240 s outer timeout; native 180 s wall budget) with exception-frame capture; post-read-only inspection max 120 s. No local source changes, no altered physical or solver controls, no resume, no new analyzer run or seed. Only docs/audit/RPC-036.md and CONTINUATION.md may be committed. Existing .venv and detached sparse worktree as historical RPC-034; verify remote/CI, diff from ea117801f74468b0a99bada6a39fd9f5c9b66464 only CONTINUATION.md, fresh output directory. Stop if known CI failure. Save all temporary scripts/logs/JSON outside Git. 
+
+Prior evidence: use read-only ls/find within /tmp/rpc-eqs-rpc035-runs, verify prior active.log, plan.log, region_manifest hashes as RPC-035, specifically check /tmp/rpc-eqs-rpc035-runs/active/metadata/execution_timing.csv. If present summarize exact run/point/revision/digest, valid rows, model_build, operation_update, solver_attempt (accepted/rejected/solver_error) and point_failed/profile summary, start+dt of last accepted, failure time, dt, nested stage and error details; no inferred state. If absent record exact paths and directory inventory. Preserve old files. New launch still warranted because timing alone lacks failed iterate arrays; if prior evidence already contains all required failed-iterate diagnostics, skip launch and report that evidence instead.
+
+Use native build_proposal_plan plus limit_proposal_plan_wall_clock with declared 2D runtime read from actual proposal JSON; this is exactly canonical CLI behavior corrected in RPC-035. Print and assert actual native plan before launch. Exception handler traverses traceback frames after failure (no solver mutation while evolving); compute independent full graph edge current from off-diagonal entries using longdouble, subtract temporal increments at nodes before spatial differences. The previous/current state have same fixed potentials during each implicit advance; assert this. Record edge balance against same discrete matrices, not independent spatial discretization. If expected exception absent, report actual outcome; if different failure, do not fabricate local variables. Save JSON to stdout and full trace. Code below is temporary diagnostic, not new production solver.
+
+```python
+from pathlib import Path
+import json
+import sys
+import traceback
+import numpy as np
+from scipy.sparse import triu
+from mrpc_sim.proposal.plan import build_proposal_plan, limit_proposal_plan_wall_clock
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.shared.run_contracts import FixedTimeStop, WallClockStop
+from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import newton_current_balanced
+
+root = Path(sys.argv[1]).resolve()
+assert not root.exists()
+catalog = Path("configs/specific/proposals")
+proposal = "disk_spacer_active_solver_assessment"
+definition = json.loads((catalog/proposal/"proposal.json").read_text())
+plan = build_proposal_plan(catalog,proposal,
+    abstract_experiment_ids={"disk_spacers_direct"},dimensions={"2D"})
+assert len(plan.region.points)==1
+p=plan.region.points[0]
+assert p.point_id=="disk_spacers_direct__p0001"
+assert p.dimension=="2D" and p.spacer_shape=="disk"
+assert p.rate_hz_cm2==1000. and p.rho_ohm_cm==2.1e10
+assert p.cfg["hv_feed"] is not None
+assert plan.stop_policy==FixedTimeStop(11000.)
+budget=definition["runtime"]["wall_clock_limit_s_by_dimension"]["2D"]
+assert budget==180.
+plan=limit_proposal_plan_wall_clock(plan,budget)
+assert plan.stop_policy==WallClockStop(180.,11000.,FixedTimeStop(11000.))
+print(json.dumps({"point":p.point_id,"cfg":p.cfg,"stop":str(plan.stop_policy),
+    "schedule":str(plan.operation_schedule),"recording":str(plan.recording_policy)},
+    default=str),flush=True)
+
+def edge(A,v):
+    a=triu(A,k=1,format="coo")
+    q=-a.data.astype(np.longdouble)*(v[a.row]-v[a.col])
+    result=np.zeros(len(v),dtype=np.longdouble)
+    np.add.at(result,a.row,q)
+    np.add.at(result,a.col,-q)
+    return result
+
+def diagnose(loc,outer):
+    m=loc["self"]
+    V=np.asarray(loc["V"])
+    Vold=np.asarray(loc["Vold"])
+    vf=loc["vf"]; F=loc["F"]; I=loc["I"]
+    base=loc["base"]; rhs=loc["rhs_const"]; delta=loc["delta"]
+    dt=float(loc["dt"]); free=m.free_idx
+    assert np.array_equal(V[m.fixed_idx],Vold[m.fixed_idx])
+    assert np.array_equal(V[m.fixed_idx],m.fixed_V)
+    scale=abs(base)@np.abs(vf)+np.abs(rhs)+np.abs(I[free])
+    allowance=32*np.finfo(float).eps*scale
+    limit=1e-12+1e-8*np.abs(I[free])+allowance
+    def physical(v,current):
+        vld=v.astype(np.longdouble)
+        return edge(m.G,vld)+edge(m.C,vld-Vold.astype(np.longdouble))/dt-current
+    R=physical(V,I)
+    def worst(x):
+        k=int(np.argmax(np.abs(x)))
+        i=int(free[k])
+        return {"node":i,"x_mm":float(m.x[i%m.nx]*1e3),
+            "z_mm":float(m.z[i//m.nx]*1e3),"raw_A":float(F[k]),
+            "edge_A":float(R[i]),"G_diag_S":float(m.G[i,i]),
+            "C_diag_F":float(m.C[i,i]),"V":float(V[i]),"Vold":float(Vold[i]),
+            "delta_V":float(delta[k]),"row_scale_A":float(scale[k]),
+            "roundoff_allowance_A":float(allowance[k]),"limit_A":float(limit[k]),
+            "source_A":float(I[i])}
+    fields=m.gap_effective_fields(V)
+    trials=[]
+    for j in range(8):
+        lam=2.**(-j)
+        v=V.copy()
+        v[free]=vf+lam*delta
+        it,_=m.source_vector(v)
+        raw=base@v[free]-rhs-it[free]
+        rr=physical(v,it)
+        trials.append({"lambda":lam,"raw_inf_A":float(np.max(np.abs(raw))),
+            "edge_inf_A":float(np.max(np.abs(rr[free]))),
+            "source_change_inf_A":float(np.max(np.abs(it-I))),
+            "changed_field_sign_count":int(np.count_nonzero(
+                np.sign(fields)!=np.sign(m.gap_effective_fields(v)))),
+            "changed_free_nodes":int(np.count_nonzero(v[free]!=vf))})
+    report={"driver":{k:str(outer.get(k)) for k in
+        ("t","dt_try","accepted_steps","attempt_index","operation_hv_scale","operation_flux_scale")},
+        "implicit_dt_s":dt,"newton_iteration":int(loc["nonlinear_iterations"]),
+        "delta_inf_V":float(np.max(np.abs(delta))),"tol_V":float(loc["tol"]),
+        "raw_inf_A":float(np.max(np.abs(F))),
+        "edge_inf_A":float(np.max(np.abs(R[free]))),
+        "raw_balance_predicate":newton_current_balanced(base,vf,rhs,I[free],F),
+        "raw_worst":worst(F),"edge_worst":worst(R[free]),
+        "source_inf_A":float(np.max(np.abs(I))),
+        "source_positive_A":float(I[I>0].sum()),"source_negative_A":float(I[I<0].sum()),
+        "source_net_A":float(I.sum()),"active_local_flux_count":int(np.count_nonzero(m.local_flux_Hz_cm2)),
+        "trial_diagnostics":trials}
+    print("FAILED_ITERATE_JSON",json.dumps(report,indent=2,allow_nan=False),flush=True)
+
+try:
+    result=execute_proposal_to_store(plan,root,recording_policy=plan.recording_policy)
+    print("DIAGNOSTIC_COMPLETED",result.completed,flush=True)
+except Exception as error:
+    tb=error.__traceback__
+    frames=[]
+    while tb is not None:
+        frames.append((tb.tb_frame.f_code.co_name,tb.tb_frame.f_locals))
+        tb=tb.tb_next
+    print("TRACE_FRAMES",[name for name,_ in frames],flush=True)
+    loc=next((v for n,v in reversed(frames) if n=="implicit_step"),None)
+    outer=next((v for n,v in reversed(frames) if n=="run_transient"),{})
+    if "2D nonlinear EQS Newton line search failed" in str(error) and loc is not None:
+        try:
+            diagnose(loc,outer)
+        except Exception:
+            print("DIAGNOSTIC_EXTRACTION_FAILED",flush=True)
+            traceback.print_exc()
+    raise
+```
+
+Save as "$run_root/trace_active.py". Compile temporary script, then
+```bash
+"$PY" -m py_compile "$run_root/trace_active.py"
+timeout 240s "$PY" "$run_root/trace_active.py" "$run_root/trace/run" >"$run_root/trace.log" 2>&1
+# Record actual exit status; sibling timing path is "$run_root/trace/metadata/execution_timing.csv".
+```
+
+Report traceback stage (advance frame stage if available from log/timing), simulated time and accepted progress, dt, raw and edge worst-node coordinates/material adjacency (inspect actual rebuilt geometry if needed), diagonal scale, undamped delta vs tol, balance predicate, eight trial norms, source changes and field sign changes; distinguish active vs blocked columns if field sign changes. Compare same failure with RPC-035 and earlier RPC-017 only where metrics comparable. Source neutrality alone does not certify local balance. Physical edge residual computed using representable ordinary V and same discrete edge weights, cannot recover lost sub-ULP differences; no proof root exists or does not exist. If trial computation fails record exact exception, do not modify solver. If native clean wall stop/completion or different exception, retain actual manifest/payload/timing evidence, no second run. If trace reproduces failure and diagnostic extracted, mark EXECUTED (diagnostic objective), not physical benchmark completion. If missing/failed diagnostic, BLOCKED. No split retry or ramp, no source changes or broader studies. Before publication verify remote unchanged, commit only docs/audit/RPC-036.md and CONTINUATION.md, update owner CHATGPT/status, normal fast-forward push, verify remote and observed CI. No redundant CI-only commit. Ask user to continue in ChatGPT. No merge to main.
