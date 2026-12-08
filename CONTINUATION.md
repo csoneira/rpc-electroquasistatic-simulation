@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-033 completed, 2026-12-08
+## Checkpoint: RPC-034, 2026-12-08
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-031 reviewed; RPC-032 execution reviewed, spatial diagnostic inconsistency pending. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-033 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; common window means and peaks change by less than 0.001% under tested width extension. RPC-031 stopped at geometry-representation assertion; source inspection identifies oblique_slice wrapper for theta=b=0. RPC-032 completed the corrected preflight and one equal-width disk run; RPC-033 reconciled window diagnostics from stored fields. See [docs/audit/RPC-032.md](docs/audit/RPC-032.md) and [docs/audit/RPC-033.md](docs/audit/RPC-033.md). Starting-checkpoint CI 47884009689/47884026751 passed. Next responsible agent: CHATGPT.
+- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; common window means and peaks change by less than 0.001% under tested width extension. RPC-031 stopped at geometry-representation assertion; source inspection identifies oblique_slice wrapper for theta=b=0. RPC-032 completed the corrected preflight and one equal-width disk run; RPC-033 reconciled window diagnostics from stored fields. See [docs/audit/RPC-032.md](docs/audit/RPC-032.md) and [docs/audit/RPC-033.md](docs/audit/RPC-033.md). Starting-checkpoint CI 47884009689/47884026751 passed; RPC-033 evidence CI both success. Next responsible agent: local Codex (RPC-034 single native active disk-spacer 2D production point).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. RPC-033 is EXECUTED; return ownership to ChatGPT. No merge to main is authorized.
+- Remote HEAD is authoritative. After RPC-034 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -1063,7 +1063,7 @@ Execution handover: the flat disk has rasterized area `0.05625 mm²` versus `0.0
 ## RPC-033: reconcile inconsistent regional maxima before spacer-pitch study
 RPC-032 evidence reviewed at 9db402aa47d32e0df820232de70be6206bd674c7; only CONTINUATION.md and docs/audit/RPC-032.md changed since tested checkpoint 9c3c8a0. Source CI 47880709727/47880730896 successful; evidence CI 47883490010: completed/success, 47883507199: completed/success. Corrected preflight passed all geometry, raster and material assertions; observed oblique_slice of box at theta=b=0. One disk simulation and common analysis completed, no solver failure. Disk 12019 nodes, 931 accepted steps, stop 114.302 s; filament 13029 nodes, 847 steps, stop 114 s. Zero irradiation/deposition. Both raw payloads and reconstructed mesh arrays matched, digest bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf. Disk represented area 0.05625 mm2 vs filament 0.03984375 mm2, upper/lower contact gas windows absent in disk. Reported external means disk 11.999995 vs filament 12.021968 MV/m; near-side p99 disk ~12 vs filament ~16.313 MV/m. However filament combined external max 16.517243 MV/m is LESS than near-side max ~17.0503 MV/m. Near-side region is subset of combined external region, so maxima computed from the same field array and positive-overlap mask must be monotonic. Report also gives external gas areas 0.18875 vs 0.18806818 mm2. Investigate actual temporary paired.py and external.py scripts and their JSON results, rather than assume cause (different masks, center vs overlap, different windows or other bug). No source defect established. Do not silently accept contradictory maxima, invent corrections or overwrite RPC-032 report. Independently recompute from stored 99 s snapshots and document corrected values, explicit reason for discrepancy if identifiable, and residual uncertainty. No new evolution necessary. Defer pitch, active deposition, 3D and equal-area runs until reconciled.
 
-## Active local execution packet RPC-033
+## Historical local execution packet RPC-033
 Status: EXECUTED (2026-12-08). Starting/tested commit `49d92bada0c4fc2ee58906f9f1fc63d77af9c8ff`; owner CHATGPT. Read-only reconstruction and diagnostic reconciliation completed in under 10 seconds. No simulation or common analysis was rerun; only `docs/audit/RPC-033.md` and this handover changed.
 
 ```bash
@@ -1218,3 +1218,86 @@ timeout 120s "$PY" "$run_root/reconcile.py" >"$run_root/reconcile.log" 2>&1
 ```
 
 Execution handover: the corrected exact-overlap method gives matching external-window gas areas of `0.19375 mm²`; the previous combined summary used `external.py`'s cell-center inclusion mask, truncating partially intersecting cells and understating the overlap areas. The corrected external mean fields are `12.021401 MV/m` (filament) and `11.999995 MV/m` (disk); near-side p99 values are `16.313002` and `11.999997 MV/m`. Payloads, rebuilt maps, ordinary snapshot representation, and matched provenance were verified. A discrete full-domain p90 differs by one quantile-selected cell value due to cumulative-weight normalization and is documented. See [docs/audit/RPC-033.md](docs/audit/RPC-033.md). No simulation, source or prior artifacts were changed. No merge to main.
+
+
+## RPC-034: native active disk-spacer production benchmark
+RPC-033 evidence reviewed at 5e40c0468d0f77b6c73fbe19239d6f76937fbb89; only CONTINUATION.md and docs/audit/RPC-033.md changed since tested checkpoint 49d92bad. Source CI 47884009689/47884026751 successful; evidence CI 48042745819: completed/success, 48042756518: completed/success. Both prior raw stores and producing digest verified, ordinary snapshots, exact rebuilt maps. Actual paired.py uses overlap weights while external.py used center inclusion and whole-cell area, truncating boundary cells. Corrected external gas overlap area 0.19375 mm2 in each, common intersection exactly agrees; filament/disk means 12.02140085/11.99999548 MV/m, p99 15.035614/12.004906, maxima 16.517243/12.009807, near-side p99 16.313002/11.9999972, near-side max 16.517243/12.0000012; subset inequalities satisfied. Prior near-side max 17.0503 is superseded; exact reason for that particular value not separately demonstrated by report, do not claim more than corrected consistent selection. Full-domain p90 12.501618 vs prior 12.502305 filament differs by one discrete quantile crossing due to floating-point cumulative normalization; means/extrema agree. Disk has zero gas area in contact rectangles, not zero gas field. Close bounded passive equal-width comparison, retain limitations (raster/peak convergence, contact/area differences, 2D not 3D equivalence, no gain/efficiency/breakdown). No new passive refinement or pitch sweep now. Prefer established production active benchmark per AGENTS.md; pitch remains queued and should be treated as separate physical parameter study, not inferred from passive single-spacer comparison.
+
+Native proposal disk_spacer_active_solver_assessment, abstract experiment disk_spacers_direct, 2D only (theta=0,b=0). Actual config inspected: 3x3 finite disks in 3D WORLD with centers x=5,10,15 mm and y=-5,0,5 mm; selected 2D plane should intersect central row of three, verify actual. Disk diameter 0.2 mm, gas gap 0.2 mm, glass 1 mm, rho=2.1e10 ohm cm, 2000 V/gap, rate 1000 Hz/cm2, Lippmann-Riegler q(E,P,g) LUT at 1013 mbar. Insulated finite side HV feed inherited, no override; preserve native zero initial HV/flux, abrupt events 10/100/1000/10000 s, fixed target 11000 s, native per-launch wall limit 180 s. Computational settings direct Newton and capacitance solve, tol 1e-7 V, dt_min=dt_initial=0.002 s, dt_max=500 s, unchanged. Native gas z mesh 0.05 mm (four nominal cells across gap), this is production-operability benchmark not field peak convergence. No measurement comparison or empirical closure tuning. The prior Abbrescia finite-feed difficulty motivates checking this distinct actual active use case, not assuming failure or copper equivalence. Specific analyzer analyze.py reads stored snapshot in active interval if present, otherwise final state/current scales, and timing rows; may analyze incomplete stores, which must be explicitly labeled. Inspect source and actual persisted state, do not call common derive on incomplete store (requires completed). Native 180 s wall stop is expected resumable result, not automatically a solver failure; no resume authorized in this packet. A 240 s outer timeout accommodates native limit, persistence and specific analysis, not a guarantee. A completion, clean wall stop, solver exception or analyzer failure are distinct outcomes.
+
+## Active local execution packet RPC-034
+Status: READY. Code checkpoint 5e40c0468d0f77b6c73fbe19239d6f76937fbb89; owner local Codex. One native 2D point from disk_spacer_active_solver_assessment/disk_spacers_direct, no plan mutations, one launch only, no 3D, no retries or resume, no other proposal, no source/tests/config changes. Only committed changes docs/audit/RPC-034.md and CONTINUATION.md. Existing .venv, fresh detached sparse checkout, fresh isolated output, preserve dirty original checkout and all prior outputs. Stop on known CI failure. Outer timeout 240 s inclusive of specific analyzer, read-only inspection max 120 s total. Verify remote unchanged before evidence publication.
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor 5e40c0468d0f77b6c73fbe19239d6f76937fbb89 "$head_sha"
+git diff --name-only 5e40c0468d0f77b6c73fbe19239d6f76937fbb89 "$head_sha"
+# Only CONTINUATION.md allowed beyond evidence checkpoint.
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+df -h /tmp "$PWD"
+audit_dir=$(mktemp -d)
+run_root=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+```
+
+Save "$run_root/active.py" outside Git. Verify native stop policy and physical point before execution. Report resolved material/feed/mesh and actual source warnings. No changes to native plan, no seed. The analyzer is called only if a point manifest exists; a native wall-clock stop can persist an incomplete point and is not an error by itself. Use the actual script as CLI via subprocess with same interpreter and inherited environment. Preserve output even if analyzer fails; no retry.
+
+```python
+from pathlib import Path
+import json
+import subprocess
+import sys
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.shared.run_contracts import WallClockStop
+root = Path(sys.argv[1]).resolve()
+assert not root.exists()
+plan = build_proposal_plan(Path("configs/specific/proposals"),
+    "disk_spacer_active_solver_assessment",
+    abstract_experiment_ids={"disk_spacers_direct"}, dimensions={"2D"})
+assert len(plan.region.points) == 1
+p = plan.region.points[0]
+assert p.dimension == "2D" and p.spacer_shape == "disk"
+assert p.rate_hz_cm2 == 1000. and p.rho_ohm_cm == 2.1e10
+assert p.cfg["hv_feed"] is not None
+assert p.cfg["geometry"]["gap_mm"] == 0.2
+assert p.cfg["geometry"]["glass_thickness_mm"] == 1.
+assert p.cfg["geometry3d"]["disk_spacer_diameter_mm"] == 0.2
+assert p.cfg["electrical"]["voltage_per_gap_V"] == 2000.
+assert p.cfg["rate_loading"]["deposited_charge_model"] == "lippmann_riegler_qEg_lut"
+assert isinstance(plan.stop_policy,WallClockStop)
+assert plan.stop_policy.max_wall_time_s == 180.
+print(json.dumps({"point":p.point_id,"cfg":p.cfg,
+    "parameters":dict(plan.fixed_experiment_parameters[p.point_id]),
+    "stop":str(plan.stop_policy),"schedule":str(plan.operation_schedule),
+    "recording":str(plan.recording_policy)},default=str),flush=True)
+result = execute_proposal_to_store(plan,root,recording_policy=plan.recording_policy)
+print("production_completed",result.completed,flush=True)
+point = root/"points"/p.point_id
+assert (point/"manifest.json").is_file()
+m = json.loads((point/"manifest.json").read_text())
+print("point_execution",json.dumps(m["execution"],default=str),flush=True)
+subprocess.run([sys.executable,
+    "software/src/mrpc_analysis/specific/disk_spacer_active_solver_assessment/analyze.py",
+    str(root)],check=True)
+```
+
+```bash
+"$PY" -m py_compile "$run_root/active.py"
+timeout 240s "$PY" "$run_root/active.py" "$run_root/active/run" >"$run_root/active.log" 2>&1
+# Record actual exit status immediately; inspect preserved partial results on failure.
+```
+
+Report actual resolved point ID, physical WORLD/DOMAIN, mesh nodes/free/fixed, gas/spacer count and coordinates, feed conductivity and terminal geometry, material sigma/epsilon, closure identity and scope warnings, physical schedule/recording and stop policy. Verify manifest and payload hashes if present (including checkpoint when incomplete), source digest and rebuilt primitive spatial arrays; distinguish raw complete/incomplete and exact stop reason, simulated time, applied events, available snapshots, timing rows, rejected statuses, min/median/max dt, iteration and residual fields, active phase time/cost, memory, final finite potential and applied electrode values. If solver failure before persistence, inspect timing CSV and log only, report last accepted time as start+dt where valid; do not infer missing state or completion. If native wall stop, report checkpoint metadata and whether active interval reached, no resume. If completed, verify fixed target 11000 and four events, expected snapshots; no demand if incomplete. Specific analyzer may reconstruct using current plan and rounded ordinary potentials; independently verify its selected time/scales and point config against stored state, distinguish actual from planned flux window; if split state present use authoritative SplitVoltageState reconstruction contract and report potential diagnostic precision limits. For stored active snapshot or final active state, report nonzero deposition, total positive/negative/net nodal current, gap current-density distribution including blocked columns separately, active-area weighted field/gap voltage and current if supported by model; verify sign/units/source conservation only where physical closure supports it. No fabricated zero-flux/active data or assumption stationary DC balance in transient; if stationary comparison warranted report actual state timing and free-node G V-I residual explicitly as DC residual, not dynamic conservation. Analyzer output paths and hashes; if analyzer fails distinguish simulation from analysis, no repair. No extra solver invocations or repeats, no changes to thresholds. Read-only inspection max 120 s, no common analysis rerun. Next ChatGPT decision depends on actual progress and bottleneck; preserve simplicity. Do not start pitch sweep or 3D until reviewed.
+
+Before publication fetch and confirm remote unchanged, stage only docs/audit/RPC-034.md and CONTINUATION.md, update top-level owner and active status EXECUTED (including clean native wall stop with usable evidence) or BLOCKED (unexpected failure), review diff, normal fast-forward push, verify remote and observed CI; no redundant CI-only commit. Ask user to continue in ChatGPT. No merge to main.
