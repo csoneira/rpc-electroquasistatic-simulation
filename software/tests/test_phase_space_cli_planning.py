@@ -58,3 +58,47 @@ def test_canonical_launcher_confirmation_can_abort_before_writing(tmp_path: Path
     assert "Proceed? [y/N]" in result.stdout
     assert "proposal run aborted; no fixed experiments were executed" in result.stderr
     assert not output.exists()
+
+
+def _active_disk_args(dimension: str) -> tuple[str, ...]:
+    return (
+        "--proposal-root", str(PROPOSAL_ROOT),
+        "--proposal", "disk_spacer_active_solver_assessment",
+        "--abstract-experiment", "disk_spacers_direct",
+        "--dimension", dimension,
+    )
+
+
+def test_native_2d_runtime_budget_preserves_physical_target(tmp_path: Path):
+    output = tmp_path / "must_not_exist"
+    result = _run(*_active_disk_args("2D"), "--plan-only", "--output", str(output))
+    assert result.returncode == 0, result.stderr
+    assert "stop: up to 180 wall-clock s per launch; physical target: fixed time 11000 s" in result.stdout
+    assert "simulated safety horizon 11000 s" in result.stdout
+    assert not output.exists()
+
+
+def test_explicit_wall_budget_overrides_native_2d_budget(tmp_path: Path):
+    output = tmp_path / "must_not_exist"
+    result = _run(*_active_disk_args("2D"), "--stop-after-wall-seconds", "42",
+                  "--plan-only", "--output", str(output))
+    assert result.returncode == 0, result.stderr
+    assert "stop: up to 42 wall-clock s per launch; physical target: fixed time 11000 s" in result.stdout
+    assert not output.exists()
+
+
+def test_explicit_step_limit_overrides_native_2d_budget(tmp_path: Path):
+    output = tmp_path / "must_not_exist"
+    result = _run(*_active_disk_args("2D"), "--stop-after-steps", "0",
+                  "--plan-only", "--output", str(output))
+    assert result.returncode == 0, result.stderr
+    assert "stop: 0 accepted superstep(s), safety horizon 11000 s" in result.stdout
+    assert not output.exists()
+
+
+def test_native_3d_runtime_budget_preserved(tmp_path: Path):
+    output = tmp_path / "must_not_exist"
+    result = _run(*_active_disk_args("3D"), "--plan-only", "--output", str(output))
+    assert result.returncode == 0, result.stderr
+    assert "stop: up to 180 wall-clock s per launch; physical target: fixed time 11000 s" in result.stdout
+    assert not output.exists()
