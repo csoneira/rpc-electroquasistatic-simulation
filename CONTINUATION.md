@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-038, 2026-12-08
+## Checkpoint: RPC-039, 2026-12-08
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-037 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-038 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; RPC-031 stopped at geometry representation; RPC-032 completed a passive disk run; RPC-033 reconciled its field windows. RPC-034 blocked at runner stop-policy preflight. RPC-035 focused CLI tests and plan-only checks passed, but the native active point failed in Newton before point persistence; see [docs/audit/RPC-035.md](docs/audit/RPC-035.md). RPC-036 reproduced that failure and captured the failed iterate; see [docs/audit/RPC-036.md](docs/audit/RPC-036.md). RPC-037 reached the active state with a bounded seed and certified one existing split step; see [docs/audit/RPC-037.md](docs/audit/RPC-037.md). RPC-038 completed one seeded adaptive split segment from physical 100 to 101 s; see [docs/audit/RPC-038.md](docs/audit/RPC-038.md). Starting-checkpoint CI 48049892461/48049902910 passed; evidence CI 48052458846/48052471127 passed (471 tests, 4 expected warnings); RPC-036 starting-head CI 48053597431/48053605369 and evidence CI 48056453095/48056463048 passed; RPC-037 starting-head CI 48066852502/48066862010 and evidence CI 48074840800/48074854839 passed; RPC-038 starting-head CI 48097607918/48097624505 passed. Next responsible agent: CHATGPT.
+- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; RPC-031 stopped at geometry representation; RPC-032 completed a passive disk run; RPC-033 reconciled its field windows. RPC-034 blocked at runner stop-policy preflight. RPC-035 focused CLI tests and plan-only checks passed, but the native active point failed in Newton before point persistence; see [docs/audit/RPC-035.md](docs/audit/RPC-035.md). RPC-036 reproduced that failure and captured the failed iterate; see [docs/audit/RPC-036.md](docs/audit/RPC-036.md). RPC-037 reached the active state with a bounded seed and certified one existing split step; see [docs/audit/RPC-037.md](docs/audit/RPC-037.md). RPC-038 completed one seeded adaptive split segment from physical 100 to 101 s; see [docs/audit/RPC-038.md](docs/audit/RPC-038.md). Starting-checkpoint CI 48049892461/48049902910 passed; evidence CI 48052458846/48052471127 passed (471 tests, 4 expected warnings); RPC-036 starting-head CI 48053597431/48053605369 and evidence CI 48056453095/48056463048 passed; RPC-037 starting-head CI 48066852502/48066862010 and evidence CI 48074840800/48074854839 passed; RPC-038 starting-head CI 48097607918/48097624505 and evidence CI 48103849572/48103869819 passed. Next responsible agent: local Codex (RPC-039 extended seeded active segment).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. After RPC-038 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
+- Remote HEAD is authoritative. After RPC-039 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -1647,7 +1647,7 @@ Reviewed RPC-037 evidence b3206b290bb2fed87c141163167668dc2885248c; only CONTINU
 
 Use existing adaptive driver in split mode, initial seed = RPC-037 saved exact split coordinates at physical 100 s (before first active advance), constant nominal HV/flux, local elapsed time 0..1 s corresponds physical 100..101 s. First adaptive attempt dt_initial=0.002 s, unchanged native time controls; existing split defaults. Physical target 101 s selected because it is the next native recorded snapshot after flux activation. Native operations after 101 s are outside segment, no events within interval. Explicit local schedule initial HV=flux=1, no events, no equilibrium policies. This is a separate in-memory diagnostic segment, not a native production proposal, full cycle, formal resume or equivalent restart history. Full physical native plan remains 11000 s. No passive repeat or use of rounded step output. Preserve native mesh, materials, closure, feed; change only numerical potential_representation to split in copied config. Record only initial/final snapshots, ordinary snapshot arrays are lossy; authoritative final split reference/correction and checkpoint if incomplete. No analyzer that reads rounded snapshots as authoritative. Keep existing accepted step control including actual potential/field temporal error, no tolerances changed. Use 180 s wall budget and 240 s outer timeout; if clean wall stop retain valid partial result, no resume. If failure record stage, timing and split solver exception, no retry. Prior report's "passive conductive residual" is a DC graph diagnostic, not dynamic balance. No claim passive stage physically certified.
 
-## Active local execution packet RPC-038
+## Historical local execution packet RPC-038
 Status: EXECUTED. Source checkpoint b3206b290bb2fed87c141163167668dc2885248c; starting remote head e3cd606ea4329258b4adb757913ea590f6212ba7; owner CHATGPT. The bounded split adaptive segment completed physical 100–101 s in 23 accepted supersteps with no rejects/errors. Active patch observables and DC diagnostics were reconstructed from authoritative split states; limitations and artifacts are in [docs/audit/RPC-038.md](docs/audit/RPC-038.md). No source, configuration, seed, or prior result changed. This does not certify the full native cycle. No further run or source change is authorized by this packet; return to ChatGPT.
 
 The following temporary runner uses actual SlowRPCSimulation, run_transient, SplitVoltageState, save_point_result APIs. Check exact retained hashes and code digest, build once and verify primitive arrays before evolution. Native config equality checked before numerical variant. Use explicit initial schedule; no ideal voltage jump at local t=0. Preserve provenance and map local time to physical time in report. Save final/partial point in isolated directory, not prior native store.
@@ -1786,3 +1786,143 @@ Read-only inspection: verify original seed files unchanged, rebuilt primitive ar
 - Starting/tested branch head: `e3cd606ea4329258b4adb757913ea590f6212ba7`; source code matches packet checkpoint `b3206b290bb2fed87c141163167668dc2885248c` (documentation-only commit in between). Starting-head push and pull-request CI runs `48097607918` and `48097624505` passed.
 - The prescribed runner compiled and completed. One 1 s segment reached physical 101 s with 23 accepted supersteps, zero rejected attempts, and zero solver errors. Read-only payload and active-patch inspections passed; the original seed hashes still match. No full proposal, adaptive segment extension, or local test suite was run.
 - Details, limitations, and artifact hashes are in [docs/audit/RPC-038.md](docs/audit/RPC-038.md). RPC-038 status: **EXECUTED**. Next responsible agent: **CHATGPT**. No further execution authorized; no merge to `main`.
+
+
+## RPC-039: extended seeded active evolution, physical 101 to 500 s
+Reviewed RPC-038 evidence 0e9ccc5eab6047e9b11556a30d2c0cfeb9bff4fe; only CONTINUATION.md and docs/audit/RPC-038.md changed since tested e3cd606e. Source CI 48097607918/48097624505 and evidence CI 48103849572/48103869819 completed/success. Native physical inputs retained; only copied cfg.temporal2d.newton.potential_representation="split". Segment local 0..1 s (physical 100..101 s) completed 23 accepted supersteps, no rejects or solver errors; 69 implicit solves, 2–3 Newton iterations; dt min/median/max 0.002/0.064/0.064 s, last 0.01 s. Profile solver-attempt elapsed 6.3160 s, peak RSS 89.73 MiB. Max normalized potential/temporal error 0.0332071, native potential atol 1 V/rtol 1e-3; gap-field temporal check disabled (atol unset), hard signed field-change check disabled, observed relative field magnitude change 8.10755e-5..1.87179e-3. Zero field-error timing values are not proof field accuracy. Initial/final split pairs verified, fixed [0,2000] V, unchanged reference. 50 active gas patches, total area 0.01739 m2; 54 inactive/blocked nominal area 0.00261 m2 (10 spacer,44 exterior). Local flux nonzero count 60 is not the active gas patch count. At 100/101 s mean signed field 9.9999572e6/9.8037608e6 V/m; mean gap voltage 1999.9914/1960.7522 V; mean j 3.74333e-10/2.94033e-10 A/cm2, +/- deposition 6.50965e-8/5.11324e-8 A, net zero. Source differences from RPC-037 failed iterate and single-step report need not match seed and adaptive endpoint; compare like states. DC free residual 1.80671e-4 -> 2.31273e-9 A, final terminal DC -/+2.39721e-8 A, net ~2.82e-16 A; rounded final DC residual 1.51033e-8 A, rounded terminal residual asymmetry. Not independent dynamic certificate or equilibrium. No measured detector data. Each successful split implicit advance passed existing solver checks; individual half-step states not stored. Close first adaptive-second objective.
+
+Next test one extended segment from exact stored RPC-038 final split pair at physical 101 s to next native snapshot 500 s (local elapsed 399 s). Initial controller dt resets to native dt_initial, not a byte-identical restart; no new HV or flux events, constant nominal scales. Native physical controls unchanged, no reference rebasing, preserve separate arrays. No repeat of seed or earlier second. Use 180 s wall budget and 240 s outer timeout; actual progress not promised. A valid wall stop with usable persisted checkpoint is evidence, not completion; no resume in this packet. No attempt to claim plateau equilibrium from endpoint alone. Compare final DC residual and terminal reaction, active-area weighted voltage/current and field distribution against RPC-038 and nominal. If possible report near-spacer vs away columns with explicit masks and represented areas, no new geometry. No full cycle or 3D. Snapshot arrays remain lossy; authoritative final split pair is required for electrical metrics. Defer full split HV startup and later event handling, and split snapshot analysis changes until active plateau operability reviewed. No source modifications warranted by RPC-038.
+
+## Active local execution packet RPC-039
+Status: READY. Code checkpoint 0e9ccc5eab6047e9b11556a30d2c0cfeb9bff4fe; owner local Codex. One adaptive split segment physical 101..500 s, no other evolution or tests. 240 s outer timeout including 180 s wall budget, 120 s total read-only inspection. Existing .venv and fresh detached sparse checkout per RPC-034 shell instructions with checkpoint 0e9ccc5eab6047e9b11556a30d2c0cfeb9bff4fe, only CONTINUATION.md allowed beyond evidence. Stop on known CI failure, hash/provenance mismatch, changed config or missing authoritative split pair. Only committed changes docs/audit/RPC-039.md and CONTINUATION.md. Preserve original checkout and all prior outputs. No source/config modifications, tolerance changes, ramp, passive rerun, resume, split threshold sweep or 3D.
+
+Use actual persisted RPC-038 final pair, not rounded snapshot or RPC-037 single-step state. Verify previous manifest, payloads, native copied cfg and exact rebuilt arrays. The explicit local schedule is constant HV and flux, no events, final time 399 s. Retain only local 0/final target snapshots as in RPC-038. Persist final and/or incomplete checkpoint separately. Use existing split defaults. The original source physical offset and native plan are recorded; no claim exact native controller continuation.
+
+```python
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+import json
+import sys
+import numpy as np
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.backends.serialization import jsonable
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.shared.run_contracts import FixedTimeStop, WallClockStop
+from mrpc_sim.shared.operations import OperationSchedule
+from mrpc_sim.shared.execution_environment import git_revision
+from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState, SplitEQSSolver
+from mrpc_sim.storage.result_store import save_point_result
+from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
+
+root=Path(sys.argv[1]).resolve()
+assert not root.exists()
+root.mkdir(parents=True)
+prior=Path("/tmp/rpc-eqs-rpc038-runs/segment/segment_point")
+checks={
+    "manifest.json":"bfa3c0131648c29e0ba3122d336dd9bb1420eac26bbe141975ad58541ce6e65f",
+    "final_state.npz":"7de1d357283233d6066847066023fef4f486337819d7a1ad88bfdca5d0fcdada",
+    "snapshots.npz":"87d12c20d40a12731c3e0210748a47e5d14b7b4c3e898c8558c03f11ea496945",
+    "diagnostics.npz":"8558c664a48117e847d80dc6df592d1a2609715bc3dddf38e4d9e63bebd1eaa9",
+}
+for name,digest in checks.items():
+    assert sha256_file(prior/name)==digest,name
+manifest=json.loads((prior/"manifest.json").read_text())
+verify_point_payloads(prior,manifest)
+assert simulation_code_digest()==manifest["simulation_input_digest"]
+ex=manifest["execution"]
+assert ex["completed"] and ex["stop_reason"]=="fixed_time_reached"
+assert ex["end_time_s"]==1.
+assert ex["initial_seed_provenance"]["physical_time_offset_s"]==100.
+assert not ex["applied_operation_events"]
+schedule=OperationSchedule(events=(),initial_hv_scale=1.,initial_flux_scale=1.)
+assert ex["operation_schedule"]==schedule.as_dict()
+plan=build_proposal_plan(Path("configs/specific/proposals"),
+    "disk_spacer_active_solver_assessment",
+    abstract_experiment_ids={"disk_spacers_direct"},dimensions={"2D"})
+assert len(plan.region.points)==1 and plan.stop_policy==FixedTimeStop(11000.)
+p=plan.region.points[0]
+assert p.point_id=="disk_spacers_direct__p0001" and p.dimension=="2D"
+cfg=deepcopy(p.cfg)
+assert cfg["temporal2d"]["newton"].get("potential_representation","absolute")=="absolute"
+cfg["temporal2d"]["newton"]["potential_representation"]="split"
+assert jsonable(cfg)==manifest["point"]["cfg"]
+variant=replace(p,cfg=cfg)
+simulation=SlowRPCSimulation(variant)
+m=simulation.model
+with np.load(prior/"final_state.npz",allow_pickle=False) as raw:
+    for name,value in backend_for_dimension("2D").primitive_spatial_arrays(m).items():
+        np.testing.assert_array_equal(raw[name],value)
+    state=SplitVoltageState.from_stored(raw)
+    assert state is not None
+    old=raw["potential_V"].copy()
+np.testing.assert_array_equal(state.rounded_potential_V(),old)
+assert m.N==4680 and len(m.fixed_idx)==2
+m.apply_operations(hv_scale=1.,flux_scale=1.,potential_V=None)
+assert np.array_equal(state.reference_V[m.fixed_idx],m.fixed_V)
+assert not np.any(state.correction_V[m.fixed_idx])
+assert np.count_nonzero(m.local_flux_Hz_cm2)==60
+recording=replace(plan.recording_policy,snapshot_times_s=(0.,399.))
+stop=WallClockStop(180.,399.,FixedTimeStop(399.))
+provenance={"method":"RPC-038 exact stored final split pair",
+    "source_point":str(prior),"source_hashes":checks,
+    "physical_time_offset_s":101.,"source_local_end_time_s":1.,
+    "source_physical_end_time_s":101.,
+    "controller_restart":"native dt_initial; not exact checkpoint resume"}
+print("seeded_segment",json.dumps({"point":variant.point_id,
+    "cfg":cfg,"schedule":schedule.as_dict(),"stop":str(stop),
+    "recording":str(recording),"provenance":provenance},default=str),flush=True)
+with ExecutionTimingLog(root/"execution_timing.csv",{
+    "proposal_id":plan.proposal_id,"run_id":"rpc039_seeded_segment",
+    "point_id":p.point_id,"dimension":"2D","code_revision":git_revision(),
+    "code_digest":simulation_code_digest(),
+}) as timing:
+    result=simulation.run_transient(stop_policy=stop,recording_policy=recording,
+        operation_schedule=schedule,initial_potential_V=state,
+        initial_state_source="provided",initial_seed_provenance=provenance,
+        timing_callback=timing.write)
+point=save_point_result(result,root/"segment_point")
+out=json.loads((point/"manifest.json").read_text())
+verify_point_payloads(point,out)
+assert result.potential_reference_V is not None
+assert result.potential_correction_V is not None
+final=SplitVoltageState(result.potential_reference_V,result.potential_correction_V)
+np.testing.assert_array_equal(final.reference_V,state.reference_V)
+np.testing.assert_array_equal(final.rounded_potential_V(),result.final_potential_V)
+np.testing.assert_array_equal(result.snapshots[0.],old)
+assert not result.applied_operation_events
+assert np.array_equal(final.reference_V[m.fixed_idx],m.fixed_V)
+assert not np.any(final.correction_V[m.fixed_idx])
+solver=SplitEQSSolver(m)
+def metrics(s):
+    f=solver.fields(s)
+    dep=m.deposition_from_gap_fields(f)
+    return {"field_shape":f.shape,"field_min_V_m":float(np.min(f)),
+        "field_max_V_m":float(np.max(f)),"source_inf_A":float(np.max(np.abs(dep.current_A))),
+        "source_positive_A":float(dep.current_A[dep.current_A>0].sum()),
+        "source_negative_A":float(dep.current_A[dep.current_A<0].sum()),
+        "source_net_A":float(dep.current_A.sum()),
+        "dc_edge_residual_A":solver.stationary_residual_inf_A(s)}
+print("SEGMENT",json.dumps({"completed":result.completed,"stop_reason":result.stop_reason,
+    "elapsed_physical_s":result.end_time_s,"absolute_physical_end_s":101.+result.end_time_s,
+    "supersteps":result.supersteps,"initial":metrics(state),"final":metrics(final),
+    "correction_change_inf_V":float(np.max(np.abs(final.correction_V-state.correction_V))),
+    "snapshot_times_s":list(result.snapshots)},indent=2),flush=True)
+if result.completed:
+    assert result.end_time_s==399. and result.stop_reason=="fixed_time_reached"
+    np.testing.assert_array_equal(result.snapshots[399.],result.final_potential_V)
+else:
+    assert result.stop_reason=="wall_clock_limit_reached"
+    assert result.resume_checkpoint is not None
+```
+
+Save as "$run_root/segment.py" outside Git. Compile then invoke once:
+```bash
+"$PY" -m py_compile "$run_root/segment.py"
+timeout 240s "$PY" "$run_root/segment.py" "$run_root/segment" >"$run_root/segment.log" 2>&1
+# Record actual exit status immediately; inspect preserved artifacts even on exception.
+```
+
+Read-only inspection <=120 s total: reuse/adapt existing RPC-038 postcheck.py and timing_summary.py outside Git (inspect actual code, do not overwrite originals). Use RPC-038 final split pair as initial, no ordinary reconstitution, report exact point/provenance/hash and unchanged source files, actual physical endpoint (101+local), timing counts, full/half implicit iteration counts, min/median/max dt, normalized error range, active/disabled controller checks, signed limiter status, timing/RSS, actual rejected/error stage. If failure before persistence use timing/log only, no fabricated final state, no retry. If completed or clean wall stop, compare initial and final authoritative fields and source: active gas patch areas, blocked/exterior classification, active-area weighted gap voltage/current density, field ranges, positive/negative/net deposition, free and fixed DC edge residuals, terminal values; rounded companion comparison separately. Confirm initial values reproduce RPC-038 final within reported precision. If possible report near-spacer vs away areas and metrics using explicit physical regions and positive overlap (not required if masks unavailable); distinguish 2D nominal depth and local charge closure from experiment. Do not equate DC residual with dynamic conservation or stationary convergence; no independent dynamic certification without retained half steps. Report all retained hashes, exact actual result and limitations. No common or specific analyzer based on rounded intermediate snapshots. Successful segment or usable clean wall stop EXECUTED, unexpected failure/setup mismatch BLOCKED. No further run or resume. Before publication verify remote unchanged, commit only docs/audit/RPC-039.md and CONTINUATION.md, update owner CHATGPT/status, normal fast-forward push, verify remote and observed CI. No redundant CI-only commit. Ask user to continue in ChatGPT. No merge to main.
