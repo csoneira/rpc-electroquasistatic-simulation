@@ -102,3 +102,35 @@ def test_active_planar_stationary_field_matches_scalar_voltage_sag(dimension):
     np.testing.assert_allclose(
         model.gap_effective_fields(result.potential_V) * GAP_M, expected, rtol=1e-10,
     )
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_split_field_metrics_preserve_native_spatial_shape(dimension):
+    """The same physical state has identical public metric shapes and values."""
+    from mrpc_analysis.shared.metrics import field_state_metrics
+    from mrpc_analysis.shared.comparisons import compare_gap_fields
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
+
+    model = planar_model(dimension, 1, active=True)
+    model.apply_operations(hv_scale=1.0, flux_scale=1.0)
+    voltage = model.initial_state()
+    ordinary = field_state_metrics(model, voltage)
+    state = SplitVoltageState.from_reference(voltage)
+    split = field_state_metrics(model, state)
+    shape = ((model.n_gaps, model.ny, model.nx) if dimension == "3D"
+             else (model.n_gaps, model.nx))
+    assert ordinary["effective_E_kVcm"].shape == split["effective_E_kVcm"].shape == shape
+    assert ordinary["active"].shape == split["active"].shape == shape
+    np.testing.assert_array_equal(ordinary["active"], split["active"])
+    for key in ("effective_E_kVcm", "mean_E_kVcm", "median_E_kVcm",
+                "std_E_kVcm", "min_E_kVcm", "max_E_kVcm", "mean_abs_loading_j_nAcm2"):
+        np.testing.assert_allclose(split[key], ordinary[key], rtol=1e-12, atol=1e-10)
+    comparison = compare_gap_fields(model, voltage, model, state)
+    assert comparison.delta_E_kVcm.shape == shape
+    assert comparison.max_abs_delta_E_kVcm <= 1e-10
+    model.cfg.setdefault(f"temporal{dimension.lower()}", {}).setdefault("newton", {})[
+        "potential_representation"] = "split"
+    with pytest.raises(ValueError, match="authoritative SplitVoltageState"):
+        field_state_metrics(model, voltage)
+    np.testing.assert_allclose(field_state_metrics(model, state)["effective_E_kVcm"],
+                               ordinary["effective_E_kVcm"], rtol=1e-12, atol=1e-10)

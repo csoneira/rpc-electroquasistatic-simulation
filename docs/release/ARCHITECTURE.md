@@ -50,3 +50,7 @@ The authoritative final split pair is required for electrical diagnostics; round
 ## Specific analysis boundaries (RPC-048)
 
 Passive HV field/voltage histories and Abbrescia snapshot comparison require ordinary saved potentials. The shared store predicate detects declared or archived split states (including incomplete pairs); the guards refuse quantitative rounded histories. Shared single-state metrics accept the authoritative pair, not a configured split model's rounded array. HADES archived interpolation preserves split coordinates; coating drop is computed from separately averaged components, and missing authoritative historical excursion is explicit. Mesh-scaling workers benchmark an ordinary assembled passive matrix, not a stored split trajectory. Plotting scalar potential views remains permitted. No raw schema expansion.
+
+## Local scientific-data and metric contracts (RPC-049)
+
+Analysis literature data live under data/measurements and data/simulations, not in the solver. Sparse audit worktrees must include the exact tracked data used by selected tests and resolve imported modules inside the tested worktree. No dummy data or measurement substitution. The 3D deposition geometry uses flattened x-y patches internally; public field_state_metrics returns (n_gaps, ny, nx) for both ordinary and split representations, and (n_gaps, nx) in 2D. Comparison requires matching shapes and masks; numerical physical parameters are unchanged.

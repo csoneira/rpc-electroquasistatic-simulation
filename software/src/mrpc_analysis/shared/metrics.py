@@ -54,7 +54,10 @@ def field_state_metrics(model, potential_V) -> dict[str, object]:
 
     if isinstance(potential_V, SplitVoltageState):
         solver = SplitEQSSolver(model)
-        shape = np.shape(solver.geometry.patch_area_m2)
+        # Deposition geometry flattens x-y patches in 3D internally.
+        # The public metric must retain the ordinary spatial grid contract.
+        shape = ((model.n_gaps, model.ny, model.nx) if hasattr(model, "y")
+                 else (model.n_gaps, model.nx))
         fields = solver.fields(potential_V).reshape(shape)
         deposition = model.deposition_from_gap_fields(fields)
     else:
