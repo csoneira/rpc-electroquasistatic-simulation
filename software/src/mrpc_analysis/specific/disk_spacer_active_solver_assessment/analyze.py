@@ -18,7 +18,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(ROOT / "software" / "src"))
 
-from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_analysis.shared.derived_point import _check_input_provenance, _spec_from_manifest
+from mrpc_analysis.shared.operating_state import final_scales, restore_scales
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 
 
@@ -27,69 +31,103 @@ def _json(path: Path) -> dict:
 
 
 def _current_scales(execution: dict) -> tuple[float, float]:
+    """Recover actual final setpoints, including an incomplete checkpoint."""
     checkpoint = execution.get("resume_checkpoint") or {}
     if "operation_hv_scale" in checkpoint and "operation_flux_scale" in checkpoint:
         return float(checkpoint["operation_hv_scale"]), float(checkpoint["operation_flux_scale"])
-    events = execution.get("applied_operation_events", [])
-    hv, flux = 0.0, 0.0
-    for event in events:
-        if event.get("hv_scale") is not None:
-            hv = float(event["hv_scale"])
-        if event.get("flux_scale") is not None:
-            flux = float(event["flux_scale"])
-    return hv, flux
+    return final_scales(execution.get("operation_schedule"),
+                        execution.get("applied_operation_events", ()))
+
+
+def _scales_at_snapshot(execution: dict, time_s: float) -> tuple[float, float]:
+    """Snapshots at event timestamps are post-event, not pre-event states."""
+    events = [event for event in execution.get("applied_operation_events", ())
+              if float(event["time_s"]) <= time_s + 1e-12]
+    return final_scales(execution.get("operation_schedule"), events)
 
 
 def _flux_window(execution: dict) -> tuple[float | None, float | None]:
-    schedule = execution.get("operation_schedule", {})
-    flux = float(schedule.get("initial_flux_scale", 0.0))
+    """Most recent realized irradiation window; never use future planned events."""
+    flux = final_scales(execution.get("operation_schedule"))[1]
     start = 0.0 if flux > 0.0 else None
     stop = None
-    for event in schedule.get("events", []):
-        value = event.get("flux_scale")
-        if value is None:
-            continue
-        value = float(value)
+    for event in execution.get("applied_operation_events", ()):
+        value = float(event["flux_scale"])
         if flux <= 0.0 < value:
-            start = float(event["time_s"])
+            start, stop = float(event["time_s"]), None
         elif flux > 0.0 >= value:
             stop = float(event["time_s"])
         flux = value
     return start, stop
 
 
-def _deposition_diagnostic(point, point_dir: Path) -> dict:
+def _deposition_diagnostic(point_dir: Path) -> dict:
+    """Evaluate an actual stored state without replaying physical evolution.
+
+    Ordinary snapshots retain the ordinary numerical representation. A split
+    snapshot stores only a rounded companion, so it cannot replace the
+    authoritative final reference/correction pair in electrical diagnostics.
+    If no active split pair was retained, report final-state metrics and
+    explicitly mark the active-state diagnostic unavailable.
+    """
     manifest = _json(point_dir / "manifest.json")
-    execution = manifest.get("execution", {})
-    state_time_s = float(execution.get("end_time_s", 0.0))
+    verify_point_payloads(point_dir, manifest,
+                          selected={"final_state.npz", "snapshots.npz"})
+    provenance = _check_input_provenance(point_dir, manifest, False)
+    point = _spec_from_manifest(manifest)
+    execution = manifest["execution"]
+    saved_time_s = float(execution["end_time_s"])
+    state_time_s = saved_time_s
     hv_scale, flux_scale = _current_scales(execution)
-    flux_on_s, flux_off_s = _flux_window(execution)
+    model = build_model(point)
     with np.load(point_dir / "final_state.npz", allow_pickle=False) as stored:
         potential = np.asarray(stored["potential_V"], dtype=float)
+        split_state = SplitVoltageState.from_stored(stored)
+        for name, value in backend_for_dimension(point.dimension).primitive_spatial_arrays(model).items():
+            if name not in stored or not np.array_equal(stored[name], value):
+                raise RuntimeError(f"analysis reconstruction differs from persisted {name}")
+    temporal = point.cfg.get(f"temporal{point.dimension.lower()}", {})
+    if temporal.get("newton", {}).get("potential_representation") == "split" and split_state is None:
+        raise ValueError("split point lacks authoritative final potential pair")
+
+    selection = "final_state"
     snapshots_path = point_dir / "snapshots.npz"
-    if snapshots_path.is_file():
+    if split_state is None and snapshots_path.is_file():
         with np.load(snapshots_path, allow_pickle=False) as snapshots:
             times = np.asarray(snapshots["time_s"], dtype=float)
-            # Evaluate the latest recorded state inside this fixed experiment's
-            # irradiation window, even when the final state is after shutdown.
-            in_window = times >= flux_on_s if flux_on_s is not None else np.zeros(times.shape, dtype=bool)
-            if flux_off_s is not None:
-                in_window &= times < flux_off_s
-            candidates = np.flatnonzero(in_window)
-            if candidates.size:
-                index = int(candidates[-1])
-                state_time_s = float(times[index])
+            candidates = [
+                (float(time), index, scales)
+                for index, time in enumerate(times)
+                if float(time) < saved_time_s
+                and (scales := _scales_at_snapshot(execution, float(time)))[1] > 0.
+            ]
+            if candidates and flux_scale <= 0.:
+                state_time_s, index, (hv_scale, flux_scale) = max(candidates, key=lambda row: row[0])
                 potential = np.asarray(snapshots["potential_V"][index], dtype=float)
-                hv_scale, flux_scale = 1.0, 1.0
-    model = build_model(point)
-    model.apply_operations(hv_scale=hv_scale, flux_scale=flux_scale)
-    deposition = model.deposition_result(potential)
+                selection = "latest_active_snapshot"
+
+    restore_scales(model, (hv_scale, flux_scale))
+    if (potential.shape != (model.N,) or not np.all(np.isfinite(potential))
+            or not np.allclose(potential[model.fixed_idx], model.fixed_V, rtol=0., atol=1e-8)):
+        raise ValueError("stored potential is incompatible with reconstructed model or applied HV")
+    if split_state is not None:
+        deposition = model.deposition_from_gap_fields(SplitEQSSolver(model).fields(split_state))
+        precision = "split_final"
+        if flux_scale <= 0.:
+            selection = "final_state_active_split_unavailable"
+    else:
+        deposition = model.deposition_result(potential)
+        precision = "absolute_float64"
     density = np.asarray(deposition.gap_current_density_A_cm2, dtype=float)
     current = np.asarray(deposition.current_A, dtype=float)
     return {
         "closure_id": str(deposition.closure_id),
-        "saved_time_s": float(execution.get("end_time_s", 0.0)),
+        "saved_time_s": saved_time_s,
         "deposition_state_time_s": state_time_s,
+        "deposition_state_selection": selection,
+        "deposition_state_precision": precision,
+        "active_state_available": bool(flux_scale > 0.),
+        "input_provenance_status": provenance["status"],
         "hv_scale": hv_scale,
         "flux_scale": flux_scale,
         "flux_Hz_cm2": float(point.rate_hz_cm2) * flux_scale,
@@ -98,6 +136,7 @@ def _deposition_diagnostic(point, point_dir: Path) -> dict:
         "deposition_current_l2_A": float(np.linalg.norm(current)),
         "deposition_current_net_A": float(np.sum(current)),
         "nonzero_deposition": bool(np.any(current != 0.0)),
+        # Absolute extrema are display quantities, not sub-ULP electrical drops.
         "potential_min_V": float(np.min(potential)),
         "potential_max_V": float(np.max(potential)),
     }
@@ -110,18 +149,8 @@ def main() -> None:
     run = args.run.resolve()
     run_manifest = _json(run / "region_manifest.json")
     proposal_id = str(run_manifest["proposal_id"])
-    fixed = run_manifest.get("fixed_experiments", {})
-    abstract_ids = {
-        str(entry["abstract_experiment_id"])
-        for entry in fixed.values()
-        if entry.get("abstract_experiment_id")
-    }
-    plan = build_proposal_plan(
-        ROOT / "configs" / "specific" / "proposals",
-        proposal_id,
-        abstract_experiment_ids=abstract_ids,
-    )
-    points = {point.point_id: point for point in plan.region.points}
+    # Analyze the executed fixed experiments, not today's proposal catalog.
+    point_ids = run_manifest.get("point_order", list(run_manifest.get("fixed_experiments", {})))
 
     timing_path = run.parent / "metadata" / "execution_timing.csv"
     with timing_path.open(newline="", encoding="utf-8") as handle:
@@ -140,12 +169,12 @@ def main() -> None:
             writer.writerows(solver_rows)
 
     point_reports = []
-    for point_id, point in points.items():
+    for point_id in point_ids:
         point_dir = run / "points" / point_id
         if not (point_dir / "manifest.json").is_file():
             continue
         point_manifest = _json(point_dir / "manifest.json")
-        dep = _deposition_diagnostic(point, point_dir)
+        dep = _deposition_diagnostic(point_dir)
         point_rows = [row for row in solver_rows if row.get("point_id") == point_id]
         accepted = [row for row in point_rows if row.get("status") == "accepted"]
         details = [json.loads(row.get("details_json") or "{}") for row in accepted]
@@ -161,13 +190,10 @@ def main() -> None:
             for row in point_events
             if row.get("event") == name and row.get("elapsed_s")
         )
-        point_manifest = _json(run / "points" / point_id / "manifest.json")
         flux_on_s, flux_off_s = _flux_window(point_manifest.get("execution", {}))
         active_rows = [
             row for row in accepted
-            if flux_on_s is not None
-            and float(row["simulated_time_s"]) >= flux_on_s
-            and (flux_off_s is None or float(row["simulated_time_s"]) < flux_off_s)
+            if _scales_at_snapshot(point_manifest["execution"], float(row["simulated_time_s"]))[1] > 0.
         ]
         active_details = [json.loads(row.get("details_json") or "{}") for row in active_rows]
         active_wall = [float(row["elapsed_s"]) for row in active_rows]
@@ -221,7 +247,7 @@ def main() -> None:
     report = {
         "proposal_id": proposal_id,
         "run_id": run.name,
-        "timing_csv": str(timing_path.relative_to(ROOT)),
+        "timing_csv": str(timing_path),
         "points": point_reports,
     }
     (out / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -234,7 +260,8 @@ def main() -> None:
     print(f"Active solver summary: {out / 'summary.json'}")
     for item in point_reports:
         print(
-            f"{item['point_id']}: t={item['saved_time_s']:g} s, "
+            f"{item['point_id']}: deposition state t={item['deposition_state_time_s']:g} s, "
+            f"{item['deposition_state_selection']}, "
             f"I_dep active={item['nonzero_deposition']}, "
             f"max |j_dep|={item['gap_current_density_max_abs_A_cm2']:.4g} A/cm^2, "
             f"steps={item['accepted_steps']}, Newton={item['newton_iterations_total']}, "
