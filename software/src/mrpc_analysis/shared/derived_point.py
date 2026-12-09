@@ -32,7 +32,7 @@ from .metrics import _source_weights
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
-DERIVED_SCHEMA_VERSION = 5
+DERIVED_SCHEMA_VERSION = 6
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",
@@ -255,6 +255,13 @@ def derive_point_outputs(
             "blocked_columns",
         }
         stored_mesh = {key: np.asarray(source[key]) for key in source.files if key in raw_mesh_keys}
+    # A configured split state requires both authoritative components.
+    # A rounded companion alone cannot establish electrical diagnostics.
+    solver_settings = manifest.get("execution", {}).get("effective_solver_settings") or {}
+    configured_solver = spec.cfg.get(f"temporal{spec.dimension.lower()}", {}).get("newton", {})
+    if (solver_settings.get("potential_representation") == "split"
+            or configured_solver.get("potential_representation") == "split") and split_state is None:
+        raise ValueError("split point lacks authoritative final potential pair")
     # Refuse to silently derive against a changed mesh/configuration.
     rebuilt_mesh = backend.primitive_spatial_arrays(model)
     for name, values in rebuilt_mesh.items():
@@ -285,19 +292,35 @@ def derive_point_outputs(
     times_s = None
     history_path = point_directory / "history.npz"
     policy = manifest["execution"].get("recording_policy", {})
+    omitted_split_history = []
     if history_path.is_file():
         if split_state is not None:
-            warnings.warn("split run history contains rounded potentials; historical field/current diagnostics are precision-limited", RuntimeWarning, stacklevel=2)
+            # Raw histories are still available for visualization. Do not
+            # publish rounded electrical quantities as solved-state results.
+            omitted_split_history = [
+                name for flag, name in (
+                    ("record_gap_field_history", "gap_effective_fields_V_m"),
+                    ("record_current_density_history", "gap_current_density_A_cm2"),
+                    ("record_stationary_residual_history", "stationary_residual_inf_A"),
+                ) if policy.get(flag)
+            ]
+            if omitted_split_history:
+                warnings.warn(
+                    "split run history is rounded; requested electrical history diagnostics omitted",
+                    RuntimeWarning, stacklevel=2,
+                )
         with np.load(history_path, allow_pickle=False) as source:
             history_V = np.asarray(source["potential_V"], dtype=float)
             times_s = np.asarray(source["time_s"], dtype=float)
         if len(history_V) != len(times_s):
             raise RuntimeError("potential history and time vector have different lengths")
-        if policy.get("record_gap_field_history"):
+        if split_state is None and policy.get("record_gap_field_history"):
             derived_history["gap_effective_fields_V_m"] = np.stack(
                 [model.gap_effective_fields(V) for V in history_V]
             )
-        if policy.get("record_current_density_history") or policy.get("record_stationary_residual_history"):
+        if split_state is None and (
+            policy.get("record_current_density_history") or policy.get("record_stationary_residual_history")
+        ):
             with np.load(point_directory / "diagnostics.npz", allow_pickle=False) as source:
                 steps = np.asarray(source["accepted_dt_s"], dtype=float)
             scales = history_scales(schedule, events, times_s, steps)
@@ -371,6 +394,7 @@ def derive_point_outputs(
                 "history_potential_precision": (
                     "rounded_split_view" if split_state is not None else "absolute_float64"
                 ),
+                "omitted_split_history_diagnostics": omitted_split_history,
                 "point_id": spec.point_id,
                 "physical_fingerprint": manifest["point"].get(
                     "physical_fingerprint"

@@ -87,6 +87,13 @@ def temporal_history_dataframe(result) -> pd.DataFrame:
             "RecordingPolicy.temporal_analysis() or full_state_history()"
         )
 
+    if (getattr(result, "potential_reference_V", None) is not None
+            or getattr(result, "potential_correction_V", None) is not None):
+        raise ValueError(
+            "split potential history is a rounded visualization view; "
+            "authoritative historical current diagnostics are unavailable"
+        )
+
     model = result.model
     schedule = result.operation_schedule.as_dict() if result.operation_schedule is not None else None
     events = result.applied_operation_events

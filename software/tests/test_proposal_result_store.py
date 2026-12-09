@@ -265,3 +265,71 @@ def test_execution_environment_records_runtime_versions():
     assert set(environment) == {"python", "numpy", "scipy", "platform", "git_revision"}
     assert all(environment.values())
     assert environment["git_revision"] == "fixture-revision"
+
+
+def test_split_common_analysis_does_not_publish_rounded_history(tmp_path):
+    """Synthetic split-store fixture using a real ordinary point's mesh.
+
+    The ordinary run provides consistent geometry and fixed values. Mark
+    its saved final vector as a split pair with zero correction to exercise
+    the analysis contract; this fixture is not a split transient validation.
+    """
+    from mrpc_analysis.shared.derived_point import derive_point_outputs
+    from mrpc_sim.shared.payload_integrity import point_payload_checksums, sha256_file
+
+    run = execute_proposal_to_store(
+        _tiny_plan(), tmp_path, recording_policy=RecordingPolicy.full_state_history(),
+    )
+    point = run.fixed_experiment_directories[0]
+    with np.load(point / "final_state.npz", allow_pickle=False) as raw:
+        arrays = {key: raw[key] for key in raw.files}
+    arrays["potential_reference_V"] = arrays["potential_V"].copy()
+    arrays["potential_correction_V"] = np.zeros_like(arrays["potential_V"])
+    np.savez_compressed(point / "final_state.npz", **arrays)
+    marker = point / "manifest.json"
+    manifest = json.loads(marker.read_text())
+    manifest["payload_sha256"] = point_payload_checksums(point)
+    marker.write_text(json.dumps(manifest))
+    raw_hash = sha256_file(marker)
+
+    with pytest.warns(RuntimeWarning, match="electrical history diagnostics omitted"):
+        out = derive_point_outputs(point)
+    meta = json.loads((out / "manifest.json").read_text())
+    assert meta["schema_version"] == 6
+    assert meta["history_potential_precision"] == "rounded_split_view"
+    assert set(meta["omitted_split_history_diagnostics"]) == {
+        "gap_effective_fields_V_m", "gap_current_density_A_cm2",
+        "stationary_residual_inf_A",
+    }
+    assert not (out / "derived_history.npz").exists()
+    assert meta["deposition"]["charge_closure"]["accepted_state_coverage_source"] == "final_state_only"
+    assert meta["deposition"]["charge_closure"]["potential_precision"] == "split_final"
+    stored = load_stored_region(tmp_path).points[0]
+    assert stored.history is not None
+    assert stored.derived_history is None
+    assert "stationary_residual_inf_A" not in stored.diagnostics
+    assert np.isfinite(stored.diagnostics["final_stationary_residual_inf_A"])
+    assert "deposition_current_A" in stored.derived_state
+    assert sha256_file(marker) == raw_hash
+
+    # A partial array load must not accidentally trust an old split product.
+    meta["schema_version"] = 5
+    (out / "manifest.json").write_text(json.dumps(meta))
+    from mrpc_analysis.shared.store import load_stored_point
+    with pytest.warns(RuntimeWarning, match="stale or unverified"):
+        stale = load_stored_point(point, final_state_fields={"potential_V"})
+    assert not stale.derived_state
+    assert stale.derived_history is None
+
+
+def test_in_memory_split_history_summary_rejects_rounded_view():
+    from types import SimpleNamespace
+    from mrpc_analysis.shared.metrics import temporal_history_dataframe
+
+    result = SimpleNamespace(
+        potential_history_V=np.array([[2000., 2000.]]),
+        potential_reference_V=np.array([2000., 2000.]),
+        potential_correction_V=np.array([0., 1e-18]),
+    )
+    with pytest.raises(ValueError, match="authoritative historical current"):
+        temporal_history_dataframe(result)

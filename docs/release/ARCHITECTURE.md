@@ -41,3 +41,8 @@ No mass renaming, directory moves, global formatting churn or automatic removal 
 ## Conductive reference continuity at switching (RPC-046)
 
 The existing opt-in split_reference_min_conductance_S policy now applies both when selecting initial coordinates and when applying a real HV event. The capacitive jump remains in capacitive_jump.py; grouping and state transfer remain in split_eqs.py. The model backends supply their own existing setting. The corrected operation returns a certified state and does not change any G or C edge, enforce equipotential physical voltages, or perform a time advance. The next implicit step still uses the original solver and a fixed reference within the timestep. Flux-only operations are exact no-ops on voltage coordinates. Re-expressing a split pair has finite correction precision; rounded-companion equality and the original realized impulse certificate are required, not assumed. See RPC-045 evidence for the actual post-event failure mechanism and one-step recovery. Full-cycle and 3D performance remain to be established.
+
+
+## Common analysis precision contract (RPC-047)
+
+The authoritative final split pair is required for electrical diagnostics; rounded temporal views remain primitive visualization data only. Common derived schema 6 omits requested split historical electrical quantities, records omitted names, and reports charge-closure field coverage only for the final pair. The stored-point reader invalidates older split derived products even on partial array loads. The in-memory temporal current summary rejects split rounded histories. No raw format changes, no reconstruction of missing split states, no solver advances by analysis. Other proposal-specific consumers still require review.

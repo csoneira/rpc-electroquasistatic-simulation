@@ -134,11 +134,27 @@ def load_stored_point(
         )
         # Older split-run analysis used only the rounded companion state.
         # Raw provenance alone does not make those electrical products valid.
+        point = manifest.get("point", {})
+        configured_solver = point.get("cfg", {}).get(
+            f"temporal{str(point.get('dimension', '2D')).lower()}", {}
+        ).get("newton", {})
+        # Inspect archive member names even if the caller selected only the
+        # rounded display array. No extra potential arrays are decompressed.
+        with np.load(directory / "final_state.npz", allow_pickle=False) as raw:
+            has_split_pair_member = bool(
+                {"potential_reference_V", "potential_correction_V"} & set(raw.files)
+            )
         split_run = (
             (manifest.get("execution", {}).get("effective_solver_settings") or {}).get("potential_representation") == "split"
-            or "potential_reference_V" in final_state
+            or configured_solver.get("potential_representation") == "split"
+            or has_split_pair_member
         )
-        if split_run and analysis_manifest.get("electrical_diagnostic_method") != "edge_differences_of_split_potentials":
+        if split_run and (
+            analysis_manifest.get("electrical_diagnostic_method") != "edge_differences_of_split_potentials"
+            or analysis_manifest.get("schema_version", 0) < 6
+        ):
+            # Schema 5 preserved final precision but still derived rounded
+            # histories. Require regeneration, never silently reuse them.
             valid_derived = False
     if not valid_derived and (analysis_directory / "derived_state.npz").is_file():
         warnings.warn(f"stale or unverified derived products for {directory.name}; rerun common analysis",
