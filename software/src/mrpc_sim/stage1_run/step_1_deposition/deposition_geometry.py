@@ -180,6 +180,28 @@ def _first_spacer_intersection(
                 return segment, "right"
     return None
 
+def _transport_receiver_row(
+    geometry, *, gap_index, source_i, target_i, respect_blocked_segments,
+    spacer_rows, endpoint_side, runs,
+):
+    """Select first intercepted surface, or the endpoint when not intercepted."""
+    if respect_blocked_segments:
+        hit = _first_spacer_intersection(
+            geometry, gap_index=gap_index, source_i=source_i, target_i=target_i,
+        )
+        if hit is not None:
+            segment, side = hit
+            return spacer_rows[(gap_index, segment, side)]
+    if geometry.spacer_columns[gap_index, target_i]:
+        for segment, (lo, hi) in enumerate(runs):
+            if lo <= target_i <= hi:
+                side = "left" if source_i < lo else "right"
+                return spacer_rows[(gap_index, segment, side)]
+        raise DepositionError("spacer endpoint has no physical receiver")
+    return _plate_row(geometry, gap_index=gap_index, x_index=target_i,
+                      side=endpoint_side)
+
+
 def _gaussian_destination_weights(
     geometry: LocalGapColumnGeometry,
     *,
@@ -230,32 +252,11 @@ def _gaussian_destination_weights(
     runs = _spacer_runs(geometry.spacer_columns[gap_index])
     for target_i, mass in zip(candidates, projected_mass / norm):
         target_i = int(target_i)
-        destination: int | None = None
-
-        if geometry.spacer_columns[gap_index, target_i]:
-            for segment, (lo, hi) in enumerate(runs):
-                if lo <= target_i <= hi:
-                    side = "left" if source_i < lo else "right"
-                    destination = spacer_rows[(gap_index, segment, side)]
-                    break
-        elif respect_blocked_segments:
-            hit = _first_spacer_intersection(
-                geometry,
-                gap_index=gap_index,
-                source_i=source_i,
-                target_i=target_i,
-            )
-            if hit is not None:
-                segment, side = hit
-                destination = spacer_rows[(gap_index, segment, side)]
-
-        if destination is None:
-            destination = _plate_row(
-                geometry,
-                gap_index=gap_index,
-                x_index=target_i,
-                side=endpoint_side,
-            )
+        destination = _transport_receiver_row(
+            geometry, gap_index=gap_index, source_i=source_i, target_i=target_i,
+            respect_blocked_segments=respect_blocked_segments, spacer_rows=spacer_rows,
+            endpoint_side=endpoint_side, runs=runs,
+        )
         out[destination] = out.get(destination, 0.0) + float(mass)
 
     total = float(sum(out.values()))
@@ -275,21 +276,52 @@ def _truncated_normal_samples(
     limit = truncate_sigma * sigma_m
     out = np.empty(n, dtype=float)
     filled = 0
-    while filled < n:
+    for _ in range(128):
+        if filled == n:
+            return out
         draw = rng.normal(0.0, sigma_m, size=max(8, 2 * (n - filled)))
         draw = draw[np.abs(draw) <= limit]
         take = min(len(draw), n - filled)
         if take:
             out[filled : filled + take] = draw[:take]
             filled += take
+    if filled != n:
+        raise DepositionError("truncated Gaussian sampling exceeded its batch budget")
     return out
+
+
+def _narrow_conditioned_samples(rng, *, lo, hi, sigma_m, n):
+    """Uniform-proposal rejection for a normal restricted to |dx| <= sigma.
+
+    The acceptance probability is at least exp(-1/2), regardless of the
+    interval width. Unlike inverse CDF subtraction, this remains usable for
+    very narrow intervals near zero.
+    """
+    if lo == hi:
+        return np.full(n, lo, dtype=float)
+    out = np.empty(n, dtype=float)
+    filled = 0
+    for _ in range(128):
+        if filled == n:
+            return out
+        draw = rng.uniform(lo, hi, size=max(8, 2 * (n - filled)))
+        keep = rng.random(draw.size) < np.exp(-0.5 * (draw / sigma_m)**2)
+        accepted = draw[keep]
+        take = min(accepted.size, n - filled)
+        out[filled:filled + take] = accepted[:take]
+        filled += take
+    if filled != n:
+        raise DepositionError("conditioned Gaussian sampling exceeded its batch budget")
+    return out
+
 
 def _nearest_detector_index(
     geometry: LocalGapColumnGeometry,
     *,
     target_x_m: float,
+    gap_index: int,
 ) -> int:
-    detector = geometry.patch_area_m2[0] > 0.0
+    detector = geometry.patch_area_m2[gap_index] > 0.0
     candidates = np.flatnonzero(detector)
     return int(candidates[np.argmin(np.abs(geometry.x_m[candidates] - target_x_m))])
 
@@ -331,53 +363,49 @@ def _mc_destination_weights(
     rng = np.random.default_rng(
         np.random.SeedSequence([int(seed), int(gap_index), int(source_i), int(species_code)])
     )
-    accepted: list[float] = []
     x_min = float(np.min(geometry.x_m[area_x > 0.0]))
     x_max = float(np.max(geometry.x_m[area_x > 0.0]))
-    # Edge treatment intentionally matches the deterministic backend's current
-    # conditioned-domain convention: samples outside the modeled detector span
-    # are resampled. Spacer interception is never renormalized away.
-    while len(accepted) < samples:
-        draw = _truncated_normal_samples(
-            rng,
-            sigma_m=sigma_m,
-            truncate_sigma=truncate_sigma,
-            n=max(8, samples - len(accepted)),
-        )
-        target = geometry.x_m[source_i] + draw
-        keep = target[(target >= x_min) & (target <= x_max)]
-        accepted.extend(float(v) for v in keep[: samples - len(accepted)])
+    source_x = float(geometry.x_m[source_i])
+    # Condition on both the truncation and the modeled detector span. If
+    # only one receiver coordinate is available, all endpoints map there.
+    if x_min == x_max:
+        return {_plate_row(geometry, gap_index=gap_index, x_index=source_i,
+                           side=endpoint_side): 1.0}
+    limit = truncate_sigma * sigma_m
+    lo = max(-limit, x_min - source_x)
+    hi = min(limit, x_max - source_x)
+    if max(abs(lo), abs(hi)) <= sigma_m:
+        # Narrow support may have arbitrarily small normal-rejection
+        # probability. Sample the identical conditional law efficiently.
+        draws = _narrow_conditioned_samples(rng, lo=lo, hi=hi, sigma_m=sigma_m,
+                                            n=samples)
+        accepted = np.clip(source_x + draws, x_min, x_max)
+    else:
+        # Preserve the original fixed-seed draws for ordinary-width support.
+        accepted = []
+        for _ in range(128):
+            if len(accepted) == samples:
+                break
+            draw = _truncated_normal_samples(
+                rng, sigma_m=sigma_m, truncate_sigma=truncate_sigma,
+                n=max(8, samples - len(accepted)),
+            )
+            target = source_x + draw
+            keep = target[(target >= x_min) & (target <= x_max)]
+            accepted.extend(float(v) for v in keep[: samples - len(accepted)])
+        if len(accepted) != samples:
+            raise DepositionError("detector-conditioned sampling exceeded its batch budget")
 
     counts: dict[int, int] = {}
     runs = _spacer_runs(geometry.spacer_columns[gap_index])
     for target_x in accepted:
-        target_i = _nearest_detector_index(geometry, target_x_m=target_x)
-        destination: int | None = None
-
-        if geometry.spacer_columns[gap_index, target_i]:
-            for segment, (lo, hi) in enumerate(runs):
-                if lo <= target_i <= hi:
-                    side = "left" if source_i < lo else "right"
-                    destination = spacer_rows[(gap_index, segment, side)]
-                    break
-        elif respect_blocked_segments:
-            hit = _first_spacer_intersection(
-                geometry,
-                gap_index=gap_index,
-                source_i=source_i,
-                target_i=target_i,
-            )
-            if hit is not None:
-                segment, side = hit
-                destination = spacer_rows[(gap_index, segment, side)]
-
-        if destination is None:
-            destination = _plate_row(
-                geometry,
-                gap_index=gap_index,
-                x_index=target_i,
-                side=endpoint_side,
-            )
+        target_i = _nearest_detector_index(geometry, target_x_m=target_x,
+                                           gap_index=gap_index)
+        destination = _transport_receiver_row(
+            geometry, gap_index=gap_index, source_i=source_i, target_i=target_i,
+            respect_blocked_segments=respect_blocked_segments, spacer_rows=spacer_rows,
+            endpoint_side=endpoint_side, runs=runs,
+        )
         counts[destination] = counts.get(destination, 0) + 1
 
     return {row: count / float(samples) for row, count in counts.items()}

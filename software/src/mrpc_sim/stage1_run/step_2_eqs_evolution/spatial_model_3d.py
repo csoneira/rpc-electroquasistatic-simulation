@@ -17,6 +17,10 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     validate_deposition_geometry_compatibility,
 )
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
+    certify_ordinary_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
+    electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
+)
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
 from mrpc_sim.stage0_setup.world import WorldDefinitionError
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import RPC3DGeometryMixin
@@ -147,14 +151,37 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
 
     def initial_state(self):
         if not np.any(self.fixed_V):
-            return self.full_from_free(np.zeros(len(self.free_idx), dtype=float))
+            voltage = self.full_from_free(np.zeros(len(self.free_idx), dtype=float))
+            self._last_operation_timing = electrostatic_initial_charge_diagnostics(self, voltage)
+            return voltage
         free_potential, solve_s = self._capacitance_solve(-self.Cfb @ self.fixed_V)
+        voltage = self.full_from_free(free_potential)
         self._last_operation_timing = {
             "capacitance_factorization_s": self._capacitance_factorization_s,
             "capacitance_solve_s": solve_s,
             **self._last_capacitance_solver_timing,
+            **electrostatic_initial_charge_diagnostics(self, voltage),
         }
-        return self.full_from_free(free_potential)
+        return voltage
+
+    def initial_split_state(self, *, min_conductance_S=None):
+        factorization_s = solve_s = 0.
+        def solve_free(rhs):
+            nonlocal factorization_s, solve_s
+            solution, elapsed = self._capacitance_solve(rhs)
+            factorization_s += self._capacitance_factorization_s
+            solve_s += elapsed
+            return solution
+        state, metrics = solve_split_electrostatic_state(
+            self, solve_free, min_conductance_S=min_conductance_S,
+        )
+        self._last_operation_timing = {
+            **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
+            **metrics,
+            "capacitance_factorization_s": factorization_s,
+            "capacitance_solve_s": solve_s,
+        }
+        return state
 
     def apply_operations(self, *, hv_scale, flux_scale, potential_V=None):
         operation_started = perf_counter()
@@ -166,27 +193,65 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             raise ValueError("flux_scale must be finite and non-negative")
         factorization_s = 0.0
         capacitance_solve_s = 0.0
-        self._flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * flux_scale
-        previous_fixed = self.fixed_V.copy()
-        self.fixed_V = self._nominal_fixed_V * hv_scale
+        with np.errstate(over="ignore", invalid="ignore"):
+            next_fixed = self._nominal_fixed_V * hv_scale
+            next_flux = self._nominal_flux_Hz_cm2 * flux_scale
+        if not np.all(np.isfinite(next_fixed)) or not np.isfinite(next_flux):
+            raise ValueError("scaled operation setpoints must be finite")
         if potential_V is None:
+            self._flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
             self._last_operation_timing = {
                 "capacitance_factorization_s": 0.0,
                 "capacitance_solve_s": 0.0,
                 "operation_total_s": perf_counter() - operation_started,
             }
             return None
+        if isinstance(potential_V, SplitVoltageState):
+            def solve_free(rhs):
+                nonlocal factorization_s, capacitance_solve_s
+                solution, elapsed = self._capacitance_solve(rhs)
+                factorization_s += self._capacitance_factorization_s
+                capacitance_solve_s += elapsed
+                return solution
+            updated, certificate = apply_split_capacitive_jump(
+                self, potential_V, next_fixed, solve_free,
+                min_conductance_S=self.cfg.get("temporal3d", {}).get("newton", {}).get(
+                    "split_reference_min_conductance_S"),
+            )
+            self._last_operation_timing = {
+                **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
+                **certificate,
+                "capacitance_factorization_s": factorization_s,
+                "capacitance_solve_s": capacitance_solve_s,
+                "operation_total_s": perf_counter() - operation_started,
+            }
+            self._flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
+            return updated
         updated = np.asarray(potential_V, dtype=float).copy()
-        delta = self.fixed_V - previous_fixed
+        if updated.shape != (self.N,) or not np.all(np.isfinite(updated)):
+            raise ValueError("potential_V has incompatible shape or values for operation update")
+        delta = next_fixed - self.fixed_V
+        certificate = {}
         if np.any(delta):
             free_delta, capacitance_solve_s = self._capacitance_solve(-(self.Cfb @ delta))
             factorization_s = self._capacitance_factorization_s
+            jump = np.zeros(self.N)
+            jump[self.fixed_idx] = delta
+            jump[self.free_idx] = free_delta
+            certificate = certify_ordinary_capacitive_jump(self, jump)
             updated[self.free_idx] += free_delta
-        updated[self.fixed_idx] = self.fixed_V
+        updated[self.fixed_idx] = next_fixed
+        if not np.all(np.isfinite(updated)):
+            raise ValueError("operation update produced nonfinite potential")
+        self._flux_Hz_cm2 = next_flux
+        self.fixed_V = next_fixed
         self._last_operation_timing = {
             "capacitance_factorization_s": factorization_s,
             "capacitance_solve_s": capacitance_solve_s,
             "operation_total_s": perf_counter() - operation_started,
+            **certificate,
             **(
                 self._last_capacitance_solver_timing
                 if potential_V is not None and np.any(delta)

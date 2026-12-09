@@ -200,13 +200,29 @@ class RPC3DNetworkMixin:
                 )
             if surface.orientation == "horizontal":
                 k = int(np.argmin(abs(self.z - surface.coordinate_m)))
+                if abs(self.z[k] - surface.coordinate_m) > 1e-10:
+                    raise WorldDefinitionError(
+                        f"3D mesh misses Dirichlet surface {surface.surface_id!r}"
+                    )
                 ii = np.flatnonzero((self.x >= surface.span_min_m - 1e-12) & (self.x <= surface.span_max_m + 1e-12))
+                if not ii.size or not detector_j.size:
+                    raise WorldDefinitionError(
+                        f"3D Dirichlet surface {surface.surface_id!r} contains no mesh nodes"
+                    )
                 for j in detector_j:
                     for i in ii:
                         prescribe(self.node(k, j, int(i)), value, bc)
             else:
                 i = int(np.argmin(abs(self.x - surface.coordinate_m)))
+                if abs(self.x[i] - surface.coordinate_m) > 1e-10:
+                    raise WorldDefinitionError(
+                        f"3D mesh misses Dirichlet surface {surface.surface_id!r}"
+                    )
                 kk = np.flatnonzero((self.z >= surface.span_min_m - 1e-12) & (self.z <= surface.span_max_m + 1e-12))
+                if not kk.size or not detector_j.size:
+                    raise WorldDefinitionError(
+                        f"3D Dirichlet surface {surface.surface_id!r} contains no mesh nodes"
+                    )
                 for j in detector_j:
                     for k in kk:
                         prescribe(self.node(int(k), j, i), value, bc)

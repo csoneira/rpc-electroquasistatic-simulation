@@ -116,3 +116,43 @@ def test_observed_surface_uses_absolute_drop_and_correct_voltage_geometry(tmp_pa
     assert "Vnom − V (absolute coating drop)" in html
     assert "unknown" in report.read_text()
     assert "All points end at 20 s" not in report.read_text()
+
+
+def test_archived_hades_seed_keeps_split_correction(tmp_path, monkeypatch):
+    import importlib.util
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from mrpc_sim.shared.payload_integrity import sha256_file
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
+
+    script = Path(__file__).resolve().parents[2] / "software/orchestration/run_hades_70.py"
+    spec = importlib.util.spec_from_file_location("hades_runner_test", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    # Use the actual dataclass replacement contract expected by archived_seed.
+    from mrpc_sim.shared.phase_space import WorldRPCSpec
+    point = WorldRPCSpec(cfg={"world": {"world_id": "test"}}, point_id="p",
+                         label="p", rho_ohm_cm=1., rate_hz_cm2=70.,
+                         layout="aligned", spacer_shape="disk")
+    row = {}
+    seeds = []
+    for side, rate, correction in (("lower", 10., 1e-18), ("upper", 100., 3e-18)):
+        source = tmp_path / "results" / side / "manifest.json"
+        source.parent.mkdir(parents=True)
+        source.write_text(json.dumps({"point": {"cfg": {"world": {"world_id": "source"}}}}))
+        row[f"{side}_source_manifest"] = str(source)
+        row[f"{side}_source_manifest_sha256"] = sha256_file(source)
+        row[f"{side}_rate_Hz_cm2"] = rate
+        state = SplitVoltageState([2000., 2000.], [0., correction])
+        seeds.append({"split_state": state, "potential_V": state.rounded_potential_V(),
+                      "x_nodes_m": np.array([0., 1.]), "z_nodes_m": np.array([0., 1.]),
+                      "provenance": {"source_points": [{"point_id": side}]}})
+    monkeypatch.setattr(module, "load_final_state_seed", lambda *a, **k: seeds.pop(0))
+    voltage, axes, provenance = module.archived_seed(point, row)
+    assert isinstance(voltage, SplitVoltageState)
+    assert voltage.correction_V[1] == pytest.approx(
+        (1+2*np.log(7)/np.log(10))*1e-18, rel=1e-12, abs=0.)
+    assert provenance["potential_representation"] == "split"
+    assert np.array_equal(voltage.rounded_potential_V(), [2000., 2000.])

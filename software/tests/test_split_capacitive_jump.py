@@ -1,0 +1,192 @@
+"""Analytical high-contrast split capacitive jump regressions."""
+from types import SimpleNamespace
+import numpy as np
+import pytest
+from scipy.sparse.linalg import splu
+
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
+    solve_split_capacitive_jump, apply_split_capacitive_jump, certify_capacitive_jump,
+)
+from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
+from test_planar_eqs_verification import planar_model, INITIAL_GAS_V
+
+
+def _chain(strong=1e6, weak=1e-12):
+    c = laplacian(3, np.array([0,1]), np.array([1,2]), np.array([strong,weak]))
+    free, fixed = np.array([1]), np.array([0,2])
+    model = SimpleNamespace(N=3, C=c, free_idx=free, fixed_idx=fixed,
+                            fixed_V=np.zeros(2), Cff=c[free,:][:,free],
+                            Cfb=c[free,:][:,fixed])
+    return model, splu(model.Cff).solve
+
+
+@pytest.mark.parametrize("polarity", [-1.,1.])
+def test_split_jump_recovers_unrepresentable_capacitor_division(polarity):
+    model, solve = _chain()
+    jump, metrics = solve_split_capacitive_jump(model, np.array([polarity,0.]), solve)
+    assert metrics["hv_jump_refinements"] == 1
+    assert jump.reference_V[1] == polarity
+    assert jump.correction_V[1] == pytest.approx(-polarity*1e-18, rel=1e-14, abs=0.)
+    assert jump.rounded_potential_V()[1] == polarity
+    assert metrics["hv_jump_free_charge_residual_inf_C"] < 1e-26
+    # Equal opposite terminal impulse, independently calculated.
+    q1 = 1e6 * jump.difference(np.array([0]), np.array([1]))[0]
+    q2 = 1e-12 * jump.difference(np.array([2]), np.array([1]))[0]
+    assert q1 == pytest.approx(polarity*1e-12, rel=1e-14, abs=0.)
+    assert q1+q2 == pytest.approx(0., abs=1e-26)
+
+
+def test_refinement_budget_rejects_nonconverging_correction():
+    model, solve = _chain()
+    calls = []
+    def bad(rhs):
+        calls.append(rhs.copy())
+        return solve(rhs) if len(calls) == 1 else np.zeros_like(rhs)
+    with pytest.raises(RuntimeError, match="free-node charge conservation"):
+        solve_split_capacitive_jump(model, np.array([1.,0.]), bad, max_refinements=2)
+    assert len(calls) == 3
+
+
+def test_split_jump_retains_existing_small_charge_state():
+    model, solve = _chain()
+    old = SplitVoltageState([0.,9000.,0.], [0.,2e-18,0.])
+    updated, metrics = apply_split_capacitive_jump(model, old, np.array([1.,0.]), solve)
+    assert updated.reference_V[1] == 9001.
+    assert updated.correction_V[1] == pytest.approx(1e-18, rel=1e-14, abs=0.)
+    assert metrics["realized_hv_jump_free_charge_residual_inf_C"] < 1e-26
+
+
+@pytest.mark.parametrize("dimension", ["2D","3D"])
+@pytest.mark.parametrize("method", ["direct","jacobi_cg"])
+def test_split_planar_backend_preserves_charge_and_noop(dimension, method):
+    model = planar_model(dimension, 2)
+    model.cfg[f"temporal{dimension.lower()}"]["newton"] = {"capacitance_solver":method}
+    if dimension == "2D":
+        model._factorize_capacitance()
+    model.apply_operations(hv_scale=0., flux_scale=0.)
+    old = SplitVoltageState.from_reference(model.initial_state())
+    state = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=old)
+    assert isinstance(state, SplitVoltageState)
+    np.testing.assert_allclose(model.gap_effective_fields(state.rounded_potential_V())*model.gap,
+                               INITIAL_GAS_V, rtol=2e-10)
+    assert model._last_operation_timing["realized_hv_jump_free_charge_relative_error"] < 1e-6
+    noop = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=state)
+    assert noop is state
+
+
+@pytest.mark.parametrize("dimension", ["2D","3D"])
+def test_split_backend_recovers_extreme_weak_edge(dimension):
+    # Replace only the capacitor graph on a small production model. Every
+    # free node has two terminal edges, so the system is nonsingular.
+    model = planar_model(dimension,1)
+    model.apply_operations(hv_scale=0.,flux_scale=0.)
+    f = model.free_idx
+    hi = model.fixed_idx[np.argmax(model._nominal_fixed_V)]
+    lo = model.fixed_idx[np.argmin(model._nominal_fixed_V)]
+    model.C = laplacian(model.N, np.r_[np.full(f.size,hi),f],
+                        np.r_[f,np.full(f.size,lo)],
+                        np.r_[np.full(f.size,1e6),np.full(f.size,1e-12)])
+    model.Cff = model.C[f,:][:,f]
+    model.Cfb = model.C[f,:][:,model.fixed_idx]
+    if dimension == "2D":
+        model._factorize_capacitance()
+    else:
+        model._factorized_capacitance = None
+    old = SplitVoltageState.from_reference(np.zeros(model.N))
+    ordinary = model.apply_operations(
+        hv_scale=1.,flux_scale=0.,potential_V=old.rounded_potential_V())
+    # Ordinary precision cannot resolve this extreme correction. Its
+    # backward-error check may pass but the strict certificate must not.
+    assert model._last_operation_timing["hv_jump_strict_charge_certified"] is False
+    with pytest.raises(RuntimeError,match="free-node charge conservation"):
+        certify_capacitive_jump(model,ordinary)
+    model.apply_operations(hv_scale=0.,flux_scale=0.)
+    state = model.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=old)
+    span = model._nominal_fixed_V.max()-model._nominal_fixed_V.min()
+    np.testing.assert_allclose(state.correction_V[f],-span*1e-18,rtol=1e-14,atol=0.)
+    assert model._last_operation_timing["hv_jump_refinements"] == 1
+
+
+def test_grouped_split_jump_preserves_finite_lead_and_next_implicit_step():
+    """Analytical lead/capacitor/source balance after a finite HV step."""
+    from test_split_eqs import _active_lead
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver
+
+    lead = 1e6
+    capacitance = 1e-12
+    source_conductance = 1e-12
+    model = _active_lead(lead)
+    model.C = laplacian(3, np.array([0, 1]), np.array([1, 2]),
+                        np.array([capacitance, capacitance]))
+    f, b = model.free_idx, model.fixed_idx
+    model.Cff, model.Cfb = model.C[f, :][:, f], model.C[f, :][:, b]
+    solve = splu(model.Cff).solve
+    old = SplitVoltageState.from_reference([2000., 2000., 0.])
+    next_fixed = np.array([1999.5, 0.])
+    original, _ = apply_split_capacitive_jump(model, old, next_fixed, solve)
+    transferred, metrics = apply_split_capacitive_jump(
+        model, old, next_fixed, solve, min_conductance_S=1.,
+    )
+    assert original.reference_V[1] == 1999.75
+    assert transferred.reference_V[1] == 1999.5
+    assert transferred.correction_V[1] == .25
+    np.testing.assert_array_equal(transferred.rounded_potential_V(),
+                                  original.rounded_potential_V())
+    assert metrics["split_reference_rebased_nodes"] == 1
+    assert metrics["split_reference_transfer_error_inf_V"] == 0.
+    assert model.fixed_V[0] == 2000.  # Caller commits setpoints only on success.
+    model.fixed_V = next_fixed
+    dt = .002
+    result = SplitEQSSolver(model).step(transferred, dt)
+    expected = ((2*capacitance/dt)*.25 - source_conductance*next_fixed[0]) / (
+        lead + 2*capacitance/dt + source_conductance)
+    assert result.state.correction_V[1] == pytest.approx(expected, rel=1e-8, abs=1e-24)
+    assert result.max_normalized_current_error <= 1.
+    # A finite conductive drop is retained, not an ideal equipotential short.
+    assert result.state.difference(np.array([1]), np.array([0]))[0] != 0.
+
+
+def test_grouped_jump_rejects_unequal_prescribed_voltages_without_mutation():
+    model, solve = _chain(strong=1., weak=1.)
+    model.G = laplacian(3, np.array([0, 1]), np.array([1, 2]),
+                        np.array([2., 2.]))
+    old = SplitVoltageState.from_reference(np.zeros(3))
+    with pytest.raises(ValueError, match="group unequal prescribed voltages"):
+        apply_split_capacitive_jump(model, old, np.array([1., 0.]), solve,
+                                    min_conductance_S=1.)
+    np.testing.assert_array_equal(model.fixed_V, [0., 0.])
+    np.testing.assert_array_equal(old.reference_V, np.zeros(3))
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_backend_reuses_grouping_policy_at_hv_events(dimension):
+    # Synthetic finite conductive and equal capacitor edges on real backend
+    # interfaces, so the exact half-voltage capacitive division is known.
+    model = planar_model(dimension, 1)
+    model.cfg[f"temporal{dimension.lower()}"]["newton"] = {
+        "split_reference_min_conductance_S": 1.}
+    model.apply_operations(hv_scale=0., flux_scale=0.)
+    f = model.free_idx
+    hi = model.fixed_idx[np.argmax(model._nominal_fixed_V)]
+    lo = model.fixed_idx[np.argmin(model._nominal_fixed_V)]
+    model.G = laplacian(model.N, np.full(f.size, hi), f,
+                        np.full(f.size, 1e6))
+    model.C = laplacian(model.N, np.r_[np.full(f.size, hi), f],
+                        np.r_[f, np.full(f.size, lo)], np.full(2*f.size, 1e-12))
+    model.Cff = model.C[f, :][:, f]
+    model.Cfb = model.C[f, :][:, model.fixed_idx]
+    if dimension == "2D":
+        model._factorize_capacitance()
+    else:
+        model._factorized_capacitance = None
+    old = SplitVoltageState.from_reference(np.zeros(model.N))
+    state = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=old)
+    high = model._nominal_fixed_V.max()
+    low = model._nominal_fixed_V.min()
+    np.testing.assert_array_equal(state.reference_V[f], np.full(f.size, high))
+    np.testing.assert_allclose(state.rounded_potential_V()[f], (high+low)/2.,
+                               rtol=0., atol=1e-10)
+    assert model._last_operation_timing["split_reference_rebased_nodes"] == f.size
+    assert model._last_operation_timing["realized_hv_jump_free_charge_relative_error"] < 1e-6
+    assert model.apply_operations(hv_scale=1., flux_scale=0., potential_V=state) is state

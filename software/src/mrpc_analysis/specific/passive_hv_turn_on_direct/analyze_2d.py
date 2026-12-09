@@ -19,7 +19,7 @@ warnings.filterwarnings("ignore", message="Unable to import Axes3D.*")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 import numpy as np
-from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension
+from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension, require_ordinary_history
 
 PROPOSAL_TITLE = "Passive EQS relaxation and HV turn-on (2D)"
 
@@ -98,6 +98,7 @@ def _slice_axis(cfg: dict) -> tuple[str, str, float]:
 
 def _plot_voltage_history(point_dir: Path, output_dir: Path) -> Path:
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_dir, manifest)
     execution = manifest["execution"]
     if not execution.get("completed"):
         raise ValueError(f"point {point_dir.name} is not complete")
@@ -173,6 +174,7 @@ def _plot_voltage_history(point_dir: Path, output_dir: Path) -> Path:
 
 def _plot_spatial_maps(point_dir: Path, output_dir: Path, field_data) -> Path:
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_dir, manifest)
     execution = manifest["execution"]
     cfg = manifest["point"]["cfg"]
     axis_name, plane_name, _ = _slice_axis(cfg)
@@ -251,6 +253,7 @@ def _plot_spatial_maps(point_dir: Path, output_dir: Path, field_data) -> Path:
 
 def _electric_field_map_data(point_dir: Path):
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_dir, manifest)
     schedule = manifest["execution"].get("operation_schedule")
     if not schedule:
         raise ValueError(f"point {point_dir.name} has no operation schedule")
@@ -295,6 +298,7 @@ def _plot_electric_field(
         "external_feed_with_disk_spacers": "Closed RPC with three disk spacers and insulated feed",
     }.get(setup_id, setup_id.replace("_", " "))
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_dir, manifest)
     axis_name, plane_name, _ = _slice_axis(manifest["point"]["cfg"])
     fig, ax = plt.subplots(figsize=(11, 5), constrained_layout=True)
     image = ax.pcolormesh(

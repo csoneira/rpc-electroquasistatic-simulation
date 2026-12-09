@@ -47,6 +47,7 @@ from .split_eqs import (
     equipotential_reference_state, split_newton_controls,
 )
 from .terminal_reactions import TerminalReactionRecorder
+from .capacitive_jump import certify_capacitive_jump, certify_ordinary_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.storage.potential_history import DiskPotentialHistory
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
@@ -66,6 +67,25 @@ def _potential_window_span_V(times, potentials, start_s):
     for index in range(left + 1, len(potentials)):
         np.minimum(low, potentials[index], out=low)
         np.maximum(high, potentials[index], out=high)
+    return float(np.max(high - low, initial=0.0))
+
+
+def _correction_window_span_V(times, corrections, start_s):
+    """Fixed-reference voltage span; interpolate differences, not voltages."""
+    left = bisect_right(times, start_s) - 1
+    if left < 0:
+        return float("inf")
+    anchor = np.asarray(corrections[left], dtype=np.longdouble)
+    offset = np.zeros_like(anchor)
+    if times[left] != start_s:
+        right = left + 1
+        fraction = (start_s - times[left]) / (times[right] - times[left])
+        offset = fraction * (np.asarray(corrections[right], dtype=np.longdouble) - anchor)
+    low, high = offset.copy(), offset.copy()
+    for index in range(left + 1, len(corrections)):
+        delta = np.asarray(corrections[index], dtype=np.longdouble) - anchor
+        np.minimum(low, delta, out=low)
+        np.maximum(high, delta, out=high)
     return float(np.max(high - low, initial=0.0))
 
 
@@ -175,6 +195,40 @@ def _signed_gap_field_change(model, old, new):
     return float(np.max(np.abs(after[active] - before[active]), initial=0.0) / model.E0)
 
 
+def _split_gap_field_excursions(model, geometry, old, new, *, allow_reference_change=False):
+    """Signed active and magnitude all-gap excursions for a split transition.
+
+    For scalar fields a and b, ||b|-|a|| = min(|b-a|, |b+a|).
+    Evaluate the difference from temporal nodal increments, and the sum
+    from separate reference/correction drops. This avoids subtracting
+    rounded absolute fields and preserves the magnitude metric at reversals.
+    """
+    same_reference = np.array_equal(old.reference_V, new.reference_V)
+    if not same_reference and not allow_reference_change:
+        raise ValueError("split step field excursions require an unchanged reference")
+    upper, lower = geometry.upper_nodes, geometry.lower_nodes
+    ref = old.reference_V.astype(np.longdouble)
+    before = old.correction_V.astype(np.longdouble)
+    after = new.correction_V.astype(np.longdouble)
+    increment = after - before
+    delta = increment[upper] - increment[lower]
+    if same_reference:
+        reference_sum = 2 * (ref[upper] - ref[lower])
+    else:
+        new_ref = new.reference_V.astype(np.longdouble)
+        ref_increment = new_ref - ref
+        delta += ref_increment[upper] - ref_increment[lower]
+        reference_sum = (ref[upper] - ref[lower]) + (new_ref[upper] - new_ref[lower])
+    summed = (reference_sum
+              + (before[upper] - before[lower])
+              + (after[upper] - after[lower]))
+    magnitude = np.minimum(np.abs(delta), np.abs(summed))
+    active = _active_gap_mask(model, delta.shape)
+    scale = np.longdouble(model.gap) * model.E0
+    return (float(np.max(np.abs(delta[active]), initial=0.0) / scale),
+            float(np.max(magnitude, initial=0.0) / scale))
+
+
 def _normalized_gap_field_error(model, old, full, candidate, control):
     """Step-doubling error in signed effective gap fields on active patches."""
     if control.gap_field_atol_V_m is None:
@@ -271,7 +325,8 @@ class SlowRPCSimulation:
         ``end_time_s`` remains as a compatibility shorthand for FixedTimeStop.
 
         ``initial_potential_V`` is an explicit preparation/initial-condition hook.
-        When omitted, the production model's ordinary initial state is used.
+        When omitted, the model's uncharged electrostatic state is solved in
+        the requested potential representation.
         """
 
         transient_started = perf_counter()
@@ -344,38 +399,57 @@ class SlowRPCSimulation:
 
         terminal_recorder = None
         pending_event_charge = None
+        pending_split_event_change = None
 
         def apply_model_operations(hv_scale, flux_scale, potential_V, *, trigger, time_s):
             nonlocal dt, equilibrium_hits, pending_event_charge, split_state, split_solver
+            nonlocal pending_split_event_change
+            pending_split_event_change = None
             operation_started = perf_counter()
             old_split = split_state
+            previous_fixed = self.model.fixed_V.copy() if trigger != "initial" else None
             updated = self.model.apply_operations(
                 hv_scale=hv_scale,
                 flux_scale=flux_scale,
-                potential_V=(np.zeros(self.model.N) if old_split is not None else potential_V),
+                potential_V=(old_split if old_split is not None else potential_V),
             )
             if old_split is not None:
-                free, fixed = self.model.free_idx, self.model.fixed_idx
-                reference = old_split.reference_V.copy()
-                correction = old_split.correction_V.copy()
-                # TwoSum preserves the rounding remainder of the capacitive jump.
-                old_ref = reference[free]
-                jump = updated[free]
-                new_ref = old_ref + jump
-                part = new_ref - old_ref
-                correction[free] += (old_ref - (new_ref - part)) + (jump - part)
-                reference[free] = new_ref
-                reference[fixed] = self.model.fixed_V
-                split_state = SplitVoltageState(reference, correction)
+                if not isinstance(updated, SplitVoltageState):
+                    raise TypeError("split operation backend must return a split voltage state")
+                split_state = updated
                 split_solver = SplitEQSSolver(self.model)
                 updated = split_state.rounded_potential_V()
+                if trigger != "initial":
+                    _, pending_split_event_change = _split_gap_field_excursions(
+                        self.model, split_solver.geometry, old_split, split_state,
+                        allow_reference_change=True,
+                    )
+            operation_details = dict(getattr(self.model, "_last_operation_timing", {}))
+            if trigger != "initial" and not np.array_equal(previous_fixed, self.model.fixed_V):
+                # Certify the realized transition independently of the solved
+                # increment. Ordinary addition can round a valid jump away.
+                if old_split is None:
+                    increment = (np.asarray(updated, dtype=np.longdouble)
+                                 - np.asarray(potential_V, dtype=np.longdouble))
+                    voltage_scale = (
+                        np.abs(np.asarray(updated, dtype=np.longdouble))
+                        + np.abs(np.asarray(potential_V, dtype=np.longdouble))
+                    )
+                    certificate = certify_ordinary_capacitive_jump(
+                        self.model, increment, voltage_scale_V=voltage_scale,
+                    )
+                else:
+                    ref_increment = split_state.reference_V.astype(np.longdouble) - old_split.reference_V
+                    corr_increment = split_state.correction_V.astype(np.longdouble) - old_split.correction_V
+                    certificate = certify_capacitive_jump(self.model, ref_increment, corr_increment)
+                operation_details.update({f"realized_{k}": v for k, v in certificate.items()})
             if timing_callback is not None:
                 timing_callback({
                     "event": "operation_update",
                     "simulated_time_s": float(time_s),
                     "elapsed_s": perf_counter() - operation_started,
                     "status": trigger,
-                    "details": dict(getattr(self.model, "_last_operation_timing", {})),
+                    "details": operation_details,
                 })
             # A source change is a boundary-condition discontinuity. Restart
             # adaptive stepping at its configured initial size instead of
@@ -416,11 +490,19 @@ class SlowRPCSimulation:
         ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
         dt = ctl.dt_initial_s
         initialization_started = perf_counter()
+        default_split = None
         if resume_state is not None:
             # The checkpoint already contains the physical initial condition.
             V = None
         elif initial_potential_V is None:
-            V = self.model.initial_state()
+            if representation == "split":
+                threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
+                default_split = self.model.initial_split_state(
+                    min_conductance_S=None if threshold is None else float(threshold),
+                )
+                V = default_split.rounded_potential_V()
+            else:
+                V = self.model.initial_state()
             initial_state_source = "model_default"
         else:
             V = supplied_split.rounded_potential_V() if supplied_split is not None else np.asarray(initial_potential_V, dtype=float).copy()
@@ -461,10 +543,12 @@ class SlowRPCSimulation:
             split_solver = SplitEQSSolver(self.model)
             if resume_state is None:
                 threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
-                split_state = supplied_split if supplied_split is not None else (
-                    SplitVoltageState.from_reference(V) if threshold is None
-                    else equipotential_reference_state(self.model, V, float(threshold))
-                )
+                split_state = default_split if default_split is not None else supplied_split
+                if split_state is None:
+                    split_state = (
+                        SplitVoltageState.from_reference(V) if threshold is None
+                        else equipotential_reference_state(self.model, V, float(threshold))
+                    )
             else:
                 split_state = SplitVoltageState(
                     resume_state["potential_reference_V"], resume_state["potential_correction_V"],
@@ -490,6 +574,21 @@ class SlowRPCSimulation:
         if history_buffer not in {"memory", "disk"}:
             raise ValueError("storage.potential_history_buffer must be memory or disk")
         potentials = DiskPotentialHistory(self.model.N) if history_buffer == "disk" else []
+        split_stability = split_state is not None and (
+            stability_window_s is not None or (
+                operation_schedule is not None and (
+                    operation_schedule.equilibrium_hv_off is not None
+                    or operation_schedule.equilibrium_stop_after_hv_off is not None
+                )
+            )
+        )
+
+        def new_stability_buffer():
+            return DiskPotentialHistory(self.model.N) if history_buffer == "disk" else []
+
+        corrections = new_stability_buffer() if split_stability else None
+        epoch_start = 0
+        epoch_reference = None
         previous_E = np.abs(gap_fields(V))
         if resume_state is None:
             snapshots: dict[float, np.ndarray] = {}
@@ -537,6 +636,35 @@ class SlowRPCSimulation:
             stopped_at_hv_equilibrium = bool(
                 controller.get("stopped_at_hv_equilibrium", False)
             )
+        if split_stability and resume_state is not None:
+            stored_corrections = resume_state.get("stability_correction_history_V")
+            start = controller.get("stability_epoch_start_index")
+            # A post-operation epoch begins at the last zero-duration record,
+            # including initialization. Never reconstruct corrections from V.
+            zero_rows = np.flatnonzero(np.asarray(dts) == 0.)
+            if (controller.get("version") != 3 or stored_corrections is None
+                    or not isinstance(start, int) or isinstance(start, bool)
+                    or not zero_rows.size or start != zero_rows[-1]
+                    or len(times) != len(dts) or len(potentials) != len(times)
+                    or stored_corrections.shape != (len(times) - start, self.model.N)
+                    or stored_corrections.dtype != np.dtype(float)
+                    or not np.array_equal(stored_corrections[-1], split_state.correction_V)):
+                raise ValueError("split stability checkpoint lacks a compatible correction epoch")
+            epoch_start = start
+            epoch_reference = split_state.reference_V
+            for index, row in enumerate(stored_corrections):
+                if (not np.all(np.isfinite(row)) or np.any(row[self.model.fixed_idx] != 0.)
+                        or not np.array_equal(epoch_reference + row, potentials[start + index])):
+                    raise ValueError("split stability checkpoint correction epoch is inconsistent")
+                corrections.append(row if history_buffer == "disk" else row.copy())
+
+        def window_span(start_s):
+            if corrections is None:
+                return _potential_window_span_V(times, potentials, start_s)
+            # All policies require a window after the most recent operation.
+            # Do not certify a window lacking complete fixed-reference data.
+            return _correction_window_span_V(times[epoch_start:], corrections, start_s)
+
         if recording_policy.record_terminal_reaction_history:
             terminal_recorder = TerminalReactionRecorder(self.model)
             if resume_state is not None:
@@ -551,7 +679,7 @@ class SlowRPCSimulation:
         completed = isinstance(physical_stop_policy, FixedTimeStop) and horizon_s <= 0.0
 
         def record(time_s: float, accepted_dt_s: float, change: float, terminal_charge=None) -> None:
-            nonlocal pending_event_charge
+            nonlocal pending_event_charge, corrections, epoch_start, epoch_reference
             record_started = perf_counter()
             if terminal_recorder is not None:
                 if accepted_dt_s == 0.0:
@@ -561,6 +689,14 @@ class SlowRPCSimulation:
             times.append(float(time_s))
             dts.append(float(accepted_dt_s))
             changes.append(float(change))
+            if corrections is not None:
+                if accepted_dt_s == 0.0:
+                    corrections = new_stability_buffer()
+                    epoch_start = len(times) - 1
+                    epoch_reference = split_state.reference_V
+                elif not np.array_equal(epoch_reference, split_state.reference_V):
+                    raise RuntimeError("split stability reference changed outside an operation")
+                corrections.append(split_state.correction_V)
             if any((
                 recording_policy.record_potential_history,
                 recording_policy.record_gap_field_history,
@@ -603,9 +739,7 @@ class SlowRPCSimulation:
                 or t - last_operation_time_s < cutoff.window_s
             ):
                 return
-            max_delta_V = _potential_window_span_V(
-                times, potentials, t - cutoff.window_s
-            )
+            max_delta_V = window_span(t - cutoff.window_s)
             nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
             voltage_scale = (
                 float(np.max(np.abs(nominal_fixed)))
@@ -626,9 +760,8 @@ class SlowRPCSimulation:
             hv_off_time_s = float(t)
             equilibrium_hv_off_triggered = True
             event_E = np.abs(gap_fields(V))
-            event_change = float(
-                np.max(np.abs(event_E - previous_E)) / self.model.E0
-            )
+            event_change = (pending_split_event_change if pending_split_event_change is not None
+                else float(np.max(np.abs(event_E - previous_E)) / self.model.E0))
             previous_E = event_E
             applied_operation_events.append({
                 "time_s": float(t),
@@ -656,9 +789,7 @@ class SlowRPCSimulation:
                 or t - last_operation_time_s < cutoff.window_s
             ):
                 return False
-            max_delta_V = _potential_window_span_V(
-                times, potentials, t - cutoff.window_s
-            )
+            max_delta_V = window_span(t - cutoff.window_s)
             nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
             voltage_scale = (
                 float(np.max(np.abs(nominal_fixed)))
@@ -730,9 +861,8 @@ class SlowRPCSimulation:
                         time_s=t,
                     )
                     event_E = np.abs(gap_fields(V))
-                    event_change = float(
-                        np.max(np.abs(event_E - previous_E)) / self.model.E0
-                    )
+                    event_change = (pending_split_event_change if pending_split_event_change is not None
+                        else float(np.max(np.abs(event_E - previous_E)) / self.model.E0))
                     previous_E = event_E
                     record(t, 0.0, event_change)
                     if event.hv_scale is not None or event.flux_scale is not None:
@@ -843,10 +973,13 @@ class SlowRPCSimulation:
                         field_error = float(np.max(
                             np.abs(field_difference[active]) / field_scale[active], initial=0,
                         ))
-                    signed_change = (float(np.max(np.abs(after[active] - before[active]), initial=0) / self.model.E0)
-                                     if ctl.enforce_max_gap_field_change else None)
+                    signed_excursion, change = _split_gap_field_excursions(
+                        self.model, g, split_state, candidate,
+                    )
+                    signed_change = signed_excursion if ctl.enforce_max_gap_field_change else None
                 field_elapsed = perf_counter() - field_started
-                change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
+                if split_state is None:
+                    change = float(np.max(np.abs(new_E - previous_E)) / self.model.E0)
                 step_error = max(potential_error, field_error)
                 temporal_ok = (
                     np.isfinite(potential_error) and np.isfinite(field_error)
@@ -951,9 +1084,8 @@ class SlowRPCSimulation:
                         time_s=t,
                     )
                     event_E = np.abs(gap_fields(V))
-                    event_change = float(
-                        np.max(np.abs(event_E - previous_E)) / self.model.E0
-                    )
+                    event_change = (pending_split_event_change if pending_split_event_change is not None
+                        else float(np.max(np.abs(event_E - previous_E)) / self.model.E0))
                     previous_E = event_E
                     record(t, 0.0, event_change)
                     if event.hv_scale is not None or event.flux_scale is not None:
@@ -1022,7 +1154,7 @@ class SlowRPCSimulation:
                     if stability_window_s is not None:
                         start_s = t - stability_window_s
                         if start_s >= max(last_operation_time_s, hv_off_time_s or 0.0):
-                            span = _potential_window_span_V(times, potentials, start_s)
+                            span = window_span(start_s)
                             stable = span <= physical_stop_policy.stability_atol_V
                     if stable:
                         stop_reason = "equilibrium_reached"
@@ -1061,7 +1193,8 @@ class SlowRPCSimulation:
         resume_checkpoint = None
         if isinstance(stop_policy, WallClockStop) and stop_reason == "wall_clock_limit_reached":
             resume_checkpoint = {
-                "version": 2 if split_state is not None else 1,
+                "version": 3 if split_stability else (2 if split_state is not None else 1),
+                **({"stability_epoch_start_index": epoch_start} if split_stability else {}),
                 "time_s": float(t),
                 "next_dt_s": float(dt),
                 "accepted_steps": int(accepted_steps),
@@ -1104,6 +1237,10 @@ class SlowRPCSimulation:
             initial_seed_provenance=initial_seed_provenance,
             step3_status="idle",
             resume_checkpoint=resume_checkpoint,
+            stability_correction_history_V=(
+                None if resume_checkpoint is None or corrections is None else
+                (corrections.array() if history_buffer == "disk" else np.stack(corrections))
+            ),
             simulation_input_digest=self._simulation_input_digest,
             execution_environment=environment,
             effective_solver_settings={
@@ -1144,9 +1281,12 @@ class SlowRPCSimulation:
             if continuation_dt_s is None or continuation_max_steps is None:
                 raise ValueError("specify both continuation_dt_s and continuation_max_steps")
             seed = initial_potential_V
-            if seed is None:
-                seed = self.model.initial_state()
             settings = self.backend.numerical_policy(self.spec.cfg)["solver"]
+            if seed is None:
+                threshold = settings.get("split_reference_min_conductance_S")
+                seed = self.model.initial_split_state(
+                    min_conductance_S=None if threshold is None else float(threshold),
+                )
             if not isinstance(seed, SplitVoltageState):
                 ref = np.asarray(seed, dtype=float).copy()
                 if ref.shape != (self.model.N,):

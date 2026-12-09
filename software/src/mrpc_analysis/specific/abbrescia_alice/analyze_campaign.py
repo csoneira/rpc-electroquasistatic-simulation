@@ -13,7 +13,7 @@ import pandas as pd
 from scipy.optimize import curve_fit
 
 from mrpc_analysis.shared.external_data import load_experimental_dataset
-from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension
+from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension, require_ordinary_history
 
 
 SOURCE = "abbrescia_et_al_2024_epjc_84_300"
@@ -101,24 +101,38 @@ def _measured_evidence() -> tuple[dict[str, dict[str, float]], dict[str, dict[st
         }
 
         measured_curve = current[current.abs_setting == abs_setting].sort_values("HV_gas_V")
-        gas_voltage = measured_curve["HV_gas_V"].to_numpy(float)
-        total_density = measured_curve["current_density_uA_cm2"].to_numpy(float)
+        irradiated_voltage = measured_curve["HV_gas_V"].to_numpy(float)
         dark = current[current.abs_setting == "0"].sort_values("HV_gas_V")
+        dark_voltage = dark["HV_gas_V"].to_numpy(float)
+        # Subtract the two interpolants only on their common measured support.
+        # Their difference is piecewise linear on the union of both knot sets,
+        # not just the irradiated samples. This also preserves the fitted knee
+        # reconstruction when interpolating in source-voltage coordinates.
+        lower = max(irradiated_voltage[0], dark_voltage[0])
+        upper = min(irradiated_voltage[-1], dark_voltage[-1])
+        if lower >= upper:
+            raise ValueError(f"no common current-curve support for ABS={abs_setting}")
+        gas_voltage = np.union1d(irradiated_voltage, dark_voltage)
+        gas_voltage = gas_voltage[(gas_voltage >= lower) & (gas_voltage <= upper)]
+        total_density = np.interp(
+            gas_voltage, irradiated_voltage,
+            measured_curve["current_density_uA_cm2"].to_numpy(float),
+        )
         dark_density = np.interp(
-            gas_voltage,
-            dark["HV_gas_V"].to_numpy(float),
+            gas_voltage, dark_voltage,
             dark["current_density_uA_cm2"].to_numpy(float),
         )
         gamma_density = total_density - dark_density
         source_voltage = gas_voltage + (
             gamma_density * 1.0e-6 * ACTIVE_AREA_CM2 * TOTAL_ELECTRODE_RESISTANCE_OHM
         )
-        order = np.argsort(source_voltage)
+        if np.any(np.diff(source_voltage) <= 0):
+            raise ValueError(f"nonmonotone reconstructed source voltage for ABS={abs_setting}")
         response_curves[abs_setting] = {
-            "source_voltage_V": source_voltage[order],
-            "HV_gas_V": gas_voltage[order],
-            "gamma_current_density_uA_cm2": gamma_density[order],
-            "inferred_q_gamma_pC": gamma_density[order] * 1.0e6 / points[abs_setting]["gamma_rate_Hz_cm2"],
+            "source_voltage_V": source_voltage,
+            "HV_gas_V": gas_voltage,
+            "gamma_current_density_uA_cm2": gamma_density,
+            "inferred_q_gamma_pC": gamma_density * 1.0e6 / points[abs_setting]["gamma_rate_Hz_cm2"],
         }
     return points, response_curves
 
@@ -142,6 +156,7 @@ def _gap_voltage_map(
     point_directory: Path, snapshot_time_s: float
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray, float, float]:
     manifest = json.loads((point_directory / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_directory, manifest)
     cfg = manifest["point"]["cfg"]
     dimension = str(manifest["point"]["dimension"]).upper()
     with np.load(point_directory / "final_state.npz", allow_pickle=False) as state:
@@ -213,7 +228,8 @@ def analyze(run_directory: Path, dimension: str) -> Path:
     region = json.loads((run_directory / "region_manifest.json").read_text(encoding="utf-8"))
     selected = fixed_experiment_ids_for_dimension(run_directory, dimension)
     measured, response_curves = _measured_evidence()
-    q_table = _table_charge_pC("abbrescia_alice")
+    proposal_id = str(region.get("proposal_id", "abbrescia_alice"))
+    q_table = _table_charge_pC(proposal_id)
     data_root = run_directory / "analysis" / "abbrescia_comparison" / dimension.lower()
     data_root.mkdir(parents=True, exist_ok=True)
 
@@ -238,28 +254,20 @@ def analyze(run_directory: Path, dimension: str) -> Path:
                 f"no digitized Abbrescia operating point matches proposal rate {flux:g} Hz/cm²"
             )
         response = response_curves[matched_setting]
-        if not response["source_voltage_V"][0] <= source_voltage <= response["source_voltage_V"][-1]:
-            raise ValueError(
-                f"source voltage {source_voltage:g} V lies outside the digitized "
-                f"ABS={matched_setting} measurement curve"
-            )
-        measured_gas_at_source = float(
-            np.interp(source_voltage, response["source_voltage_V"], response["HV_gas_V"])
-        )
-        measured_current_at_source = float(
-            np.interp(
-                source_voltage,
-                response["source_voltage_V"],
-                response["gamma_current_density_uA_cm2"],
-            )
-        )
-        measured_q_at_source = float(
-            np.interp(
-                source_voltage,
-                response["source_voltage_V"],
-                response["inferred_q_gamma_pC"],
-            )
-        )
+        supported = response["source_voltage_V"][0] <= source_voltage <= response["source_voltage_V"][-1]
+        # A simulation can be valid outside the measured response support.
+        # Retain its observables, but leave the measurement comparison blank.
+        measured_gas_at_source = measured_current_at_source = measured_q_at_source = None
+        if supported:
+            measured_gas_at_source = float(np.interp(
+                source_voltage, response["source_voltage_V"], response["HV_gas_V"]
+            ))
+            measured_current_at_source = float(np.interp(
+                source_voltage, response["source_voltage_V"], response["gamma_current_density_uA_cm2"]
+            ))
+            measured_q_at_source = float(np.interp(
+                source_voltage, response["source_voltage_V"], response["inferred_q_gamma_pC"]
+            ))
         # The footprint average is the detector-scale observable; the center sample
         # is retained to show the local response of the finite geometry.
         mean_gap_voltage = _weighted_detector_mean(x, y, gap_voltage)
@@ -283,11 +291,14 @@ def analyze(run_directory: Path, dimension: str) -> Path:
             "measured_abs_setting": matched_setting,
             "measured_gamma_rate_Hz_cm2": match["gamma_rate_Hz_cm2"],
             "measured_HV_gas_at_source_voltage_V": measured_gas_at_source,
-            "gap_voltage_residual_to_measured_curve_V": mean_gap_voltage - measured_gas_at_source,
+            "gap_voltage_residual_to_measured_curve_V": (
+                mean_gap_voltage - measured_gas_at_source if supported else None
+            ),
             "model_q_table_pC": q_table,
             "model_gamma_current_density_uA_cm2": predicted_current_uA_cm2,
             "measured_gamma_current_density_uA_cm2": measured_current_at_source,
             "measured_inferred_q_gamma_pC": measured_q_at_source,
+            "measurement_comparison_status": "within_support" if supported else "outside_common_current_support",
         })
 
     if not rows:
@@ -348,21 +359,32 @@ def analyze(run_directory: Path, dimension: str) -> Path:
     plt.close(fig)
 
     summary = {
-        "proposal_id": "abbrescia_alice",
+        "proposal_id": proposal_id,
         "dimension": dimension,
         "snapshot_time_s": SNAPSHOT_TIME_S,
         "elapsed_irradiation_time_s": SNAPSHOT_TIME_S - 100.0,
         "simulation_points": len(rows),
+        "measurement_comparison_points": sum(
+            row["measurement_comparison_status"] == "within_support" for row in rows
+        ),
         "configured_constant_q_pC": q_table,
         "measured_operating_points": measured,
         "interpretation": (
             "The gap-voltage plot compares the persisted EQS state with the digitized "
-            "measured knee points. The charge plot shows that the configured constant "
+            "measured knee points and response reconstructed only over common irradiated "
+            "and dark-current measurement support. Comparisons outside that interval "
+            "are blank in the CSV; simulated observables are retained. The charge plot shows that the configured constant "
             "closure is anchored at ABS=10 and tests its transfer to ABS=2.2. The "
             "simulation point is the finite-time state at 999 s, 899 s after flux "
-            "turn-on; this analysis does not claim that it has reached equilibrium."
+            "turn-on begins; this analysis does not claim that it has reached equilibrium."
         ),
     }
+    if proposal_id == "abbrescia_alice_direct_electrode":
+        summary["elapsed_full_flux_time_s"] = SNAPSHOT_TIME_S - 110.0
+        summary["interpretation"] += (
+            " For the direct-electrode diagnostic, flux ramps from 100 to 110 s; "
+            "the snapshot is 889 s after full flux. Switching times are assumed, not measured."
+        )
     (data_root / "comparison_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"Abbrescia {dimension} comparison: {csv_path}")
     return data_root

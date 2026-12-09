@@ -479,6 +479,57 @@ stationary voltage API, and does not yet serialize split states. The spatial
 benchmark uses the same numerical core. Analytical series cases at contrasts
 up to 1e18 are included in pytest.
 
+### Split-potential transient coordinates and switching
+
+The opt-in transient solver in `split_eqs.py` retains two float64 vectors,
+V = V_ref + δV. An electrical edge difference is computed as
+(V_ref,i − V_ref,j) + (δV_i − δV_j), not by subtracting two rounded
+absolute potentials. This matters when a finite copper lead carries a
+small current at kilovolt bias: a single floating-point spacing in
+absolute voltage can be much larger than the physical conductive drop.
+
+The optional conductance threshold selects connected reference-coordinate
+components. Reference values are flat within selected components, but
+physical voltages are not constrained to be equal: all original C and G
+edges remain, and corrections carry the finite voltage differences.
+Components containing unequal prescribed terminal voltages cannot be
+flattened. The threshold is in S (edge conductance, not bulk conductivity
+in S/m); 1 S was used in the documented finite-feed case, with selected
+edges ≥5.8e6 S and unselected edges ≤2.38e-8 S. It is not a universal
+material threshold.
+
+An ideal prescribed-HV event satisfies (C ΔV)_free = 0, with terminal
+charge impulses rather than finite-time currents. A spatially nonuniform
+capacitive jump may destroy the flat reference convention. With grouping
+enabled, the implementation transfers the pair to new coordinates:
+δV' = (V_ref − V'_ref) + δV, using extended precision for the transfer.
+The rounded companion selects reference coordinates only; it is not the
+physical initial state. The original realized impulse is recertified
+after transfer, and a failed certificate rejects the event. Flux-only
+events leave the pair unchanged. Within an accepted implicit advance,
+the reference remains fixed, allowing backward-Euler increments to use
+the correction differences.
+
+Evidence and limits: [RPC-037](../audit/RPC-037.md) to
+[RPC-041](../audit/RPC-041.md) verify seeded finite-feed irradiation and
+dark recovery. [RPC-044](../audit/RPC-044.md) shows that a 10 s smoothstep
+staircase alone did not resolve the first post-HV-event solve.
+[RPC-045](../audit/RPC-045.md) restored the coordinates and reduced the
+normalized current error from 4.96e7 to 6.47e-4 for the same 2 ms
+advance, independently certified against the original post-event state.
+[RPC-046](../audit/RPC-046.md) accepted the first event and six following
+adaptive steps, but rejected the second event (local residual
+3.07e-29 C exceeded 1.25e-29 C). Full finite-feed switching remains
+experimental. The charge tolerance was not relaxed. Smoothstep is a
+phenomenological waveform, not a measured supply response or guaranteed
+numerical cure. No full-cycle or general 3D certification follows.
+
+The stored final pair is authoritative; rounded histories/snapshots
+are visualization views, not precision electrical histories or restart
+states. Common derived schema 6 omits split historical electrical
+diagnostics and uses the final pair for closure coverage. Accepted
+terminal reaction integration is a separate actual-trajectory product.
+
 #### Combined detector and exterior refinement
 
 The active-spacer benchmark now accepts an explicit detector mesh level

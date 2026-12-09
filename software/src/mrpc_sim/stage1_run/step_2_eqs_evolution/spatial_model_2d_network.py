@@ -111,7 +111,7 @@ class RPC2DNetworkMixin:
                     f"Dirichlet surface {surface.surface_id!r} contains no mesh nodes"
                 )
             for node in nodes:
-                if node in fixed and not np.isclose(fixed[node], value, atol=1e-12):
+                if node in fixed and not np.isclose(fixed[node], value, rtol=0.0, atol=1e-12):
                     raise WorldDefinitionError(
                         "conflicting Dirichlet values on one WORLD mesh node"
                     )
@@ -133,7 +133,7 @@ class RPC2DNetworkMixin:
                 )
             node = self.node(row, column)
             value = float(bc["value_V"])
-            if node in fixed and not np.isclose(fixed[node], value, atol=1e-12):
+            if node in fixed and not np.isclose(fixed[node], value, rtol=0.0, atol=1e-12):
                 raise WorldDefinitionError(
                     "conflicting Dirichlet values on one WORLD mesh node"
                 )

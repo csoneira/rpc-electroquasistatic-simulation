@@ -26,7 +26,7 @@ from matplotlib.projections import register_projection
 
 register_projection(Axes3D)
 import numpy as np
-from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension
+from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension, require_ordinary_history
 from export_amide_3d import export_point as export_amide_point
 
 PROPOSAL_TITLE = "Passive EQS relaxation and HV turn-on (3D)"
@@ -300,6 +300,7 @@ def _plot_3d_world(point_dir: Path, output_dir: Path, setup_label: str,
 
 def _plot_point(point_dir: Path, output_dir: Path) -> tuple[Path, Path]:
     manifest = json.loads((point_dir / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_dir, manifest)
     execution = manifest["execution"]
     if not execution.get("completed"):
         raise ValueError(f"point {point_dir.name} is not complete")

@@ -251,22 +251,48 @@ def assemble_spacer_idep_to_eqs(
     current_A = np.asarray(accounting["nodal_current_A"], dtype=float)
     receiver_current_A = np.asarray(accounting["receiver_current_A"], dtype=float)
 
-    q = np.asarray(result.charge_C_per_event, dtype=float).reshape(-1)
-    dq = np.asarray(result.dcharge_dratio_C, dtype=float).reshape(-1)
-    scale = np.zeros_like(q)
-    positive = np.abs(q) > 0.0
-    scale[positive] = dq[positive] / q[positive]
-    problematic = (~positive) & (np.abs(dq) > 0.0)
-    if np.any(problematic):
-        raise DepositionError(
-            "cannot assemble spacer Newton derivative for a q(E) column with q=0 but dq!=0"
+    # Assemble the derivative on exactly the same receiver patches as K.
+    # Scaling the physical current by dq/q is undefined at q=0 and loses
+    # the common signed derivative at zero field even when it exists.
+    derivative = result.derivative_kernel
+    resolved_derivative = None
+    if derivative is not None:
+        if (derivative.source_shape != kernel.source_shape
+                or derivative.n_eqs_nodes != kernel.n_eqs_nodes
+                or derivative.K_sigma_C_m2_per_event.shape != kernel.K_sigma_C_m2_per_event.shape
+                or not np.array_equal(derivative.receiver_nodes, kernel.receiver_nodes)
+                or not np.array_equal(derivative.receiver_area_m2, kernel.receiver_area_m2)
+                or not np.array_equal(derivative.source_area_m2, kernel.source_area_m2)
+                or derivative.receiver_surface_ids != kernel.receiver_surface_ids
+                or derivative.receiver_kinds != kernel.receiver_kinds
+                or derivative.receiver_metadata != kernel.receiver_metadata):
+            raise DepositionError("spacer derivative receiver layout differs from physical K")
+        resolved_derivative = replace(
+            resolved_kernel,
+            K_sigma_C_m2_per_event=derivative.K_sigma_C_m2_per_event[source_rows, :],
+            components=(),
+            backend_id=derivative.backend_id,
         )
-    source_current_operator = resolved_kernel.nodal_current_operator_A_per_source(
-        flux_Hz_m2
-    )
-    dcurrent_dratio = (
-        source_current_operator @ diags(scale, offsets=0, format="csc")
-    ).tocsc()
+        dcurrent_dratio = resolved_derivative.nodal_current_operator_A_per_source(flux_Hz_m2)
+    else:
+        # Compatibility for external/legacy result providers that do not
+        # supply physical derivative rows. Never divide by zero.
+        q = np.asarray(result.charge_C_per_event, dtype=float).reshape(-1)
+        dq = np.asarray(result.dcharge_dratio_C, dtype=float).reshape(-1)
+        scale = np.zeros_like(q)
+        positive = np.abs(q) > 0.0
+        scale[positive] = dq[positive] / q[positive]
+        problematic = (~positive) & (np.abs(dq) > 0.0)
+        if np.any(problematic):
+            raise DepositionError(
+                "cannot assemble spacer Newton derivative for a q(E) column with q=0 but dq!=0"
+            )
+        source_current_operator = resolved_kernel.nodal_current_operator_A_per_source(
+            flux_Hz_m2
+        )
+        dcurrent_dratio = (
+            source_current_operator @ diags(scale, offsets=0, format="csc")
+        ).tocsc()
 
     return replace(
         result,
@@ -274,4 +300,5 @@ def assemble_spacer_idep_to_eqs(
         dcurrent_dratio_A_per_source=csc_matrix(dcurrent_dratio),
         kernel=resolved_kernel,
         receiver_current_A=receiver_current_A,
+        derivative_kernel=resolved_derivative,
     )

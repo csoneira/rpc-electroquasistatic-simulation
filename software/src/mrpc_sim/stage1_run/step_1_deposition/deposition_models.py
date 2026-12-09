@@ -362,13 +362,21 @@ def _evaluate_qe_backend(
         mc_seed=mc_seed,
     )
 
-    # At zero signed field, q(|E|) sign(E) has a common derivative from
-    # either side if q(0)=0 and zero-spread transport is used. Use the
-    # positive orientation for the derivative operator only; the physical
-    # kernel and field_sign remain exactly zero. Finite-spread ion/electron
-    # receivers may differ on the two sides, so retain their convention.
+    # At zero signed field, the right and left derivatives coincide when
+    # q(0)=0 and the negative-polarity transport column is the negative of
+    # the positive-polarity column. This holds for local transport, both
+    # zero-width species (including MC), and equal-width deterministic
+    # Gaussian transport. Equal nonzero MC widths do not guarantee this:
+    # independent species seeds can yield different sampled destinations.
+    # Encode the common slope with positive orientation in D only.
+    # Otherwise retain the zero Newton-linearization convention.
+    symmetric_transport = (
+        transport == "zero"
+        or electron_sigma_m == ion_sigma_m == 0.0
+        or (transport == "gaussian" and electron_sigma_m == ion_sigma_m)
+    )
     derivative_sign = sign
-    if transport == "zero":
+    if symmetric_transport:
         derivative_sign = np.where((sign == 0.0) & (charge_C == 0.0)
                                    & (dcharge_C != 0.0), 1.0, sign)
     derivative_kernel = _local_gap_species_kernel(
@@ -409,6 +417,8 @@ def _evaluate_qe_backend(
         kernel=kernel,
         closure_id=configured_charge_closure_id(cfg),
         receiver_current_A=receiver_current_A,
+        derivative_kernel=(derivative_kernel if np.any(kernel.unassembled_receiver_mask)
+                           else None),
     )
 
 def evaluate_local_gap_column_deposition(

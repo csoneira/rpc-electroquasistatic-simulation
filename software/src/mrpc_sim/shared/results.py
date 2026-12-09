@@ -42,6 +42,8 @@ class SimulationResult:
     effective_solver_settings: Mapping[str, object] | None = None
     potential_reference_V: np.ndarray | None = None
     potential_correction_V: np.ndarray | None = None
+    # Restart-only fixed-reference epoch for split voltage-stability policies.
+    stability_correction_history_V: np.ndarray | None = None
 
     @property
     def V(self) -> np.ndarray:

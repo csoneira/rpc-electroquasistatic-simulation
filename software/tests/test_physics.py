@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 import numpy as np
+import pytest
 
 from mrpc_sim.shared.config import load_config, load_shared_default_config
 from mrpc_sim.shared.physics import current_response, toy_avalanche_reference_charge_C
@@ -91,7 +92,9 @@ def test_alice_250um_empirical_uses_shared_field_endpoint_rules():
     cfg["rate_loading"]["deposited_charge_model"] = "alice_250um_empirical"
     cfg["electrical"]["voltage_per_gap_V"] = 2400
 
-    q, dq = deposited_charge_and_derivative_C(np.array([0.5, 1.5]), cfg)
+    from mrpc_sim.stage1_run.step_1_deposition.rate_loading import ChargeClosureDomainWarning
+    with pytest.warns(ChargeClosureDomainWarning, match="112 kV/cm"):
+        q, dq = deposited_charge_and_derivative_C(np.array([0.5, 1.5]), cfg)
     assert np.allclose(q / 1e-12, [0.0, 0.5030107124729517])
     assert np.allclose(dq, 0.0)
 

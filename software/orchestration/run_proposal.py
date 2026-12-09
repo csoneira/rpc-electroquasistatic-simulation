@@ -129,7 +129,7 @@ def main() -> None:
         "--dimension",
         choices=("2D", "3D", "all"),
         default="2D",
-        help="select fixed experiments by dimension; default: 2D (3D uses the proposal's configured wall budget)",
+        help="select fixed experiments by dimension; default: 2D (configured wall budget applies; 3D has a default budget)",
     )
     parser.add_argument(
         "--proposal-root",
@@ -281,21 +281,26 @@ def main() -> None:
     )
     if args.stop_after_steps is not None and args.stop_after_wall_seconds is not None:
         parser.error("--stop-after-steps and --stop-after-wall-seconds are mutually exclusive")
-    if (
-        any(str(point.dimension).upper() == "3D" for point in plan.region.points)
-        and args.stop_after_steps is None
-        and args.stop_after_wall_seconds is None
-    ):
+    if args.stop_after_steps is None and args.stop_after_wall_seconds is None:
+        # Keep the existing 3D-default behavior for mixed-dimensional plans.
+        # A 2D-only selection uses its explicitly declared budget, if present.
+        dimensions = {str(point.dimension).upper() for point in plan.region.points}
+        budget_dimension = "3D" if "3D" in dimensions else "2D"
         runtime = definition.get("runtime", {})
         if not isinstance(runtime, dict):
             parser.error("proposal runtime settings must be an object")
         limits = runtime.get("wall_clock_limit_s_by_dimension", {})
         if not isinstance(limits, dict):
             parser.error("runtime.wall_clock_limit_s_by_dimension must be an object")
-        configured_limit = limits.get("3D", DEFAULT_3D_WALL_BUDGET_S)
-        if isinstance(configured_limit, bool) or not isinstance(configured_limit, (int, float)) or configured_limit <= 0:
-            parser.error("runtime 3D wall-clock limit must be a positive number")
-        args.stop_after_wall_seconds = float(configured_limit)
+        if budget_dimension in limits or budget_dimension == "3D":
+            configured_limit = limits.get(budget_dimension, DEFAULT_3D_WALL_BUDGET_S)
+            if (
+                isinstance(configured_limit, bool)
+                or not isinstance(configured_limit, (int, float))
+                or not 0 < configured_limit < float("inf")
+            ):
+                parser.error(f"runtime {budget_dimension} wall-clock limit must be a positive finite number")
+            args.stop_after_wall_seconds = float(configured_limit)
     if args.stop_after_steps is not None:
         plan = limit_proposal_plan_steps(plan, args.stop_after_steps)
     if args.stop_after_wall_seconds is not None:

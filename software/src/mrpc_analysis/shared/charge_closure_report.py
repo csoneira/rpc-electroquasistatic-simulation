@@ -121,7 +121,13 @@ def build_point_charge_closure_product(
         )
     pressure_mbar = float(pressure_mbar)
 
-    if history_potential_V is not None and len(history_potential_V):
+    if final_split_state is not None:
+        # Rounded temporal views cannot certify which closure fields were
+        # actually visited. Restrict exact-runtime coverage to the final pair.
+        states = np.asarray(final_potential_V, dtype=float)[None, :]
+        times = np.asarray([np.nan], dtype=float)
+        source = "final_state_only"
+    elif history_potential_V is not None and len(history_potential_V):
         states = np.asarray(history_potential_V, dtype=float)
         times = (
             np.asarray(history_times_s, dtype=float)
@@ -269,13 +275,15 @@ def build_point_charge_closure_product(
         "accepted_state_field_range_kV_cm": observed_range,
         "accepted_state_coverage_source": source,
         "potential_precision": (
-            "split_final_rounded_history" if final_split_state is not None and source != "final_state_only"
-            else "split_final" if final_split_state is not None else "absolute_float64"
+            "split_final" if final_split_state is not None else "absolute_float64"
         ),
         "accepted_states_plotted": len(sample_indices),
         "maximum_spatial_samples_per_plotted_state": 600,
         "extrapolation_observed": used,
         "coverage_note": (
+            "Split coverage uses only the authoritative final pair; rounded temporal "
+            "views and Newton trial fields are excluded."
+            if final_split_state is not None else
             "Field coverage uses persisted accepted states/snapshots and final state; "
             "the solver does not currently persist Newton trial fields."
         ),

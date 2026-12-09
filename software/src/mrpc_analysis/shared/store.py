@@ -90,6 +90,35 @@ def _load_npz(
         return {key: np.asarray(source[key]) for key in selected}
 
 
+def stored_point_uses_split(directory: str | Path, manifest: Mapping) -> bool:
+    """Identify a split store from its configuration, execution, or array names.
+
+    Inspect only archive member names, not large potential vectors. Treat an
+    incomplete pair as split too: it cannot authorize ordinary analysis.
+    """
+    point = manifest.get("point", {})
+    configured_solver = point.get("cfg", {}).get(
+        f"temporal{str(point.get('dimension', '2D')).lower()}", {}
+    ).get("newton", {})
+    if (
+        (manifest.get("execution", {}).get("effective_solver_settings") or {}).get(
+            "potential_representation") == "split"
+        or configured_solver.get("potential_representation") == "split"
+    ):
+        return True
+    with np.load(Path(directory) / "final_state.npz", allow_pickle=False) as raw:
+        return bool({"potential_reference_V", "potential_correction_V"} & set(raw.files))
+
+
+def require_ordinary_history(directory: str | Path, manifest: Mapping) -> None:
+    """Refuse quantitative temporal fields from a rounded split store."""
+    if stored_point_uses_split(directory, manifest):
+        raise ValueError(
+            f"{directory}: quantitative history/snapshot analysis requires "
+            "ordinary potentials; authoritative split history was not retained"
+        )
+
+
 def load_stored_point(
     directory: str | Path,
     *,
@@ -134,11 +163,13 @@ def load_stored_point(
         )
         # Older split-run analysis used only the rounded companion state.
         # Raw provenance alone does not make those electrical products valid.
-        split_run = (
-            (manifest.get("execution", {}).get("effective_solver_settings") or {}).get("potential_representation") == "split"
-            or "potential_reference_V" in final_state
-        )
-        if split_run and analysis_manifest.get("electrical_diagnostic_method") != "edge_differences_of_split_potentials":
+        split_run = stored_point_uses_split(directory, manifest)
+        if split_run and (
+            analysis_manifest.get("electrical_diagnostic_method") != "edge_differences_of_split_potentials"
+            or analysis_manifest.get("schema_version", 0) < 6
+        ):
+            # Schema 5 preserved final precision but still derived rounded
+            # histories. Require regeneration, never silently reuse them.
             valid_derived = False
     if not valid_derived and (analysis_directory / "derived_state.npz").is_file():
         warnings.warn(f"stale or unverified derived products for {directory.name}; rerun common analysis",

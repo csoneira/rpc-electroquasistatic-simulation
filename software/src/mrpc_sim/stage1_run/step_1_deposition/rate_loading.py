@@ -134,6 +134,107 @@ class ChargeClosureDomainWarning(UserWarning):
     """The numerical lookup extends beyond its tabulated coordinates."""
 
 
+def _qeg_axis_outside(value, axis):
+    return ((value < axis[0] and not np.isclose(value, axis[0], rtol=0, atol=1e-12))
+            or (value > axis[-1] and not np.isclose(value, axis[-1], rtol=0, atol=1e-12)))
+
+
+def _qeg_table_context(cfg, closure_id):
+    """Resolve and validate the same table and coordinates for all consumers."""
+    table = cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {})
+    table_file = table.get("table_file")
+    if not isinstance(table_file, str) or not table_file.strip():
+        table_file = charge_closure_table_file(closure_id)
+    loaded = load_numeric_charge_closure_input(
+        table_file,
+        ("gap_mm", "pressure_mbar", "field_kV_cm", "q_pC_per_gap"),
+    )
+    gaps = loaded["gap_mm"]
+    pressures = loaded["pressure_mbar"]
+    fields = loaded["field_kV_cm"]
+    charges = loaded["q_pC_per_gap"]
+    if (
+        np.any(gaps <= 0.0)
+        or np.any(pressures <= 0.0)
+        or np.any(fields < 0.0)
+        or np.any(charges < 0.0)
+    ):
+        raise ValueError("q(E,P,g) LUT coordinates and charges must be non-negative")
+
+    gap_values = np.unique(gaps)
+    pressure_values = np.unique(pressures)
+    curves = {}
+    for pressure in pressure_values:
+        for gap in gap_values:
+            mask = (pressures == pressure) & (gaps == gap)
+            curve_fields = fields[mask]
+            curve_charges = charges[mask]
+            order = np.argsort(curve_fields)
+            curve_fields = curve_fields[order]
+            curve_charges = curve_charges[order]
+            if len(curve_fields) < 2 or np.any(np.diff(curve_fields) <= 0.0):
+                raise ValueError(
+                    f"q(E,P,g) LUT at P={pressure:g} mbar, g={gap:g} mm "
+                    "needs at least two increasing field points"
+                )
+            curves[(float(pressure), float(gap))] = (curve_fields, curve_charges)
+
+
+    gap_mm = float(cfg["geometry"]["gap_mm"])
+    voltage_per_gap_V = float(cfg["electrical"]["voltage_per_gap_V"])
+    if (not np.isfinite(gap_mm) or not np.isfinite(voltage_per_gap_V)
+            or gap_mm <= 0.0 or voltage_per_gap_V <= 0.0):
+        raise ValueError("gap_mm and voltage_per_gap_V must be finite and positive")
+    nominal_field_kV_cm = voltage_per_gap_V / gap_mm / 100.0
+    if not np.isfinite(nominal_field_kV_cm) or nominal_field_kV_cm <= 0.0:
+        raise ValueError("nominal field must be finite and positive")
+    environment = cfg.get("environment", {})
+    pressure_requested = environment.get("internal_pressure_mbar")
+    if pressure_requested is None:
+        pressure_requested = table.get("pressure_mbar", 1013.0)
+    pressure_requested = float(pressure_requested)
+    if not np.isfinite(pressure_requested) or pressure_requested <= 0.0:
+        raise ValueError("q(E,P,g) pressure_mbar must be finite and positive")
+
+    return gap_values, pressure_values, curves, gap_mm, pressure_requested, nominal_field_kV_cm
+
+
+def _qeg_interpolate_axis(value, axis):
+    if len(axis) == 1 or value <= axis[0]:
+        return float(axis[0]), float(axis[0]), 0.0
+    if value >= axis[-1]:
+        return float(axis[-1]), float(axis[-1]), 0.0
+    upper = int(np.searchsorted(axis, value))
+    lower = upper - 1
+    weight = float((value - axis[lower]) / (axis[upper] - axis[lower]))
+    return float(axis[lower]), float(axis[upper]), weight
+
+
+def _qeg_weighted_coordinates(value, axis):
+    lo, hi, weight = _qeg_interpolate_axis(value, axis)
+    if lo == hi or weight == 0:
+        return ((lo, 1.0),)
+    if weight == 1:
+        return ((hi, 1.0),)
+    return ((lo, 1.0 - weight), (hi, weight))
+
+
+def _qeg_contributing_curves(context):
+    gaps, pressures, curves, gap, pressure, _ = context
+    return tuple(
+        (curves[(p, g)], wp * wg)
+        for p, wp in _qeg_weighted_coordinates(pressure, pressures)
+        for g, wg in _qeg_weighted_coordinates(gap, gaps)
+        if wp * wg > 0.
+    )
+
+
+def _qeg_field_support(context):
+    """Common field interval of the positively weighted field curves."""
+    active = _qeg_contributing_curves(context)
+    return max(curve[0][0] for curve, _ in active), min(curve[0][-1] for curve, _ in active)
+
+
 def _tabulated_qeg_lut_charge(
     E_over_E0: np.ndarray,
     cfg: dict,
@@ -165,96 +266,22 @@ def _tabulated_qeg_lut_charge(
         if out_of_support == "warn":
             warnings.warn(message, ChargeClosureDomainWarning, stacklevel=2)
 
-    table_file = table.get("table_file")
-    if not isinstance(table_file, str) or not table_file.strip():
-        table_file = charge_closure_table_file(closure_id)
-    loaded = load_numeric_charge_closure_input(
-        table_file,
-        ("gap_mm", "pressure_mbar", "field_kV_cm", "q_pC_per_gap"),
-    )
-    gaps = loaded["gap_mm"]
-    pressures = loaded["pressure_mbar"]
-    fields = loaded["field_kV_cm"]
-    charges = loaded["q_pC_per_gap"]
-    if (
-        np.any(gaps <= 0.0)
-        or np.any(pressures <= 0.0)
-        or np.any(fields < 0.0)
-        or np.any(charges < 0.0)
-    ):
-        raise ValueError("q(E,P,g) LUT coordinates and charges must be non-negative")
-
-    gap_values = np.unique(gaps)
-    pressure_values = np.unique(pressures)
-    curves = {}
-    for pressure in pressure_values:
-        for gap in gap_values:
-            mask = np.isclose(pressures, pressure) & np.isclose(gaps, gap)
-            curve_fields = fields[mask]
-            curve_charges = charges[mask]
-            order = np.argsort(curve_fields)
-            curve_fields = curve_fields[order]
-            curve_charges = curve_charges[order]
-            if len(curve_fields) < 2 or np.any(np.diff(curve_fields) <= 0.0):
-                raise ValueError(
-                    f"q(E,P,g) LUT at P={pressure:g} mbar, g={gap:g} mm "
-                    "needs at least two increasing field points"
-                )
-            curves[(float(pressure), float(gap))] = (curve_fields, curve_charges)
-
-    if len(curves) != len(gap_values) * len(pressure_values):
-        raise ValueError("q(E,P,g) LUT must contain every pressure-gap coordinate pair")
-
-    gap_mm = float(cfg["geometry"]["gap_mm"])
-    voltage_per_gap_V = float(cfg["electrical"]["voltage_per_gap_V"])
-    if gap_mm <= 0.0 or voltage_per_gap_V <= 0.0:
-        raise ValueError("gap_mm and voltage_per_gap_V must be positive")
-    nominal_field_kV_cm = voltage_per_gap_V / gap_mm / 100.0
-    field_requested = np.maximum(np.asarray(E_over_E0, dtype=float), 0.0)
-    field_requested = field_requested.reshape(-1) * nominal_field_kV_cm
-    environment = cfg.get("environment", {})
-    pressure_requested = environment.get("internal_pressure_mbar")
-    if pressure_requested is None:
-        pressure_requested = table.get("pressure_mbar", 1013.0)
-    pressure_requested = float(pressure_requested)
-    if not np.isfinite(pressure_requested) or pressure_requested <= 0.0:
-        raise ValueError("q(E,P,g) pressure_mbar must be finite and positive")
-    if not np.isfinite(gap_mm) or not np.isfinite(voltage_per_gap_V):
-        raise ValueError("q(E,P,g) gap and voltage must be finite")
+    context = _qeg_table_context(cfg, closure_id)
+    gap_values, pressure_values, curves, gap_mm, pressure_requested, nominal_field_kV_cm = context
+    with np.errstate(over="ignore", invalid="ignore"):
+        field_requested = np.maximum(np.asarray(E_over_E0, dtype=float), 0.0).reshape(-1) * nominal_field_kV_cm
+    if not np.all(np.isfinite(field_requested)):
+        raise ValueError("requested absolute field must be finite")
 
     def report_axis(value, axis, name, unit):
-        if (value < axis[0] and not np.isclose(value, axis[0], rtol=0, atol=1e-12)
-                or value > axis[-1] and not np.isclose(value, axis[-1], rtol=0, atol=1e-12)):
+        if _qeg_axis_outside(value, axis):
             outside(f"closure {closure_id}: {name} {value:g} {unit} outside table "
                     f"[{axis[0]:g}, {axis[-1]:g}] {unit}; endpoint extension")
 
     report_axis(gap_mm, gap_values, "gap", "mm")
     report_axis(pressure_requested, pressure_values, "pressure", "mbar")
 
-    def interpolate_axis(value, axis):
-        if len(axis) == 1 or value <= axis[0]:
-            return float(axis[0]), float(axis[0]), 0.0
-        if value >= axis[-1]:
-            return float(axis[-1]), float(axis[-1]), 0.0
-        upper = int(np.searchsorted(axis, value))
-        lower = upper - 1
-        weight = float((value - axis[lower]) / (axis[upper] - axis[lower]))
-        return float(axis[lower]), float(axis[upper]), weight
-
-    # Only interpolation corners with positive weight constrain field support.
-    def used_coordinates(value, axis):
-        lo, hi, weight = interpolate_axis(value, axis)
-        if lo == hi or weight == 0:
-            return (lo,)
-        if weight == 1:
-            return (hi,)
-        return (lo, hi)
-
-    max_supported_field = min(
-        curves[(pressure, gap)][0][-1]
-        for pressure in used_coordinates(pressure_requested, pressure_values)
-        for gap in used_coordinates(gap_mm, gap_values)
-    )
+    _, max_supported_field = _qeg_field_support(context)
     if np.any(field_requested > max_supported_field + 1e-10):
         outside(f"closure {closure_id}: requested field exceeds a contributing "
                 f"table curve's upper limit ({max_supported_field:g} kV/cm); endpoint extension")
@@ -278,23 +305,28 @@ def _tabulated_qeg_lut_charge(
         return values, derivative * nominal_field_kV_cm
 
     def evaluate_pressure(pressure):
-        gap_lo, gap_hi, weight = interpolate_axis(gap_mm, gap_values)
+        gap_lo, gap_hi, weight = _qeg_interpolate_axis(gap_mm, gap_values)
+        if weight == 1.:
+            return evaluate_field_curve(pressure, gap_hi)
         q_lo, dq_lo = evaluate_field_curve(pressure, gap_lo)
-        if gap_hi == gap_lo:
+        if gap_hi == gap_lo or weight == 0.:
             return q_lo, dq_lo
         q_hi, dq_hi = evaluate_field_curve(pressure, gap_hi)
         return (1.0 - weight) * q_lo + weight * q_hi, (1.0 - weight) * dq_lo + weight * dq_hi
 
-    pressure_lo, pressure_hi, pressure_weight = interpolate_axis(
+    pressure_lo, pressure_hi, pressure_weight = _qeg_interpolate_axis(
         pressure_requested, pressure_values
     )
-    q_lo, dq_lo = evaluate_pressure(pressure_lo)
-    if pressure_hi == pressure_lo:
-        q, dq = q_lo, dq_lo
+    if pressure_weight == 1.:
+        q, dq = evaluate_pressure(pressure_hi)
     else:
-        q_hi, dq_hi = evaluate_pressure(pressure_hi)
-        q = (1.0 - pressure_weight) * q_lo + pressure_weight * q_hi
-        dq = (1.0 - pressure_weight) * dq_lo + pressure_weight * dq_hi
+        q_lo, dq_lo = evaluate_pressure(pressure_lo)
+        if pressure_hi == pressure_lo or pressure_weight == 0.:
+            q, dq = q_lo, dq_lo
+        else:
+            q_hi, dq_hi = evaluate_pressure(pressure_hi)
+            q = (1.0 - pressure_weight) * q_lo + pressure_weight * q_hi
+            dq = (1.0 - pressure_weight) * dq_lo + pressure_weight * dq_hi
 
     shape = np.asarray(E_over_E0).shape
     return (q * 1e-12).reshape(shape), (dq * 1e-12).reshape(shape)

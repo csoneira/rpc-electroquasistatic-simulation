@@ -114,7 +114,17 @@ def test_below_threshold_receiver_is_not_classified_as_charge_conserving(dimensi
     membership, _ = _floating_charge_constraints(
         model, model.deposition_connectivity_kernels(seed),
     )
-    constrained_nodes = model.free_idx[np.asarray(membership.getnnz(axis=1)).ravel() > 0]
-    assert not np.any(np.isin(receivers, constrained_nodes))
+    # Each active local source transfers charge between two floating nodes.
+    # Neither receiver has an individually conserved charge, but the pair does.
+    dense = membership.toarray()
+    for node in receivers:
+        row = np.flatnonzero(model.free_idx == node)[0]
+        group = np.flatnonzero(dense[row])
+        assert group.size == 1
+        assert np.count_nonzero(dense[:, group[0]]) == 2
     middle_row = np.argmin(np.abs(model.z - 2.5e-3))
-    assert middle_row * nodes_per_plane in constrained_nodes
+    middle_node = middle_row * nodes_per_plane
+    row = np.flatnonzero(model.free_idx == middle_node)[0]
+    group = np.flatnonzero(dense[row])
+    assert group.size == 1
+    assert np.count_nonzero(dense[:, group[0]]) == 1

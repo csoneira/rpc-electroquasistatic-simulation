@@ -30,7 +30,9 @@ STOP_AFTER_FLAG = $(if $(strip $(STOP_AFTER_STEPS)),--stop-after-steps $(STOP_AF
 STOP_AFTER_WALL_FLAG = $(if $(strip $(STOP_AFTER_WALL_SECONDS)),--stop-after-wall-seconds $(STOP_AFTER_WALL_SECONDS),)
 PROPOSAL_RUNNER ?= software/orchestration/run_proposal.py
 ANALYSIS_RUNNER ?= software/orchestration/analyze_proposal.py
-ANALYSIS_COMMAND = $(if $(filter 1 true yes,$(SKIP_ANALYSIS)),@echo "Analysis skipped; run make analyze when ready",$(PYTHON) $(ANALYSIS_RUNNER) $(PROPOSAL_RUN_DIR))
+COMMON_ONLY ?= 0
+ANALYSIS_FLAGS = $(if $(filter 1 true yes,$(COMMON_ONLY)),--common-only,)
+ANALYSIS_COMMAND = $(if $(filter 1 true yes,$(SKIP_ANALYSIS)),@echo "Analysis skipped; run make analyze when ready",$(PYTHON) $(ANALYSIS_RUNNER) $(PROPOSAL_RUN_DIR) $(ANALYSIS_FLAGS))
 
 .PHONY: help install test-fast smoke test architecture proposal-list proposal-plan proposal-run proposal-resume \
 	analyze geometry-plots
@@ -44,12 +46,13 @@ help:
 	@echo "  make proposal-run PROPOSAL=<id>            run 2D fully, persist, then analyze"
 	@echo "  proposal-run prompts before execution; add YES=1 to explicitly approve without prompting"
 	@echo "  make proposal-run PROPOSAL=<id> DIMENSION=3D  use the proposal's 3D wall budget (default 180 s per point)"
-	@echo "  add DIMENSION=all only to deliberately run all dimensions without the 3D budget"
+	@echo "  DIMENSION=all selects all dimensions; a plan containing 3D uses its 3D budget"
 	@echo "  make proposal-resume PROPOSAL=<id> RUN=<name>  reuse compatible fixed experiments"
 	@echo "  make proposal-run PROPOSAL=<id> STOP_AFTER_STEPS=0  store initialized WORLD without solving"
-	@echo "  STOP_AFTER_WALL_SECONDS overrides the proposal's per-experiment budget"
+	@echo "  STOP_AFTER_WALL_SECONDS overrides the proposal budget; 2D honors its declared limit"
 	@echo "  repeat proposal-resume with the same RUN and wall budget to continue"
 	@echo "  add SKIP_ANALYSIS=1 to stop after simulation and persistence"
+	@echo "  add COMMON_ONLY=1 to write common analysis without campaign-specific hooks"
 	@echo "  outputs: results/<proposal>/<run>/ (set RUN=<name> to choose the run directory)"
 	@echo "  make analyze PROPOSAL=<id> RUN=<name>       analyze a persisted run"
 	@echo "  make geometry-plots           plot WORLD geometry and meshes for all proposals (no simulation)"
@@ -100,7 +103,7 @@ proposal-resume:
 	$(ANALYSIS_COMMAND)
 
 analyze:
-	$(PYTHON) $(ANALYSIS_RUNNER) $(PROPOSAL_RUN_DIR)
+	$(PYTHON) $(ANALYSIS_RUNNER) $(PROPOSAL_RUN_DIR) $(ANALYSIS_FLAGS)
 
 
 geometry-plots:

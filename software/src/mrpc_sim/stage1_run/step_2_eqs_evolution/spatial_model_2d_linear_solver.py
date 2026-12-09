@@ -233,10 +233,20 @@ class RPC2DLinearSolverMixin:
                 lam *= 0.5
             line_search_s += perf_counter() - phase_started
 
-            if not accepted:
+            # The undamped Newton correction and the existing balance
+            # criterion can already certify numerical convergence even
+            # when no trial reduces the raw, cancellation-sensitive norm.
+            # Retain the current iterate in that case, not a rejected trial.
+            converged_without_descent = (
+                not accepted and np.max(np.abs(delta)) <= tol
+                and newton_current_balanced(base, vf, rhs_const, I[self.free_idx], F)
+            )
+            if not accepted and not converged_without_descent:
                 raise RuntimeError(f"2D nonlinear EQS Newton line search failed: residual_inf_A={old:.6e}")
-            if np.max(np.abs(lam * delta)) <= tol and newton_current_balanced(
-                base, ft, rhs_const, It[self.free_idx], Ft
+            if converged_without_descent or (
+                np.max(np.abs(lam * delta)) <= tol and newton_current_balanced(
+                    base, ft, rhs_const, It[self.free_idx], Ft
+                )
             ):
                 self._last_step_timing.update({
                     "nonlinear_linear_solve_s": nonlinear_solve_s,
@@ -249,6 +259,7 @@ class RPC2DLinearSolverMixin:
                     "deposition_evaluation_s": deposition_evaluation_s,
                     "jacobian_assembly_s": jacobian_assembly_s,
                     "line_search_s": line_search_s,
+                    "newton_converged_without_descent": converged_without_descent,
                     "linear_solver": linear_method,
                     "linear_preconditioner": linear_preconditioner,
                 })

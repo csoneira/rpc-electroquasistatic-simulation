@@ -14,9 +14,11 @@ from mrpc_analysis.shared.metrics import _source_weights
 from mrpc_sim.proposal.plan import build_proposal_plan
 from mrpc_sim.shared.payload_integrity import sha256_file
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import (
-    _potential_window_span_V, execute_point,
+    execute_point,
 )
-from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import (
+    SplitEQSSolver, SplitVoltageState, interpolate_split_states,
+)
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
 from mrpc_sim.storage.result_store import load_final_state_seed, save_point_result
 
@@ -40,16 +42,33 @@ def archived_seed(point, row):
     for key in axes:
         np.testing.assert_array_equal(low[key], high[key])
     weight = np.log(70 / 10) / np.log(100 / 10)
-    voltage = (1 - weight) * low["potential_V"] + weight * high["potential_V"]
+    if "split_state" in low or "split_state" in high:
+        lower = low.get("split_state") or SplitVoltageState.from_reference(low["potential_V"])
+        upper = high.get("split_state") or SplitVoltageState.from_reference(high["potential_V"])
+        voltage = interpolate_split_states(lower, upper, weight)
+    else:
+        voltage = (1 - weight) * low["potential_V"] + weight * high["potential_V"]
     sources = [dict(seed["provenance"]["source_points"][0], weight=w)
                for seed, w in zip(seeds, (1 - weight, weight))]
-    return voltage, axes, {"method": "log_rate_interpolation", "source_points": sources}
+    return voltage, axes, {
+        "method": "log_rate_interpolation", "source_points": sources,
+        "potential_representation": "split" if isinstance(voltage, SplitVoltageState) else "absolute",
+    }
 
 
 def summarize(result, archived, elapsed):
-    m, v = result.model, result.final_potential_V
-    _, coating = top_hv_coating_profile(result.spec.cfg, m.x, m.z, v.reshape(m.nz, m.nx))
+    m = result.model
     state = SplitVoltageState(result.potential_reference_V, result.potential_correction_V)
+    # The coating average is linear. Evaluate the nominal-referenced drop
+    # without subtracting a rounded absolute voltage from nominal HV.
+    nominal = float(m._nominal_fixed_V.max())
+    _, reference_drop = top_hv_coating_profile(
+        result.spec.cfg, m.x, m.z, (nominal - state.reference_V).reshape(m.nz, m.nx),
+    )
+    _, correction = top_hv_coating_profile(
+        result.spec.cfg, m.x, m.z, state.correction_V.reshape(m.nz, m.nx),
+    )
+    coating_drop = reference_drop - correction
     solver = SplitEQSSolver(m)
     fields = solver.fields(state)
     dep = m.deposition_from_gap_fields(fields)
@@ -59,21 +78,21 @@ def summarize(result, archived, elapsed):
     terminal = cond - deposited
     weights = _source_weights(m, fields.shape)
     mean = float(np.average(np.abs(fields), weights=weights))
-    excursion = _potential_window_span_V(
-        result.times_s, result.potential_history_V, result.end_time_s - 10.0,
-    ) if result.end_time_s >= 10.0 else None
-    peak = float(3000 - coating.min())
+    # The primitive history is a rounded display view, not a stability
+    # certificate. Preserve the solver's actual stop reason independently.
+    peak = float(coating_drop.max())
     return {
         "point_id": result.spec.point_id,
         "sheet_resistance_ohm_square": archived["surface_resistivity_ohm_square"],
         "absolute_coating_drop_V": peak,
-        "coating_span_V": float(np.ptp(coating)),
+        "coating_span_V": float(np.ptp(coating_drop)),
         "interpolated_drop_V": float(archived["peak_drop_V"]),
         "difference_from_interpolation_V": peak - float(archived["peak_drop_V"]),
         "mean_effective_gap_field_V_m": mean,
         "minimum_effective_gap_field_V_m": float(np.min(np.abs(fields[weights > 0]))),
         "area_weighted_reduction_from_nominal_percent": 100 * (1 - mean / m.E0),
-        "last_10s_potential_excursion_V": excursion,
+        "last_10s_potential_excursion_V": None,
+        "last_10s_potential_excursion_status": "unavailable_rounded_split_history",
         "deposited_current_A": float(np.abs(dep.current_A).sum() / 2),
         "bottom_terminal_A": float(terminal[0]),
         "top_terminal_A": float(terminal[1]),

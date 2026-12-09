@@ -66,6 +66,17 @@ To optimize the numerical solve, start in `stage1_run/step_2_eqs_evolution/spati
 
 See the ordered [project book](docs/library/00_BOOK_GUIDE.md) for the physical model, numerical stages, proposal workflow, evidence, bibliography, and historical-source register. The current manuscript is in `docs/article/`; previous documentation and article drafts are in `docs/legacy/`.
 
+For the current production scope, proposal classification, outstanding validation and limitations, see [release readiness](docs/release/READINESS.md), the [proposal register](docs/release/PROPOSALS.md), and the [production code map](docs/release/ARCHITECTURE.md). These are revision-specific operational documents; the scientific reference book remains separate.
+
+## Verified reference workflows
+
+The restricted release candidate has passed representative direct-electrode 2D
+and passive 3D workflows (see [release readiness](docs/release/READINESS.md)).
+The full finite-feed HV cycle remains experimental; active 3D and continuum
+peak-field convergence have not been established. Proposal availability does
+not imply numerical or experimental validation. The existing smooth HV
+program is verified for the direct-electrode reference only.
+
 ## Quick start
 
 ```bash
@@ -84,32 +95,39 @@ make proposal-list
 Resolve a proposal into its fixed experiments without solving anything:
 
 ```bash
-make proposal-plan PROPOSAL=passive_hv_turn_on
+make proposal-plan PROPOSAL=abbrescia_alice_direct_electrode
 ```
 
-Run the 2D fixed experiments to their configured physical stop condition and
-persist one result per fixed experiment:
+Run the two verified 2D direct-electrode reference points to their configured
+physical stop condition, persist the results, then run common and specific
+analysis:
 
 ```bash
-make proposal-run PROPOSAL=passive_hv_turn_on
+make proposal-run PROPOSAL=abbrescia_alice_direct_electrode
 ```
 
-Run only the corresponding 3D fixed experiments with a resumable 180 s
-wall-clock budget per fixed experiment:
+Select the verified passive middle-mesh 3D point with a resumable 180 s
+wall-clock budget (the full mesh-comparison hook needs other points):
 
 ```bash
-make proposal-run PROPOSAL=passive_hv_turn_on DIMENSION=3D
+make proposal-run PROPOSAL=microgap_potential_mesh_benchmark_3d DIMENSION=3D ABSTRACT_EXPERIMENTS=middle_3d RUN=passive_3d_reference
 ```
+
+After the selected run completes, generate common products with
+`make analyze PROPOSAL=microgap_potential_mesh_benchmark_3d RUN=passive_3d_reference COMMON_ONLY=1`.
 
 The 3D wall-clock run skips analysis because its points may be incomplete. Use
 the same `RUN` with `make proposal-resume ... DIMENSION=3D` to continue; after
 all points complete, use `make analyze` (or set `SKIP_ANALYSIS=0` on the final
 resume). The proposal's `runtime.wall_clock_limit_s_by_dimension.3D` value
-controls this budget; `STOP_AFTER_WALL_SECONDS` overrides it. `DIMENSION=all`
-deliberately selects all dimensions without the 3D budget unless an explicit
-wall-clock limit is supplied.
+controls this budget; `STOP_AFTER_WALL_SECONDS` overrides it. A 2D-only selection
+also honors an explicitly declared `runtime.wall_clock_limit_s_by_dimension.2D`.
+Without that setting, a 2D-only run uses its physical stop policy. `DIMENSION=all`
+selects all available dimensions; if 3D is present, the configured 3D budget
+(or the 180 s default) applies to the whole selected plan. Explicit step-count
+or wall-clock overrides take precedence.
 
-After each successful run, the same command launches the common stored-result
+After each completed run (unless analysis was explicitly skipped), the same command launches the common stored-result
 analysis (summary and mesh maps), then any proposal-specific analysis as a
 separate process.
 
@@ -138,6 +156,27 @@ the run manifest, without advancing physics:
 ```bash
 make analyze PROPOSAL=passive_hv_turn_on RUN=<existing-run>
 ```
+
+For a completed selected-point run whose campaign analyzer requires other
+meshes or control points, use the same analysis launcher with an explicit
+common-only selection:
+
+```bash
+make analyze PROPOSAL=microgap_potential_mesh_benchmark_3d RUN=<existing-run> COMMON_ONLY=1
+# Equivalent direct command:
+python software/orchestration/analyze_proposal.py <run-directory> --common-only
+```
+
+This still verifies the persisted inputs and writes the derived fields,
+closure report, final-state summary and mesh maps. It does not launch a
+proposal-specific comparison or relax completion/provenance checks. The
+default remains common plus configured campaign analysis. For a selected
+run, do not interpret a missing reference/control as a zero difference.
+
+Execution profiling is stored beside the run, at
+`<run-directory>/../metadata/execution_timing.csv`; filter rows by the
+actual run ID (directory basename) and fixed point ID. This is separate
+from primitive point payloads.
 
 The normal Python entry points follow the same ordered hierarchy. To resume a
 run through the Python launcher, pass the same `--run-id` used to create it and

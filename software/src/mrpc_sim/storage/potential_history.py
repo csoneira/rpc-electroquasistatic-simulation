@@ -39,13 +39,14 @@ class DiskPotentialHistory:
         return self._array[:self._length]
 
 
-def load_history_memmap(path):
+def load_history_memmap(path, name="potential_V"):
     """Stream the numeric NPY member from NPZ to a temporary file."""
 
     with TemporaryFile(mode="w+b") as stream, ZipFile(path) as archive:
-        if "potential_V.npy" not in archive.namelist():
+        member_name = f"{name}.npy"
+        if member_name not in archive.namelist():
             return None
-        with archive.open("potential_V.npy") as member:
+        with archive.open(member_name) as member:
             copyfileobj(member, stream, length=1024 * 1024)
         stream.flush()
         stream.seek(0)

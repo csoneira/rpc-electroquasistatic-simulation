@@ -5,6 +5,10 @@ from time import perf_counter
 
 import numpy as np
 
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
+    certify_ordinary_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
+    electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
+)
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
@@ -190,7 +194,22 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
     def initial_state(self):
         vf = self._solve_capacitance(-self.Cfb @ self.fixed_V)
-        return self.full_from_free(vf)
+        voltage = self.full_from_free(vf)
+        self._last_operation_timing = {
+            **self._last_capacitance_solver_timing,
+            **electrostatic_initial_charge_diagnostics(self, voltage),
+        }
+        return voltage
+
+    def initial_split_state(self, *, min_conductance_S=None):
+        state, metrics = solve_split_electrostatic_state(
+            self, self._solve_capacitance, min_conductance_S=min_conductance_S,
+        )
+        self._last_operation_timing = {
+            **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
+            **metrics,
+        }
+        return state
 
     def apply_operations(
         self,
@@ -207,20 +226,48 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             raise ValueError("hv_scale must be finite and non-negative")
         if not np.isfinite(flux_scale) or flux_scale < 0.0:
             raise ValueError("flux_scale must be finite and non-negative")
-        previous_fixed_V = self.fixed_V.copy()
-        self.fixed_V = self._nominal_fixed_V * hv_scale
-        self.flux_Hz_cm2 = self._nominal_flux_Hz_cm2 * flux_scale
+        with np.errstate(over="ignore", invalid="ignore"):
+            next_fixed = self._nominal_fixed_V * hv_scale
+            next_flux = self._nominal_flux_Hz_cm2 * flux_scale
+        if not np.all(np.isfinite(next_fixed)) or not np.isfinite(next_flux):
+            raise ValueError("scaled operation setpoints must be finite")
+        self._last_operation_timing = {}
         if potential_V is None:
+            self.flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
             return None
-        V = np.asarray(potential_V, dtype=float).copy()
-        if V.shape != (self.N,):
-            raise ValueError("potential_V has incompatible shape for operation update")
-        fixed_delta = self.fixed_V - previous_fixed_V
-        if np.any(fixed_delta):
-            V[self.free_idx] += self._solve_capacitance(
-                -(self.Cfb @ fixed_delta)
+        if isinstance(potential_V, SplitVoltageState):
+            updated, certificate = apply_split_capacitive_jump(
+                self, potential_V, next_fixed, self._solve_capacitance,
+                min_conductance_S=self.cfg.get("temporal2d", {}).get("newton", {}).get(
+                    "split_reference_min_conductance_S"),
             )
-        V[self.fixed_idx] = self.fixed_V
+            self._last_operation_timing = {
+                **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
+                **certificate,
+            }
+            self.flux_Hz_cm2 = next_flux
+            self.fixed_V = next_fixed
+            return updated
+        V = np.asarray(potential_V, dtype=float).copy()
+        if V.shape != (self.N,) or not np.all(np.isfinite(V)):
+            raise ValueError("potential_V has incompatible shape or values for operation update")
+        fixed_delta = next_fixed - self.fixed_V
+        if np.any(fixed_delta):
+            free_delta = self._solve_capacitance(-(self.Cfb @ fixed_delta))
+            jump = np.zeros(self.N)
+            jump[self.fixed_idx] = fixed_delta
+            jump[self.free_idx] = free_delta
+            certificate = certify_ordinary_capacitive_jump(self, jump)
+            self._last_operation_timing = {
+                **self._last_capacitance_solver_timing, **certificate,
+            }
+            V[self.free_idx] += free_delta
+        V[self.fixed_idx] = next_fixed
+        if not np.all(np.isfinite(V)):
+            raise ValueError("operation update produced nonfinite potential")
+        self.flux_Hz_cm2 = next_flux
+        self.fixed_V = next_fixed
         return V
 
     def potential_grid(self, V):

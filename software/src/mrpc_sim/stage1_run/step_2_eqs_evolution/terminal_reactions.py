@@ -74,10 +74,12 @@ class TerminalReactionOperator:
                 drop = (ref[u] - ref[v]) + (corr[u] - corr[v])
         else:
             voltage = np.asarray(voltage, dtype=np.longdouble)
-            drop = voltage[u] - voltage[v]
             if previous is not None:
-                previous = np.asarray(previous, dtype=np.longdouble)
-                drop -= previous[u] - previous[v]
+                # Difference each node in time before differencing in space.
+                # Subtracting two large edge drops can erase a small change
+                # that is still representable in the stored nodal states.
+                voltage = voltage - np.asarray(previous, dtype=np.longdouble)
+            drop = voltage[u] - voltage[v]
         return self._sum(weights * drop, groups)
 
     def _deposition(self, voltage, current=None):
