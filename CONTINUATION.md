@@ -1,14 +1,14 @@
 # RPC EQS audit continuation
 
-## Checkpoint: RPC-039, 2026-12-08
+## Checkpoint: RPC-040, 2026-12-09
 - Repository: csoneira/rpc-electroquasistatic-simulation; branch: audit/rpc-eqs-scientific; draft PR #34 targeting main; no merge authorized.
 - Initial main checkpoint: c91398a3f3bf2dc5fe909997a5750cc9742ee7a4.
-- RPC-001 through RPC-038 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
+- RPC-001 through RPC-039 reviewed; matched passive spacer comparison and diagnostic reconciliation complete. Permanent authorized direct-electrode proposal validated natively at both matched rates. Both matched Abbrescia direct-electrode full cycles completed; bounded direct-electrode validation closed. RPC-026 completed one native passive fishing-line microgap point; see [docs/audit/RPC-026.md](docs/audit/RPC-026.md). Native finite copper feed remains unresolved.
 - Latest substantive solver/analysis checkpoint: 45e295b26f6ad70125e7e554747aeac5635e1bcf (463 tests pass). RPC-023 test-only checkpoint 1e2da61d62b84bba90cb20aa070210685cbfb8c8; CI pull_request 47845904598: completed/success; push 47845883971: completed/success.
 - RPC-027 was blocked by inherited equilibrium policies; RPC-028 explicitly disables both criteria in the separately authorized direct proposal. RPC-028 compile, focused tests and native two-point execution completed; see [docs/audit/RPC-028.md](docs/audit/RPC-028.md).
-- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; RPC-031 stopped at geometry representation; RPC-032 completed a passive disk run; RPC-033 reconciled its field windows. RPC-034 blocked at runner stop-policy preflight. RPC-035 focused CLI tests and plan-only checks passed, but the native active point failed in Newton before point persistence; see [docs/audit/RPC-035.md](docs/audit/RPC-035.md). RPC-036 reproduced that failure and captured the failed iterate; see [docs/audit/RPC-036.md](docs/audit/RPC-036.md). RPC-037 reached the active state with a bounded seed and certified one existing split step; see [docs/audit/RPC-037.md](docs/audit/RPC-037.md). RPC-038 completed one seeded adaptive split segment from physical 100 to 101 s; see [docs/audit/RPC-038.md](docs/audit/RPC-038.md). Starting-checkpoint CI 48049892461/48049902910 passed; evidence CI 48052458846/48052471127 passed (471 tests, 4 expected warnings); RPC-036 starting-head CI 48053597431/48053605369 and evidence CI 48056453095/48056463048 passed; RPC-037 starting-head CI 48066852502/48066862010 and evidence CI 48074840800/48074854839 passed; RPC-038 starting-head CI 48097607918/48097624505 and evidence CI 48103849572/48103869819 passed. Next responsible agent: local Codex (RPC-039 extended seeded active segment).
+- RPC-029 refinement and RPC-030 lateral-domain sensitivity reviewed; RPC-031 stopped at geometry representation; RPC-032 completed a passive disk run; RPC-033 reconciled its field windows. RPC-034 blocked at runner stop-policy preflight. RPC-035 focused CLI tests and plan-only checks passed, but the native active point failed in Newton before point persistence; see [docs/audit/RPC-035.md](docs/audit/RPC-035.md). RPC-036 reproduced that failure and captured the failed iterate; see [docs/audit/RPC-036.md](docs/audit/RPC-036.md). RPC-037 reached the active state with a bounded seed and certified one existing split step; see [docs/audit/RPC-037.md](docs/audit/RPC-037.md). RPC-038 completed one seeded adaptive split segment from physical 100 to 101 s; see [docs/audit/RPC-038.md](docs/audit/RPC-038.md). Starting-checkpoint CI 48049892461/48049902910 passed; evidence CI 48052458846/48052471127 passed (471 tests, 4 expected warnings); RPC-036 starting-head CI 48053597431/48053605369 and evidence CI 48056453095/48056463048 passed; RPC-037 starting-head CI 48066852502/48066862010 and evidence CI 48074840800/48074854839 passed; RPC-038 starting-head CI 48097607918/48097624505 and evidence CI 48103849572/48103869819 passed. RPC-039 blocked by absent temporary seed; source CI 48109321274/48109334920 and evidence CI 48259312126/48259324465 passed. Next responsible agent: local Codex (RPC-040 durable seed recovery and bounded active evolution).
 - User direction: restore physical operation, use seeded and gradual protocols, preserve simplicity and existing validated results. AGENTS.md controls. User explicitly approved separate permanent Abbrescia direct-electrode proposal in PR #34 comment 7487572964; no native-feed changes or other production proposal changes authorized.
-- Remote HEAD is authoritative. After RPC-039 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
+- Remote HEAD is authoritative. After RPC-040 EXECUTED/BLOCKED return ownership to ChatGPT. No merge to main is authorized.
 
 ## RPC-001 implemented correction
 The production implementation already separates stage0 WORLD setup, step1 deposition, step2 EQS, step3 electromechanics, backends, storage and mrpc_analysis. Preserve this architecture. The prior baseline supports ordinary and split voltage states, explicit split Newton linear controls, and rejects stale rounded split diagnostics. Do not treat historical model descriptions as current specifications.
@@ -1793,7 +1793,7 @@ Reviewed RPC-038 evidence 0e9ccc5eab6047e9b11556a30d2c0cfeb9bff4fe; only CONTINU
 
 Next test one extended segment from exact stored RPC-038 final split pair at physical 101 s to next native snapshot 500 s (local elapsed 399 s). Initial controller dt resets to native dt_initial, not a byte-identical restart; no new HV or flux events, constant nominal scales. Native physical controls unchanged, no reference rebasing, preserve separate arrays. No repeat of seed or earlier second. Use 180 s wall budget and 240 s outer timeout; actual progress not promised. A valid wall stop with usable persisted checkpoint is evidence, not completion; no resume in this packet. No attempt to claim plateau equilibrium from endpoint alone. Compare final DC residual and terminal reaction, active-area weighted voltage/current and field distribution against RPC-038 and nominal. If possible report near-spacer vs away columns with explicit masks and represented areas, no new geometry. No full cycle or 3D. Snapshot arrays remain lossy; authoritative final split pair is required for electrical metrics. Defer full split HV startup and later event handling, and split snapshot analysis changes until active plateau operability reviewed. No source modifications warranted by RPC-038.
 
-## Active local execution packet RPC-039
+## Historical local execution packet RPC-039
 Status: BLOCKED. Code checkpoint 0e9ccc5eab6047e9b11556a30d2c0cfeb9bff4fe; owner CHATGPT. The exact persisted RPC-038 final split pair specified below is missing at `/tmp/rpc-eqs-rpc038-runs/segment/segment_point`; read-only searches under `/tmp` and the repository found no `segment_point` directory. Do not substitute rounded snapshots or RPC-037 state. No runner compilation, test, or evolution was performed. See [docs/audit/RPC-039.md](docs/audit/RPC-039.md) for commands and evidence. The packet remains blocked until CHATGPT restores the authoritative artifacts or provides a replacement packet. If unblocked, its original scope remains one adaptive split segment physical 101..500 s, no other evolution or tests; 240 s outer timeout including 180 s wall budget, 120 s total read-only inspection. Only evidence and CONTINUATION.md may be committed. Preserve the original checkout and all prior outputs. No source/config modifications, tolerance changes, ramp, passive rerun, resume, split threshold sweep or 3D.
 
 Use actual persisted RPC-038 final pair, not rounded snapshot or RPC-037 single-step state. Verify previous manifest, payloads, native copied cfg and exact rebuilt arrays. The explicit local schedule is constant HV and flux, no events, final time 399 s. Retain only local 0/final target snapshots as in RPC-038. Persist final and/or incomplete checkpoint separately. Use existing split defaults. The original source physical offset and native plan are recorded; no claim exact native controller continuation.
@@ -1933,3 +1933,325 @@ Read-only inspection <=120 s total: reuse/adapt existing RPC-038 postcheck.py an
 - The exact RPC-038 seed directory and all expected payloads were absent. `ls -la` reported no `/tmp/rpc-eqs-rpc038-runs` path; `find` under `/tmp` and the repository found no `segment_point` directory.
 - No syntax check, tests, simulation, or post-run inspection was performed because the required authoritative split pair could not be verified. No substitute seed was used. Existing virtual environment and source tree are present.
 - Details are in [docs/audit/RPC-039.md](docs/audit/RPC-039.md). RPC-039 status: **BLOCKED**. Next responsible agent: **CHATGPT**, to restore the exact seed or issue a replacement packet. No source/config changes or merge to `main`.
+
+
+## RPC-040: durable artifact recovery and bounded extended active evolution
+Reviewed RPC-039 evidence 89457ab4cbe4eed3c847a5d87f6bb22e4b16bb26; only CONTINUATION.md and docs/audit/RPC-039.md changed since tested f326a6b9. Source CI 48109321274/48109334920 and evidence CI 48259312126/48259324465 completed/success. RPC-039 BLOCKED before compilation/evolution: /tmp/rpc-eqs-rpc038-runs absent; targeted searches under /tmp and repository found no segment_point. Not a new solver failure. Cause of disappearance not established (do not claim reboot/cleanup proven). RPC-037/038 verified numerical evidence remains valid, but earlier raw states cannot be assumed present. Temporary directory retention was an inadequate handover decision. From RPC-040 onward all continuation-critical raw states, scripts, logs, manifests, checksums and inspection reports must be retained in a dedicated durable local directory outside the repository and outside /tmp, e.g. $HOME/rpc-eqs-audit-artifacts, unique run subdirectory. Never commit large raw artifacts. If this path is unsuitable (quota, permissions, ephemeral home), stop before expensive run and report actual storage constraint. Do not delete or overwrite old stores. Durable local storage is not a backup guarantee; check source paths and hashes at each handover, record absolute path and SHA-256. Prefer existing exact original state if recovered. If not, use exact RPC-037 100 s seed if found, or regenerate bounded native ordinary passive prefix once from unchanged inputs. A regenerated seed is new evidence, not hash-identical recovery. Do not try to infer small corrections from a rounded active snapshot. For 100 s seed, original ordinary state is specifically authorized as the physical initial condition, convert with the same verified 1 S grouping; no active rounded export used. Do not repeat RPC-037 isolated split step or RPC-038 as separate evolutions. If starting at 100 s, one adaptive segment includes the 101 s snapshot and extends to physical 500 s; 101 s rounded snapshot is only a comparison for ordinary gap fields, not authoritative electrical state. If exact RPC-038 seed recovered, segment starts 101 s. Both use same physical model, native time controls, existing split tolerances, no production changes; controller starts at native dt_initial. These are seeded diagnostic segments, not formal native restart or full cycle. Preserve newly prepared seed even if extension fails. No speculative solver modifications.
+
+## Active local execution packet RPC-040
+Status: READY. Code checkpoint 89457ab4cbe4eed3c847a5d87f6bb22e4b16bb26; owner local Codex. At most one bounded ordinary seed preparation ONLY if exact prior suitable seeds unavailable, and at most one extended adaptive split evolution. No other simulations/tests, no ordinary active advance, no isolated split step, no new threshold/tolerance changes, no native configuration/source edits, no resume, no ramp/3D. Local seed prep wall budget 180 s / outer timeout 240 s; active segment wall budget 180 s / outer timeout 240 s; read-only search/preflight <=60 s and postcheck <=120 s total. Stop on known CI failure, digest mismatch, missing required source, invalid seed gate, any unexpected failure; no retries. Only committed changes docs/audit/RPC-040.md and CONTINUATION.md. Preserve dirty checkout, both stashes and all previous outputs. Verify remote and CI before execution and publication. Use detached sparse worktree as RPC-034, checkpoint 89457ab4cbe4eed3c847a5d87f6bb22e4b16bb26; only CONTINUATION.md allowed beyond evidence. In addition to its shell setup, use durable run_root instead of mktemp default /tmp:
+
+```bash
+cd ~/REPOSITORIES/rpc-electroquasistatic-simulation
+git remote -v
+git status --short --branch
+git fetch origin
+head_sha=$(git rev-parse origin/audit/rpc-eqs-scientific)
+git merge-base --is-ancestor 89457ab4cbe4eed3c847a5d87f6bb22e4b16bb26 "$head_sha"
+git diff --name-only 89457ab4cbe4eed3c847a5d87f6bb22e4b16bb26 "$head_sha"
+PY="$PWD/.venv/bin/python"
+test -x "$PY"
+# Check prior commands' exit statuses, expected diff and CI before proceeding.
+umask 077
+artifact_root="$HOME/rpc-eqs-audit-artifacts"
+mkdir -p "$artifact_root"
+df -h "$artifact_root" "$PWD"
+# Verify writable persistent destination and sufficient free space (at least 1 GiB).
+run_root=$(mktemp -d "$artifact_root/rpc040-XXXXXXXX")
+audit_dir=$(mktemp -d)
+git worktree add --detach --no-checkout "$audit_dir" "$head_sha"
+git -C "$audit_dir" sparse-checkout set --cone software configs data docs/audit
+git -C "$audit_dir" checkout --detach "$head_sha"
+cd "$audit_dir"
+export PYTHONPATH="$PWD/software/src"
+export MPLBACKEND=Agg
+printf 'DURABLE_ARTIFACT_ROOT=%s\n' "$run_root"
+```
+
+Search bounded known prior locations /tmp/rpc-eqs-rpc038-runs/segment/segment_point, /tmp/rpc-eqs-rpc037-runs/seed_split, and if existing, the dedicated artifact root for alternate copies. No broad personal filesystem search or destructive operations. Record actual inventory. Choose one mode:
+- rpc038: complete exact original 101 s split point available, verify four hashes from RPC-038 below and all manifest payload checksums. Copy the full point directory to "$run_root/recovered101" without overwrite, verify copy. No seed evolution.
+- rpc037: exact original 100 s seed_point plus seed_split_coordinates.npz available, verify four hashes from RPC-037 below and all payloads. Copy entire seed_point and coordinates to "$run_root/recovered100" without overwrite. No seed evolution.
+- regenerated: if neither exact source is available, use seed_prepare.py below, derived verbatim from successful RPC-037 runner with final isolated split advance removed and source digest assertion added. Save outputs at "$run_root/prepared100". Original files absent/inaccessible and recovery choice recorded. If candidate exists but fails checksum, document mismatch, do not use or overwrite it; if no independently valid alternative and integrity cannot be established, stop rather than silently substitute. A newly generated seed must satisfy the exact event/time/step-count and geometry checks and reproduce reported 100 s seed field/current to relative 1e-5 (diagnostic reproducibility guard, not experimental or solver tolerance). Do not require old byte hashes on regenerated arrays, record new hashes and distinguish provenance.
+
+Save only if regeneration needed as "$run_root/seed_prepare.py":
+```python
+from pathlib import Path
+import json
+import sys
+import traceback
+import numpy as np
+from scipy.sparse import triu, coo_matrix
+from scipy.sparse.csgraph import connected_components
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.shared.run_contracts import FixedTimeStop, StepCountStop, WallClockStop
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import (
+    SplitEQSSolver, equipotential_reference_state, split_newton_controls,
+)
+from mrpc_sim.storage.result_store import save_point_result
+from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
+from mrpc_sim.shared.payload_integrity import verify_point_payloads
+from mrpc_sim.shared.execution_environment import git_revision
+
+root=Path(sys.argv[1]).resolve()
+assert not root.exists()
+root.mkdir(parents=True)
+assert simulation_code_digest()=="bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf"
+plan=build_proposal_plan(Path("configs/specific/proposals"),
+    "disk_spacer_active_solver_assessment",
+    abstract_experiment_ids={"disk_spacers_direct"},dimensions={"2D"})
+assert len(plan.region.points)==1 and plan.stop_policy==FixedTimeStop(11000.)
+p=plan.region.points[0]
+assert p.point_id=="disk_spacers_direct__p0001" and p.dimension=="2D"
+assert p.spacer_shape=="disk" and p.rate_hz_cm2==1000. and p.rho_ohm_cm==2.1e10
+assert p.cfg["hv_feed"] is not None
+assert p.cfg["temporal2d"]["newton"].get("potential_representation","absolute")=="absolute"
+stop=WallClockStop(180.,11000.,StepCountStop(1044,11000.))
+print("seed_stop",stop,"native_schedule",plan.operation_schedule,
+      "recording",plan.recording_policy,flush=True)
+with ExecutionTimingLog(root/"seed_timing.csv",{
+    "proposal_id":plan.proposal_id,"run_id":"rpc037_seed",
+    "point_id":p.point_id,"dimension":"2D",
+    "code_revision":git_revision(),"code_digest":simulation_code_digest(),
+}) as timing:
+    result=execute_point(p,stop,recording_policy=plan.recording_policy,
+        operation_schedule=plan.operation_schedule,timing_callback=timing.write)
+print("seed",result.completed,result.stop_reason,result.end_time_s,
+      result.supersteps,result.applied_operation_events,flush=True)
+point=save_point_result(result,root/"seed_point")
+manifest=json.loads((point/"manifest.json").read_text())
+verify_point_payloads(point,manifest)
+assert result.completed and result.stop_reason=="step_count_reached"
+assert result.end_time_s==100. and result.supersteps==1044
+assert result.potential_reference_V is None
+assert [e["time_s"] for e in result.applied_operation_events]==[10.,100.]
+assert result.applied_operation_events[-1]["hv_scale"]==1.
+assert result.applied_operation_events[-1]["flux_scale"]==1.
+m=result.model
+V=result.final_potential_V.copy()
+assert m.N==4680 and len(m.fixed_idx)==2
+assert np.isfinite(V).all() and np.array_equal(V[m.fixed_idx],m.fixed_V)
+assert np.count_nonzero(m.local_flux_Hz_cm2)==60
+assert np.array_equal(result.snapshots[100.],V)
+edges=triu(m.G,k=1,format="coo")
+keep=-edges.data>=1.
+assert keep.any() and np.any((edges.data<0)&~keep)
+graph=coo_matrix((np.ones(int(keep.sum())),(edges.row[keep],edges.col[keep])),shape=edges.shape)
+_,labels=connected_components(graph,directed=False)
+state=equipotential_reference_state(m,V,1.)
+assert np.array_equal(state.rounded_potential_V(),V)
+np.testing.assert_array_equal(state.reference_V.astype(np.longdouble)+
+    state.correction_V.astype(np.longdouble),V.astype(np.longdouble))
+assert np.array_equal(state.reference_V[edges.row[keep]],state.reference_V[edges.col[keep]])
+print("reference",json.dumps({"selected_edges":int(keep.sum()),
+    "min_selected_S":float((-edges.data[keep]).min()),
+    "max_unselected_positive_S":float((-edges.data[(edges.data<0)&~keep]).max()),
+    "component_sizes":sorted(np.bincount(labels).tolist(),reverse=True)[:20],
+    "terminal_components":labels[m.fixed_idx].tolist(),
+    "correction_inf_V":float(np.max(np.abs(state.correction_V)))},indent=2),flush=True)
+solver=SplitEQSSolver(m)
+controls=split_newton_controls(p.cfg["temporal2d"]["newton"])
+print("split_controls",controls,flush=True)
+dep=m.deposition_result(V)
+split_dep=m.deposition_from_gap_fields(solver.fields(state))
+print("seed_source_diff_inf_A",float(np.max(np.abs(dep.current_A-split_dep.current_A))),
+      "seed_field_diff_inf_V_m",float(np.max(np.abs(m.gap_effective_fields(V).reshape(-1)-solver.fields(state).reshape(-1)))),
+      "seed_dc_edge_residual_A",solver.stationary_residual_inf_A(state),flush=True)
+np.savez(root/"seed_split_coordinates.npz",reference_V=state.reference_V,
+    correction_V=state.correction_V,ordinary_V=V)
+
+print("REGENERATED_SEED_READY",flush=True)
+```
+
+```bash
+# Only for regenerated mode; stop on nonzero exit.
+"$PY" -m py_compile "$run_root/seed_prepare.py"
+timeout 240s "$PY" "$run_root/seed_prepare.py" "$run_root/prepared100" >"$run_root/seed_prepare.log" 2>&1
+# Record actual exit status. Never launch extension if preparation fails.
+```
+
+Save "$run_root/active_segment.py" below. Argument 1 = fresh output segment path, 2 = mode (rpc038/rpc037/regenerated), 3 = copied durable source directory (recovered101 or recovered100 or prepared100). It verifies original hashes for recovered modes and actual new seed payloads for regeneration, then executes exactly one bounded active segment. It checks same producing digest and config, exact spatial arrays, actual operations and split pair, compares weighted seed field and source sum to prior report; relative 1e-5 guard applies to all modes. Record actual mode and provenance. Seed DC residual may not reproduce exactly on a different numerical environment, report rather than claim physical certification. Geometry active area uses positive patch area and nonblocked mask. Total positive assembled nodal source / active area converts A/m2 to A/cm2 by 1e-4; for this local closure and neutral opposing plate deposition, compare prior mean gap current density, explicitly report as area-normalized positive source (not a general nonlocal closure observable).
+
+```python
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+import json
+import sys
+import numpy as np
+from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.backends.serialization import jsonable
+from mrpc_sim.proposal.plan import build_proposal_plan
+from mrpc_sim.shared.run_contracts import FixedTimeStop, WallClockStop
+from mrpc_sim.shared.operations import OperationSchedule
+from mrpc_sim.shared.execution_environment import git_revision
+from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState, SplitEQSSolver
+from mrpc_sim.storage.result_store import save_point_result
+from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
+
+root=Path(sys.argv[1]).resolve()
+mode=sys.argv[2]
+prior=Path(sys.argv[3]).resolve()
+assert mode in {"rpc038","rpc037","regenerated"}
+assert not root.exists()
+root.mkdir(parents=True)
+digest="bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf"
+assert simulation_code_digest()==digest
+if mode=="rpc038":
+    source=prior
+    known={
+        "manifest.json":"bfa3c0131648c29e0ba3122d336dd9bb1420eac26bbe141975ad58541ce6e65f",
+        "final_state.npz":"7de1d357283233d6066847066023fef4f486337819d7a1ad88bfdca5d0fcdada",
+        "snapshots.npz":"87d12c20d40a12731c3e0210748a47e5d14b7b4c3e898c8558c03f11ea496945",
+        "diagnostics.npz":"8558c664a48117e847d80dc6df592d1a2609715bc3dddf38e4d9e63bebd1eaa9",
+    }
+    names=list(known)
+    offset=101.
+else:
+    source=prior/"seed_point"
+    known={
+        "seed_point/manifest.json":"9dc22d59ce03c5a6874bd537aeff6f61b681e2a25dae1c29587b9c00bfbf8e49",
+        "seed_point/final_state.npz":"bdd795f02b62cada4dc4b6bdff626c7b36eed6551e68ffa43ceef2150a3a3ead",
+        "seed_point/snapshots.npz":"2fbade173842136a8cb877dbc27959a017bb976acf0eb212bb0e54274345331b",
+        "seed_split_coordinates.npz":"8fca95a3927179cab8c20200c4047d95a92c08534893f54d96c627cb69b23ce9",
+    }
+    names=list(known)+["seed_point/diagnostics.npz"]
+    offset=100.
+checks={name:sha256_file(prior/name) for name in names}
+if mode!="regenerated":
+    assert all(checks[k]==v for k,v in known.items())
+manifest=json.loads((source/"manifest.json").read_text())
+verify_point_payloads(source,manifest)
+assert manifest["simulation_input_digest"]==digest
+ex=manifest["execution"]
+assert ex["completed"]
+schedule=OperationSchedule(events=(),initial_hv_scale=1.,initial_flux_scale=1.)
+if mode=="rpc038":
+    assert ex["stop_reason"]=="fixed_time_reached" and ex["end_time_s"]==1.
+    assert ex["initial_seed_provenance"]["physical_time_offset_s"]==100.
+    assert ex["operation_schedule"]==schedule.as_dict() and not ex["applied_operation_events"]
+else:
+    assert ex["stop_reason"]=="step_count_reached" and ex["end_time_s"]==100.
+    assert ex["supersteps"]==1044
+    assert [e["time_s"] for e in ex["applied_operation_events"]]==[10.,100.]
+    assert ex["applied_operation_events"][-1]["hv_scale"]==1.
+    assert ex["applied_operation_events"][-1]["flux_scale"]==1.
+plan=build_proposal_plan(Path("configs/specific/proposals"),
+    "disk_spacer_active_solver_assessment",
+    abstract_experiment_ids={"disk_spacers_direct"},dimensions={"2D"})
+assert len(plan.region.points)==1 and plan.stop_policy==FixedTimeStop(11000.)
+p=plan.region.points[0]
+assert p.point_id=="disk_spacers_direct__p0001" and p.dimension=="2D"
+assert p.cfg["hv_feed"] is not None
+cfg=deepcopy(p.cfg)
+assert cfg["temporal2d"]["newton"].get("potential_representation","absolute")=="absolute"
+if mode!="rpc038":
+    assert jsonable(cfg)==manifest["point"]["cfg"]
+cfg["temporal2d"]["newton"]["potential_representation"]="split"
+if mode=="rpc038":
+    assert jsonable(cfg)==manifest["point"]["cfg"]
+variant=replace(p,cfg=cfg)
+simulation=SlowRPCSimulation(variant)
+m=simulation.model
+with np.load(source/"final_state.npz",allow_pickle=False) as raw:
+    for name,value in backend_for_dimension("2D").primitive_spatial_arrays(m).items():
+        np.testing.assert_array_equal(raw[name],value)
+    old=raw["potential_V"].copy()
+    if mode=="rpc038":
+        state=SplitVoltageState.from_stored(raw)
+        assert state is not None
+    else:
+        assert SplitVoltageState.from_stored(raw) is None
+        with np.load(prior/"seed_split_coordinates.npz",allow_pickle=False) as coords:
+            np.testing.assert_array_equal(coords["ordinary_V"],old)
+            state=SplitVoltageState(coords["reference_V"],coords["correction_V"])
+        np.testing.assert_array_equal(state.reference_V.astype(np.longdouble)+
+            state.correction_V.astype(np.longdouble),old.astype(np.longdouble))
+np.testing.assert_array_equal(state.rounded_potential_V(),old)
+assert m.N==4680 and len(m.fixed_idx)==2
+m.apply_operations(hv_scale=1.,flux_scale=1.,potential_V=None)
+assert np.array_equal(state.reference_V[m.fixed_idx],m.fixed_V)
+assert not np.any(state.correction_V[m.fixed_idx])
+assert np.count_nonzero(m.local_flux_Hz_cm2)==60
+solver=SplitEQSSolver(m)
+g=solver.geometry
+area=np.asarray(g.patch_area_m2)
+active=(area>0)&~np.asarray(g.blocked_columns,dtype=bool)
+assert np.count_nonzero(active)==50
+A=float(area[active].sum())
+np.testing.assert_allclose(A,0.01739,rtol=0.,atol=1e-12)
+
+def metrics(s):
+    f=np.asarray(solver.fields(s)).reshape(area.shape)
+    dep=m.deposition_from_gap_fields(f)
+    positive=float(dep.current_A[dep.current_A>0].sum())
+    negative=float(dep.current_A[dep.current_A<0].sum())
+    mean=float(np.sum(f[active]*area[active])/A)
+    return {"active_area_m2":A,"active_patches":int(active.sum()),
+        "mean_field_V_m":mean,"mean_gap_voltage_V":mean*m.gap,
+        "active_field_min_V_m":float(f[active].min()),"active_field_max_V_m":float(f[active].max()),
+        "source_positive_A":positive,"source_negative_A":negative,
+        "source_net_A":float(dep.current_A.sum()),
+        "area_normalized_positive_source_A_cm2":positive/A*1e-4,
+        "dc_edge_residual_A":solver.stationary_residual_inf_A(s)}
+initial=metrics(state)
+expected=(9.8037608e6,5.11324e-8) if mode=="rpc038" else (9.9999572e6,6.50965e-8)
+print("SEED_METRICS",json.dumps(initial,indent=2),flush=True)
+np.testing.assert_allclose([initial["mean_field_V_m"],initial["source_positive_A"]],expected,rtol=1e-5,atol=0.)
+duration=500.-offset
+snapshots=(0.,duration) if mode=="rpc038" else (0.,1.,duration)
+recording=replace(plan.recording_policy,snapshot_times_s=snapshots)
+stop=WallClockStop(180.,duration,FixedTimeStop(duration))
+provenance={"method":mode,"source_point":str(source),"source_hashes":checks,
+    "physical_time_offset_s":offset,"source_physical_end_time_s":offset,
+    "controller_restart":"native dt_initial; not exact checkpoint resume"}
+print("seeded_segment",json.dumps({"point":variant.point_id,
+    "cfg":cfg,"schedule":schedule.as_dict(),"stop":str(stop),
+    "recording":str(recording),"provenance":provenance},default=str),flush=True)
+with ExecutionTimingLog(root/"execution_timing.csv",{
+    "proposal_id":plan.proposal_id,"run_id":"rpc040_seeded_segment",
+    "point_id":p.point_id,"dimension":"2D","code_revision":git_revision(),
+    "code_digest":digest,
+}) as timing:
+    result=simulation.run_transient(stop_policy=stop,recording_policy=recording,
+        operation_schedule=schedule,initial_potential_V=state,
+        initial_state_source="provided",initial_seed_provenance=provenance,
+        timing_callback=timing.write)
+point=save_point_result(result,root/"segment_point")
+out=json.loads((point/"manifest.json").read_text())
+verify_point_payloads(point,out)
+assert result.potential_reference_V is not None and result.potential_correction_V is not None
+final=SplitVoltageState(result.potential_reference_V,result.potential_correction_V)
+np.testing.assert_array_equal(final.reference_V,state.reference_V)
+np.testing.assert_array_equal(final.rounded_potential_V(),result.final_potential_V)
+np.testing.assert_array_equal(result.snapshots[0.],old)
+assert not result.applied_operation_events
+assert np.array_equal(final.reference_V[m.fixed_idx],m.fixed_V)
+assert not np.any(final.correction_V[m.fixed_idx])
+assert all(sha256_file(prior/k)==v for k,v in checks.items())
+print("SEGMENT",json.dumps({"completed":result.completed,"stop_reason":result.stop_reason,
+    "elapsed_physical_s":result.end_time_s,"absolute_physical_end_s":offset+result.end_time_s,
+    "supersteps":result.supersteps,"initial":initial,"final":metrics(final),
+    "correction_change_inf_V":float(np.max(np.abs(final.correction_V-state.correction_V))),
+    "snapshot_times_s":list(result.snapshots)},indent=2),flush=True)
+if result.completed:
+    assert result.end_time_s==duration and result.stop_reason=="fixed_time_reached"
+    np.testing.assert_array_equal(result.snapshots[duration],result.final_potential_V)
+else:
+    assert result.stop_reason=="wall_clock_limit_reached"
+    assert result.resume_checkpoint is not None
+```
+
+```bash
+# Set mode and source ONLY after the corresponding recovery/preparation succeeded.
+# mode=rpc038; source="$run_root/recovered101"
+# mode=rpc037; source="$run_root/recovered100"
+# mode=regenerated; source="$run_root/prepared100"
+"$PY" -m py_compile "$run_root/active_segment.py"
+timeout 240s "$PY" "$run_root/active_segment.py" "$run_root/segment" "$mode" "$source" >"$run_root/active_segment.log" 2>&1
+# Record exact exit status; no retries.
+```
+
+Read-only postcheck (<=120 s total): follow RPC-039 diagnostics, using actual source mode and time offset. Verify newly persisted point hashes and primitive arrays, authoritative final split arrays (not rounded), seed copy or regenerated seed hashes, initial/terminal values and timing, source balances, free and fixed DC residual and rounded companion separately, actual physical endpoint, temporal-error criteria enabled/disabled, full/half iteration counts, min/median/max dt, rejected attempts, elapsed and RSS. If 100 s start, 101 s snapshot is lossy; do not treat as split certificate. Do not equate DC balance with independently verified dynamic residual or measured equilibrium. If clean wall stop retain exact checkpoint and all payloads, no resume. If failure record exact stage and retained seed, no repeat. Report absolute durable directory, full source and final manifests and SHA-256 of critical payloads, scripts/logs and inspection report, free space/retention limitations, evidence of no previous modification. A new complete segment or clean usable wall stop EXECUTED; unexpected failure or preparation mismatch BLOCKED. If original artifacts recovered record exact paths and verified hashes; regenerated source is new result even if byte-identical hashes happen to match. Do not commit raw payloads or modify main checkout. Before publication verify remote unchanged, commit only docs/audit/RPC-040.md and CONTINUATION.md, update owner CHATGPT/status, normal fast-forward push, verify remote and observed CI. No redundant CI-only commit. Ask user to continue in ChatGPT. No merge to main.
