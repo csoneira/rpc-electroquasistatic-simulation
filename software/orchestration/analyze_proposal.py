@@ -64,6 +64,10 @@ def main() -> None:
         "--allow-changed-simulation-inputs", action="store_true",
         help="explicitly reinterpret historical potentials using changed simulation inputs",
     )
+    parser.add_argument(
+        "--common-only", action="store_true",
+        help="write common stored-result analysis without running campaign-specific hooks",
+    )
     args = parser.parse_args()
 
     run_directory = args.run.resolve()
@@ -100,6 +104,12 @@ def main() -> None:
         print(f"First common-analysis plot, charge-closure q(E): {charge_closure_pdf}")
     print(f"Charge-closure extrapolation usage: {charge_closure_csv}")
     print("No simulation was executed.")
+
+    if args.common_only:
+        # A selected subset may not contain the reference/control points
+        # required by a campaign-level comparison. Do not invent them.
+        print("Proposal-specific analysis skipped: common-only requested.")
+        return
 
     stop_policy = region.manifest.get("stop_policy", {})
     if stop_policy.get("type") == "StepCountStop" and stop_policy.get("max_steps") == 0:

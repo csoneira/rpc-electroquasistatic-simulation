@@ -144,6 +144,27 @@ the run manifest, without advancing physics:
 make analyze PROPOSAL=passive_hv_turn_on RUN=<existing-run>
 ```
 
+For a completed selected-point run whose campaign analyzer requires other
+meshes or control points, use the same analysis launcher with an explicit
+common-only selection:
+
+```bash
+make analyze PROPOSAL=microgap_potential_mesh_benchmark_3d RUN=<existing-run> COMMON_ONLY=1
+# Equivalent direct command:
+python software/orchestration/analyze_proposal.py <run-directory> --common-only
+```
+
+This still verifies the persisted inputs and writes the derived fields,
+closure report, final-state summary and mesh maps. It does not launch a
+proposal-specific comparison or relax completion/provenance checks. The
+default remains common plus configured campaign analysis. For a selected
+run, do not interpret a missing reference/control as a zero difference.
+
+Execution profiling is stored beside the run, at
+`<run-directory>/../metadata/execution_timing.csv`; filter rows by the
+actual run ID (directory basename) and fixed point ID. This is separate
+from primitive point payloads.
+
 The normal Python entry points follow the same ordered hierarchy. To resume a
 run through the Python launcher, pass the same `--run-id` used to create it and
 add `--resume`:
