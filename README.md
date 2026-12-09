@@ -68,6 +68,15 @@ See the ordered [project book](docs/library/00_BOOK_GUIDE.md) for the physical m
 
 For the current production scope, proposal classification, outstanding validation and limitations, see [release readiness](docs/release/READINESS.md), the [proposal register](docs/release/PROPOSALS.md), and the [production code map](docs/release/ARCHITECTURE.md). These are revision-specific operational documents; the scientific reference book remains separate.
 
+## Verified reference workflows
+
+The restricted release candidate has passed representative direct-electrode 2D
+and passive 3D workflows (see [release readiness](docs/release/READINESS.md)).
+The full finite-feed HV cycle remains experimental; active 3D and continuum
+peak-field convergence have not been established. Proposal availability does
+not imply numerical or experimental validation. The existing smooth HV
+program is verified for the direct-electrode reference only.
+
 ## Quick start
 
 ```bash
@@ -86,22 +95,26 @@ make proposal-list
 Resolve a proposal into its fixed experiments without solving anything:
 
 ```bash
-make proposal-plan PROPOSAL=passive_hv_turn_on
+make proposal-plan PROPOSAL=abbrescia_alice_direct_electrode
 ```
 
-Run the 2D fixed experiments to their configured physical stop condition and
-persist one result per fixed experiment:
+Run the two verified 2D direct-electrode reference points to their configured
+physical stop condition, persist the results, then run common and specific
+analysis:
 
 ```bash
-make proposal-run PROPOSAL=passive_hv_turn_on
+make proposal-run PROPOSAL=abbrescia_alice_direct_electrode
 ```
 
-Run only the corresponding 3D fixed experiments with a resumable 180 s
-wall-clock budget per fixed experiment:
+Select the verified passive middle-mesh 3D point with a resumable 180 s
+wall-clock budget (the full mesh-comparison hook needs other points):
 
 ```bash
-make proposal-run PROPOSAL=passive_hv_turn_on DIMENSION=3D
+make proposal-run PROPOSAL=microgap_potential_mesh_benchmark_3d DIMENSION=3D ABSTRACT_EXPERIMENTS=middle_3d RUN=passive_3d_reference
 ```
+
+After the selected run completes, generate common products with
+`make analyze PROPOSAL=microgap_potential_mesh_benchmark_3d RUN=passive_3d_reference COMMON_ONLY=1`.
 
 The 3D wall-clock run skips analysis because its points may be incomplete. Use
 the same `RUN` with `make proposal-resume ... DIMENSION=3D` to continue; after
