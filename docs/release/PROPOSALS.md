@@ -54,3 +54,7 @@ Both Abbrescia models extend the 0.25 mm anchor to 2 mm. Carboni uses 2 mm and m
 5. Update family descriptions/README and link specific analyses. If proposal has no specific analysis, say common analysis only; do not invent an analyzer. Keep diagnostics/benchmarks separate from detector research.
 
 Suggested order: validation/reference (Abbrescia, Carboni, Lippmann single gap), passive/active finite feed and mesh/DOMAIN/microgap, Lippmann multigap/spacer family, LIP family, remaining detector applications. This register is maintained as release evidence changes; it is not a loader registry or permission to launch unbounded sweeps.
+
+## Representative validation selection (RPC-051)
+
+The 3D microgap mesh benchmark is a five-mesh comparative campaign, not five independent reference solutions. Select only `middle_3d` for the bounded passive R4 verification (10 s, constant 3 kV, zero flux, central line segment). Its full campaign analyzer requires the thinnest reference, coarse map and several large meshes for a runtime fit; it is not appropriate for a one-point selection. Common derived products remain applicable to the selected completed point. This does not replace the original campaign or change its axes. No physical or numerical settings modified. The 2D and 3D benchmark DOMAINs/horizons differ; no matched mesh comparison or convergence claim is made.

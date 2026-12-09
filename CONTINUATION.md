@@ -1,75 +1,59 @@
 # RPC EQS continuation: production consolidation
 
-## Checkpoint RPC-050, 2026-12-09
-- Repository csoneira/rpc-electroquasistatic-simulation, branch audit/rpc-eqs-scientific, draft PR #34. AGENTS.md authoritative. [READINESS](docs/release/READINESS.md), [PROPOSALS](docs/release/PROPOSALS.md), [ARCHITECTURE](docs/release/ARCHITECTURE.md). No merge/publication. Preserve prior reports and artifacts.
-- RPC-049 reviewed at 7aa607851cca88202ac498ac0ed946251486c0b5; only CONTINUATION.md and docs/audit/RPC-049.md since 7882e8a. Source CI 48347067341/48347093048 passed, evidence CI 48349927212/48349956504 passed; evidence PR job148467426466 actual 491 passed/4 warnings52.07s. Local A0 restored exact tracked Abbrescia metadata/four CSV blobs, verified import/config/data roots and row counts; A compile/52 tests passed10.54s. Ordinary/split 2D metric shapes (1,7), 3D (1,5,4), internal flattened patches (1,20); field/current/comparison values agree. HADES call-path verified, not simulation. R5 disposition verified within identified internal scope; external/optional consumers not exhaustively audited, rounded history limitations remain.
-- R3 RPC-049 was blocked before evolution by a missing `PYTHONPATH`; no physics failure occurred. Its retained authorized runner was invoked once under RPC-050 with an explicit same-process import/digest guard. The one-second segment completed at physical 101 s: 65 accepted, 0 rejected, max dt 0.016 s; voltage/source practical scalar gates passed at relative differences 8.7550e-5 and 1.1165e-3. This is not a formal temporal convergence certificate. Full evidence and limits: [RPC-050](docs/audit/RPC-050.md); durable artifacts `/home/csoneira/rpc-eqs-audit-artifacts/rpc050-8fde585-20261209/`. Tested source digest remains 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74.
-- Tested source checkpoint `8fde5850009987c6faa3dd91cb2781ffd7b290b2`; its CI runs 48350936767/48350955958 passed, with 491 passed/4 warnings in 53.21s reported by 48350955958. The local main checkout and its two stashes remained untouched. No local focused tests were repeated; retained runner compiled and passed read-only output integrity/metric checks. No tracked simulation code, test, configuration, or data changed.
-- R1/R2 unchanged: second finite-feed ramp event charge residual3.073757e-29 vs1.251526e-29 C failed; no further switching without new user direction, no default change, restricted scope subject to user approval. R0 29/29 plans 545 points, remaining family documentation. R4 candidate middle_3d of microgap_potential_mesh_benchmark_3d, passive 3000V zero flux, central 0.6x0.6x1.05mm DOMAIN, snapshots0/10s, no events; exact setup/analysis and controlled comparison to be reviewed after R3. R6 consolidation/R7 canonical verification remain. Next owner CHATGPT.
+## Checkpoint RPC-051, 2026-12-09
+- Repository csoneira/rpc-electroquasistatic-simulation, branch audit/rpc-eqs-scientific, draft PR #34. AGENTS.md authoritative; [READINESS](docs/release/READINESS.md), [PROPOSALS](docs/release/PROPOSALS.md), [ARCHITECTURE](docs/release/ARCHITECTURE.md). No merge/publication. Preserve prior reports and artifacts.
+- RPC-050 reviewed at f2f6c987bd31ebf1e2ec0ebd896d0aa732f4f0b2; only CONTINUATION.md and docs/audit/RPC-050.md since 8fde585. Source CI48350936767/48350955958 passed (491 passed4 warnings53.21s); evidence CI48354023673/48354038584 success. Actual evidence job148482174951 log: 2026-12-09T16:51:21.1736841Z 491 passed, 4 warnings in 43.79s. Simulation digest remains 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74. No repeat local tests. R5 verified within identified internal scope, limitations unchanged.
+- R3 PASSED provisional scalar gates: exact retained initial seed, physical100..101s, max dt.016, 65 accepted0 rejects, 550 total Newton iterations, potential error max.0125704, 20.0222s, 91.0234MiB peak. Mean gas V1960.580536 vs1960.7522 (8.7550e-5), positive source/area2.93704715e-10 vs2.94033e-10 A/cm² (1.1165e-3); min/max field9.74942335e6/9.97165326e6 vs9.750518e6/9.971750e6 V/m. 50 patches .01739m², source ±5.1075250e-8 A net0. Final free DC residual2.31604e-9 A vs rounded1.51597e-8 A; actual integrated terminal Q ±2.40353105e-10 C net~1e-25 C. Not independent dynamic local certificate; field temporal criterion disabled, coarse raw unavailable, no formal order or pointwise comparison. Read-only checker errors (helper import, longdouble JSON) corrected without rerun. Durable /home/csoneira/rpc-eqs-audit-artifacts/rpc050-8fde585-20261209/segment/segment_point/ manifest430f19fc20b5dd405ae14e2b06f401a2848dc5202afa41c951531f94277476e9, final3d7234f3f370d894dc272c2c2928cc8940c1d91b8f0da8834f70252326fb2261; all hashes in [RPC-050](docs/audit/RPC-050.md). 
+- R4 selected actual existing microgap_potential_mesh_benchmark_3d/middle_3d, direct electrodes, 3000V constant, zero source, 10s; central DOMAIN .6x.6x1.05mm, lower-contact line .225mm in .25mm gap, glass .35mm epsr5 rho1e12 ohm cm. Exact native mesh/time controls, no physics modifications. Specific analyzer demands whole mesh scan (thinnest, coarse and large mesh scaling), so existing common analysis functions only. Document this compatibility limitation. R4 passive central segment only, active 3D, line-end effects, exact 2D/3D correspondence and mesh convergence not established. R0 remaining proposal family documentation, R6 architecture and R7 final canonical 2D verification follow.
+- R1/R2 unchanged: second finite-feed ramp event charge residual3.073757e-29 vs1.251526e-29 C failed; no further switching without new user direction; restricted release subject to user approval. No default changes. Next owner local Codex for R4 only.
 
-## Active local execution packet RPC-050
-Status: EXECUTED. Parent checkpoint 7aa607851cca88202ac498ac0ed946251486c0b5; tested source checkpoint 8fde5850009987c6faa3dd91cb2781ffd7b290b2. Only docs/audit/RPC-050.md and CONTINUATION.md were changed by Codex. The retained runner compiled and its one guarded invocation completed successfully; outputs and quantitative comparison are in the linked report. No code/config/test/data changes, no seed regeneration, switching, 3D run, or retry. Next responsible agent: CHATGPT.
+## Active local execution packet RPC-051
+Status: READY. Parent checkpoint f2f6c987bd31ebf1e2ec0ebd896d0aa732f4f0b2; tested head commit adding docs only. Only docs/audit/RPC-051.md and CONTINUATION.md may be committed by Codex. Existing venv, clean isolated detached sparse worktree, durable unique output under $HOME/rpc-eqs-audit-artifacts, at least1 GiB free. Preserve original checkout/stashes/results. Verify current remote/CI, source digest 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74. No source/test/config changes, no repeat tests, no seed, no other simulation, no retries/resume. Preflight <=90s, single native point wall180s/outer240s, postcheck and common analysis <=120s each. Stop on known CI failure, invalid preflight, unexpected solver failure, wall stop or incompatible output; retain actual evidence. No change to numerical tolerances or mesh spacing.
 
-### A. Reuse verified runner and inputs
-Use the actual compiled, already authorized edited RPC049 runner, not a newly generated or reedited script:
-- /home/csoneira/rpc-eqs-audit-artifacts/rpc049-7882e8a-20261209/refined_segment.py SHA256 ef7b9f2c91588b1aa60c0f1c2cb54eef67c033ad299d3f6834ce8dedb1134507.
-- Original RPC040 active_segment.py SHA256 18cdb6cc4457d63123a45babbb8ce38185423dd00af3a8060a272bbd45ad21a5.
-- Source /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/prepared100:
-  - seed_point/manifest.json b428bfed4a6f49e74ecf2978f8e1f812b679c0d635f910f57b33d0d1134d067b
-  - seed_point/final_state.npz bdd795f02b62cada4dc4b6bdff626c7b36eed6551e68ffa43ceef2150a3a3ead
-  - seed_point/snapshots.npz 2fbade173842136a8cb877dbc27959a017bb976acf0eb212bb0e54274345331b
-  - seed_point/diagnostics.npz ba1d31b2aafd9c4211f78b1c3e8d5a946ada3f9c2e962242865f25f19cba4b0c
-  - seed_split_coordinates.npz 8fca95a3927179cab8c20200c4047d95a92c08534893f54d96c627cb69b23ce9
-Verify actual hashes and diff of retained runner against RPC040 original, confirm exact authorized changes from RPC049 packet at 7aa607851cca88202ac498ac0ed946251486c0b5:CONTINUATION.md. Copy byte-for-byte to fresh "$run_root/refined_segment.py"; verify SHA again. Retain the embedded run ID rpc049_temporal_refinement for reproducibility; distinct output directory and report identify RPC050. No edits to copied script. No fallback or regeneration. Cross-revision seed authorization unchanged: producing digest bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf, current digest 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74; RPC046 opt-in HV-event change inactive with no events/grouping. Exact prior cfg and primitive arrays checked by runner; only split mode and dt_max .016 from prior comparison, no other solver/time/physical controls changed. Constant HV/flux1, physical100..101s, native dt_min/initial .002, recording terminal reactions diagnostic only, snapshots0/1.
+### A. Plan-only and exact setup preflight
+Use explicit absolute PYTHONPATH on each actual process, same-process import/digest guard per AGENTS/RPC050. In verified worktree root, with absolute $PY and $run_root, run canonical plan-only command with --proposal microgap_potential_mesh_benchmark_3d --abstract-experiment middle_3d --dimension 3D --stop-after-wall-seconds 180 --plan-only. Capture plan/log, confirm exactly one fixed experiment, actual point_id and resolved cfg, direct electrode, no finite feed, rate0, gap.25, glass.35, line diameter.225 and lower contact, 3000V, rho1e12, actual dielectric/material IDs/eps/sigma, DOMAIN center(.75,0,.475) and dimensions(.6,.6,1.05) mm, schedule initial scales1/0, no events, target FixedTimeStop(10), snapshots0/10. Check native numerical settings (including representation, solver/time controls and stopping), actual mesh settings. Do not initialize/evolve a point during preflight. If config differs materially from reviewed setup, stop. Plan-only output directory not created. Do not assume mesh node count or clearance resolution from declared spacing.
 
-### B. One guarded process launch
-In the clean isolated worktree, use the absolute path to the existing venv Python ($PY), resolve checkout root and run_root absolutely and verify current HEAD, required sparse paths and fresh output location. Run the following in one shell invocation (do not rely on inherited exports from previous tool calls). The explicit environment reaches the actual timeout child; the Python guard checks import origin and digest in that same interpreter immediately before running the retained runner. No changes to solver or sys.path by the guard. Use actual absolute values for PY and run_root, and start from verified worktree root. Log command, environment roots, exact status. No repeat invocation.
-
+### B. Canonical run (one point, once)
+Run the actual guarded command in one shell (explicit env, no inherited export reliance). Use verified absolute paths, $run_root/production/run must not exist, unique parent to keep timing log separate from old runs. No change to original settings except allowed wall-clock cap. The run CLI itself is native, the wrapper only guards provenance:
 ```bash
 set -euo pipefail
 worktree="$(pwd -P)"
-test -f "$worktree/software/src/mrpc_sim/shared/resources.py"
 test -x "$PY"
-test ! -e "$run_root/segment"
-env PYTHONPATH="$worktree/software/src" MPLBACKEND=Agg \
-  "$PY" -m py_compile "$run_root/refined_segment.py"
+test ! -e "$run_root/production/run"
 if env PYTHONPATH="$worktree/software/src" MPLBACKEND=Agg \
   timeout 240s "$PY" -u -c '
-import hashlib
 from pathlib import Path
-import runpy
-import sys
-import mrpc_sim
+import runpy, sys
 from mrpc_sim.shared import resources
 from mrpc_sim.storage import timing_log
 root = Path.cwd().resolve()
-source = root / "software/src"
-for module in (resources, timing_log):
-    path = Path(module.__file__).resolve()
-    assert path.is_relative_to(source), path
-    print("IMPORTED", path, flush=True)
+for mod in (resources, timing_log):
+    p = Path(mod.__file__).resolve()
+    assert p.is_relative_to(root / "software/src"), p
+    print("IMPORTED", p, flush=True)
 assert resources.project_configs_root().resolve() == root / "configs"
-digest = timing_log.simulation_code_digest()
-assert digest == "0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74", digest
-runner = Path(sys.argv[1]).resolve()
-assert hashlib.sha256(runner.read_bytes()).hexdigest() == "ef7b9f2c91588b1aa60c0f1c2cb54eef67c033ad299d3f6834ce8dedb1134507"
-print("GUARD_PASSED", root, digest, runner, flush=True)
+assert timing_log.simulation_code_digest() == "0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74"
+print("GUARD_PASSED", root, flush=True)
 sys.argv = sys.argv[1:]
-runpy.run_path(str(runner), run_name="__main__")
-' "$run_root/refined_segment.py" "$run_root/segment" regenerated \
-  /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/prepared100 \
-  >"$run_root/refined_segment.log" 2>&1
+runpy.run_path(sys.argv[0], run_name="__main__")
+' "$worktree/software/orchestration/run_proposal.py" \
+  --proposal microgap_potential_mesh_benchmark_3d --abstract-experiment middle_3d \
+  --dimension 3D --stop-after-wall-seconds 180 --yes \
+  --output "$run_root/production/run" >"$run_root/production.log" 2>&1
 then
   rc=0
 else
   rc=$?
 fi
-printf '%s\n' "$rc" >"$run_root/refined_segment.exit"
+printf '%s\n' "$rc" >"$run_root/production.exit"
 ```
+If nonzero or incomplete retain log/checkpoint and stop; no repeat. Do not run full five-point campaign or dedicated analyzer. Native physical program is constant HV and flux0, not a switching test. 
 
-If guard or runner fails, preserve actual trace and stop. A successful process exit does not imply completed physical endpoint; verify persisted manifest. No automatic retry/resume.
+### C. Independent read-only physical postcheck
+Use explicit PYTHONPATH on actual command and verify module paths/digest in same process. Rebuild static model from exact selected resolved plan and manifest (build_model only, no implicit or stationary solve, no initialization solve); restore actual final operations (potential_V=None). Verify region completed, exactly one point, native end10s and fixed_time_reached, no events, payload checksums via verify_point_payloads, matching code digest, compare each rebuilt primitive_spatial_arrays item exactly to final_state, verify snapshots unique times0/10 and final snapshot matches final potential, finite values and actual prescribed fixed nodes at both times. Check no split pair if ordinary policy resolved. Record actual nx,ny,nz, free/fixed counts, min/max spacings, bounds, geometry materials/masks and volumes, gas/spacer fractions, center and upper clearance grid cell count, actual fixed voltages, initial/final deposition exact zero. Check all active gas/spacer masks and material fields against the geometric line cross section (circle center x.75,z.4625 mm, radius.1125 mm, full central y extent, actual region definition determines cell-center raster). Compute represented spacer volume vs pi*r²*.6mm analytically, report signed relative raster error (not force agreement to continuum). Confirm masks and terminal pattern are y-invariant if actual setup supports extrusion; report any deviation and use max across y of per-x,z potential span for initial/final, and transverse field magnitude. For exactly y-invariant material and fixed-terminal masks/values, provisional symmetry gate max y potential span <=.003 V (1e-6*3000 V; numerical symmetry check, not formal error bound); if invariance prerequisites fail explain why and don't claim symmetry. Validate nonnegative material properties, geometry extents, finite potentials. Evaluate initial C@V0 on free nodes, report norm and relative local residual against sum abs edge charges (and existing electrostatic_initial_charge_diagnostics if useful). Report actual final G@Vfree residual and terminal reactions as stationary diagnostics, not a steady-state or dynamic error proof. Check C,G symmetry, row sums relative to matrix row magnitudes, independently evaluate edge balance vs matrix with roundoff scale. Compute electrostatic energy 0.5*V^T C V via edge drops where possible, report finite nonnegative initial/final; not energy monotonicity at fixed applied voltage. Inspect timing rows and existing passive linear solver certificates (actual relative residual/backward error, acceptance/rejection, dt statistics, timings/RSS), distinguish missing diagnostics explicitly. Do not reconstruct a 10s backward Euler step from two snapshots or claim independent per-step balance. 
+Report area-weighted effective gap voltage and current from actual gas-active patches at0/10s, min/max signed field, |E| element volume stats in gas and spacer, y dependence. Compare planar infinite-area, zero-gas-conductivity series-RC reference: Vgas(0)=V0*g/(g+2*t/epsr), tau=(rho_ohm_cm/100)*eps0*(epsr+2*t/g), Vgas(t)=V0+(Vgas(0)-V0)*exp(-t/tau). Here V0=3000, g=.00025m,t=.00035m, epsr=5, rho=1e12 ohm cm, Vgas(0)≈1923.08V, tau≈.6906s. Verify actual assumptions (equal glass properties, epsr_gas=1, sigma_gas=0) from cfg/materials before use; generalize formula for actual epsr_gas if necessary, report actual inputs. This is a planar unperturbed reference, not exact local 3D solution with spacer/ambient boundaries. For lateral outermost available gas patches beyond projected spacer, report x/y position and gap voltage vs planar reference with distance to spacer and DOMAIN boundaries; no unsubstantiated far-field claim or artificial tight tolerance. No new 2D run; previous 2D benchmark has different mesh/domain/horizon. No assertion of pointwise equivalence or continuum peak convergence. 
+Required positive R4 evidence: completed native endpoint, verified stored payloads/primitive mesh/actual fixed values, physically valid gas/spacer geometry, zero deposition, recorded accepted solver verification, conditional y symmetry check, finite fields and common analysis success. If any gate fails state exact negative outcome, no tuning/retry.
 
-### C. Read-only postcheck
-Use explicit absolute PYTHONPATH for every postcheck subprocess too. Verify original hashes unchanged, exact primitive arrays and initial split pair, same source metrics, final authoritative pair, applied events empty, fixed HV/flux, actual end time physical101s if complete. Report actual dt<=.016 and accepted/rejected/iteration counts, timing/RSS, enabled/disabled temporal criteria, mean field/voltage, min/max active field, deposited positive/negative/net current, gas-active area and area-normalized positive source, DC edge residual vs rounded separately (not dynamic proof), integrated terminal charge accounting if available. Compare authoritative mean voltage to RPC038 1960.7522 V and area-normalized positive source to 2.94033e-10 A/cm², relative differences <=.001 and <=.01 provisional practical gates; report active min/max versus 9.750518e6..9.971750e6 V/m, initial baseline 9.9999572e6 V/m and 3.7433309e-10 A/cm². RPC038 accepted23 dt max.064s; coarse raw absent, no pointwise or formal convergence certificate. Original/regenerated seed hashes match; environment and source revision differences explicitly recorded. No tuning if gates fail. If wall stop or failure retain actual artifacts/log/checkpoint, no extra solve.
-
-A/B/C report separately in docs/audit/RPC-050.md, durable paths/checksums/logs actual CI. Complete comparison EXECUTED (negative gate outcome explicitly stated); preflight/failure/incomplete BLOCKED with actual evidence. Only evidence/handover commit, owner CHATGPT. Verify remote unchanged, fast-forward push, verify observed CI, no redundant CI-only commit or merge. Next ChatGPT reviews R3 and selects one bounded R4 representative 3D validation, then final proposal/architecture release work.
+### D. Common persisted analysis only
+The actual proposal-specific analyzer requires thinnest_3d, coarse_3d and multiple large meshes for fit. Do not invoke analyze_proposal.py (unconditionally launches that hook after common outputs) or modify proposal metadata to suppress it. Use existing common API directly with same-process import/digest guard and explicit PYTHONPATH; no solver evolution. Call derive_proposal_run_outputs(run), write_charge_closure_report(run), load_stored_region(run,require_complete=True), summarize_stored_region(region), write_region_mesh_maps(region,run/"analysis"/"mesh"). Write JSON/CSV summary under run/analysis/final-state using existing rows. Verify common derived manifest and array shapes, source zero, correct final time, initial/final stored integrity and analysis provenance, no changes to any original raw payloads or region/point manifest (hash before/after). Log exact output paths, whether closure PDF absent for zero closure, all diagnostics present or unavailable. No fabricated mesh-scaling comparison. 
+Report A/B/C/D separately in docs/audit/RPC-051.md, exact CI, durable paths/checksums/logs; complete run and postcheck EXECUTED (negative gate outcome explicitly stated), incomplete or failure BLOCKED with evidence retained. Only evidence/handover commit, owner CHATGPT. Verify remote unchanged, fast-forward push, verify observed CI, no redundant CI-only commit or merge. Next ChatGPT reviews R4 and finishes R0/R6/R7 scoped consolidation.
