@@ -1,47 +1,74 @@
 # RPC EQS continuation: production consolidation
 
-## Checkpoint RPC-049, 2026-12-09
+## Checkpoint RPC-050, 2026-12-09
 - Repository csoneira/rpc-electroquasistatic-simulation, branch audit/rpc-eqs-scientific, draft PR #34. AGENTS.md authoritative. [READINESS](docs/release/READINESS.md), [PROPOSALS](docs/release/PROPOSALS.md), [ARCHITECTURE](docs/release/ARCHITECTURE.md). No merge/publication. Preserve prior reports and artifacts.
-- RPC-048 reviewed at 82f93be8ca2fe2a265f02e6377fb3053db0e5ad1; only CONTINUATION.md and docs/audit/RPC-048.md since c2cf2e1. Source CI 48344352695/48344367278 passed, 489 passed/4 warnings41.41 s, evidence CI48346008726/48346024342 passed. Local compile passed, 38 passed/4 failed9.79 s from missing Abbrescia metadata at /tmp/rpc-eqs-rpc046/data/measurements/abbrescia_et_al_2024_epjc_84_300/metadata.json. No other failure observed. Local log /home/csoneira/rpc-eqs-audit-artifacts/rpc048-c2cf2e1-20261209/focused-tests.log SHA54b2a38bd6610e535761d9b69f1ffe0baa3dd94e6815aa16c3741e6e365f8a0d. Input digest and five seed hashes passed; no R3 evolution or runner edits. Correctly stopped. Actual tracked metadata and four CSVs confirmed from current remote tree; restore only exact files by including directory in isolated sparse worktree. No changes to data or tests to mask missing dataset. Explicit import root checks required by AGENTS now.
-- R5 independent source review: split field_state_metrics previously shaped outputs by flattened 3D deposition geometry (n_gaps,ny*nx) instead of ordinary/public (n_gaps,ny,nx), breaking compare_gap_fields masks even for identical state. Corrected dimensional reshape, no physics change. Two real planar backend tests for ordinary/split shape and value equivalence, compare and rounded-state guard. Existing RPC048 guards full CI passed. New tests pending. External scripts and optional paths not exhaustively audited. R3 one previously unexecuted bounded refinement below; R4 next after review, R6 architecture and R7 final direct production workflow still open.
-- R1/R2 unchanged: second ramp event charge residual3.073757e-29 vs1.251526e-29 C failed; no further switching without new user direction, no default change, restricted scope subject to user approval. R0 29/29 plans 545 points, remaining family documentation. Next owner local Codex.
+- RPC-049 reviewed at 7aa607851cca88202ac498ac0ed946251486c0b5; only CONTINUATION.md and docs/audit/RPC-049.md since 7882e8a. Source CI 48347067341/48347093048 passed, evidence CI 48349927212/48349956504 passed; evidence PR job148467426466 actual 491 passed/4 warnings52.07s. Local A0 restored exact tracked Abbrescia metadata/four CSV blobs, verified import/config/data roots and row counts; A compile/52 tests passed10.54s. Ordinary/split 2D metric shapes (1,7), 3D (1,5,4), internal flattened patches (1,20); field/current/comparison values agree. HADES call-path verified, not simulation. R5 disposition verified within identified internal scope; external/optional consumers not exhaustively audited, rounded history limitations remain.
+- R3 blocked at first import, no evolution or output. RPC-049 retained compiled authorized runner ef7b9f2c91588b1aa60c0f1c2cb54eef67c033ad299d3f6834ce8dedb1134507; actual launch lacked PYTHONPATH despite prior preflight in another process. Exact traceback SHA969b6b1835c6b21abed7b8555a85dd9320118bc612f4638d5138194c362329f6. Report [RPC-049](docs/audit/RPC-049.md). No physical or numerical failure. RPC-050 docs only, no source changes or repeated tests; explicit same-process guard, one launch of identical runner. Current simulation digest 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74.
+- R1/R2 unchanged: second finite-feed ramp event charge residual3.073757e-29 vs1.251526e-29 C failed; no further switching without new user direction, no default change, restricted scope subject to user approval. R0 29/29 plans 545 points, remaining family documentation. R4 candidate middle_3d of microgap_potential_mesh_benchmark_3d, passive 3000V zero flux, central 0.6x0.6x1.05mm DOMAIN, snapshots0/10s, no events; exact setup/analysis and controlled comparison to be reviewed after R3. R6 consolidation/R7 canonical verification remain. Next owner local Codex.
 
-## Active local execution packet RPC-049
-Status: BLOCKED in B before evolution. Parent checkpoint `82f93be8ca2fe2a265f02e6377fb3053db0e5ad1`; tested head `7882e8a71f34ed4ad7214da1f4a78ebb88c5c32d`. Results: [docs/audit/RPC-049.md](docs/audit/RPC-049.md). Source CI push48347067341/PR48347093048 passed (491 passed, 4 warnings each). A0 sparse-data/import preflight passed with exact tracked blobs and local module resolution. A `py_compile` passed; focused tests **52 passed in 10.54 s**; 2D/3D metric shape and HADES call-path checks passed. The one authorized runner invocation exited1 before evolution (`ModuleNotFoundError: mrpc_sim`) because `PYTHONPATH` was not exported to that separate process; full traceback retained at `/home/csoneira/rpc-eqs-audit-artifacts/rpc049-7882e8a-20261209/refined_segment.log`. The packet forbids retry; no segment artifacts or solver result exist. No source/test/config/data changes. Next responsible agent: CHATGPT.
+## Active local execution packet RPC-050
+Status: READY. Parent checkpoint 7aa607851cca88202ac498ac0ed946251486c0b5; tested head commit adding this documentation packet. Only docs/audit/RPC-050.md and CONTINUATION.md may be committed by Codex. Existing venv, clean isolated detached sparse worktree, durable unique output under $HOME/rpc-eqs-audit-artifacts per archived RPC040. Verify actual remote/CI, original checkout/stashes/results untouched, at least1GiB free. No code/config/test/data changes, no repeat passing focused tests, no seed regeneration, no switching, no 3D or other evolution. Preflight <=90s, one segment wall180s/outer240s, postcheck <=120s. Stop on known CI failure, dirty/conflicting checkout, missing/mismatched retained inputs, digest mismatch or unexpected error; no retry.
 
-### A0. Correct worktree preflight (no data edits)
-In verified clean isolated detached sparse worktree at tested head only, inspect sparse-checkout list and use `git sparse-checkout add data/measurements/abbrescia_et_al_2024_epjc_84_300` (if cone mode; if non-cone, add the exact directory pattern without losing prior patterns). This only materializes tracked files from current Git tree. If unsafe or unsupported stop; do not modify original checkout, use external datasets, overwrite any untracked file, regenerate or download data. Preserve existing required sparse paths. Verify git status, file readability and `git hash-object` for the following exact paths relative to that directory, against the tested HEAD and reviewed blob IDs:
-- metadata.json fa1df13469bb41ec6f6318c76f4207ee8560e9de
-- fig12_alice_std_current_raw.csv 9489d369c45e07738f926f03d9d75751475d7c12
-- fig12_alice_std_efficiency.csv f4e99ba04c0413e5d5c8ba3ea299373fb5ca8c81
-- fig12_current_axis_calibration.csv e3c774093b8c1382b9aa49c3cfff4778c3092f9d
-- fig14_alice_std_gamma_rate_vs_dose.csv 446913759d6c5e320827d29e59325617f7d8747c
-No modifications to tracked data (including preparation script, provenance or figure). Set `export PYTHONPATH="$PWD/software/src"` and MPLBACKEND=Agg from the isolated worktree root. With actual $PY, print resolved module files for mrpc_sim.shared.resources, mrpc_sim.storage.timing_log, mrpc_analysis.shared.external_data, mrpc_analysis.shared.metrics; require all inside "$PWD/software/src", repository_data_root() equals resolved "$PWD/data", project_configs_root() actual checkout configs, digest matches above. Load all four metadata-declared datasets with existing load_experimental_dataset, verify row counts and source paths, record hashes. No import from other detached or editable checkout. Preflight log outside Git.
+### A. Reuse verified runner and inputs
+Use the actual compiled, already authorized edited RPC049 runner, not a newly generated or reedited script:
+- /home/csoneira/rpc-eqs-audit-artifacts/rpc049-7882e8a-20261209/refined_segment.py SHA256 ef7b9f2c91588b1aa60c0f1c2cb54eef67c033ad299d3f6834ce8dedb1134507.
+- Original RPC040 active_segment.py SHA256 18cdb6cc4457d63123a45babbb8ce38185423dd00af3a8060a272bbd45ad21a5.
+- Source /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/prepared100:
+  - seed_point/manifest.json b428bfed4a6f49e74ecf2978f8e1f812b679c0d635f910f57b33d0d1134d067b
+  - seed_point/final_state.npz bdd795f02b62cada4dc4b6bdff626c7b36eed6551e68ffa43ceef2150a3a3ead
+  - seed_point/snapshots.npz 2fbade173842136a8cb877dbc27959a017bb976acf0eb212bb0e54274345331b
+  - seed_point/diagnostics.npz ba1d31b2aafd9c4211f78b1c3e8d5a946ada3f9c2e962242865f25f19cba4b0c
+  - seed_split_coordinates.npz 8fca95a3927179cab8c20200c4047d95a92c08534893f54d96c627cb69b23ce9
+Verify actual hashes and diff of retained runner against RPC040 original, confirm exact authorized changes from RPC049 packet at 7aa607851cca88202ac498ac0ed946251486c0b5:CONTINUATION.md. Copy byte-for-byte to fresh "$run_root/refined_segment.py"; verify SHA again. Retain the embedded run ID rpc049_temporal_refinement for reproducibility; distinct output directory and report identify RPC050. No edits to copied script. No fallback or regeneration. Cross-revision seed authorization unchanged: producing digest bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf, current digest 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74; RPC046 opt-in HV-event change inactive with no events/grouping. Exact prior cfg and primitive arrays checked by runner; only split mode and dt_max .016 from prior comparison, no other solver/time/physical controls changed. Constant HV/flux1, physical100..101s, native dt_min/initial .002, recording terminal reactions diagnostic only, snapshots0/1.
 
-### A. Verify analysis safeguards once with exact tracked data
+### B. One guarded process launch
+In the clean isolated worktree, use the absolute path to the existing venv Python ($PY), resolve checkout root and run_root absolutely and verify current HEAD, required sparse paths and fresh output location. Run the following in one shell invocation (do not rely on inherited exports from previous tool calls). The explicit environment reaches the actual timeout child; the Python guard checks import origin and digest in that same interpreter immediately before running the retained runner. No changes to solver or sys.path by the guard. Use actual absolute values for PY and run_root, and start from verified worktree root. Log command, environment roots, exact status. No repeat invocation.
+
 ```bash
-"$PY" -m py_compile software/src/mrpc_analysis/shared/{store,metrics}.py software/src/mrpc_analysis/specific/passive_hv_turn_on_direct/{analyze_2d,analyze_3d}.py software/src/mrpc_analysis/specific/abbrescia_alice/analyze_campaign.py software/orchestration/run_hades_70.py software/tests/test_planar_eqs_verification.py
-timeout 120s "$PY" -m pytest -q software/tests/test_analysis_store_integrity.py software/tests/test_abbrescia_measurement_support.py software/tests/test_hades_reference_rate.py software/tests/test_proposal_result_store.py software/tests/test_simulation_analysis_architecture.py software/tests/test_planar_eqs_verification.py
+set -euo pipefail
+worktree="$(pwd -P)"
+test -f "$worktree/software/src/mrpc_sim/shared/resources.py"
+test -x "$PY"
+test ! -e "$run_root/segment"
+env PYTHONPATH="$worktree/software/src" MPLBACKEND=Agg \
+  "$PY" -m py_compile "$run_root/refined_segment.py"
+if env PYTHONPATH="$worktree/software/src" MPLBACKEND=Agg \
+  timeout 240s "$PY" -u -c '
+import hashlib
+from pathlib import Path
+import runpy
+import sys
+import mrpc_sim
+from mrpc_sim.shared import resources
+from mrpc_sim.storage import timing_log
+root = Path.cwd().resolve()
+source = root / "software/src"
+for module in (resources, timing_log):
+    path = Path(module.__file__).resolve()
+    assert path.is_relative_to(source), path
+    print("IMPORTED", path, flush=True)
+assert resources.project_configs_root().resolve() == root / "configs"
+digest = timing_log.simulation_code_digest()
+assert digest == "0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74", digest
+runner = Path(sys.argv[1]).resolve()
+assert hashlib.sha256(runner.read_bytes()).hexdigest() == "ef7b9f2c91588b1aa60c0f1c2cb54eef67c033ad299d3f6834ce8dedb1134507"
+print("GUARD_PASSED", root, digest, runner, flush=True)
+sys.argv = sys.argv[1:]
+runpy.run_path(str(runner), run_name="__main__")
+' "$run_root/refined_segment.py" "$run_root/segment" regenerated \
+  /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/prepared100 \
+  >"$run_root/refined_segment.log" 2>&1
+then
+  rc=0
+else
+  rc=$?
+fi
+printf '%s\n' "$rc" >"$run_root/refined_segment.exit"
 ```
-Capture log/exit, actual CI count; stop on failure. Read-only check shared metric paths against actual 2D/3D field and patch shapes, HADES execute_point accepts split seed with configured split representation, no caller interprets blank last_10s excursion as numeric certificate. No HADES simulation. Report any compatibility problem; no local repair. Test fixtures are not new research campaigns.
 
-### B. R3 temporal sensitivity (one run only)
-Use actual retained successful RPC040 active runner /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/active_segment.py SHA 18cdb6cc4457d63123a45babbb8ce38185423dd00af3a8060a272bbd45ad21a5. Verify file and copy to "$run_root/refined_segment.py"; preserve original. Use existing regenerated mode and source /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/prepared100. Verify actual paths and all five source hashes (RPC040 report); no fallback or regeneration:
-- seed_point/manifest.json b428bfed4a6f49e74ecf2978f8e1f812b679c0d635f910f57b33d0d1134d067b
-- seed_point/final_state.npz bdd795f02b62cada4dc4b6bdff626c7b36eed6551e68ffa43ceef2150a3a3ead
-- seed_point/snapshots.npz 2fbade173842136a8cb877dbc27959a017bb976acf0eb212bb0e54274345331b
-- seed_point/diagnostics.npz ba1d31b2aafd9c4211f78b1c3e8d5a946ada3f9c2e962242865f25f19cba4b0c
-- seed_split_coordinates.npz 8fca95a3927179cab8c20200c4047d95a92c08534893f54d96c627cb69b23ce9
-Cross-revision seed use authorized only here: RPC046 opt-in event code changed, no new operation events or grouping in this segment, old physical cfg and exact primitive arrays verified, no general provenance bypass. Authorized runner edits (compare actual copied script before/after):
-1. Assert mode=="regenerated". Replace original same-digest assertion with producing_digest="bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf"; digest=simulation_code_digest(); assert digest=="0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74"; check manifest["simulation_input_digest"]==producing_digest. Print both. After checks dict calculated, assert exact equality with five hashes above. Keep all original seed/event/cfg/primitive/pair/observable checks.
-2. After ordinary cfg comparison and setting split representation, before model build, assert cfg["temporal2d"]["adaptive_time"]["dt_max_s"]==500. (use .get("dt_max_s",500.) if absent, verify actual AdaptiveTimeControl resolved default), set only cfg["temporal2d"]["adaptive_time"]["dt_max_s"]=.016. Record resolved controls before/after. Do not set grouping, alter dt_min/initial, solver tolerances, gap temporal criteria or other controls. Keep native constant HV/flux1 and no events.
-3. Set duration=1., snapshots=(0.,1.); keep original wall budget180 and use existing recording policy with record_terminal_reaction_history=True (diagnostic output only); provenance method regenerated, offset100, include both input digests, explicit cross-revision reason and refinement setting. Run ID rpc049_temporal_refinement. Retain all original output/seed checks and save actual final authoritative pair. No other changes. 
-4. Compile and invoke once:
-```bash
-"$PY" -m py_compile "$run_root/refined_segment.py"
-timeout 240s "$PY" "$run_root/refined_segment.py" "$run_root/segment" regenerated /home/csoneira/rpc-eqs-audit-artifacts/rpc040-u9yQSApL/prepared100 >"$run_root/refined_segment.log" 2>&1
-```
-Record exact exit status, no retry. 
-Read-only postcheck: verify hashes, primitive arrays, exact initial pair and same source metrics, final pair, no events, fixed HV/flux, endpoint physical101 s; actual dt<=.016 and accepted/rejected/iteration counts, timing/RSS; temporal checks enabled/disabled, source and field metrics, DC edge residual vs rounded separately (not dynamic proof), integrated terminal charge accounting if available. Compare authoritative mean voltage to RPC038 1960.7522 V and area-normalized positive source to 2.94033e-10 A/cm², relative differences <=.001 and <=.01 provisional practical gates; report active min/max versus 9.750518e6..9.971750e6 V/m, initial baseline 9.9999572e6 V/m and 3.7433309e-10 A/cm². RPC038 accepted23 dt max.064 s, coarse raw absent, report limitations of scalar comparison and source revision; no formal temporal convergence certificate or experimental validation. If incomplete/failed retain actual results/log/checkpoint, no retries; if gates not met report negative outcome, no tuning. 
+If guard or runner fails, preserve actual trace and stop. A successful process exit does not imply completed physical endpoint; verify persisted manifest. No automatic retry/resume.
 
-A0/A/B report separately in docs/audit/RPC-049.md, durable paths/checksums/logs actual CI count. Tests pass and B complete with comparison EXECUTED (negative gate outcome explicitly stated); preflight/failure/incomplete BLOCKED with evidence retained. Only evidence/handover commit, owner CHATGPT. Verify remote unchanged, fast-forward push, verify observed CI, no redundant CI-only commit or merge. Next ChatGPT reviews R3 and chooses bounded R4 representative 3D, then final proposal/architecture release work; no further switching without new user direction.
+### C. Read-only postcheck
+Use explicit absolute PYTHONPATH for every postcheck subprocess too. Verify original hashes unchanged, exact primitive arrays and initial split pair, same source metrics, final authoritative pair, applied events empty, fixed HV/flux, actual end time physical101s if complete. Report actual dt<=.016 and accepted/rejected/iteration counts, timing/RSS, enabled/disabled temporal criteria, mean field/voltage, min/max active field, deposited positive/negative/net current, gas-active area and area-normalized positive source, DC edge residual vs rounded separately (not dynamic proof), integrated terminal charge accounting if available. Compare authoritative mean voltage to RPC038 1960.7522 V and area-normalized positive source to 2.94033e-10 A/cm², relative differences <=.001 and <=.01 provisional practical gates; report active min/max versus 9.750518e6..9.971750e6 V/m, initial baseline 9.9999572e6 V/m and 3.7433309e-10 A/cm². RPC038 accepted23 dt max.064s; coarse raw absent, no pointwise or formal convergence certificate. Original/regenerated seed hashes match; environment and source revision differences explicitly recorded. No tuning if gates fail. If wall stop or failure retain actual artifacts/log/checkpoint, no extra solve.
+
+A/B/C report separately in docs/audit/RPC-050.md, durable paths/checksums/logs actual CI. Complete comparison EXECUTED (negative gate outcome explicitly stated); preflight/failure/incomplete BLOCKED with actual evidence. Only evidence/handover commit, owner CHATGPT. Verify remote unchanged, fast-forward push, verify observed CI, no redundant CI-only commit or merge. Next ChatGPT reviews R3 and selects one bounded R4 representative 3D validation, then final proposal/architecture release work.
