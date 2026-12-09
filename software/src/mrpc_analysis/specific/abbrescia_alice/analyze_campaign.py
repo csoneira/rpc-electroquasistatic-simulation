@@ -13,7 +13,7 @@ import pandas as pd
 from scipy.optimize import curve_fit
 
 from mrpc_analysis.shared.external_data import load_experimental_dataset
-from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension
+from mrpc_analysis.shared.store import fixed_experiment_ids_for_dimension, require_ordinary_history
 
 
 SOURCE = "abbrescia_et_al_2024_epjc_84_300"
@@ -156,6 +156,7 @@ def _gap_voltage_map(
     point_directory: Path, snapshot_time_s: float
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray, float, float]:
     manifest = json.loads((point_directory / "manifest.json").read_text(encoding="utf-8"))
+    require_ordinary_history(point_directory, manifest)
     cfg = manifest["point"]["cfg"]
     dimension = str(manifest["point"]["dimension"]).upper()
     with np.load(point_directory / "final_state.npz", allow_pickle=False) as state:

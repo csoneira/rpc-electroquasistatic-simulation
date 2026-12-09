@@ -99,3 +99,13 @@ def test_direct_proposal_analysis_identity_and_matched_points(tmp_path):
     assert summary["simulation_points"] == summary["measurement_comparison_points"] == 2
     assert summary["elapsed_full_flux_time_s"] == 889.
     assert summary["configured_constant_q_pC"] == pytest.approx(45.091702815832456)
+
+
+def test_gap_voltage_map_rejects_split_snapshot_before_reading_it(tmp_path):
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "point": {"dimension": "2D", "cfg": {}}, "execution": {"completed": True},
+    }))
+    np.savez(tmp_path / "final_state.npz", potential_V=[2000., 2000.],
+             potential_reference_V=[2000., 2000.], potential_correction_V=[0., 1e-18])
+    with pytest.raises(ValueError, match="authoritative split history"):
+        analysis._gap_voltage_map(tmp_path, 999.)

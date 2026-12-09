@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from .operating_state import final_scales, history_scales, restore_scales
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
 def _source_weights(model, shape):
@@ -38,13 +39,32 @@ def _weighted_summary(values, weights):
             float(values.min()), float(values.max()))
 
 
+def _require_ordinary_model_state(model):
+    """A model configured for split evolution must receive its actual pair."""
+    cfg = getattr(model, "cfg", {})
+    dimension = "3d" if hasattr(model, "y") else "2d"
+    if cfg.get(f"temporal{dimension}", {}).get("newton", {}).get(
+        "potential_representation"
+    ) == "split":
+        raise ValueError("split electrical metrics require an authoritative SplitVoltageState")
+
+
 def field_state_metrics(model, potential_V) -> dict[str, object]:
     """Return study-level effective-gap-field metrics for one solved state."""
 
-    effective = np.abs(model.gap_effective_fields(potential_V)) / 1e5
+    if isinstance(potential_V, SplitVoltageState):
+        solver = SplitEQSSolver(model)
+        shape = np.shape(solver.geometry.patch_area_m2)
+        fields = solver.fields(potential_V).reshape(shape)
+        deposition = model.deposition_from_gap_fields(fields)
+    else:
+        _require_ordinary_model_state(model)
+        fields = model.gap_effective_fields(potential_V)
+        deposition = model.deposition_result(potential_V)
+    effective = np.abs(fields) / 1e5
     weights = _source_weights(model, effective.shape)
     active = weights > 0.0
-    jmap = model.deposition_result(potential_V).gap_current_density_A_cm2
+    jmap = deposition.gap_current_density_A_cm2.reshape(effective.shape)
     mean, median, std, minimum, maximum = _weighted_summary(effective, weights)
     return {
         "effective_E_kVcm": effective,
@@ -61,7 +81,17 @@ def field_state_metrics(model, potential_V) -> dict[str, object]:
 def passive_current_metrics(model, potential_V) -> dict[str, float]:
     """Return bulk gas/spacer passive-current summaries for one solved state."""
 
-    passive_j = model.sigma_elem * model.field_elements(potential_V)[-1]
+    if isinstance(potential_V, SplitVoltageState):
+        # Difference each stored component before combining field components.
+        reference = model.field_elements(potential_V.reference_V)
+        correction = model.field_elements(potential_V.correction_V)
+        field_magnitude = np.sqrt(sum((a+b)**2 for a, b in zip(
+            reference[:-1], correction[:-1]
+        )))
+    else:
+        _require_ordinary_model_state(model)
+        field_magnitude = model.field_elements(potential_V)[-1]
+    passive_j = model.sigma_elem * field_magnitude
     if hasattr(model, "y"):
         volumes = model.dz[:, None, None] * model.dy[None, :, None] * model.dx[None, None, :]
         masks = (model.role_elem == "gas_gap", model.role_elem == "spacer")

@@ -149,3 +149,26 @@ def test_region_reader_can_select_points_and_iterate_with_history_fields(tmp_pat
     assert stored.points[0].history is None
     assert [point.point_id for point in streamed] == ["p1"]
     assert set(streamed[0].history) == {"time_s"}
+
+
+@pytest.mark.parametrize("kind", ["ordinary", "configured", "effective", "pair", "incomplete"])
+def test_ordinary_history_guard_detects_split_even_without_selected_arrays(tmp_path, kind):
+    from mrpc_analysis.shared.store import require_ordinary_history, stored_point_uses_split
+
+    manifest = {"point": {"dimension": "2D", "cfg": {}}, "execution": {}}
+    arrays = {"potential_V": np.array([2000., 2000.])}
+    if kind == "configured":
+        manifest["point"]["cfg"]["temporal2d"] = {"newton": {"potential_representation": "split"}}
+    elif kind == "effective":
+        manifest["execution"]["effective_solver_settings"] = {"potential_representation": "split"}
+    elif kind in {"pair", "incomplete"}:
+        arrays["potential_reference_V"] = arrays["potential_V"].copy()
+        if kind == "pair":
+            arrays["potential_correction_V"] = np.array([0., 1e-18])
+    np.savez(tmp_path / "final_state.npz", **arrays)
+    assert stored_point_uses_split(tmp_path, manifest) == (kind != "ordinary")
+    if kind == "ordinary":
+        require_ordinary_history(tmp_path, manifest)
+    else:
+        with pytest.raises(ValueError, match="authoritative split history"):
+            require_ordinary_history(tmp_path, manifest)

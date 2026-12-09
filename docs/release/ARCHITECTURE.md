@@ -46,3 +46,7 @@ The existing opt-in split_reference_min_conductance_S policy now applies both wh
 ## Common analysis precision contract (RPC-047)
 
 The authoritative final split pair is required for electrical diagnostics; rounded temporal views remain primitive visualization data only. Common derived schema 6 omits requested split historical electrical quantities, records omitted names, and reports charge-closure field coverage only for the final pair. The stored-point reader invalidates older split derived products even on partial array loads. The in-memory temporal current summary rejects split rounded histories. No raw format changes, no reconstruction of missing split states, no solver advances by analysis. Other proposal-specific consumers still require review.
+
+## Specific analysis boundaries (RPC-048)
+
+Passive HV field/voltage histories and Abbrescia snapshot comparison require ordinary saved potentials. The shared store predicate detects declared or archived split states (including incomplete pairs); the guards refuse quantitative rounded histories. Shared single-state metrics accept the authoritative pair, not a configured split model's rounded array. HADES archived interpolation preserves split coordinates; coating drop is computed from separately averaged components, and missing authoritative historical excursion is explicit. Mesh-scaling workers benchmark an ordinary assembled passive matrix, not a stored split trajectory. Plotting scalar potential views remains permitted. No raw schema expansion.
