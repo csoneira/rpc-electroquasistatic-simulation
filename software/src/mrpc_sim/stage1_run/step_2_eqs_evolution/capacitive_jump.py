@@ -5,7 +5,9 @@ import numpy as np
 from scipy.sparse import triu
 
 
-from .split_eqs import SplitVoltageState, equipotential_reference_state
+from .split_eqs import (
+    SplitVoltageState, equipotential_reference_state, rebase_split_reference,
+)
 
 
 def _jump_edge_balance(model, increment_V, correction_increment_V=None):
@@ -144,8 +146,15 @@ def _refine_split_capacitance(model, ref, corr, solve_free, max_refinements,
     raise AssertionError("unreachable split jump refinement")
 
 
-def apply_split_capacitive_jump(model, state, next_fixed, solve_free):
-    """Apply a certified split jump without rounding the absolute state."""
+def apply_split_capacitive_jump(model, state, next_fixed, solve_free, *,
+                                min_conductance_S=None):
+    """Apply a certified split jump without rounding the absolute state.
+
+    When conductive reference grouping is enabled, restore its coordinate
+    convention after HV changes, before the next fixed-reference solve.
+    The same physical charge certificate applies to the actual returned
+    state. Flux-only operations return the original pair unchanged.
+    """
     fixed, free = model.fixed_idx, model.free_idx
     if (state.reference_V.shape != (model.N,)
             or not np.array_equal(state.reference_V[fixed], model.fixed_V)
@@ -171,6 +180,29 @@ def apply_split_capacitive_jump(model, state, next_fixed, solve_free):
     ref_delta = updated.reference_V.astype(np.longdouble) - state.reference_V
     corr_delta = updated.correction_V.astype(np.longdouble) - state.correction_V
     certificate = certify_capacitive_jump(model, ref_delta, corr_delta)
+    if min_conductance_S is not None:
+        # A nonuniform capacitive jump breaks the flat metallic reference.
+        # Restore coordinates, not physical voltages or material properties.
+        transferred = rebase_split_reference(
+            model, updated, float(min_conductance_S), fixed_V=next_fixed,
+        )
+        transfer_delta = (
+            transferred.reference_V.astype(np.longdouble) - updated.reference_V
+            + (transferred.correction_V.astype(np.longdouble) - updated.correction_V)
+        )
+        # Certify the realized transition against the original pre-event
+        # pair, including any finite-precision coordinate-transfer error.
+        ref_delta = transferred.reference_V.astype(np.longdouble) - state.reference_V
+        corr_delta = transferred.correction_V.astype(np.longdouble) - state.correction_V
+        certificate = certify_capacitive_jump(model, ref_delta, corr_delta)
+        metrics = {
+            **metrics,
+            "split_reference_rebased_nodes": int(np.count_nonzero(
+                transferred.reference_V != updated.reference_V)),
+            "split_reference_transfer_error_inf_V": float(np.max(
+                np.abs(transfer_delta), initial=0.)),
+        }
+        updated = transferred
     return updated, {**metrics, **{f"realized_{k}": v for k, v in certificate.items()}}
 
 

@@ -239,6 +239,8 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         if isinstance(potential_V, SplitVoltageState):
             updated, certificate = apply_split_capacitive_jump(
                 self, potential_V, next_fixed, self._solve_capacitance,
+                min_conductance_S=self.cfg.get("temporal2d", {}).get("newton", {}).get(
+                    "split_reference_min_conductance_S"),
             )
             self._last_operation_timing = {
                 **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),

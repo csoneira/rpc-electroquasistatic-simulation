@@ -216,6 +216,8 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 return solution
             updated, certificate = apply_split_capacitive_jump(
                 self, potential_V, next_fixed, solve_free,
+                min_conductance_S=self.cfg.get("temporal3d", {}).get("newton", {}).get(
+                    "split_reference_min_conductance_S"),
             )
             self._last_operation_timing = {
                 **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),

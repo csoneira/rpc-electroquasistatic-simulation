@@ -138,6 +138,29 @@ def split_newton_controls(settings):
     return out
 
 
+def _equipotential_reference_coordinates(model, voltage, min_conductance_S, fixed_V):
+    """Select coordinates and participating nodes; never modify conductances."""
+    if not np.isfinite(min_conductance_S) or min_conductance_S <= 0:
+        raise ValueError("split reference conductance threshold must be finite and positive")
+    fixed_V = np.asarray(fixed_V, dtype=float)
+    if (voltage.shape != (model.N,) or fixed_V.shape != model.fixed_idx.shape
+            or not np.array_equal(voltage[model.fixed_idx], fixed_V)):
+        raise ValueError("split reference requires a compatible voltage with fixed terminals")
+    edges = triu(model.G, k=1, format="coo")
+    keep = -edges.data >= min_conductance_S
+    u, v = edges.row[keep], edges.col[keep]
+    graph = coo_matrix((np.ones(len(u)), (u, v)), shape=edges.shape)
+    _, labels = connected_components(graph, directed=False)
+    _, representatives = np.unique(labels, return_index=True)
+    reference = voltage[representatives].copy()
+    prescribed = {}
+    for group, value in zip(labels[model.fixed_idx], fixed_V):
+        if prescribed.setdefault(group, value) != value:
+            raise ValueError("split reference would group unequal prescribed voltages")
+        reference[group] = value
+    return reference[labels], np.unique(np.r_[u, v])
+
+
 def equipotential_reference_state(model, voltage, min_conductance_S):
     """Choose flat reference coordinates on highly conductive components.
 
@@ -145,28 +168,50 @@ def equipotential_reference_state(model, voltage, min_conductance_S):
     original finite conductances. A component containing unequal prescribed
     voltages cannot use a flat reference.
     """
-    if not np.isfinite(min_conductance_S) or min_conductance_S <= 0:
-        raise ValueError("split reference conductance threshold must be finite and positive")
     voltage = np.asarray(voltage, dtype=float)
-    if voltage.shape != (model.N,) or not np.array_equal(voltage[model.fixed_idx], model.fixed_V):
-        raise ValueError("split reference requires a compatible voltage with fixed terminals")
-    edges = triu(model.G, k=1, format="coo")
-    keep = -edges.data >= min_conductance_S
-    graph = coo_matrix((np.ones(np.count_nonzero(keep)), (edges.row[keep], edges.col[keep])),
-                       shape=edges.shape)
-    _, labels = connected_components(graph, directed=False)
-    _, representatives = np.unique(labels, return_index=True)
-    reference = voltage[representatives].copy()
-    prescribed = {}
-    for group, value in zip(labels[model.fixed_idx], model.fixed_V):
-        if prescribed.setdefault(group, value) != value:
-            raise ValueError("split reference would group unequal prescribed voltages")
-        reference[group] = value
-    reference = reference[labels]
+    reference, _ = _equipotential_reference_coordinates(
+        model, voltage, min_conductance_S, model.fixed_V,
+    )
     state = SplitVoltageState(reference, voltage - reference)
     if not np.array_equal(state.rounded_potential_V(), voltage):
         raise ValueError("split reference cannot represent the supplied initial voltage exactly")
     return state
+
+
+def rebase_split_reference(model, state, min_conductance_S, *, fixed_V):
+    """Restore flat conductive coordinates after an ideal HV event.
+
+    The rounded potential selects coordinates only. Transfer the stored
+    two components in extended precision; never replace the state with
+    a rounded potential. Nodes outside selected conductive components
+    retain both original components. Fixed values describe the new event
+    setpoints, which need not have been committed to the model yet.
+
+    A float64 correction may lose precision in the transfer. The caller
+    must independently certify the realized capacitive jump before using
+    this state. This is not a physical equipotential constraint.
+    """
+    rounded = state.rounded_potential_V()
+    if (not np.array_equal(state.reference_V[model.fixed_idx], fixed_V)
+            or np.any(state.correction_V[model.fixed_idx])):
+        raise ValueError("split reference transfer requires prescribed fixed values")
+    flat, nodes = _equipotential_reference_coordinates(
+        model, rounded, min_conductance_S, fixed_V,
+    )
+    if not len(nodes):
+        return state
+    reference = state.reference_V.copy()
+    reference[nodes] = flat[nodes]
+    correction = state.correction_V.copy()
+    correction[nodes] = (
+        (state.reference_V[nodes].astype(np.longdouble)
+         - reference[nodes].astype(np.longdouble))
+        + state.correction_V[nodes].astype(np.longdouble)
+    ).astype(float)
+    transferred = SplitVoltageState(reference, correction)
+    if not np.array_equal(transferred.rounded_potential_V(), rounded):
+        raise RuntimeError("split reference transfer changed the rounded potential companion")
+    return transferred
 
 
 @dataclass(frozen=True)
