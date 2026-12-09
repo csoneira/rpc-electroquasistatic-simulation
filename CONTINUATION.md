@@ -1,9 +1,8 @@
-# RPC-054 | 2026-12-09
+# RPC-055 | 2026-12-09
 
-Status: AWAITING_USER. Next owner: ChatGPT on explicit user direction; no active Codex packet.
+Status: SCOPE_APPROVED / AWAITING_MERGE_AUTHORIZATION. No active Codex packet.
 
-- Reviewed RPC-053 evidence commit d50d884c46a4424a7b8f74c09d886f2c9c3d3b52. Native two-point direct-electrode campaign completed at 11,000 s each, 2,010 accepted/0 rejected each; normal common + Abbrescia analysis passed. Active-area 999 s means 9795.5273365/10051.9670792 V, 3.237851117/12.083319002 nA/cm²; reproducibility gates passed. Raw checksums unchanged. [Evidence](docs/audit/RPC-053.md).
-- Evidence CI push/PR 48375469613/48375479621 passed; PR job 148558898290: 492 passed, 4 warnings, 52.28 s. Simulation digest 0185b187428cfd2cbb613b09abcac4905de626b256134dd6dc34d2817bb77b74.
-- R0/R3/R4/R5/R6/R7 complete in defined scope. R1 failed second finite-feed HV impulse certificate; R2 deferred. Active 3D, general peak convergence and full finite-feed cycle unverified; no default changes. Held-out current discrepancy -4.205%, constant-gap extension assumed. [Release decision](docs/release/READINESS.md).
-- RPC-054 documentation only: shortened AGENTS/CONTINUATION, consolidated readiness, clarified README verified examples. Previous full handover/protocol/readiness retained at evidence commit above. No simulation, source or data changes.
-- Recommend restricted release candidate, pending explicit user acceptance of scope and separate merge/release authorization. No additional runs, source edits, retries or merge authorized. If user says continue without scope approval, report status; do not generate busywork. Review docs-only CI when available.
+- User selected Option A: finalize the restricted production scope in [READINESS](docs/release/READINESS.md). Scoped audit complete. R0/R3/R4/R5/R6/R7 verified; R1 failed finite-feed second HV impulse certificate, R2 deferred. Native finite-feed full-cycle and active 3D remain experimental. No new HV default.
+- RPC-054 commit 4fa320ba4a6084b67a249e493484156e4b559bcf: push/PR CI 48377767029/48377780978 passed. PR job 148567127329: 2026-12-09T18:47:34.7139620Z 492 passed, 4 warnings in 53.83s. [Final native campaign](docs/audit/RPC-053.md) completed both 11,000 s points, 2010 accepted/0 rejected each, standard analysis and raw integrity passed. Held-out current discrepancy -4.205%, gap extension assumed.
+- RPC-055 records scope acceptance in release ledger only. No source, solver, config, data changes or new numerical execution.
+- Next: ChatGPT only on explicit authorization to merge PR #34; verify current HEAD, CI and mergeability before any merge. Separate publication authorization required. Do not launch more simulations or generate redundant commits.
