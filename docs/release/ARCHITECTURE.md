@@ -1,0 +1,39 @@
+# Production architecture and code map
+
+Current map reviewed at 07b58f52afaebd3fd9f367067cb5b2296f5a0518; retain the existing responsibilities. The scientific book explains equations; this map explains where to inspect and change code. No new framework or directory hierarchy is required.
+
+| Responsibility | Existing entry point or modules | Contract |
+| --- | --- | --- |
+| Proposal planning | software/src/mrpc_sim/proposal/expansion.py, plan.py | Resolve declared axes and setup inheritance into WorldRPCSpec, independent numerical policy, physical schedule, stop and recording. No time evolution. |
+| WORLD | mrpc_sim/stage0_setup/world.py, rpc_world.py | Physical regions, materials, terminals, detector/ambient geometry. WORLD is not a mesh. |
+| DOMAIN and slice | stage0_setup/simulation_domain.py, world_slice.py | Computational selection and cut faces, preserve source geometry and dimension. A 2D slice is not the full finite 3D detector. |
+| Spatial mesh | stage0_setup/world_mesh.py, rpc_world.py; dimension backends and spatial_model_*_geometry.py | Discretization, interfaces, material maps, boundary indices. Separate from implicit solve. |
+| Model assembly | stage1_run/step_2_eqs_evolution/spatial_model_2d.py, spatial_model_3d.py and their helpers | Build C, G, prescribed/free indices, geometry and source coupling. Inspect actual operator assembly before moving helpers. |
+| Avalanche deposition | stage1_run/step_1_deposition/deposition_models.py, deposition_geometry.py, deposition_contracts.py, charge_closures.py | Phi -> q(E,P,g) -> j -> interface/nodal source, signs and support. No advancement. |
+| EQS algebra | step_2_eqs_evolution/eqs_solver.py, spatial_model_2d_linear_solver.py, split_eqs.py | Solve stationary/implicit discrete balance for given model, state and dt; no proposal expansion or analysis. |
+| Physical operations | shared/operations.py, step_2_eqs_evolution/capacitive_jump.py | Ordered prescribed HV/flux changes; ideal voltage jump is a charge impulse, not finite-time current. |
+| Adaptive evolution | step_2_eqs_evolution/simulation.py | Initialize, apply operation schedule, step doubling, accept/reject, stop and record. No geometry study or figure generation. |
+| Terminal accounting | step_2_eqs_evolution/terminal_reactions.py | Reactions on actual accepted half-step trajectory and event impulses. |
+| Backend interface | mrpc_sim/backends/backend_2d.py, backend_3d.py, api.py | Dimension-specific model/mesh selection and primitive data contracts. |
+| Persistence | mrpc_sim/storage/result_store.py, fingerprint.py, timing_log.py; shared/results.py | Primitive state, explicit operating provenance, checksums, resume controls. No scientific analysis. |
+| Analysis | mrpc_analysis/shared/derived_point.py and specific/ | Rebuild static model only for compatible derived calculations, verify provenance, never advance physics or overwrite raw output. |
+| Orchestration | software/orchestration/run_proposal.py, analyze_proposal.py, plot_proposal_geometry_mesh.py, Makefile | Plan/run/store then analyze separately; setup preflight does not evolve. |
+| Electromechanics | stage1_run/step_3_electromechanics/ | Reserved, idle in current production runs. |
+
+Paths after the first row are relative to software/src/mrpc_sim unless prefixed mrpc_analysis; consult actual module headers for exact local imports. This is a navigation map, not a claim that every responsibility is already perfectly separated.
+
+## Mathematical invariants to make visible
+
+Use SI internally. E = -grad(V), J_cond = sigma E, J_disp = d(epsilon E)/dt. C dV/dt + G V = I_dep with terminal reactions; fixed and free partitions and time-dependent prescribed boundary terms must be explicit. I_dep uses actual flux and field, not planned future operations. Explain resistivity conversion ohm cm -> ohm m, flux Hz/cm² -> Hz/m², 2D represented depth and gas-active patch area. Distinguish scalar field convention from vector E. Preserve source neutrality where appropriate, edge reciprocity and free-node conservation.
+
+Absolute float64 voltages can lose electrical drops in highly conductive feed regions. SplitVoltageState stores V_ref and correction separately; compute spatial drops separately and temporal increments before spatial differencing. Rounded companion is lossy, not a precision-current or restart state. Explain which controls and certificates apply to ordinary and split solve and what is not verified. Do not use blanket tolerances to disguise representability failure. Ideal HV jump C delta V has zero free-node impulse; flux-only event leaves voltage continuous.
+
+## Targeted consolidation order
+
+- First audit consumer safety of split final/snapshot/history formats. Actual final split pair is stored; snapshots presently ordinary. Reject unsupported precision-dependent computations rather than invent a new persistence architecture without a demonstrated requirement.
+- Review simulation.py (~69 kB, largest simulation file), especially run_transient: separate pure temporal-error/acceptance, operation/event logic and recording helpers only if dependency/test review shows a useful seam. Keep a readable high-level driver; no new abstraction for its own sake.
+- Review spatial_model_3d_geometry.py (~47 kB), world_slice.py (~39 kB), spatial_model_3d.py (~34 kB), rpc_world.py (~29 kB): map interfaces between physical regions, mesh, material/operator assembly and solve. Extract geometry-only code only when it removes actual coupling/duplication; preserve primitives and numerical output. File size is a prioritization clue, not proof of defect.
+- Review result_store.py, proposal expansion/plan and the largest specific analyzers for duplication and mixed responsibilities. Preserve user-facing commands and proposal IDs. Prefer explicit contracts over hidden state or undocumented inherited defaults.
+- Add module and function documentation for non-obvious physics, numerical choices, shapes, units, pre/postconditions and limitations. Avoid commenting obvious statements. Keep reference formulas close to implementation and tests. Each behavior-preserving change requires exact or appropriately tolerance-bounded equivalence and CI; intentional numerical changes separately justified.
+
+No mass renaming, directory moves, global formatting churn or automatic removal of old studies. Architecture review and test evidence determine the smallest meaningful refactors.

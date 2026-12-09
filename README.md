@@ -66,6 +66,8 @@ To optimize the numerical solve, start in `stage1_run/step_2_eqs_evolution/spati
 
 See the ordered [project book](docs/library/00_BOOK_GUIDE.md) for the physical model, numerical stages, proposal workflow, evidence, bibliography, and historical-source register. The current manuscript is in `docs/article/`; previous documentation and article drafts are in `docs/legacy/`.
 
+For the current production scope, proposal classification, outstanding validation and limitations, see [release readiness](docs/release/READINESS.md), the [proposal register](docs/release/PROPOSALS.md), and the [production code map](docs/release/ARCHITECTURE.md). These are revision-specific operational documents; the scientific reference book remains separate.
+
 ## Quick start
 
 ```bash
@@ -105,11 +107,14 @@ The 3D wall-clock run skips analysis because its points may be incomplete. Use
 the same `RUN` with `make proposal-resume ... DIMENSION=3D` to continue; after
 all points complete, use `make analyze` (or set `SKIP_ANALYSIS=0` on the final
 resume). The proposal's `runtime.wall_clock_limit_s_by_dimension.3D` value
-controls this budget; `STOP_AFTER_WALL_SECONDS` overrides it. `DIMENSION=all`
-deliberately selects all dimensions without the 3D budget unless an explicit
-wall-clock limit is supplied.
+controls this budget; `STOP_AFTER_WALL_SECONDS` overrides it. A 2D-only selection
+also honors an explicitly declared `runtime.wall_clock_limit_s_by_dimension.2D`.
+Without that setting, a 2D-only run uses its physical stop policy. `DIMENSION=all`
+selects all available dimensions; if 3D is present, the configured 3D budget
+(or the 180 s default) applies to the whole selected plan. Explicit step-count
+or wall-clock overrides take precedence.
 
-After each successful run, the same command launches the common stored-result
+After each completed run (unless analysis was explicitly skipped), the same command launches the common stored-result
 analysis (summary and mesh maps), then any proposal-specific analysis as a
 separate process.
 
