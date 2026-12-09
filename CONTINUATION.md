@@ -1,20 +1,18 @@
 # RPC EQS continuation: production consolidation
 
-## Checkpoint RPC-044, 2026-12-09
-- Repository csoneira/rpc-electroquasistatic-simulation, branch audit/rpc-eqs-scientific, draft PR #34, no merge. AGENTS.md authoritative. Release ledger [READINESS](docs/release/READINESS.md), [PROPOSALS](docs/release/PROPOSALS.md), [ARCHITECTURE](docs/release/ARCHITECTURE.md). Historical RPC-001–041 continuation archived verbatim; RPC-042/043 reports in docs/audit.
-- Reviewed RPC-043 evidence 2ddbac0cef577596549dda372e987db7f99982be; only CONTINUATION.md and docs/audit/RPC-043.md since f6009e8. Starting CI 48273124837/48273135597 success, 476 passed/4 warnings in 57.89 s; evidence CI 48277840616/48277854003 success. Local 12 passed 2.82 s, analyzer compile passed, no simulations. Input digest bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf. R5 active analyzer correction verified synthetically, remaining consumers open. 
-- R0 family review: LIP 107 points, eight same cfg/numerical policy with 20 vs300 s horizon and different outputs/analyzers; keep separate short protocol, 5 MΩ/square seven-rate baseline and 1/100 extension; HADES-70 independent. Passive/domain matched central 2D depths 4/12/24 mm after backend normalization, separate 14 mm point, distinct IDs/hooks; 3D width0 vs2 discrepancy remains (rpc_world skips zero-width projected regions; 3D geometry uses explicit centers/diameter; no final map equivalence established). Active disk restricted DOMAIN central vs base full domain not duplicates. Register updated with actual findings. No config edits. Full retained family evidence /home/csoneira/rpc-eqs-audit-artifacts/rpc043-f6009e8-20261209/resolved_family_comparison.json SHA b13652b0baf83d7abd5e9a6c75b8bfbe48b221f529ba87b08b59fb79b010bcb4.
-- R1 abrupt shutdown RPC-042: strict free charge impulse passed normalized 4.6184e-4; post-jump DC residual1.19355e10 A; first dt.002 split advance stagnated normalized error7.8102e7. Not a complete transient. User now authorizes bounded progressive HV-off/on verification and default adoption if successful. Existing direct-electrode Abbrescia physical_program has 100 smoothstep increments/10 s per switching event, two full cycles verified RPC-028. Prior RPC021 finite-feed staircase alone did not establish active operation; current split constant-HV active formulation verified RPC037–041. No guarantee smooth split switching works; test only shutdown first. R1 reopened, R2 conditional; no production defaults changed before evidence. No new solver or configuration syntax. Source verified OperationSchedule events piecewise constant, adaptive resets dt after each event, split capacitive jump retains separate components. 
-- User priority remains proposal cleanup, transparent modular architecture, finite release gates. RPC-044 did not validate post-event relaxation; no ramp expansion is authorized by its result. No merge or release publication. Next responsible agent: CHATGPT.
+## Checkpoint RPC-045, 2026-12-09
+- Repository csoneira/rpc-electroquasistatic-simulation, branch audit/rpc-eqs-scientific, draft PR #34 against main. AGENTS.md controls. [READINESS](docs/release/READINESS.md), [PROPOSALS](docs/release/PROPOSALS.md), [ARCHITECTURE](docs/release/ARCHITECTURE.md). Historical RPC-001–041 continuation archived verbatim, subsequent reports in docs/audit. No merge or publication.
+- Reviewed RPC-044 evidence 88f9e0fee9854944aca39b614d5e8b2b00958dad; only CONTINUATION.md and docs/audit/RPC-044.md since b3d2f2d. Source CI 48278763539/48278775187 and evidence CI 48280683152/48280694843 success. Regression baseline 476 passed/4 warnings (RPC-043), unchanged simulation input digest bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf.
+- R1 progressive shutdown failed after first HV decrement 0.596 V (scale .999702) at physical10000.1 s, 10 accepted pre-event, first dt .002 split solve max iterations normalized error4.95976e7, no final point. First event passed independent charge certificate, free residual5.90196e-26 C normalized .0625793, terminal ±6.94095e-12 C net6.82e-29. Post-event free DC residual3.55677e6 A vs abrupt1.19355e10 A, about3356 times smaller; not accepted transient current. Field mean gap voltage1999.991572385648 ->1999.9915604291846 V, fixed [0,1999.404]. No numerical success, no ramp default adoption. No ramp sweep, no repetition. Retained durable post-event pairs at /home/csoneira/rpc-eqs-audit-artifacts/rpc044-b3d2f2d-20261209/shutdown; hashes below.
+- Actual capacitive_jump.py::apply_split_capacitive_jump adds nonuniform jump to reference with compensated correction; split_eqs.py::_solve holds reference fixed and updates only float64 correction. Possible loss of flat high-conductivity reference coordinates after jump, cancellation at small physical drops. One targeted diagnostic uses existing 1 S grouping from RPC-037 and reexpresses stored split pair, preserves rounded companion, recertifies original event and measures representation transfer loss. At most one existing 2 ms implicit step; validate against original stored post-event state. No new solver, physical modification or tolerance change. If not successful, stop numerical switching work in current release preparation pending user decision; if successful consider smallest justified correction separately. No promise of full switching based on one step.
+- R0 29/29 proposals,545 points (337 2D/208 3D); LIP and passive/domain findings in RPC-043 and register. 3D legacy spacer_width 0 vs2 discrepancy remains unresolved; later geometry-only check. R5 active analyzer 5 regression tests verified, common/other consumers remain. R3 targeted temporal comparison and R4 representative 3D/R7 production verification pending. User priority proposal cleanup, modular transparent architecture and bounded release. Next owner local Codex for RPC-045 only.
 
-## Active local execution packet RPC-044
-Status: **BLOCKED** (executed 2026-12-09; see [RPC-044 evidence](docs/audit/RPC-044.md)). The isolated runner compiled successfully. The one authorized seeded run exited 1 after the first HV setpoint event at physical 10000.1 s; the subsequent `dt=0.002 s` split EQS attempt raised `RuntimeError: split EQS did not converge; normalized current error=4.95976e+07`. Ten pre-event supersteps were accepted. The first event's discrete-graph impulse check passed with normalized maximum 0.0625793454564912; post-event free-node DC residual was 3556771.6905813296 A. No retry, resume, or solver advance was made. Before/after split-state arrays, metrics, timing and full log remain under `/home/csoneira/rpc-eqs-audit-artifacts/rpc044-b3d2f2d-20261209/`; the report records hashes and commands. Tested checkpoint `b3d2f2d980e13afbab9e794d18476ed42a0a010f`; starting-checkpoint CI runs 48278763539 and 48278775187 passed. No source, tests, production configuration, or physical parameters changed. Next responsible agent: **CHATGPT** to assess this failure and define any next bounded action.
+## Active local execution packet RPC-045
+Status: READY. Parent code checkpoint 88f9e0fee9854944aca39b614d5e8b2b00958dad; tested head commit adding this packet/docs. One read-only coordinate diagnostic and at most one existing split implicit step using actual retained RPC-044 first post-event pair, not a simulation or accepted adaptive trajectory. Use detached sparse worktree, existing venv and durable unique artifact directory under $HOME/rpc-eqs-audit-artifacts per archived RPC-040; preflight <=60 s, outer timeout 120 s for diagnostic, postcheck <=60 s. Verify current remote and CI before execution and publication, input digest unchanged, at least 1 GiB free, exact prior hashes. No edits to sources/tests/configs, no repeat seed/ramp, no solver threshold sweep, no second solve, no tolerance/closure/conductivity changes, no full adaptive run, no resume. If source unavailable, mismatch or strict transfer guard fails, stop and retain evidence, no solve. Only docs/audit/RPC-045.md and CONTINUATION.md may be committed. Preserve original checkout/stashes and all prior outputs.
 
-Parent code checkpoint 2ddbac0cef577596549dda372e987db7f99982be; tested head is commit adding packet and release docs. Only docs changed, simulation input digest unchanged. One seeded smoothstep HV-off segment, from exact RPC-041 final split pair at physical 9999 s to original 11000 s. Start ramp at 10000 s, first setpoint at 10000.1 s, last at 10010 s. Cubic S(u)=3u²−2u³, HV scale 1−S(k/100), k=1..100, time local 1+k/10 s. Nominal 2000 V, first decrement 0.596 V, max decrement 29.996 V. Keep flux zero, original copper conductivity/mesh/materials/closure, same split numerical controls and native dt_initial. Compare to RPC042 abrupt event (same exact seed, but distinct prescribed waveform). No change to physical cfg except copied split representation identical to prior seed; explicit local OperationSchedule as separate diagnostic segment. No rebase, tolerance adjustments or new solver. This is a staircase approximation to a smooth phenomenological waveform, not continuous boundary forcing or measured waveform. Duration chosen to match prior direct validation, not fitted. No native full-cycle or turn-on yet, no 200 interval test, no extra simulation, no retries/resume.
-Use detached sparse worktree and durable unique directory $HOME/rpc-eqs-audit-artifacts per archived RPC-040; existing venv. Preflight <=60 s, wall policy 180 s / outer timeout 240 s, read-only postcheck <=120 s. Ensure >=1 GiB free, verify actual branch/CI before execution/publication, preserve dirty original checkout, stashes, prior raw outputs, no overwrite. If missing seed/hash/digest or known CI failure stop. No local source/config/test modifications; only docs/audit/RPC-044.md and CONTINUATION.md allowed. 
-Runner below is derived from actual executed RPC-042 runner, generalized to capture 100 event pairs, independent charge certificate, and terminal accounting; no solver mutation except read-only instrumentation around existing apply_operations (original called once per event, returned state unchanged). Record pre-event pair before original call, post-event pair and metrics if available. A failure at an event or subsequent step must retain exact failure details. Do not classify a wall stop before full target as full success, no automatic continuation. Capture timing for all events, solver attempts; note dt reset cost. No analyzer, no unrelated census repeat.
+The diagnostic is based on actual model, existing equipotential_reference_state helper, SplitVoltageState, SplitEQSSolver, native controls and actual stored pairs. Do not construct the physical initial state from rounded absolute voltages: use helper only to select reference coordinates; transfer original components separately in longdouble, retain original reference/correction on nodes outside selected high-conductance components. This transfer can be lossy; it is not asserted exact. Measure error without adding large absolute voltages. Require unchanged rounded companion, fixed values, exact selected flat reference and successful independent charge certificate of original pre-event to transferred post-event pair (existing atol1e-30 C/rtol1e-6). Report perturbation of edge drops and capacitive charges; no new arbitrary current tolerance. Even after successful solve, independently evaluate discrete BE balance with the *unmodified original post-event state* and same current certificate (local and terminal global). If fails, do not claim physical success. Existing one-step result not a native accepted adaptive superstep; never use as production seed without review.
 
-Save as "$run_root/smooth_shutdown.py" and run once.
+Save as "$run_root/rebase_diagnostic.py":
 ```python
 from copy import deepcopy
 from dataclasses import replace
@@ -26,205 +24,214 @@ from scipy.sparse import triu
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.backends.serialization import jsonable
 from mrpc_sim.proposal.plan import build_proposal_plan
-from mrpc_sim.shared.run_contracts import FixedTimeStop, WallClockStop
-from mrpc_sim.shared.operations import OperationSchedule, OperationEvent
-from mrpc_sim.shared.execution_environment import git_revision
+from mrpc_sim.shared.run_contracts import FixedTimeStop
 from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import SlowRPCSimulation
-from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState, SplitEQSSolver
-from mrpc_sim.storage.result_store import save_point_result
-from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
+from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import (
+    SplitVoltageState, SplitEQSSolver, equipotential_reference_state,
+    split_newton_controls,
+)
+from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import certify_capacitive_jump
+from mrpc_sim.storage.timing_log import simulation_code_digest
 
 root=Path(sys.argv[1]).resolve()
 assert not root.exists()
 root.mkdir(parents=True)
-prior=Path("/home/csoneira/rpc-eqs-audit-artifacts/rpc041-UZoM7OfN/segment/segment_point")
+prior=Path("/home/csoneira/rpc-eqs-audit-artifacts/rpc044-b3d2f2d-20261209/shutdown")
+seed=Path("/home/csoneira/rpc-eqs-audit-artifacts/rpc041-UZoM7OfN/segment/segment_point")
 checks={
+    "ramp_001_before.npz":"e8fce42a098ca8cdcc0d08d2f5535937afe6c226500c138e3a321109030cf22e",
+    "ramp_001_after.npz":"1cf325eb7b05d8d843576c284f1cd2816e27ac02645c07d95be9466aece48f8f",
+    "ramp_001_metrics.json":"100c33d9081870a8b01ba4fb123efc3cca940333a5f074a213898bd735175169",
+    "execution_timing.csv":"7f430e35ed1a3d38830f1b41f60b436d9c9459897c6e1d69bba446dcc4ec7224",
+}
+seed_checks={
     "manifest.json":"b3b7e5b66ef9249d0f11467f417ee4834909c473bb650cc8c73f6db3fd61f482",
     "final_state.npz":"8eeb0f752ee5b2e7c6db5e03e1b4376bb0625c462b41301545e229ce9756bd67",
     "snapshots.npz":"3a126a6f04be8248cdfc442ed629369c3f7b1689db008be87d883512463ac78e",
     "diagnostics.npz":"b998fcc32e2d69626a0b65493ede15bb6ec5bedbfcfed0d3ddaea587c470f116",
 }
-for name,d in checks.items():
-    assert sha256_file(prior/name)==d,name
-manifest=json.loads((prior/"manifest.json").read_text())
-verify_point_payloads(prior,manifest)
+for path,inventory in ((prior,checks),(seed,seed_checks)):
+    for name,d in inventory.items():
+        assert sha256_file(path/name)==d,name
+manifest=json.loads((seed/"manifest.json").read_text())
+verify_point_payloads(seed,manifest)
 digest="bac2af6bf383fe66e35426111f73012a06e476aaa21838e0148c59f418b0e8bf"
 assert simulation_code_digest()==manifest["simulation_input_digest"]==digest
-ex=manifest["execution"]
-assert ex["completed"] and ex["stop_reason"]=="fixed_time_reached"
-assert ex["end_time_s"]==9499. and ex["supersteps"]==98
-assert ex["initial_seed_provenance"]["physical_time_offset_s"]==500.
-assert [(e["time_s"],e["hv_scale"],e["flux_scale"]) for e in ex["applied_operation_events"]]==[(500.,1.,0.)]
+event=json.loads((prior/"ramp_001_metrics.json").read_text())
+assert event["index"]==1 and event["physical_time_s"]==10000.1 and event["hv_scale"]==.999702
 plan=build_proposal_plan(Path("configs/specific/proposals"),
     "disk_spacer_active_solver_assessment",
     abstract_experiment_ids={"disk_spacers_direct"},dimensions={"2D"})
 assert len(plan.region.points)==1 and plan.stop_policy==FixedTimeStop(11000.)
 p=plan.region.points[0]
 assert p.point_id=="disk_spacers_direct__p0001" and p.cfg["hv_feed"] is not None
-assert [(e.time_s,e.hv_scale,e.flux_scale) for e in plan.operation_schedule.events]==[
-    (10.,1.,None),(100.,None,1.),(1000.,None,0.),(10000.,0.,None)]
 cfg=deepcopy(p.cfg)
 assert cfg["temporal2d"]["newton"].get("potential_representation","absolute")=="absolute"
 cfg["temporal2d"]["newton"]["potential_representation"]="split"
 assert jsonable(cfg)==manifest["point"]["cfg"]
-simulation=SlowRPCSimulation(replace(p,cfg=cfg))
-m=simulation.model
-with np.load(prior/"final_state.npz",allow_pickle=False) as raw:
+m=SlowRPCSimulation(replace(p,cfg=cfg)).model
+with np.load(seed/"final_state.npz",allow_pickle=False) as raw:
     for name,value in backend_for_dimension("2D").primitive_spatial_arrays(m).items():
         np.testing.assert_array_equal(raw[name],value)
-    state=SplitVoltageState.from_stored(raw)
-    assert state is not None
-    old=raw["potential_V"].copy()
 assert m.N==4680 and len(m.fixed_idx)==2
-m.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=None)
-assert np.array_equal(state.reference_V[m.fixed_idx],m.fixed_V)
-assert not np.any(state.correction_V[m.fixed_idx]) and not np.any(m.local_flux_Hz_cm2)
-def metrics(s):
-    solver=SplitEQSSolver(m)
-    g=solver.geometry
-    area=np.asarray(g.patch_area_m2)
-    active=(area>0)&~np.asarray(g.blocked_columns,dtype=bool)
-    f=np.asarray(solver.fields(s)).reshape(area.shape)
-    dep=m.deposition_from_gap_fields(f)
-    assert not np.any(dep.current_A)
-    R,_=solver.g.balance(solver.g.drops(s))
-    return {"mean_gap_voltage_V":float(np.sum(f[active]*area[active])/area[active].sum()*m.gap),
-        "active_field_inf_V_m":float(np.max(np.abs(f[active]))),
-        "dc_free_inf_A":float(np.max(np.abs(R[m.free_idx]))),
-        "dc_fixed_A":R[m.fixed_idx].astype(float).tolist(),
-        "fixed_V":m.fixed_V.tolist()}
-initial=metrics(state)
-np.testing.assert_allclose(initial["mean_gap_voltage_V"],1999.9916,rtol=1e-5,atol=0.)
-# Finite-duration cubic smoothstep represented by 100 existing ideal events.
-# Local t=1 is physical 10000 s; first increment at 10000.1 s.
-events=tuple(OperationEvent(1.+k/10.,hv_scale=1.-(3*(k/100.)**2-2*(k/100.)**3))
-             for k in range(1,101))
-assert events[-1].time_s==11. and events[-1].hv_scale==0.
-assert all(0.<=e.hv_scale<1. for e in events)
-assert all(a.hv_scale>b.hv_scale for a,b in zip(events,events[1:]))
-ramp_rows=[]
-original=m.apply_operations
-def store_state(name,s):
+def load(name):
+    with np.load(prior/name,allow_pickle=False) as raw:
+        s=SplitVoltageState.from_stored(raw)
+        assert s is not None
+        return s
+before=load("ramp_001_before.npz")
+post=load("ramp_001_after.npz")
+m.apply_operations(hv_scale=event["hv_scale"],flux_scale=0.,potential_V=None)
+assert np.array_equal(before.reference_V[m.fixed_idx],m._nominal_fixed_V)
+assert np.array_equal(post.reference_V[m.fixed_idx],m.fixed_V)
+assert not np.any(before.correction_V[m.fixed_idx])
+assert not np.any(post.correction_V[m.fixed_idx]) and not np.any(m.local_flux_Hz_cm2)
+solver=SplitEQSSolver(m)
+ld=np.longdouble
+def increments(new,old):
+    return (new.reference_V.astype(ld)-old.reference_V.astype(ld),
+            new.correction_V.astype(ld)-old.correction_V.astype(ld))
+def jump_balance(new,old):
+    r,c=increments(new,old)
+    graph=solver.c
+    return graph.balance((r[graph.u]-r[graph.v])+(c[graph.u]-c[graph.v]))
+def inf(x):
+    return float(np.max(np.abs(x),initial=0.))
+def impulse(new,old):
+    Q,scale=jump_balance(new,old)
+    return {"free_inf_C":inf(Q[m.free_idx]),
+        "normalized_free_max":inf(Q[m.free_idx]/(1e-30+1e-6*scale[m.free_idx])),
+        "fixed_C":Q[m.fixed_idx].astype(float).tolist()}
+original_certificate=certify_capacitive_jump(m,*increments(post,before))
+original_impulse=impulse(post,before)
+print("ORIGINAL_JUMP",json.dumps(original_impulse),flush=True)
+np.testing.assert_allclose(original_impulse["normalized_free_max"],
+    event["impulse"]["normalized_free_max"],rtol=1e-5,atol=1e-12)
+assert original_impulse["normalized_free_max"]<=1.
+# Use the existing grouping only to choose coordinates, never as the physical seed.
+candidate=equipotential_reference_state(m,post.rounded_potential_V(),1.)
+edges=triu(m.G,k=1,format="coo")
+keep=-edges.data>=1.
+u,v=edges.row[keep],edges.col[keep]
+nodes=np.unique(np.r_[u,v])
+assert len(u)==277 and len(nodes)>0
+ref=post.reference_V.copy()
+ref[nodes]=candidate.reference_V[nodes]
+corr=post.correction_V.copy()
+corr[nodes]=((post.reference_V[nodes].astype(ld)-ref[nodes].astype(ld))+
+             post.correction_V[nodes].astype(ld)).astype(float)
+rebased=SplitVoltageState(ref,corr)
+r,c=increments(rebased,post)
+Q,scale=jump_balance(rebased,post)
+physical_error=r+c
+post_drops=solver.g.drops(post)
+new_drops=solver.g.drops(rebased)
+def store(name,s):
     np.savez(root/name,potential_reference_V=s.reference_V,
         potential_correction_V=s.correction_V,potential_V=s.rounded_potential_V())
-def observed(*,hv_scale,flux_scale,potential_V=None):
-    if potential_V is None:
-        return original(hv_scale=hv_scale,flux_scale=flux_scale,potential_V=None)
-    assert isinstance(potential_V,SplitVoltageState)
-    k=len(ramp_rows)+1
-    expected=events[k-1]
-    assert hv_scale==expected.hv_scale and flux_scale==0.
-    event={"index":k,"local_time_s":expected.time_s,
-           "physical_time_s":9999.+expected.time_s,"hv_scale":hv_scale}
-    before=potential_V
-    event["before"]=metrics(before)
-    store_state(f"ramp_{k:03d}_before.npz",before)
-    print("RAMP_BEFORE",json.dumps(event),flush=True)
-    after=original(hv_scale=hv_scale,flux_scale=flux_scale,potential_V=before)
-    assert isinstance(after,SplitVoltageState)
-    store_state(f"ramp_{k:03d}_after.npz",after)
-    event["after"]=metrics(after)
-    np.testing.assert_array_equal(m.fixed_V,m._nominal_fixed_V*hv_scale)
-    np.testing.assert_array_equal(after.reference_V[m.fixed_idx],m.fixed_V)
-    assert not np.any(after.correction_V[m.fixed_idx])
-    # Independent evaluation of the same discrete C graph, not a new discretization.
-    edges=triu(m.C,k=1,format="coo")
-    keep=edges.data<0
-    u,v=edges.row[keep],edges.col[keep]
-    ref=after.reference_V.astype(np.longdouble)-before.reference_V
-    corr=after.correction_V.astype(np.longdouble)-before.correction_V
-    q=-edges.data[keep].astype(np.longdouble)*((ref[u]-ref[v])+(corr[u]-corr[v]))
-    Q=np.zeros(m.N,dtype=np.longdouble)
-    scale=np.zeros_like(Q)
-    np.add.at(Q,u,q); np.add.at(Q,v,-q)
-    np.add.at(scale,u,np.abs(q)); np.add.at(scale,v,np.abs(q))
-    limit=1e-30+1e-6*scale[m.free_idx]
-    event["impulse"]={"free_inf_C":float(np.max(np.abs(Q[m.free_idx]))),
-        "normalized_free_max":float(np.max(np.abs(Q[m.free_idx])/limit)),
-        "fixed_C":Q[m.fixed_idx].astype(float).tolist(),
-        "net_fixed_C":float(Q[m.fixed_idx].sum())}
-    event["backend_certificate"]=jsonable(m._last_operation_timing)
-    (root/f"ramp_{k:03d}_metrics.json").write_text(json.dumps(event,indent=2)+"\n")
-    print("RAMP_EVENT",json.dumps(event),flush=True)
-    assert event["impulse"]["normalized_free_max"]<=1.
-    ramp_rows.append(event)
-    return after
-m.apply_operations=observed
-schedule=OperationSchedule(events=events,
-    initial_hv_scale=1.,initial_flux_scale=0.)
-recording=replace(plan.recording_policy,snapshot_times_s=(0.,1.,1.1,2.,6.,11.,12.,1001.),
-    record_terminal_reaction_history=True)
-stop=WallClockStop(180.,1001.,FixedTimeStop(1001.))
-provenance={"method":"RPC-041 exact stored final split pair","source_point":str(prior),
-    "source_hashes":checks,"physical_time_offset_s":9999.,
-    "controller_restart":"native dt_initial; not exact checkpoint resume",
-    "switching_profile":"cubic smoothstep sampled as 100 piecewise-constant setpoints",
-    "ramp_duration_s":10.,"ramp_intervals":100}
-print("PLAN",json.dumps({"cfg":cfg,"schedule":schedule.as_dict(),"provenance":provenance,
-    "initial":initial},default=str),flush=True)
+store("rebased_post_event.npz",rebased)
+transfer={"threshold_S":1.,"selected_edges":len(u),"participating_nodes":len(nodes),
+    "selected_min_S":float(np.min(-edges.data[keep])),
+    "unselected_max_S":float(np.max(-edges.data[~keep],initial=0.)),
+    "before_jump_reference_drop_inf_V":inf(before.reference_V[u]-before.reference_V[v]),
+    "after_jump_reference_drop_inf_V":inf(post.reference_V[u]-post.reference_V[v]),
+    "rebased_reference_drop_inf_V":inf(rebased.reference_V[u]-rebased.reference_V[v]),
+    "post_correction_inf_V":inf(post.correction_V[nodes]),
+    "rebased_correction_inf_V":inf(rebased.correction_V[nodes]),
+    "coordinate_transfer_voltage_error_inf_V":inf(physical_error),
+    "conductive_edge_drop_error_inf_V":inf(new_drops-post_drops),
+    "conductive_edge_current_error_inf_A":inf(solver.g.weights*(new_drops-post_drops)),
+    "capacitive_transfer_free_charge_inf_C":inf(Q[m.free_idx]),
+    "capacitive_transfer_fixed_charge_C":Q[m.fixed_idx].astype(float).tolist(),
+    "gap_field_change_inf_V_m":inf(solver.fields(rebased)-solver.fields(post)),
+    "rounded_companion_equal":bool(np.array_equal(rebased.rounded_potential_V(),post.rounded_potential_V())),
+    "original_jump":original_impulse,
+    "transferred_jump":impulse(rebased,before)}
+(root/"transfer.json").write_text(json.dumps(transfer,indent=2)+"\n")
+print("TRANSFER",json.dumps(transfer,indent=2),flush=True)
+assert transfer["rounded_companion_equal"]
+assert transfer["rebased_reference_drop_inf_V"]==0.
+assert np.array_equal(rebased.reference_V[m.fixed_idx],m.fixed_V)
+assert not np.any(rebased.correction_V[m.fixed_idx])
+certify_capacitive_jump(m,*increments(rebased,before))
+assert transfer["transferred_jump"]["normalized_free_max"]<=1.
+controls=split_newton_controls(cfg["temporal2d"]["newton"])
+dt=.002
+print("ONE_STEP_CONTROLS",json.dumps(controls),flush=True)
+
+def physical_balance(new,old):
+    # Independently evaluate the original discrete BE equation across two
+    # possibly different coordinate systems, without rounding absolute V.
+    cond,scale=solver.g.balance(solver.g.drops(new))
+    r,c=increments(new,old)
+    graph=solver.c
+    disp,cap_scale=graph.balance(((r[graph.u]-r[graph.v])+
+                                 (c[graph.u]-c[graph.v]))/dt)
+    dep=m.deposition_from_gap_fields(solver.fields(new)).current_A
+    assert not np.any(dep)
+    R=cond+disp-dep
+    scale+=cap_scale+np.abs(dep)
+    free=m.free_idx
+    fixed=m.fixed_idx
+    limit=controls["current_atol_A"]+controls["current_rtol"]*scale[free]
+    errors=np.abs(R[free])/limit
+    i=int(np.argmax(errors))
+    node=int(free[i])
+    global_limit=controls["current_atol_A"]+controls["current_rtol"]*scale[fixed].sum()
+    return {"free_residual_inf_A":inf(R[free]),
+        "conductive_inf_A":inf(cond),"displacement_inf_A":inf(disp),
+        "normalized_local_max":float(errors[i]),
+        "normalized_terminal_error":float(abs(R[fixed].sum())/global_limit),
+        "terminal_reaction_A":R[fixed].astype(float).tolist(),
+        "worst_node":node,"worst_node_residual_A":float(R[node]),
+        "worst_node_scale_A":float(scale[node]),"worst_node_limit_A":float(limit[i])}
 try:
-    with ExecutionTimingLog(root/"execution_timing.csv",{
-        "proposal_id":plan.proposal_id,"run_id":"rpc044_smooth_shutdown",
-        "point_id":p.point_id,"dimension":"2D","code_revision":git_revision(),
-        "code_digest":digest,
-    }) as timing:
-        result=simulation.run_transient(stop_policy=stop,recording_policy=recording,
-            operation_schedule=schedule,initial_potential_V=state,
-            initial_state_source="provided",initial_seed_provenance=provenance,
-            timing_callback=timing.write)
-finally:
-    m.apply_operations=original
-point=save_point_result(result,root/"segment_point")
-verify_point_payloads(point,json.loads((point/"manifest.json").read_text()))
-final=SplitVoltageState(result.potential_reference_V,result.potential_correction_V)
-np.testing.assert_array_equal(final.rounded_potential_V(),result.final_potential_V)
-np.testing.assert_array_equal(result.snapshots[0.],old)
-assert all(sha256_file(prior/k)==v for k,v in checks.items())
-times=np.asarray(result.times_s); dt=np.asarray(result.accepted_dt_s)
-h=result.terminal_reaction_history
-Q=np.asarray(h["terminal_charge_C"]); I=np.asarray(h["terminal_mean_current_A"])
-assert Q.shape==I.shape==(len(dt),2)
-assert np.isfinite(Q).all() and np.isnan(I[dt==0]).all()
-np.testing.assert_allclose(I[dt>0],Q[dt>0]/dt[dt>0,None],rtol=1e-12,atol=0.)
-applied=result.applied_operation_events
-assert len(applied)==len(ramp_rows)
-assert [(e["time_s"],e["hv_scale"],e["flux_scale"]) for e in applied]==[
-    (e.time_s,e.hv_scale,0.) for e in events[:len(applied)]]
-order=np.argsort(m._nominal_fixed_V)
-np.testing.assert_array_equal(h["terminal_nominal_voltage_V"],m._nominal_fixed_V[order])
-for e in ramp_rows:
-    row=(times==e["local_time_s"])&(dt==0)
-    assert row.sum()==1
-    np.testing.assert_allclose(Q[row][0],np.asarray(e["impulse"]["fixed_C"])[order],
-        rtol=1e-12,atol=1e-30)
-assert np.count_nonzero(dt==0)==1+len(applied)
-expected_scale=events[len(applied)-1].hv_scale if applied else 1.
-np.testing.assert_array_equal(m.fixed_V,m._nominal_fixed_V*expected_scale)
-np.testing.assert_array_equal(final.reference_V[m.fixed_idx],m.fixed_V)
+    result=solver.step(rebased,dt,**controls)
+except RuntimeError as error:
+    print("FAILED",str(error),flush=True)
+    tb=error.__traceback__
+    while tb is not None:
+        frame=tb.tb_frame
+        if frame.f_code.co_name=="_solve":
+            loc=frame.f_locals
+            s=loc.get("state")
+            if isinstance(s,SplitVoltageState):
+                store("failed_iterate.npz",s)
+                print("FAILED_ITERATE",json.dumps({
+                    "iteration":loc.get("iteration"),
+                    "undamped_delta_inf_V":inf(loc["delta"]) if "delta" in loc else None,
+                    "against_transferred":physical_balance(s,rebased),
+                    "against_original":physical_balance(s,post)},default=str),flush=True)
+        tb=tb.tb_next
+    raise
+final=result.state
+store("one_step_result.npz",final)
+cert_original=physical_balance(final,post)
+cert_transferred=physical_balance(final,rebased)
+report={"iterations":result.iterations,
+    "solver_normalized_current_error":result.max_normalized_current_error,
+    "solver_free_residual_inf_A":result.free_residual_inf_A,
+    "against_transferred":cert_transferred,"against_original":cert_original,
+    "physical_time_s":10000.102,"dt_s":dt,
+    "reference_changed":not np.array_equal(final.reference_V,rebased.reference_V),
+    "correction_change_inf_V":inf(final.correction_V-rebased.correction_V)}
+(root/"one_step_result.json").write_text(json.dumps(report,indent=2)+"\n")
+print("ONE_STEP",json.dumps(report,indent=2),flush=True)
+assert not report["reference_changed"]
+assert np.array_equal(final.reference_V[m.fixed_idx],m.fixed_V)
 assert not np.any(final.correction_V[m.fixed_idx])
-assert not np.any(m.local_flux_Hz_cm2)
-print("RESULT",json.dumps({"completed":result.completed,"reason":result.stop_reason,
-    "physical_end_s":9999.+result.end_time_s,"supersteps":result.supersteps,
-    "final":metrics(final),"events":result.applied_operation_events,
-    "max_normalized_jump_charge_error":max((e["impulse"]["normalized_free_max"] for e in ramp_rows),default=None),
-    "integrated_event_charge_C":Q[dt==0].sum(axis=0).tolist(),
-    "integrated_finite_step_charge_C":Q[dt>0].sum(axis=0).tolist(),
-    "integrated_terminal_charge_C":Q.sum(axis=0).tolist(),
-    "max_row_terminal_charge_sum_C":float(np.max(np.abs(Q.sum(axis=1))))},indent=2),flush=True)
-if result.completed:
-    assert result.end_time_s==1001. and result.stop_reason=="fixed_time_reached"
-    assert len(applied)==100 and not np.any(m.fixed_V)
-    np.testing.assert_array_equal(result.snapshots[1001.],result.final_potential_V)
-else:
-    assert result.stop_reason=="wall_clock_limit_reached" and result.resume_checkpoint is not None
+for certificate in (cert_transferred,cert_original):
+    assert certificate["normalized_local_max"]<=1.
+    assert certificate["normalized_terminal_error"]<=1.
+assert all(sha256_file(prior/k)==v for k,v in checks.items())
+assert all(sha256_file(seed/k)==v for k,v in seed_checks.items())
 ```
 
 ```bash
-"$PY" -m py_compile "$run_root/smooth_shutdown.py"
-timeout 240s "$PY" "$run_root/smooth_shutdown.py" "$run_root/shutdown" >"$run_root/smooth_shutdown.log" 2>&1
+"$PY" -m py_compile "$run_root/rebase_diagnostic.py"
+timeout 120s "$PY" "$run_root/rebase_diagnostic.py" "$run_root/diagnostic" >"$run_root/diagnostic.log" 2>&1
 # Record actual exit status immediately; no retry.
 ```
 
-Read-only postcheck: verify prior hashes unchanged, exact model/primitive arrays, schedule 100 events if completed and prefix if wall-limited, actual reached time and scales, event pair hashes and normalized impulse errors, terminal event and finite-step charges separately, zero-duration NaNs, total integrated net terminal charge relative to summed absolute charge; final split pair and fixed values, zero source, active-area weighted field/gap voltage, max magnitude, DC residual (not dynamic proof), compare same seed and actual first-event residual against RPC-042 with differing decrement explicitly noted. For failure inspect timing/log and last captured event state (no additional solve): identify physical time, event index, solver stage and dt, backend/realized charge certificate status, accepted/rejected/error count, and any available failed-iterate diagnostics. A successfully applied event alone does not demonstrate relaxation. Record all terminal impulse/mean current distinctions; no claim independent per-half-step dynamic certification. If clean wall stop retain verified checkpoint and prefix; if exception retain pre/post event pair/log/timing, no fabricated point. For completed endpoint require 100 applied events, final fixed voltages zero and actual relaxation metrics; report field and correction extrema, no assertion of exactly zero field or equilibrium from completion alone. Profile timing, adaptive errors and disabled criteria, iterations, dt stats, RSS. Report durable absolute directory and SHA-256 inventory, critical files, actual status and CI. 
-Successful complete or useful clean wall stop EXECUTED (explicit partial if applicable), unexpected failure BLOCKED. Only commit docs/audit/RPC-044.md and CONTINUATION.md, update owner CHATGPT, verify remote unchanged, fast-forward push, verify observed CI, no redundant CI-only commit. No merge. Next ChatGPT decides full-cycle ramp or restricted capability, and proceeds with proposal and architecture consolidation.
+Postcheck: read-only verify original hashes, report group size/edges, selected reference variation before/after jump and after reexpression, correction magnitude, actual transfer voltage/edge current/charge error and both impulse certificates. Report exact gate failure if preflight prevents solve. If one solve attempted report actual convergence, iteration count and separate BE certificate against transferred and original old state, worst node, no independent full adaptive or cycle claim. If failure, preserve traceback and failed iterate if available, no extra solver call. The original waveform and jump state are immutable; no physical tolerance weakening. Do not conflate an altered coordinate seed or rounded equivalence with exact physical equality. Record durable paths and SHA-256s, actual input digest and tested commit/CI. A completed diagnostic including a captured solver failure is EXECUTED (negative outcome), preflight/transfer failure BLOCKED, successful certificate against both old states positive evidence but not full cycle. Only docs/audit/RPC-045.md and CONTINUATION.md commit, owner CHATGPT. Verify remote unchanged, fast-forward push, verify observed CI, no redundant CI-only commit. No merge. Next ChatGPT decides one narrow production correction only if justified; otherwise return to proposal/architecture consolidation and restricted finite-feed scope.
