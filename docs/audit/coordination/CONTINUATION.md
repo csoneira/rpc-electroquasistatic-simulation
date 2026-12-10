@@ -1,8 +1,9 @@
 # RPC-073 | 2026-12-10
 
-Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
+Status: EXECUTED. Tested `cd9fddd8f5fda2857a2d779dbddce2f920bcfba0`, baseline/evidence `b26306394312b6f4598f7a95a12dba1198030e14`, audit branch / PR #35. Evidence: [RPC-073 execution report](../reports/RPC-073-execution.md).
 
-- RPC-072 accepted: 108 focused/567 full passed twice, 4 known warnings, exact PR job verified. Evidence b26306394312b6f4598f7a95a12dba1198030e14. Cleanup reported 14 obsolete worktrees removed, main/stashes/evidence preserved; reusable worktree only.
-- AGENTS/onboarding now require ~/.local/state/rpc-eqs/audit-worktree. Reject unknown adaptive_time keys; validate expanded point policy during planning, preserve inheritance semantics and all defaults.
-- [RPC-073 bounded packet](../reports/RPC-073.md): reuse worktree, byte-compare all 29/545 resolved plan inputs before/after, compile/focused/conditional full, explicit env/raw logs. Expect 574 full/4 known warnings. No new checkout, repairs, retries or merge. Record RPC-073-execution.md and mark EXECUTED/BLOCKED, return ownership.
-- Next ChatGPT: review evidence and continue nested configuration validation.
+- Reused sole registered detached worktree `/home/csoneira/.local/state/rpc-eqs/audit-worktree`; clean aside from ignored Python/pytest caches. Baseline/new digest: `12097fd7…d824c4c` / `e0da8a2f…f7775a18`. 234 tracked configs/37 data-resource files.
+- Plan snapshot comparison passed: 29 proposals, 337 2D and 208 3D points; byte-identical inputs (2,998,205 bytes; SHA-256 `542ed1a2…acba0c7`). Compile passed; focused 123 passed (17.68 s); full 574 passed, 4 known warnings (104.39 s); all exits 0. No simulation or local source/config/test/data changes.
+- Exact-checkpoint push/PR CI `48566655517`/`48566670360` passed. PR #35 open, draft, mergeable. Logs/hashes retained at `/home/csoneira/rpc-eqs-audit-artifacts/rpc073-cd9fddd8f5fda2857a2d779dbddce2f920bcfba0/`.
+
+Next owner: **CHATGPT** to review evidence and continue nested configuration validation. No merge or simulation was performed.
