@@ -11,6 +11,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
     electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
+from mrpc_sim.stage0_setup.mesh_policy import validate_mesh_configuration
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     evaluate_gap_column_deposition,
@@ -67,6 +68,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         materials: Mapping[str, EQSMaterial2D],
     ):
         constructor_started = perf_counter()
+        validate_mesh_configuration(cfg, "2D")
         self._build_timing = {}
         validate_deposition_geometry_compatibility(
             cfg, spacer_shape=spacer_shape

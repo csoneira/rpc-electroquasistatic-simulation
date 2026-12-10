@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from mrpc_sim.stage0_setup.world import World2D, WorldDefinitionError
+from mrpc_sim.stage0_setup.mesh_policy import validate_adaptation
 from mrpc_sim.stage0_setup.world_mesh import (
     EQSMaterial2D,
     _region_mask,
@@ -92,10 +93,9 @@ def adapt_world_mesh_2d(
     exact protected edges. A low-cost subcell quadrature compares the configured
     cell averages with a finer property-map estimate; no field solve is performed.
     """
-    if not isinstance(policy, dict):
-        raise WorldDefinitionError("temporal2d.mesh_adaptation must be an object")
-    refine = bool(policy.get("refine", False))
-    thicken = bool(policy.get("thicken", False))
+    validate_adaptation(policy)
+    refine = policy.get("refine", False)
+    thicken = policy.get("thicken", False)
     if not refine and not thicken:
         return np.asarray(x_nodes_m, dtype=float), np.asarray(z_nodes_m, dtype=float)
 

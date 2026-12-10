@@ -7,6 +7,8 @@ from dataclasses import replace
 from time import perf_counter
 
 import numpy as np
+
+from mrpc_sim.stage0_setup.mesh_policy import validate_mesh_configuration
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import LinearOperator, cg, spilu, splu
 
@@ -93,7 +95,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 "3D WORLD y bounds must contain the configured detector footprint"
             )
 
-        mesh_cfg = self.cfg.get("temporal3d", {}).get("mesh", {})
+        mesh_cfg = validate_mesh_configuration(self.cfg, "3D")
         phase_started = perf_counter()
         self.x = self._build_x_axis(mesh_cfg)
         self.y = self._build_y_axis(mesh_cfg)

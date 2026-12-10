@@ -1,9 +1,8 @@
-# RPC-074 recovery | 2026-12-10
+# RPC-075 | 2026-12-10
 
-Status: EXECUTED. Tested implementation `51b92d52d651d4a6bae2c682c59acb5c1c0c127e`; recovery handover parent `e78c39e62c6e0540c42c505b4806013f1ddc0886`. Evidence: [RPC-074 execution report](../reports/RPC-074-execution.md).
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Recovery used the sole registered detached worktree `/home/csoneira/.local/state/rpc-eqs/audit-worktree`. Verified retained baseline hashes and reused prior `plan_before`; baseline/new digests differ (`e0da8a2f…f7775a18` / `c9f83150…a95760d`), with both new preflights matching. Plan snapshots byte-identical: 29 proposals, 337 2D/208 3D points.
-- Compile passed; focused 115 passed (19.15 s); full 589 passed, 4 known warnings (120.72 s). All 8 recovery command exits 0. No simulation or local source/config/test/data changes. Artifacts/hashes: `/home/csoneira/rpc-eqs-audit-artifacts/rpc074-recovery-51b92d52d651d4a6bae2c682c59acb5c1c0c127e/`. Original operator-guard interruption is preserved in the report; no software failure observed.
-- Exact-checkpoint push/PR CI passed (`48570363929` / `48570380282`); PR #35 open, draft, mergeable.
-
-Next owner: **CHATGPT** to review RPC-074 evidence, then lead mesh configuration validation and inheritance provenance. No merge or simulation was performed.
+- RPC-074 recovery accepted: byte-identical 29/545 plan inputs, 115 focused/589 full passed, 4 known warnings, exact CI verified. Evidence 9afdf8c83e6a9417cc35308bf0108857c2accd3f.
+- Validate selected mesh keys/flags, 2D adaptation/averaging/shape overrides; consolidate existing shape spacing resolution. No geometry/discretization algorithm, default, config or data changes.
+- [RPC-075 bounded packet](../reports/RPC-075.md): reuse ~/.local/state/rpc-eqs/audit-worktree, checksum and reuse accepted RPC-074 snapshot, compare all plan inputs, compile/focused/conditional full, explicit digest checks and raw logs. Expect 604 full/4 known warnings. No new checkout, repairs, retries or merge. Record RPC-075-execution.md and mark EXECUTED/BLOCKED, return ownership.
+- Next ChatGPT: review evidence, then inheritance provenance and integrated equivalence.

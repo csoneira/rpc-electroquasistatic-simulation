@@ -18,6 +18,7 @@ import warnings
 
 from mrpc_sim.shared.phase_space import NumericalPolicy
 from mrpc_sim.stage1_run.step_2_eqs_evolution.adaptive_time import AdaptiveTimeControl
+from mrpc_sim.stage0_setup.mesh_policy import validate_mesh_configuration
 from mrpc_sim.stage1_run.step_2_eqs_evolution.configuration_keys import stationary_settings
 from mrpc_sim.stage1_run.step_2_eqs_evolution.numerical_policy import resolve_transient_newton_policy
 from mrpc_sim.backends import backend_for_dimension
@@ -313,6 +314,7 @@ def build_proposal_plan(
             cfg, dimension=point_dimension
         )
         try:
+            validate_mesh_configuration(cfg, point_dimension)
             AdaptiveTimeControl.from_mapping(point_numerical_policy.time_integration)
             temporal_key = f"temporal{point_dimension.lower()}"
             resolve_transient_newton_policy(cfg, temporal_key)
