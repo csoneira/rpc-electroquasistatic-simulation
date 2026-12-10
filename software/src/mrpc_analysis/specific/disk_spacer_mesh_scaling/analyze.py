@@ -203,7 +203,7 @@ def _worker(proposal: str, abstract_id: str, dimension: str, factor: float, outp
         "fixed_unknowns": int(len(model.fixed_idx)),
         "matrix_nnz": int(matrix.nnz),
         "model_build_s": model_build_s,
-        "model_build_stages_s": getattr(model, "_build_timing", {}),
+        "model_build_stages_s": model.construction_diagnostics(),
         "dt_s": dt_s,
         "rhs_source": "passive_hv_turn_on_from_zero_free_potential",
         "conductivity_positive_contrast": (

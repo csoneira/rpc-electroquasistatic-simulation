@@ -149,6 +149,15 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
 
 
 
+    @property
+    def deposition_geometry(self):
+        """Borrow the assembled gap-column geometry; do not mutate its arrays."""
+        return self._deposition_geometry
+
+    def construction_diagnostics(self) -> dict[str, float]:
+        """Return a detached snapshot of measured construction phases (s)."""
+        return dict(self._build_timing)
+
     def initial_state(self):
         return self._initial_state({})
 

@@ -88,9 +88,7 @@ class TerminalReactionOperator:
             if getattr(model, "_flux_Hz_cm2", None) == 0.0:
                 return np.zeros(len(self.levels), dtype=np.longdouble)
             if isinstance(voltage, SplitVoltageState):
-                geometry = getattr(model, "_deposition_geometry", None)
-                if geometry is None:
-                    geometry = model.deposition_geometry
+                geometry = model.deposition_geometry
                 fields = np.asarray(voltage.difference(geometry.upper_nodes, geometry.lower_nodes)
                                     / model.gap, dtype=float)
                 current = model.deposition_from_gap_fields(fields).current_A

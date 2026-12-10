@@ -184,9 +184,7 @@ class AdaptiveTimeControl:
 
 
 def _active_gap_mask(model, shape):
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = model.deposition_geometry
+    geometry = model.deposition_geometry
     return ~np.asarray(geometry.blocked_columns, dtype=bool).reshape(shape)
 
 
@@ -1410,7 +1408,7 @@ def execute_point(
                     axis: int(len(getattr(model, axis)))
                     for axis in ("x", "y", "z") if hasattr(model, axis)
                 },
-                "model_constructor_phases_s": getattr(model, "_build_timing", {}),
+                "model_constructor_phases_s": model.construction_diagnostics(),
             },
         })
     return simulation.run_transient(

@@ -94,9 +94,7 @@ def test_closure_coverage_excludes_exterior(dimension):
     spec = planar_spec(dimension, 2)
     spec.cfg["world"].update(x_min_mm=-2.0, x_max_mm=8.0)
     model = simulation.build_model(spec)
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = model.deposition_geometry
+    geometry = model.deposition_geometry
     fields = _flat_finite_fields(model, model.initial_state())
     assert fields.size == np.count_nonzero(~geometry.blocked_columns)
     assert np.any(geometry.blocked_columns)
@@ -311,7 +309,7 @@ def test_fractional_3d_disk_source_area_and_current(factor):
         reference_charge={"source": "fixed_pC", "value_pC": 20.0},
     )
     model = simulation.build_model(spec)
-    geometry = model._deposition_geometry
+    geometry = model.deposition_geometry
     expected_area = (36.0 - np.pi*0.65**2)*1e-6
     assert geometry.patch_area_m2.sum() == pytest.approx(expected_area, rel=1e-9)
     voltage = model.initial_state()

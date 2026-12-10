@@ -64,9 +64,7 @@ def _flat_finite_fields(model, potential_V) -> np.ndarray:
         SplitEQSSolver(model).fields(potential_V) if isinstance(potential_V, SplitVoltageState)
         else model.gap_effective_fields(potential_V), dtype=float,
     )
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = getattr(model, "deposition_geometry", None)
+    geometry = getattr(model, "deposition_geometry", None)
     blocked = getattr(geometry, "blocked_columns", None)
     if blocked is not None:
         blocked = np.asarray(blocked, dtype=bool)

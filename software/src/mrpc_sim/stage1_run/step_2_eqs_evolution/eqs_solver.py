@@ -323,9 +323,7 @@ def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol,
     if split_state is None:
         deposition = model.deposition_result(voltage)
     else:
-        geometry = getattr(model, "_deposition_geometry", None)
-        if geometry is None:
-            geometry = model.deposition_geometry
+        geometry = model.deposition_geometry
         fields = split_state.difference(geometry.upper_nodes, geometry.lower_nodes) / model.gap
         deposition = model.deposition_from_gap_fields(np.asarray(fields, dtype=float))
     deposited = deposition.current_A

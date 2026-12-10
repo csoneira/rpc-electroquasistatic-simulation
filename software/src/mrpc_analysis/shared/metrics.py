@@ -16,9 +16,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, S
 
 
 def _source_weights(model, shape):
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = model.deposition_geometry
+    geometry = model.deposition_geometry
     return np.where(geometry.blocked_columns, 0.0, geometry.patch_area_m2).reshape(shape)
 
 

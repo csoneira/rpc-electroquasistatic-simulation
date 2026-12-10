@@ -9,6 +9,10 @@ from typing import Any, Mapping, Protocol, TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
+    from scipy.sparse import spmatrix
+    from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import (
+        DepositionResult, LocalGapColumnGeometry,
+    )
     from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
 
 
@@ -58,22 +62,40 @@ class SimulationPointSpec(Protocol):
 
 
 class EQSSpatialModel(Protocol):
-    """Spatial operator contract consumed by the shared transient driver.
+    """Shared spatial data and operations used by EQS evolution and diagnostics.
 
-    The transient integrator treats potentials and source terms as flattened
-    degrees of freedom. Coordinates, mesh topology, and field components belong
-    to the concrete spatial backend.
+    Nodal vectors are flat; C (F) and G (S) are the assembled sparse
+    operators. Subscripts f and b refer to free and prescribed nodes.
+    Coordinates and gap/depth are in metres, E0 in V/m, and fixed_V in V.
+    The operators, indices and deposition geometry are borrowed scientific
+    data: consumers must not mutate them. Only the backend owns construction,
+    boundary updates, numerical caches and dimension-specific rasterization.
+    The y axis exists only for 3D models.
     """
 
     cfg: dict
+    dimension: str
     N: int
     E0: float
-    fixed_idx: Any
-    fixed_V: Any
-    free_idx: Any
-    G: Any
-    Gff: Any
-    Gfb: Any
+    gap: float
+    depth: float
+    x: np.ndarray
+    z: np.ndarray
+    fixed_idx: np.ndarray
+    fixed_V: np.ndarray
+    free_idx: np.ndarray
+    fixed_terminal_ids: tuple[str | None, ...]
+    C: spmatrix
+    Cff: spmatrix
+    Cfb: spmatrix
+    G: spmatrix
+    Gff: spmatrix
+    Gfb: spmatrix
+
+    @property
+    def deposition_geometry(self) -> LocalGapColumnGeometry: ...
+
+    def construction_diagnostics(self) -> dict[str, float]: ...
 
     def initial_state(self) -> Any: ...
     def initial_state_report(self) -> BoundaryStateReport: ...
@@ -83,10 +105,12 @@ class EQSSpatialModel(Protocol):
     def apply_operations_report(self, *, hv_scale: float, flux_scale: float, potential_V=None) -> BoundaryStateReport: ...
     def implicit_step(self, potential_V: Any, dt: float, tol=None, max_iter=None) -> Any: ...
     def implicit_step_report(self, potential_V: Any, dt: float, tol=None, max_iter=None) -> ImplicitStepReport: ...
-    def gap_effective_fields(self, potential_V: Any) -> Any: ...
-    def deposition_result(self, potential_V: Any) -> Any: ...
-    def full_from_free(self, free_potential_V: Any) -> Any: ...
-    def _source_jac(self, potential_V: Any, deposition: Any) -> Any: ...
+    def gap_effective_fields(self, potential_V: np.ndarray) -> np.ndarray: ...
+    def deposition_result(self, potential_V: np.ndarray, *, structural_polarity=None) -> DepositionResult: ...
+    def deposition_from_gap_fields(self, fields: np.ndarray, *, structural_polarity=None) -> DepositionResult: ...
+    def deposition_connectivity_kernels(self, potential_V: np.ndarray) -> tuple: ...
+    def full_from_free(self, free_potential_V: np.ndarray) -> np.ndarray: ...
+    def _source_jac(self, potential_V: np.ndarray | None, deposition: DepositionResult) -> spmatrix: ...
 
 
 class SpatialBackend(Protocol):

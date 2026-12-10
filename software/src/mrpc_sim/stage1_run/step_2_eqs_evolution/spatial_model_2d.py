@@ -192,6 +192,10 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
 
 
+    def construction_diagnostics(self) -> dict[str, float]:
+        """Return a detached snapshot of measured construction phases (s)."""
+        return dict(self._build_timing)
+
     def initial_state(self):
         return self._initial_state({})
 

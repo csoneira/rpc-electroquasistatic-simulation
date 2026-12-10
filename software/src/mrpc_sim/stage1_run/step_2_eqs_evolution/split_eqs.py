@@ -312,9 +312,7 @@ class SplitEQSSolver:
         self.fixed = np.asarray(model.fixed_idx, dtype=int)
         self.free = np.asarray(model.free_idx, dtype=int)
         self.fixed_V = np.asarray(model.fixed_V, dtype=float).copy()
-        self.geometry = getattr(model, "_deposition_geometry", None)
-        if self.geometry is None:
-            self.geometry = model.deposition_geometry
+        self.geometry = model.deposition_geometry
 
     def _validate(self, state):
         if not isinstance(state, SplitVoltageState) or state.reference_V.shape != (self.model.N,):
