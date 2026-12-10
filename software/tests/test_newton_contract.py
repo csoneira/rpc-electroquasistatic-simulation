@@ -80,12 +80,17 @@ def test_2d_failed_descent_requires_existing_balance_and_full_small_correction(
     assert newton_current_balanced(model.Gff, initial[1:], rhs,
         np.array([source_A]), np.array([-source_A])) == (abs(source_A) < 1.)
     if converged:
-        updated = model.implicit_step(initial, 0.00025)
-        np.testing.assert_array_equal(updated, initial)
-        assert model._last_step_timing["newton_converged_without_descent"]
+        report = model.implicit_step_report(initial, 0.00025)
+        np.testing.assert_array_equal(report.potential_V, initial)
+        assert report.diagnostics["newton_converged_without_descent"]
     else:
-        with pytest.raises(RuntimeError, match="line search failed"):
-            model.implicit_step(initial, 0.00025)
+        from mrpc_sim.backends.api import ImplicitStepFailure
+
+        with pytest.raises(ImplicitStepFailure, match="line search failed") as caught:
+            model.implicit_step_report(initial, 0.00025)
+        assert caught.value.diagnostics["nonlinear_iterations"] == 1
+        assert caught.value.diagnostics["nonlinear_linear_iterations"] == 1
+        assert caught.value.diagnostics["nonlinear_linear_residual_measured"] is True
     assert len(trials) == 8
     for trial in trials:
         residual = model.Gff @ trial[1:] - rhs - source_A

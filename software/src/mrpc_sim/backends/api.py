@@ -2,7 +2,30 @@ from __future__ import annotations
 
 """Interfaces shared by dimension-specific simulation implementations."""
 
-from typing import Any, Protocol
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Mapping, Protocol
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class ImplicitStepReport:
+    """One ordinary implicit advance and its call-local diagnostics."""
+
+    potential_V: np.ndarray
+    diagnostics: Mapping[str, object]
+
+    def __post_init__(self):
+        object.__setattr__(self, "diagnostics", MappingProxyType(dict(self.diagnostics)))
+
+
+class ImplicitStepFailure(RuntimeError):
+    """A failed ordinary advance; diagnostics describe recorded work only."""
+
+    def __init__(self, message: str, diagnostics: Mapping[str, object]):
+        super().__init__(message)
+        self.diagnostics = MappingProxyType(dict(diagnostics))
 
 
 class SimulationPointSpec(Protocol):
@@ -38,6 +61,7 @@ class EQSSpatialModel(Protocol):
     def initial_split_state(self, *, min_conductance_S: float | None = None) -> Any: ...
     def apply_operations(self, *, hv_scale: float, flux_scale: float, potential_V=None) -> Any: ...
     def implicit_step(self, potential_V: Any, dt: float, tol=None, max_iter=None) -> Any: ...
+    def implicit_step_report(self, potential_V: Any, dt: float, tol=None, max_iter=None) -> ImplicitStepReport: ...
     def gap_effective_fields(self, potential_V: Any) -> Any: ...
     def deposition_result(self, potential_V: Any) -> Any: ...
     def full_from_free(self, free_potential_V: Any) -> Any: ...

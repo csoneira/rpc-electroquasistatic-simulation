@@ -162,7 +162,6 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         self._build_timing["boundary_reduction_and_capacitance_s"] = perf_counter() - phase_started
         self._step_factorization_dt = None
         self._step_factorization = None
-        self._last_step_timing = {}
         self._build_timing["model_constructor_total_s"] = perf_counter() - constructor_started
 
     @property

@@ -28,7 +28,12 @@ proposal/run.py: execute_proposal_to_store
 
 `simulation.py` owns integration control: choosing/accepting `dt`, applying
 scheduled HV and flux operations, stopping, resuming, and recording timing and
-state. It calls `implicit_step`; it does not assemble the sparse EQS matrices.
+state. It calls `implicit_step` for voltage-only advancement or
+`implicit_step_report` for an explicit per-advance result and diagnostics.
+Both call the same numerical implementation; neither uses a mutable model
+attribute to transfer step telemetry. A failed reported advance raises
+`ImplicitStepFailure` with only the recorded diagnostics, not a candidate
+state. The driver does not assemble the sparse EQS matrices.
 
 ## Spatial model construction and sparse matrices
 

@@ -33,7 +33,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
 )
 from mrpc_sim.backends import backend_for_dimension
-from mrpc_sim.backends.api import EQSSpatialModel, SimulationPointSpec
+from mrpc_sim.backends.api import EQSSpatialModel, ImplicitStepFailure, SimulationPointSpec
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.operations import OperationSchedule
 from mrpc_sim.shared.recording import RecordingPolicy
@@ -936,13 +936,16 @@ class SlowRPCSimulation:
                         return report.state
                     if timing_callback is None:
                         return self.model.implicit_step(state, step_dt)
-                    self.model._last_step_timing = {}
                     entry = {"stage": stage, "dt_s": step_dt}
                     try:
-                        return self.model.implicit_step(state, step_dt)
-                    finally:
-                        entry["solver"] = dict(self.model._last_step_timing)
-                        advances.append(entry)
+                        report = self.model.implicit_step_report(state, step_dt)
+                    except ImplicitStepFailure as error:
+                        advances.append({**entry, "status": "failed",
+                                         "solver": dict(error.diagnostics)})
+                        raise
+                    advances.append({**entry, "status": "completed",
+                                     "solver": dict(report.diagnostics)})
+                    return report.potential_V
 
                 try:
                     solve_started = perf_counter()

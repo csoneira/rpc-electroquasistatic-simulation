@@ -27,6 +27,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_geometry import R
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_network import RPC3DNetworkMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d_linear_solver import RPC3DLinearSolverMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+    ordinary_step_report,
     newton_current_balanced,
     transient_newton_settings,
 )
@@ -115,7 +116,6 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         self._step_factorization = None
         self._step_factorizations = OrderedDict()
         self._step_ilu_factors = OrderedDict()
-        self._last_step_timing = {}
         self._last_operation_timing = {}
 
         phase_started = perf_counter()
@@ -261,6 +261,13 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         return updated
 
     def implicit_step(self, old, dt, tol=None, max_iter=None):
+        """Return the voltage only (legacy array-returning API)."""
+        return self._implicit_step(old, dt, tol, max_iter, {})
+
+    def implicit_step_report(self, potential_V, dt, tol=None, max_iter=None):
+        return ordinary_step_report(self._implicit_step, potential_V, dt, tol, max_iter)
+
+    def _implicit_step(self, old, dt, tol, max_iter, diagnostics):
         tol, max_iter = transient_newton_settings(self.cfg, "temporal3d", tol, max_iter)
         key = float(dt)
         result = np.asarray(old, dtype=float).copy()
@@ -272,12 +279,12 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             # to return the unchanged zero state.
             result[self.free_idx] = 0.0
             result[self.fixed_idx] = self.fixed_V
-            self._last_step_timing = {
+            diagnostics.update({
                 "factorization_rebuilt": False,
                 "factorization_s": 0.0,
                 "linear_solve_s": 0.0,
                 "zero_rhs_shortcut": True,
-            }
+            })
             return result
 
         base = (self.Cff / key + self.Gff).tocsc()
@@ -294,23 +301,23 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
                 base, key, cache_size
             )
-            self._last_step_timing = {
+            diagnostics.update({
                 "factorization_rebuilt": factorization_rebuilt,
                 "factorization_s": factorization_s,
                 "factorization_cache_hit": not factorization_rebuilt and factor_dt == key,
                 "preconditioner_reused_across_dt": factor_dt != key,
                 "preconditioner_factor_dt_s": factor_dt,
                 "factorization_cache_size": len(self._step_factorizations),
-            }
+            })
             solve_started = perf_counter()
             solution = factor.solve(rhs)
             relative, backward = verify_linear_solution(
                 base, rhs, solution, context="3D passive implicit step",
             )
             result[self.free_idx] = solution
-            self._last_step_timing.update(linear_relative_residual=relative,
+            diagnostics.update(linear_relative_residual=relative,
                                           linear_backward_error_inf=backward)
-            self._last_step_timing["linear_solve_s"] = perf_counter() - solve_started
+            diagnostics["linear_solve_s"] = perf_counter() - solve_started
             result[self.fixed_idx] = self.fixed_V
             if not np.all(np.isfinite(result)):
                 raise RuntimeError("3D passive EQS step produced a non-finite potential")
@@ -322,7 +329,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         nonlinear_krylov_solve_s = 0.0
         nonlinear_krylov_iterations = 0
         nonlinear_direct_fallbacks = 0
-        nonlinear_linear_relative_residual = 0.0
+        nonlinear_linear_relative_residual = None
         deposition_evaluation_s = 0.0
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
@@ -332,10 +339,10 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         preconditioner_stale_reuses = 0
         # Build the passive matrix factor only when needed: use it directly for
         # zero flux, or as a reusable preconditioner for the active Newton solves.
-        self._last_step_timing = {
+        diagnostics.update({
             "factorization_rebuilt": False,
             "factorization_s": 0.0,
-        }
+        })
         newton_cfg = self.cfg.get("temporal3d", {}).get("newton", {})
         linear_solver = str(newton_cfg.get("linear_solver", "direct")).lower()
         if linear_solver not in {
@@ -375,195 +382,174 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             )
         preconditioner_factorization_s = 0.0
         ilu_preconditioner = None
-        for _ in range(max_iter):
-            nonlinear_iterations += 1
-            deposition_started = perf_counter()
-            terms = self._local_deposition_terms(result)
-            current_A = self._local_deposition_current(terms)
-            deposition_evaluation_s += perf_counter() - deposition_started
-            residual = base @ result[self.free_idx] - rhs - current_A[self.free_idx]
-            jacobian_started = perf_counter()
-            jacobian = base + self._local_source_jacobian(terms[2])
-            jacobian_assembly_s += perf_counter() - jacobian_started
-            factorization_s = 0.0
-            factorization_rebuilt = False
-            factor_dt = key
-            if linear_solver in {"base_preconditioned_gmres", "base_ilu_gmres"}:
-                if linear_solver == "base_ilu_gmres":
-                    if ilu_preconditioner is None:
-                        ilu_factor = self._step_ilu_factors.pop(key, None)
-                        if ilu_factor is not None:
-                            self._step_ilu_factors[key] = ilu_factor
-                            factorization_s = 0.0
-                            factorization_rebuilt = False
-                        else:
-                            ilu_drop_tol = float(newton_cfg.get("ilu_drop_tol", 1e-6))
-                            ilu_fill_factor = float(newton_cfg.get("ilu_fill_factor", 30.0))
-                            if (
-                                not np.isfinite(ilu_drop_tol)
-                                or ilu_drop_tol <= 0.0
-                                or not np.isfinite(ilu_fill_factor)
-                                or ilu_fill_factor < 1.0
-                            ):
-                                raise ValueError("ILU drop tolerance and fill factor are invalid")
-                            factor_started = perf_counter()
-                            ilu_factor = spilu(
-                                base,
-                                drop_tol=ilu_drop_tol,
-                                fill_factor=ilu_fill_factor,
+        try:
+            for _ in range(max_iter):
+                nonlinear_iterations += 1
+                deposition_started = perf_counter()
+                terms = self._local_deposition_terms(result)
+                current_A = self._local_deposition_current(terms)
+                deposition_evaluation_s += perf_counter() - deposition_started
+                residual = base @ result[self.free_idx] - rhs - current_A[self.free_idx]
+                jacobian_started = perf_counter()
+                jacobian = base + self._local_source_jacobian(terms[2])
+                jacobian_assembly_s += perf_counter() - jacobian_started
+                factorization_s = 0.0
+                factorization_rebuilt = False
+                factor_dt = key
+                if linear_solver in {"base_preconditioned_gmres", "base_ilu_gmres"}:
+                    if linear_solver == "base_ilu_gmres":
+                        if ilu_preconditioner is None:
+                            ilu_factor = self._step_ilu_factors.pop(key, None)
+                            if ilu_factor is not None:
+                                self._step_ilu_factors[key] = ilu_factor
+                                factorization_s = 0.0
+                                factorization_rebuilt = False
+                            else:
+                                ilu_drop_tol = float(newton_cfg.get("ilu_drop_tol", 1e-6))
+                                ilu_fill_factor = float(newton_cfg.get("ilu_fill_factor", 30.0))
+                                if (
+                                    not np.isfinite(ilu_drop_tol)
+                                    or ilu_drop_tol <= 0.0
+                                    or not np.isfinite(ilu_fill_factor)
+                                    or ilu_fill_factor < 1.0
+                                ):
+                                    raise ValueError("ILU drop tolerance and fill factor are invalid")
+                                factor_started = perf_counter()
+                                ilu_factor = spilu(
+                                    base,
+                                    drop_tol=ilu_drop_tol,
+                                    fill_factor=ilu_fill_factor,
+                                )
+                                factorization_s = perf_counter() - factor_started
+                                factorization_rebuilt = True
+                                self._step_ilu_factors[key] = ilu_factor
+                                while len(self._step_ilu_factors) > factorization_cache_size:
+                                    self._step_ilu_factors.popitem(last=False)
+                            preconditioner_factorization_s += factorization_s
+                            ilu_preconditioner = LinearOperator(
+                                base.shape,
+                                matvec=ilu_factor.solve,
+                                dtype=np.float64,
                             )
-                            factorization_s = perf_counter() - factor_started
-                            factorization_rebuilt = True
-                            self._step_ilu_factors[key] = ilu_factor
-                            while len(self._step_ilu_factors) > factorization_cache_size:
-                                self._step_ilu_factors.popitem(last=False)
+                        preconditioner = ilu_preconditioner
+                        factor_dt = key
+                    else:
+                        factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
+                            base,
+                            key,
+                            factorization_cache_size,
+                            preconditioner_max_dt_ratio=preconditioner_max_dt_ratio,
+                        )
                         preconditioner_factorization_s += factorization_s
-                        ilu_preconditioner = LinearOperator(
+                        preconditioner = LinearOperator(
                             base.shape,
-                            matvec=ilu_factor.solve,
+                            matvec=factor.solve,
                             dtype=np.float64,
                         )
-                    preconditioner = ilu_preconditioner
-                    factor_dt = key
-                else:
-                    factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
-                        base,
-                        key,
-                        factorization_cache_size,
-                        preconditioner_max_dt_ratio=preconditioner_max_dt_ratio,
+                    if factorization_rebuilt:
+                        preconditioner_builds += 1
+                    elif factor_dt == key:
+                        preconditioner_exact_cache_hits += 1
+                    else:
+                        preconditioner_stale_reuses += 1
+                    diagnostics.update({
+                        "factorization_rebuilt": preconditioner_builds > 0,
+                        "factorization_s": preconditioner_factorization_s,
+                        "factorization_cache_hit": preconditioner_exact_cache_hits > 0,
+                        "preconditioner_reused_across_dt": preconditioner_stale_reuses > 0,
+                        "preconditioner_builds_this_step": preconditioner_builds,
+                        "preconditioner_exact_cache_hits": preconditioner_exact_cache_hits,
+                        "preconditioner_stale_reuses": preconditioner_stale_reuses,
+                        "preconditioner_factor_dt_s": factor_dt,
+                        "factorization_cache_size": (
+                            len(self._step_ilu_factors)
+                            if linear_solver == "base_ilu_gmres"
+                            else len(self._step_factorizations)
+                        ),
+                    })
+                    solve_report = solve_sparse_system(
+                        jacobian,
+                        -residual,
+                        method="gmres",
+                        preconditioner_operator=preconditioner,
+                        rtol=gmres_rtol,
+                        maxiter=gmres_maxiter,
+                        fallback_to_direct=linear_solver != "base_ilu_gmres",
                     )
-                    preconditioner_factorization_s += factorization_s
-                    preconditioner = LinearOperator(
-                        base.shape,
-                        matvec=factor.solve,
-                        dtype=np.float64,
-                    )
-                if factorization_rebuilt:
-                    preconditioner_builds += 1
-                elif factor_dt == key:
-                    preconditioner_exact_cache_hits += 1
+                    delta = solve_report.solution
+                    iteration_count = solve_report.iterations
+                    krylov_elapsed = solve_report.iterative_s
+                    nonlinear_krylov_solve_s += krylov_elapsed
+                    nonlinear_krylov_iterations += iteration_count
+                    nonlinear_solve_s += solve_report.solve_s
+                    nonlinear_factorization_s += solve_report.factorization_s
+                    nonlinear_triangular_solve_s += max(0.0, solve_report.solve_s - krylov_elapsed)
+                    nonlinear_direct_fallbacks += int(solve_report.fallback_used)
+                    nonlinear_linear_relative_residual = (solve_report.relative_residual if nonlinear_linear_relative_residual is None
+                                                      else max(nonlinear_linear_relative_residual, solve_report.relative_residual))
                 else:
-                    preconditioner_stale_reuses += 1
-                self._last_step_timing.update({
-                    "factorization_rebuilt": preconditioner_builds > 0,
-                    "factorization_s": preconditioner_factorization_s,
-                    "factorization_cache_hit": preconditioner_exact_cache_hits > 0,
-                    "preconditioner_reused_across_dt": preconditioner_stale_reuses > 0,
-                    "preconditioner_builds_this_step": preconditioner_builds,
-                    "preconditioner_exact_cache_hits": preconditioner_exact_cache_hits,
-                    "preconditioner_stale_reuses": preconditioner_stale_reuses,
-                    "preconditioner_factor_dt_s": factor_dt,
-                    "factorization_cache_size": (
-                        len(self._step_ilu_factors)
-                        if linear_solver == "base_ilu_gmres"
-                        else len(self._step_factorizations)
-                    ),
-                })
-                solve_report = solve_sparse_system(
-                    jacobian,
-                    -residual,
-                    method="gmres",
-                    preconditioner_operator=preconditioner,
-                    rtol=gmres_rtol,
-                    maxiter=gmres_maxiter,
-                    fallback_to_direct=linear_solver != "base_ilu_gmres",
+                    solve_report = solve_sparse_system(jacobian, -residual, method="direct")
+                    delta = solve_report.solution
+                    nonlinear_factorization_s += solve_report.factorization_s
+                    nonlinear_triangular_solve_s += solve_report.solve_s
+                    nonlinear_solve_s += solve_report.solve_s
+                    nonlinear_linear_relative_residual = (solve_report.relative_residual if nonlinear_linear_relative_residual is None
+                                                      else max(nonlinear_linear_relative_residual, solve_report.relative_residual))
+                if np.max(np.abs(delta)) <= tol and newton_current_balanced(
+                    base, result[self.free_idx], rhs, current_A[self.free_idx], residual
+                ):
+                    result[self.fixed_idx] = self.fixed_V
+                    return result
+                old_norm = float(np.max(np.abs(residual)))
+                scale = 1.0
+                accepted = False
+                line_search_started = perf_counter()
+                for _ in range(8):
+                    trial = result.copy()
+                    trial[self.free_idx] += scale * delta
+                    deposition_started = perf_counter()
+                    trial_current_A = self._local_deposition_current(
+                        self._local_deposition_terms(trial)
+                    )
+                    deposition_evaluation_s += perf_counter() - deposition_started
+                    trial_residual = (
+                        base @ trial[self.free_idx] - rhs - trial_current_A[self.free_idx]
+                    )
+                    if float(np.max(np.abs(trial_residual))) <= old_norm:
+                        result = trial
+                        accepted = True
+                        break
+                    scale *= 0.5
+                line_search_s += perf_counter() - line_search_started
+                if not accepted:
+                    raise RuntimeError("3D nonlinear EQS Newton line search failed")
+                if np.max(np.abs(scale * delta)) <= tol and newton_current_balanced(
+                    base, result[self.free_idx], rhs,
+                    trial_current_A[self.free_idx], trial_residual,
+                ):
+                    result[self.fixed_idx] = self.fixed_V
+                    return result
+            raise RuntimeError("3D nonlinear EQS Newton solve did not converge")
+        finally:
+            diagnostics.update({
+                "deposition_evaluation_s": deposition_evaluation_s,
+                "jacobian_assembly_s": jacobian_assembly_s,
+                "nonlinear_linear_solve_s": nonlinear_solve_s,
+                "nonlinear_factorization_s": nonlinear_factorization_s,
+                "nonlinear_triangular_solve_s": nonlinear_triangular_solve_s,
+                "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
+                "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
+                "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
+                "preconditioner_factorization_s": preconditioner_factorization_s,
+                "linear_solver": linear_solver,
+                "line_search_s": line_search_s,
+                "nonlinear_iterations": nonlinear_iterations,
+            })
+            if nonlinear_linear_relative_residual is not None:
+                diagnostics.update(
+                    nonlinear_linear_relative_residual=nonlinear_linear_relative_residual,
+                    nonlinear_linear_residual_measured=True,
                 )
-                delta = solve_report.solution
-                iteration_count = solve_report.iterations
-                krylov_elapsed = solve_report.iterative_s
-                nonlinear_krylov_solve_s += krylov_elapsed
-                nonlinear_krylov_iterations += iteration_count
-                nonlinear_solve_s += solve_report.solve_s
-                nonlinear_factorization_s += solve_report.factorization_s
-                nonlinear_triangular_solve_s += max(0.0, solve_report.solve_s - krylov_elapsed)
-                nonlinear_direct_fallbacks += int(solve_report.fallback_used)
-                nonlinear_linear_relative_residual = solve_report.relative_residual
-            else:
-                solve_report = solve_sparse_system(jacobian, -residual, method="direct")
-                delta = solve_report.solution
-                nonlinear_factorization_s += solve_report.factorization_s
-                nonlinear_triangular_solve_s += solve_report.solve_s
-                nonlinear_solve_s += solve_report.solve_s
-                nonlinear_linear_relative_residual = solve_report.relative_residual
-            if np.max(np.abs(delta)) <= tol and newton_current_balanced(
-                base, result[self.free_idx], rhs, current_A[self.free_idx], residual
-            ):
-                self._last_step_timing.update({
-                    "deposition_evaluation_s": deposition_evaluation_s,
-                    "jacobian_assembly_s": jacobian_assembly_s,
-                    "nonlinear_linear_solve_s": nonlinear_solve_s,
-                    "nonlinear_factorization_s": nonlinear_factorization_s,
-                    "nonlinear_triangular_solve_s": nonlinear_triangular_solve_s,
-                    "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
-                    "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
-                    "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
-                    "nonlinear_linear_relative_residual": nonlinear_linear_relative_residual,
-                    "preconditioner_factorization_s": preconditioner_factorization_s,
-                    "linear_solver": linear_solver,
-                    "line_search_s": line_search_s,
-                    "nonlinear_iterations": nonlinear_iterations,
-                })
-                result[self.fixed_idx] = self.fixed_V
-                return result
-            old_norm = float(np.max(np.abs(residual)))
-            scale = 1.0
-            accepted = False
-            line_search_started = perf_counter()
-            for _ in range(8):
-                trial = result.copy()
-                trial[self.free_idx] += scale * delta
-                deposition_started = perf_counter()
-                trial_current_A = self._local_deposition_current(
-                    self._local_deposition_terms(trial)
-                )
-                deposition_evaluation_s += perf_counter() - deposition_started
-                trial_residual = (
-                    base @ trial[self.free_idx] - rhs - trial_current_A[self.free_idx]
-                )
-                if float(np.max(np.abs(trial_residual))) <= old_norm:
-                    result = trial
-                    accepted = True
-                    break
-                scale *= 0.5
-            line_search_s += perf_counter() - line_search_started
-            if not accepted:
-                raise RuntimeError("3D nonlinear EQS Newton line search failed")
-            if np.max(np.abs(scale * delta)) <= tol and newton_current_balanced(
-                base, result[self.free_idx], rhs,
-                trial_current_A[self.free_idx], trial_residual,
-            ):
-                self._last_step_timing.update({
-                    "deposition_evaluation_s": deposition_evaluation_s,
-                    "jacobian_assembly_s": jacobian_assembly_s,
-                    "nonlinear_linear_solve_s": nonlinear_solve_s,
-                    "nonlinear_factorization_s": nonlinear_factorization_s,
-                    "nonlinear_triangular_solve_s": nonlinear_triangular_solve_s,
-                    "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
-                    "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
-                    "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
-                    "nonlinear_linear_relative_residual": nonlinear_linear_relative_residual,
-                    "preconditioner_factorization_s": preconditioner_factorization_s,
-                    "linear_solver": linear_solver,
-                    "line_search_s": line_search_s,
-                    "nonlinear_iterations": nonlinear_iterations,
-                })
-                result[self.fixed_idx] = self.fixed_V
-                return result
-        self._last_step_timing.update({
-            "deposition_evaluation_s": deposition_evaluation_s,
-            "jacobian_assembly_s": jacobian_assembly_s,
-            "nonlinear_linear_solve_s": nonlinear_solve_s,
-            "nonlinear_factorization_s": nonlinear_factorization_s,
-            "nonlinear_triangular_solve_s": nonlinear_triangular_solve_s,
-            "nonlinear_krylov_solve_s": nonlinear_krylov_solve_s,
-            "nonlinear_krylov_iterations": nonlinear_krylov_iterations,
-            "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
-            "preconditioner_factorization_s": preconditioner_factorization_s,
-            "linear_solver": linear_solver,
-            "line_search_s": line_search_s,
-            "nonlinear_iterations": nonlinear_iterations,
-        })
-        raise RuntimeError("3D nonlinear EQS Newton solve did not converge")
 
     def gap_effective_fields(self, potential_V):
         grid = np.asarray(potential_V).reshape(self.nz, self.ny, self.nx)

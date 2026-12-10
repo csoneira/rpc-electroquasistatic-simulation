@@ -14,7 +14,18 @@ import numpy as np
 from scipy.sparse import bmat, coo_matrix, csc_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 
+from mrpc_sim.backends.api import ImplicitStepFailure, ImplicitStepReport
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
+
+
+def ordinary_step_report(advance, potential_V, dt, tol, max_iter) -> ImplicitStepReport:
+    """Call the numerical implementation with a fresh diagnostics sink."""
+    diagnostics = {}
+    try:
+        potential = advance(potential_V, dt, tol, max_iter, diagnostics)
+    except RuntimeError as error:
+        raise ImplicitStepFailure(str(error), diagnostics) from error
+    return ImplicitStepReport(potential, diagnostics)
 
 
 NEWTON_CURRENT_ATOL_A = 1e-12

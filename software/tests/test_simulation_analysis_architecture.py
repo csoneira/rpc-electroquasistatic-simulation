@@ -266,6 +266,8 @@ def test_validation_scripts_cannot_touch_production_solver_internals():
         "RPC2DNodalTemporal",
         "RPC3DNodalTemporal",
         "implicit_step",
+        "implicit_step_report",
+        "_implicit_step",
         "run_transient",
         "solve_stationary",
         "execute_point",

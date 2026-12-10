@@ -10,6 +10,7 @@ from scipy.sparse.linalg import splu
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     newton_current_balanced,
     transient_newton_settings,
+    ordinary_step_report,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
     solve_sparse_system, verify_linear_solution,
@@ -90,13 +91,14 @@ class RPC2DLinearSolverMixin:
         }
         return result
 
-    def implicit_step(
-        self,
-        Vold,
-        dt,
-        tol=None,
-        max_iter=None,
-    ):
+    def implicit_step(self, Vold, dt, tol=None, max_iter=None):
+        """Return the voltage only (legacy array-returning API)."""
+        return self._implicit_step(Vold, dt, tol, max_iter, {})
+
+    def implicit_step_report(self, potential_V, dt, tol=None, max_iter=None):
+        return ordinary_step_report(self._implicit_step, potential_V, dt, tol, max_iter)
+
+    def _implicit_step(self, Vold, dt, tol, max_iter, diagnostics):
         tol, max_iter = transient_newton_settings(self.cfg, "temporal2d", tol, max_iter)
         passive = not np.any(self.local_flux_Hz_cm2)
         factorization_rebuilt = passive and self._step_factorization_dt != float(dt)
@@ -111,10 +113,10 @@ class RPC2DLinearSolverMixin:
             )
             self._step_factorization_dt = dt_key
             factorization_s = perf_counter() - factorization_started
-        self._last_step_timing = {
+        diagnostics.update({
             "factorization_rebuilt": factorization_rebuilt,
             "factorization_s": factorization_s,
-        }
+        })
 
         dt_key = float(dt)
         vf_old = Vold[self.free_idx].copy()
@@ -135,9 +137,9 @@ class RPC2DLinearSolverMixin:
                 base, rhs_const, solution, context="2D passive implicit step",
             )
             V[self.free_idx] = solution
-            self._last_step_timing.update(linear_relative_residual=relative,
+            diagnostics.update(linear_relative_residual=relative,
                                           linear_backward_error_inf=backward)
-            self._last_step_timing["linear_solve_s"] = perf_counter() - solve_started
+            diagnostics["linear_solve_s"] = perf_counter() - solve_started
             V[self.fixed_idx] = self.fixed_V
             return V
 
@@ -147,7 +149,8 @@ class RPC2DLinearSolverMixin:
         nonlinear_iterations = 0
         nonlinear_linear_iterations = 0
         nonlinear_direct_fallbacks = 0
-        nonlinear_residual = 0.0
+        nonlinear_residual = None
+        converged_without_descent = False
         deposition_evaluation_s = 0.0
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
@@ -165,120 +168,112 @@ class RPC2DLinearSolverMixin:
         if linear_maxiter is not None:
             linear_maxiter = int(linear_maxiter)
         linear_restart = int(solver_cfg.get("linear_restart", 40))
-        for _ in range(max_iter):
-            nonlinear_iterations += 1
-            vf = V[self.free_idx]
-            phase_started = perf_counter()
-            deposition = self.deposition_result(V)
-            deposition_evaluation_s += perf_counter() - phase_started
-            I = deposition.current_A
-            F = (
-                base @ vf
-                - rhs_const
-                - I[self.free_idx]
-            )
-            phase_started = perf_counter()
-            J = (
-                base
-                + self._source_jac(V, deposition)
-            )
-            jacobian_assembly_s += perf_counter() - phase_started
-            solve_report = solve_sparse_system(
-                J,
-                -F,
-                method=linear_method,
-                preconditioner=linear_preconditioner,
-                rtol=linear_rtol,
-                maxiter=linear_maxiter,
-                restart=linear_restart,
-                # Deposition Jacobians may be nonsymmetric or indefinite.
-                assume_spd=False,
-                fallback_to_direct=True,
-            )
-            delta = solve_report.solution
-            nonlinear_solve_s += solve_report.solve_s
-            nonlinear_factorization_s += solve_report.factorization_s
-            nonlinear_preconditioner_setup_s += solve_report.preconditioner_setup_s
-            nonlinear_linear_iterations += solve_report.iterations
-            nonlinear_direct_fallbacks += int(solve_report.fallback_used)
-            nonlinear_residual = solve_report.relative_residual
-            old = float(
-                np.max(np.abs(F))
-            )
-            lam = 1.0
-
-            phase_started = perf_counter()
-            accepted = False
-            for _ in range(8):
-                trial = V.copy()
-                trial[self.free_idx] = (
-                    vf + lam * delta
-                )
-                trial[
-                    self.fixed_idx
-                ] = self.fixed_V
-                It, _ = self.source_vector(
-                    trial
-                )
-                ft = trial[self.free_idx]
-                Ft = (
-                    base @ ft
+        try:
+            for _ in range(max_iter):
+                nonlinear_iterations += 1
+                vf = V[self.free_idx]
+                phase_started = perf_counter()
+                deposition = self.deposition_result(V)
+                deposition_evaluation_s += perf_counter() - phase_started
+                I = deposition.current_A
+                F = (
+                    base @ vf
                     - rhs_const
-                    - It[self.free_idx]
+                    - I[self.free_idx]
                 )
-                if np.max(np.abs(Ft)) <= old:
-                    V = trial
-                    accepted = True
-                    break
-                lam *= 0.5
-            line_search_s += perf_counter() - phase_started
+                phase_started = perf_counter()
+                J = (
+                    base
+                    + self._source_jac(V, deposition)
+                )
+                jacobian_assembly_s += perf_counter() - phase_started
+                solve_report = solve_sparse_system(
+                    J,
+                    -F,
+                    method=linear_method,
+                    preconditioner=linear_preconditioner,
+                    rtol=linear_rtol,
+                    maxiter=linear_maxiter,
+                    restart=linear_restart,
+                    # Deposition Jacobians may be nonsymmetric or indefinite.
+                    assume_spd=False,
+                    fallback_to_direct=True,
+                )
+                delta = solve_report.solution
+                nonlinear_solve_s += solve_report.solve_s
+                nonlinear_factorization_s += solve_report.factorization_s
+                nonlinear_preconditioner_setup_s += solve_report.preconditioner_setup_s
+                nonlinear_linear_iterations += solve_report.iterations
+                nonlinear_direct_fallbacks += int(solve_report.fallback_used)
+                nonlinear_residual = (solve_report.relative_residual if nonlinear_residual is None
+                                      else max(nonlinear_residual, solve_report.relative_residual))
+                old = float(
+                    np.max(np.abs(F))
+                )
+                lam = 1.0
 
-            # The undamped Newton correction and the existing balance
-            # criterion can already certify numerical convergence even
-            # when no trial reduces the raw, cancellation-sensitive norm.
-            # Retain the current iterate in that case, not a rejected trial.
-            converged_without_descent = (
-                not accepted and np.max(np.abs(delta)) <= tol
-                and newton_current_balanced(base, vf, rhs_const, I[self.free_idx], F)
+                phase_started = perf_counter()
+                accepted = False
+                for _ in range(8):
+                    trial = V.copy()
+                    trial[self.free_idx] = (
+                        vf + lam * delta
+                    )
+                    trial[
+                        self.fixed_idx
+                    ] = self.fixed_V
+                    It, _ = self.source_vector(
+                        trial
+                    )
+                    ft = trial[self.free_idx]
+                    Ft = (
+                        base @ ft
+                        - rhs_const
+                        - It[self.free_idx]
+                    )
+                    if np.max(np.abs(Ft)) <= old:
+                        V = trial
+                        accepted = True
+                        break
+                    lam *= 0.5
+                line_search_s += perf_counter() - phase_started
+
+                # The undamped Newton correction and the existing balance
+                # criterion can already certify numerical convergence even
+                # when no trial reduces the raw, cancellation-sensitive norm.
+                # Retain the current iterate in that case, not a rejected trial.
+                converged_without_descent = (
+                    not accepted and np.max(np.abs(delta)) <= tol
+                    and newton_current_balanced(base, vf, rhs_const, I[self.free_idx], F)
+                )
+                if not accepted and not converged_without_descent:
+                    raise RuntimeError(f"2D nonlinear EQS Newton line search failed: residual_inf_A={old:.6e}")
+                if converged_without_descent or (
+                    np.max(np.abs(lam * delta)) <= tol and newton_current_balanced(
+                        base, ft, rhs_const, It[self.free_idx], Ft
+                    )
+                ):
+                    return V
+            raise RuntimeError(
+                "nodal 2D Newton did not converge"
             )
-            if not accepted and not converged_without_descent:
-                raise RuntimeError(f"2D nonlinear EQS Newton line search failed: residual_inf_A={old:.6e}")
-            if converged_without_descent or (
-                np.max(np.abs(lam * delta)) <= tol and newton_current_balanced(
-                    base, ft, rhs_const, It[self.free_idx], Ft
+        finally:
+            diagnostics.update({
+                "nonlinear_linear_solve_s": nonlinear_solve_s,
+                "nonlinear_factorization_s": nonlinear_factorization_s,
+                "nonlinear_preconditioner_setup_s": nonlinear_preconditioner_setup_s,
+                "nonlinear_iterations": nonlinear_iterations,
+                "nonlinear_linear_iterations": nonlinear_linear_iterations,
+                "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
+                "deposition_evaluation_s": deposition_evaluation_s,
+                "jacobian_assembly_s": jacobian_assembly_s,
+                "line_search_s": line_search_s,
+                "newton_converged_without_descent": converged_without_descent,
+                "linear_solver": linear_method,
+                "linear_preconditioner": linear_preconditioner,
+            })
+            if nonlinear_residual is not None:
+                diagnostics.update(
+                    nonlinear_linear_relative_residual=nonlinear_residual,
+                    nonlinear_linear_residual_measured=True,
                 )
-            ):
-                self._last_step_timing.update({
-                    "nonlinear_linear_solve_s": nonlinear_solve_s,
-                    "nonlinear_factorization_s": nonlinear_factorization_s,
-                    "nonlinear_preconditioner_setup_s": nonlinear_preconditioner_setup_s,
-                    "nonlinear_iterations": nonlinear_iterations,
-                    "nonlinear_linear_iterations": nonlinear_linear_iterations,
-                    "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
-                    "nonlinear_linear_relative_residual": nonlinear_residual,
-                    "deposition_evaluation_s": deposition_evaluation_s,
-                    "jacobian_assembly_s": jacobian_assembly_s,
-                    "line_search_s": line_search_s,
-                    "newton_converged_without_descent": converged_without_descent,
-                    "linear_solver": linear_method,
-                    "linear_preconditioner": linear_preconditioner,
-                })
-                return V
-
-        self._last_step_timing.update({
-            "nonlinear_linear_solve_s": nonlinear_solve_s,
-            "nonlinear_factorization_s": nonlinear_factorization_s,
-            "nonlinear_preconditioner_setup_s": nonlinear_preconditioner_setup_s,
-            "nonlinear_iterations": nonlinear_iterations,
-            "nonlinear_linear_iterations": nonlinear_linear_iterations,
-            "nonlinear_direct_fallbacks": nonlinear_direct_fallbacks,
-            "nonlinear_linear_relative_residual": nonlinear_residual,
-            "deposition_evaluation_s": deposition_evaluation_s,
-            "jacobian_assembly_s": jacobian_assembly_s,
-            "line_search_s": line_search_s,
-            "linear_solver": linear_method,
-            "linear_preconditioner": linear_preconditioner,
-        })
-        raise RuntimeError(
-            "nodal 2D Newton did not converge"
-        )
