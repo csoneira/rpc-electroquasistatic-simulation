@@ -19,7 +19,7 @@ Access the actual repository through the GitHub integration and recover the auth
 - [`docs/release/PROPOSALS.md`](../../release/PROPOSALS.md)
 - [`docs/release/ARCHITECTURE.md`](../../release/ARCHITECTURE.md)
 
-Follow the established sequential collaboration protocol between ChatGPT and local Codex. Verify the current branch, commits, pull requests, CI results and execution ownership before making changes.
+Follow the established sequential collaboration protocol between ChatGPT and local Codex. Verify the current branch, commits, pull requests, CI results and execution ownership before making changes. Local validation uses only the reusable detached worktree at `~/.local/state/rpc-eqs/audit-worktree`; never create checkpoint-specific checkouts under `~/REPOSITORIES`.
 
 The repository has completed its initial scientific, numerical and architectural audit. The preserved pre-production baseline is tagged `v0.1.0-preproduction`.
 

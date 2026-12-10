@@ -17,6 +17,7 @@ from typing import Mapping
 import warnings
 
 from mrpc_sim.shared.phase_space import NumericalPolicy
+from mrpc_sim.stage1_run.step_2_eqs_evolution.adaptive_time import AdaptiveTimeControl
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.shared.operations import OperationSchedule, operation_schedule_from_definition
 from mrpc_sim.shared.recording import RecordingPolicy, outputs_from_definition
@@ -289,7 +290,7 @@ def build_proposal_plan(
         for key in ("physical_setup", "computational_setup"):
             if key in setup_definition:
                 config_definition[key] = setup_definition[key]
-        physical_path, computational_path, cfg, computational_cfg = resolve_setup_configs(
+        physical_path, computational_path, cfg, _ = resolve_setup_configs(
             proposal_dir, config_definition
         )
         varied_parameters = set(definition.get("axes", {}))
@@ -305,11 +306,17 @@ def build_proposal_plan(
         )
         physical_paths[abstract_experiment_id] = physical_path
         computational_paths[abstract_experiment_id] = computational_path
-        point_numerical_policy = numerical_policy_from_config(
-            computational_cfg, dimension=point_dimension
-        )
-        numerical_policies[point_id] = point_numerical_policy
         cfg = config_for_point(cfg, parameters, variable_paths=variable_paths)
+        point_numerical_policy = numerical_policy_from_config(
+            cfg, dimension=point_dimension
+        )
+        try:
+            AdaptiveTimeControl.from_mapping(point_numerical_policy.time_integration)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"proposal {proposal_id!r}, point {point_id!r}: {error}"
+            ) from error
+        numerical_policies[point_id] = point_numerical_policy
         closure_scope_warnings.update(charge_closure_scope_warnings(cfg))
         if (
             "dimension" in parameters

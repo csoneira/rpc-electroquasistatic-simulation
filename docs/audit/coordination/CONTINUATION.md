@@ -1,9 +1,8 @@
-# RPC-072 | 2026-12-10
+# RPC-073 | 2026-12-10
 
-Status: EXECUTED. Tested `937bc9fedc4e7b35fd95516f5866ad4f85aed999`; branch `audit/scientific-transparency`, PR #35. Evidence: [RPC-072 execution report](../reports/RPC-072-execution.md).
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Re-executed in reusable worktree `/home/csoneira/.local/state/rpc-eqs/audit-worktree`. Compile passed; focused 108 passed (9.41 s); full 567 passed, 4 expected `ChargeClosureDomainWarning`s (101.52 s). All exits 0. Both preflight digests matched `12097fd7d01abda86fee95fe4a732825924c5772bfb89e5817afafc47d824c4c`. Rerun logs/hashes: `/home/csoneira/rpc-eqs-audit-artifacts/rpc072-reusable-20261210-937bc9fedc4e7b35fd95516f5866ad4f85aed999/`. No simulation or source/config/test/data changes.
-- Inventory: main, RPC-058–072, and stale missing `/tmp/rpc-eqs-rpc058-codex`. RPC-058–071 were clean except ignored pytest/Python caches; commit ancestry, committed execution reports, and external artifact directories were verified. Removed those 14 with `git worktree remove` (no force); moved RPC-072 to reusable path; pruned only stale `/tmp` registration. Main and both stashes preserved. Exactly main plus one registered audit worktree remain.
-- Exact-checkpoint CI push/PR runs `48549242614`/`48549254365` passed. Evidence push workflow `48551407460` passed. PR #35 was open/draft/mergeable at inspection.
-
-Next owner: **CHATGPT** to review evidence and lead configuration-key validation/inheritance and plan-preservation audit. No merge or simulation was performed.
+- RPC-072 accepted: 108 focused/567 full passed twice, 4 known warnings, exact PR job verified. Evidence b26306394312b6f4598f7a95a12dba1198030e14. Cleanup reported 14 obsolete worktrees removed, main/stashes/evidence preserved; reusable worktree only.
+- AGENTS/onboarding now require ~/.local/state/rpc-eqs/audit-worktree. Reject unknown adaptive_time keys; validate expanded point policy during planning, preserve inheritance semantics and all defaults.
+- [RPC-073 bounded packet](../reports/RPC-073.md): reuse worktree, byte-compare all 29/545 resolved plan inputs before/after, compile/focused/conditional full, explicit env/raw logs. Expect 574 full/4 known warnings. No new checkout, repairs, retries or merge. Record RPC-073-execution.md and mark EXECUTED/BLOCKED, return ownership.
+- Next ChatGPT: review evidence and continue nested configuration validation.

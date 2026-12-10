@@ -65,9 +65,9 @@ def _load_config(path: Path, ancestors: tuple[Path, ...]) -> dict[str, Any]:
         return config
     base = _load_config((path.parent / parent).resolve(), (*ancestors, path))
     merged = _deep_merge(base, config)
-    # Variable declarations belong to this concrete setup. Inheriting them
-    # would silently make a child setup sweepable in fields that it intended
-    # to keep fixed.
+    # Omission inherits the parent's declarations. An explicit _variables
+    # object replaces them entirely (including {} to clear them), rather
+    # than merging declarations from different setup levels.
     if "_variables" in config:
         merged["_variables"] = deepcopy(config["_variables"])
     return merged
