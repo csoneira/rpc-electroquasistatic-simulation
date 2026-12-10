@@ -1,8 +1,9 @@
-# RPC-066 | 2026-12-10
+# RPC-066 handover | 2026-12-10
 
-Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
+Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
 
-- RPC-065 accepted: 160 focused/533 full passed, 4 known warnings, exact PR job independently verified. Evidence 74b198b46784ffe33163e5eb3c4667a02dc46de9.
-- Public applied/nominal reference flux and ordinary deposition_current_A contract; migrate shared consumers and fixtures. Terminal recorder no longer selects private 3D deposition methods; backend retains the existing optimized calculation. Split precision path and 2D transport unchanged. No physics/config/data changes.
-- [RPC-066 report and bounded commands](../reports/RPC-066.md). Compile, focused then conditional full suite, one shell with explicit env and raw logs. Expect 538 full/4 known warnings; new digest. Record RPC-066-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
-- Next ChatGPT: review evidence, then residual Jacobian contract.
+- Tested `audit/scientific-transparency` commit `66a79aad527c7aff7cf987195a19a20c382d0c34`; parent `74b198b46784ffe33163e5eb3c4667a02dc46de9`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
+- New digest `fb138052a73a8804fb43afe7cb3334eb4bc4840b4b1d018d7934fb3f9190e227` matched both preflights. Compile passed; focused 196 passed; full 538 passed, 4 known warnings. Exact push/PR CI passed (538/4 each).
+- Commands, environment, raw-log hashes, and artifact paths: [RPC-066 execution report](../reports/RPC-066-execution.md). Artifacts: `/home/csoneira/rpc-eqs-audit-artifacts/rpc066-66a79aad527c7aff7cf987195a19a20c382d0c34/`.
+
+CHATGPT: review evidence, then inspect the numerical residual Jacobian contract. No merge or release action.
