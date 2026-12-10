@@ -276,7 +276,7 @@ def test_split_production_hv_jump_matches_analytical_capacitive_division(dimensi
 def test_split_final_analysis_uses_edge_current_below_absolute_voltage_resolution():
     from mrpc_analysis.shared.derived_point import _electrical_diagnostics
     model = _active_lead(1e6)
-    model._nominal_fixed_V = model.fixed_V
+    model.nominal_fixed_V = model.fixed_V
     solver = SplitEQSSolver(model)
     result = solver.solve_stationary(SplitVoltageState.from_reference([2000., 2000., 0.]))
     deposition = model.deposition_from_gap_fields(solver.fields(result.state))
@@ -348,7 +348,7 @@ def test_split_newton_rejects_invalid_explicit_controls(block):
 def test_split_backward_euler_diagnostic_matches_reference_current():
     from mrpc_analysis.shared.electrode_currents import backward_euler_reaction
     model = _active_lead(1e6)
-    model._nominal_fixed_V = model.fixed_V
+    model.nominal_fixed_V = model.fixed_V
     solver = SplitEQSSolver(model)
     seed = SplitVoltageState.from_reference([2000., 2000., 0.])
     result = solver.step(seed, 1e-18)

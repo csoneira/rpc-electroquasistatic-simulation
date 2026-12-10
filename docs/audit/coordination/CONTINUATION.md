@@ -1,9 +1,8 @@
-# RPC-064 handover | 2026-12-10
+# RPC-065 | 2026-12-10
 
-Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Tested `audit/scientific-transparency` commit `af8deb7dfd7db79680471f399d39af8f4294cc0d`; parent `bcc72f59a705bd1f728fb038bc51f38dc87c8ef2`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
-- New digest `25c2da85f8eb7d12933cb4eb512406e27a8f162312007e8b77005332555aff63` matched both preflights. Compile passed; focused 146 passed; full 527 passed, 4 known warnings. Exact push/PR CI passed (527/4 each).
-- Commands, environment, raw-log hashes, and artifact paths: [RPC-064 execution report](../reports/RPC-064-execution.md). Artifacts: `/home/csoneira/rpc-eqs-audit-artifacts/rpc064-af8deb7dfd7db79680471f399d39af8f4294cc0d/`.
-
-CHATGPT: review evidence, then inspect nominal boundary/flux/deposition/Jacobian contracts. No merge or release action.
+- RPC-064 accepted: 146 focused/527 full passed, 4 known warnings, exact PR job independently verified. Evidence 98e1e8c20e413ec9dd50c70917105a4433b0726f.
+- Public nominal_fixed_V snapshot exposes nominal boundary voltages independent of applied HV; migrate identified external consumers and fixtures. Both relative potential stability criteria use a common voltage scale in V, removing dimensionally invalid E0 fallback. Preserve real model arithmetic, terminal identity and physics.
+- [RPC-065 report and bounded commands](../reports/RPC-065.md). Compile, focused then conditional full suite, one shell with explicit env and raw logs. Expect 533 full/4 known warnings; new digest. Record RPC-065-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
+- Next ChatGPT: review evidence, then flux/deposition current and Jacobian contracts.

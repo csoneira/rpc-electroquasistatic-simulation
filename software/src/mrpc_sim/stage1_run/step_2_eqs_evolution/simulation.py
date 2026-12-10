@@ -183,6 +183,18 @@ class AdaptiveTimeControl:
         return out
 
 
+def _nominal_voltage_scale_V(model: EQSSpatialModel) -> float:
+    """Voltage scale for relative potential-stability criteria, floored at 1 V.
+
+    Nominal prescribed voltages are independent of the current HV scale.
+    A field in V/m is not a valid substitute for this voltage scale.
+    """
+    nominal = np.asarray(model.nominal_fixed_V, dtype=float)
+    if nominal.shape != (len(model.fixed_idx),) or not np.all(np.isfinite(nominal)):
+        raise ValueError("nominal_fixed_V must contain finite voltages ordered by fixed_idx")
+    return max(float(np.max(np.abs(nominal), initial=0.0)), 1.0)
+
+
 def _active_gap_mask(model, shape):
     geometry = model.deposition_geometry
     return ~np.asarray(geometry.blocked_columns, dtype=bool).reshape(shape)
@@ -770,13 +782,8 @@ class SlowRPCSimulation:
             ):
                 return
             max_delta_V = window_span(t - cutoff.window_s)
-            nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
-            voltage_scale = (
-                float(np.max(np.abs(nominal_fixed)))
-                if nominal_fixed is not None and np.size(nominal_fixed)
-                else max(float(getattr(self.model, "E0", 0.0)), 1.0)
-            )
-            relative_delta = max_delta_V / max(voltage_scale, 1.0)
+            voltage_scale_V = _nominal_voltage_scale_V(self.model)
+            relative_delta = max_delta_V / voltage_scale_V
             if relative_delta > cutoff.relative_tolerance:
                 return
             V = apply_model_operations(
@@ -820,13 +827,8 @@ class SlowRPCSimulation:
             ):
                 return False
             max_delta_V = window_span(t - cutoff.window_s)
-            nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
-            voltage_scale = (
-                float(np.max(np.abs(nominal_fixed)))
-                if nominal_fixed is not None and np.size(nominal_fixed)
-                else max(float(getattr(self.model, "E0", 0.0)), 1.0)
-            )
-            return max_delta_V <= cutoff.relative_tolerance * max(voltage_scale, 1.0)
+            voltage_scale_V = _nominal_voltage_scale_V(self.model)
+            return max_delta_V <= cutoff.relative_tolerance * voltage_scale_V
 
         if resume_state is None:
             record(0.0, 0.0, 0.0)

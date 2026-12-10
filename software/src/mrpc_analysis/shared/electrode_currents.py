@@ -33,7 +33,7 @@ def terminal_groups(model):
     is switched off. Do not infer terminals from mesh row or index order.
     """
     nodes = np.asarray(model.fixed_idx, dtype=int)
-    nominal = np.asarray(model._nominal_fixed_V, dtype=float)
+    nominal = np.asarray(model.nominal_fixed_V, dtype=float)
     values = np.unique(nominal)
     if values.size != 2:
         raise ValueError("two-terminal current diagnostics require two nominal voltage levels")

@@ -405,7 +405,7 @@ def test_terminal_charge_records_two_half_steps_and_hv_impulse(dimension, tmp_pa
     model = sim.model
     fixed = model.fixed_idx
     levels = data["terminal_nominal_voltage_V"]
-    groups = [fixed[model._nominal_fixed_V == level] for level in levels]
+    groups = [fixed[model.nominal_fixed_V == level] for level in levels]
     operations = history_scales(schedule.as_dict(), result.applied_operation_events,
                                 result.times_s, result.accepted_dt_s)
     for i in range(1, len(result.times_s)):

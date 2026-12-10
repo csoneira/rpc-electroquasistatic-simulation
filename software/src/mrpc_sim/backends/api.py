@@ -93,6 +93,11 @@ class EQSSpatialModel(Protocol):
     Gfb: spmatrix
 
     @property
+    def nominal_fixed_V(self) -> np.ndarray:
+        """Detached nominal prescribed voltages (V), ordered by fixed_idx."""
+        ...
+
+    @property
     def deposition_geometry(self) -> LocalGapColumnGeometry: ...
 
     def construction_diagnostics(self) -> dict[str, float]: ...

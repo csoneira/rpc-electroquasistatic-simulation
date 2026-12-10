@@ -157,7 +157,7 @@ def run_case(name, model, factor, padding=0.0, spacing=3.0):
         "mean_charge_pC_per_event": float(np.average(q, weights=area) * 1e12),
         "max_active_field_kV_cm": float(np.max(field_kv_cm[active])),
         "rate_Hz_cm2": model._nominal_flux_Hz_cm2,
-        "voltage_per_gap_V": float(np.max(model._nominal_fixed_V)),
+        "voltage_per_gap_V": float(np.max(model.nominal_fixed_V)),
         "stationary_voltage_tolerance_V": STATIONARY_TOL_V,
         "active_area_mm2": float(area.sum() * 1e6),
         "blocked_area_mm2": float(np.sum(deposition.kernel.source_area_m2[blocked]) * 1e6),

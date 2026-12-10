@@ -154,6 +154,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         """Borrow the assembled gap-column geometry; do not mutate its arrays."""
         return self._deposition_geometry
 
+    @property
+    def nominal_fixed_V(self) -> np.ndarray:
+        """Return nominal Dirichlet setpoints in V, independent of HV scale."""
+        return self._nominal_fixed_V.copy()
+
     def construction_diagnostics(self) -> dict[str, float]:
         """Return a detached snapshot of measured construction phases (s)."""
         return dict(self._build_timing)

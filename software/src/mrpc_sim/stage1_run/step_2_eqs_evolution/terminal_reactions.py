@@ -23,7 +23,7 @@ class TerminalReactionOperator:
         self.model = model
         fixed = np.asarray(model.fixed_idx, dtype=int)
         self.fixed = fixed
-        nominal = np.asarray(model._nominal_fixed_V, dtype=float)
+        nominal = np.asarray(model.nominal_fixed_V, dtype=float)
         labels = getattr(model, "fixed_terminal_ids", (None,) * len(fixed))
         self.terminal_ids = None
         if not any(label is not None for label in labels):

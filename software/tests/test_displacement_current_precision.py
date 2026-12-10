@@ -29,7 +29,7 @@ def test_small_nodal_increment_preserves_capacitive_reaction(increment):
     zeros = np.zeros(6)
     model = SimpleNamespace(
         N=6, nx=2, nz=3, fixed_idx=fixed, free_idx=np.array([2, 3]),
-        fixed_V=nominal, _nominal_fixed_V=nominal, C=c,
+        fixed_V=nominal, nominal_fixed_V=nominal, C=c,
         G=csc_matrix((6, 6)), _flux_Hz_cm2=0.,
         dx=np.ones(1), dz=np.ones(2), depth=1.,
         epsr_elem=np.ones((2, 1)), sigma_elem=np.zeros((2, 1)),

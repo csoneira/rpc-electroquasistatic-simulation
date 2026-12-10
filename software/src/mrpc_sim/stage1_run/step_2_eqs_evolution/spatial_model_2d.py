@@ -192,6 +192,11 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
 
 
+    @property
+    def nominal_fixed_V(self) -> np.ndarray:
+        """Return nominal Dirichlet setpoints in V, independent of HV scale."""
+        return self._nominal_fixed_V.copy()
+
     def construction_diagnostics(self) -> dict[str, float]:
         """Return a detached snapshot of measured construction phases (s)."""
         return dict(self._build_timing)

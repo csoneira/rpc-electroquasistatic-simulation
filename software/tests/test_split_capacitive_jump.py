@@ -83,8 +83,8 @@ def test_split_backend_recovers_extreme_weak_edge(dimension):
     model = planar_model(dimension,1)
     model.apply_operations(hv_scale=0.,flux_scale=0.)
     f = model.free_idx
-    hi = model.fixed_idx[np.argmax(model._nominal_fixed_V)]
-    lo = model.fixed_idx[np.argmin(model._nominal_fixed_V)]
+    hi = model.fixed_idx[np.argmax(model.nominal_fixed_V)]
+    lo = model.fixed_idx[np.argmin(model.nominal_fixed_V)]
     model.C = laplacian(model.N, np.r_[np.full(f.size,hi),f],
                         np.r_[f,np.full(f.size,lo)],
                         np.r_[np.full(f.size,1e6),np.full(f.size,1e-12)])
@@ -106,7 +106,7 @@ def test_split_backend_recovers_extreme_weak_edge(dimension):
     model.apply_operations(hv_scale=0.,flux_scale=0.)
     report = model.apply_operations_report(hv_scale=1., flux_scale=0., potential_V=old)
     state = report.state
-    span = model._nominal_fixed_V.max()-model._nominal_fixed_V.min()
+    span = model.nominal_fixed_V.max()-model.nominal_fixed_V.min()
     np.testing.assert_allclose(state.correction_V[f],-span*1e-18,rtol=1e-14,atol=0.)
     assert report.diagnostics["hv_jump_refinements"] == 1
 
@@ -171,8 +171,8 @@ def test_backend_reuses_grouping_policy_at_hv_events(dimension):
         "split_reference_min_conductance_S": 1.}
     model.apply_operations(hv_scale=0., flux_scale=0.)
     f = model.free_idx
-    hi = model.fixed_idx[np.argmax(model._nominal_fixed_V)]
-    lo = model.fixed_idx[np.argmin(model._nominal_fixed_V)]
+    hi = model.fixed_idx[np.argmax(model.nominal_fixed_V)]
+    lo = model.fixed_idx[np.argmin(model.nominal_fixed_V)]
     model.G = laplacian(model.N, np.full(f.size, hi), f,
                         np.full(f.size, 1e6))
     model.C = laplacian(model.N, np.r_[np.full(f.size, hi), f],
@@ -186,8 +186,8 @@ def test_backend_reuses_grouping_policy_at_hv_events(dimension):
     old = SplitVoltageState.from_reference(np.zeros(model.N))
     report = model.apply_operations_report(hv_scale=1., flux_scale=0., potential_V=old)
     state = report.state
-    high = model._nominal_fixed_V.max()
-    low = model._nominal_fixed_V.min()
+    high = model.nominal_fixed_V.max()
+    low = model.nominal_fixed_V.min()
     np.testing.assert_array_equal(state.reference_V[f], np.full(f.size, high))
     np.testing.assert_allclose(state.rounded_potential_V()[f], (high+low)/2.,
                                rtol=0., atol=1e-10)
