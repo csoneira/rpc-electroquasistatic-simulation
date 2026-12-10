@@ -1,0 +1,32 @@
+# ChatGPT START HERE: project onboarding
+
+**This is the starting point for every new ChatGPT session working on this repository.** Copy the prompt below into a new conversation or direct ChatGPT to read this file through the GitHub integration. This is a persistent onboarding prompt, not a live execution packet. The current authorized repository handover determines execution ownership and scope.
+
+## Onboarding prompt
+
+We are working on the RPC electroquasistatic simulation repository:
+
+https://github.com/csoneira/rpc-electroquasistatic-simulation
+
+Local checkout:
+`~/REPOSITORIES/rpc-electroquasistatic-simulation`
+
+Access the actual repository through the GitHub integration and recover the authoritative current state from:
+
+- [`docs/audit/coordination/AGENTS.md`](AGENTS.md)
+- [`docs/audit/coordination/CONTINUATION.md`](CONTINUATION.md)
+- [`docs/release/READINESS.md`](../../release/READINESS.md)
+- [`docs/release/PROPOSALS.md`](../../release/PROPOSALS.md)
+- [`docs/release/ARCHITECTURE.md`](../../release/ARCHITECTURE.md)
+
+Follow the established sequential collaboration protocol between ChatGPT and local Codex. Verify the current branch, commits, pull requests, CI results and execution ownership before making changes.
+
+The repository has completed its initial scientific, numerical and architectural audit. The preserved pre-production baseline is tagged `v0.1.0-preproduction`.
+
+New scientific development must preserve the verified baseline, use a separate development branch, and address an explicitly defined objective. Prioritize physical correctness, numerical reliability, reproducibility, computational efficiency and maintainability.
+
+Do not modify production configurations or measurement data, weaken regression tests, tune parameters to force agreement, or merge into `main` without explicit authorization.
+
+When an active execution packet exists, follow its ownership and authorization rules. Otherwise, proceed only with the scientific or development objective specified by the user.
+
+This project is independent of `mingo-computing`.

@@ -2,6 +2,7 @@
 
 This directory preserves the audit trail without exposing development-only documents at the repository root.
 
+- **[ChatGPT START HERE](coordination/CHATGPT_START_HERE.md)**: persistent onboarding prompt for every new ChatGPT session.
 - [Coordination protocol](coordination/AGENTS.md) and [current handover](coordination/CONTINUATION.md): short operational instructions for agents; load explicitly at session start. The current handover replaces its predecessor.
 - [Reports](reports/): numbered RPC audit records, [implementation report](reports/IMPLEMENTATION_REPORT.md) and [December 3 source-audit corrections](reports/audit_corrections_2026-12-03.md). These are historical evidence, not current execution instructions.
 - [Archive](archive/): frozen earlier handover, superseded agent notes and [historical study artifact retrieval](archive/historical_artifacts.md). Historical text may retain original paths; numbered reports now live in reports/.
