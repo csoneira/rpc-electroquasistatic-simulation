@@ -10,6 +10,8 @@ from scipy.sparse.linalg import splu
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     newton_current_balanced,
     transient_newton_settings,
+    TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS,
+    TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR,
     ordinary_step_report,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
@@ -214,7 +216,7 @@ class RPC2DLinearSolverMixin:
 
                 phase_started = perf_counter()
                 accepted = False
-                for _ in range(8):
+                for _ in range(TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS):
                     trial = V.copy()
                     trial[self.free_idx] = (
                         vf + lam * delta
@@ -235,7 +237,7 @@ class RPC2DLinearSolverMixin:
                         V = trial
                         accepted = True
                         break
-                    lam *= 0.5
+                    lam *= TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR
                 line_search_s += perf_counter() - phase_started
 
                 # The undamped Newton correction and the existing balance

@@ -31,6 +31,8 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     ordinary_step_report,
     newton_current_balanced,
     transient_newton_settings,
+    TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS,
+    TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
     solve_sparse_system, verify_linear_solution,
@@ -554,7 +556,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                 scale = 1.0
                 accepted = False
                 line_search_started = perf_counter()
-                for _ in range(8):
+                for _ in range(TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS):
                     trial = result.copy()
                     trial[self.free_idx] += scale * delta
                     deposition_started = perf_counter()
@@ -569,7 +571,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                         result = trial
                         accepted = True
                         break
-                    scale *= 0.5
+                    scale *= TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR
                 line_search_s += perf_counter() - line_search_started
                 if not accepted:
                     raise RuntimeError("3D nonlinear EQS Newton line search failed")

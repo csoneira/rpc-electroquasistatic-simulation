@@ -28,9 +28,7 @@ from mrpc_sim.shared.execution_environment import execution_environment, git_rev
 from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
-from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
-    NEWTON_CURRENT_ATOL_A, NEWTON_CURRENT_RTOL, transient_newton_settings,
-)
+from mrpc_sim.stage1_run.step_2_eqs_evolution.numerical_policy import resolve_transient_newton_policy
 from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
 
 
@@ -199,11 +197,10 @@ def _region_manifest(
     manifest["effective_transient_newton"] = {}
     for point in plan.region.points:
         temporal_key = f"temporal{str(point.dimension).lower()}"
-        tol, max_iter = transient_newton_settings(point.cfg, temporal_key, None, None)
+        representation, controls = resolve_transient_newton_policy(point.cfg, temporal_key)
         manifest["effective_transient_newton"][point.point_id] = {
-            "tol_V": tol, "max_iter": max_iter,
-            "current_atol_A": NEWTON_CURRENT_ATOL_A,
-            "current_rtol": NEWTON_CURRENT_RTOL,
+            "potential_representation": representation,
+            **controls,
         }
     if resumed:
         manifest["resumed_utc"] = now

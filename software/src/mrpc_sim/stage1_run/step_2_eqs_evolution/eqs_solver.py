@@ -30,11 +30,14 @@ def ordinary_step_report(advance, potential_V, dt, tol, max_iter) -> ImplicitSte
 
 NEWTON_CURRENT_ATOL_A = 1e-12
 NEWTON_CURRENT_RTOL = 1e-8
+NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER = 32
+TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS = 8
+TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR = 0.5
 
 
 def newton_current_balanced(matrix, voltage, rhs, current, residual):
     """Check nodal current balance with a local floating-point allowance."""
-    roundoff = 32 * np.finfo(float).eps * (
+    roundoff = NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER * np.finfo(float).eps * (
         abs(matrix) @ np.abs(voltage) + np.abs(rhs) + np.abs(current)
     )
     tolerance = NEWTON_CURRENT_ATOL_A + NEWTON_CURRENT_RTOL * np.abs(current) + roundoff
@@ -48,6 +51,20 @@ def transient_newton_settings(cfg, temporal_key, tol, max_iter):
     if not np.isfinite(tol) or tol <= 0 or max_iter <= 0:
         raise ValueError(f"{temporal_key}.newton requires positive tol_V and max_iter")
     return tol, max_iter
+
+
+def ordinary_transient_newton_controls(cfg, temporal_key):
+    """Resolve common ordinary transient nonlinear controls, not linear policy."""
+    tol, max_iter = transient_newton_settings(cfg, temporal_key, None, None)
+    return {
+        "tol_V": tol,
+        "max_iter": max_iter,
+        "current_atol_A": NEWTON_CURRENT_ATOL_A,
+        "current_rtol": NEWTON_CURRENT_RTOL,
+        "current_roundoff_eps_multiplier": NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER,
+        "max_line_search_trials": TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS,
+        "line_search_shrink_factor": TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR,
+    }
 
 
 class StationarySolveError(RuntimeError):

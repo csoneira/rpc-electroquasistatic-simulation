@@ -76,6 +76,25 @@ The split solver evaluates deposition from signed split field differences,
 never from rounded absolute voltages. The ordinary 3D step retains its local
 optimized current/derivative assembly without building a full transport kernel.
 
+## Resolved transient nonlinear policy
+
+The proposal region manifest records planned representation-specific controls
+in `effective_transient_newton` for each point. The point manifest records
+the resolved controls under `execution.effective_solver_settings` as
+`ordinary_newton` or `split_newton`, together with the selected
+`potential_representation`. Ordinary controls include the common nonlinear
+voltage/current criteria, roundoff allowance and line-search budget; split
+controls include their resolved linear solver block. The ordinary controls
+are resolved from the assembled model configuration at execution, while
+the region uses the planned point configuration. Raw backend policy remains
+separate. These are resolved policies, not evidence that a nonlinear solve
+was performed (for example during passive intervals or zero-step runs).
+Dimension-specific ordinary linear and capacitance policies are not yet
+fully resolved in this metadata. Older split region manifests may report
+ordinary Newton settings; use the producing point's split settings where
+available rather than interpreting those legacy region values as split
+solver controls.
+
 ## What to edit
 
 | Goal | Start here |

@@ -46,6 +46,7 @@ from .split_eqs import (
     SplitEQSSolver, SplitVoltageState, StationaryContinuationResult,
     equipotential_reference_state, split_newton_controls,
 )
+from .numerical_policy import resolve_transient_newton_policy
 from .terminal_reactions import TerminalReactionRecorder
 from .capacitive_jump import certify_capacitive_jump, certify_ordinary_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
@@ -413,11 +414,12 @@ class SlowRPCSimulation:
             operation_hv_scale = operation_flux_scale = 1.0
 
         backend_policy = self.backend.numerical_policy(self.spec.cfg)
-        representation = backend_policy["solver"].get("potential_representation", "absolute")
-        if representation not in {"absolute", "split"}:
-            raise ValueError("potential_representation must be absolute or split")
+        representation, newton_controls = resolve_transient_newton_policy(
+            self.spec.cfg, f"temporal{self.spec.dimension.lower()}",
+            ordinary_cfg=self.model.cfg,
+        )
         split_solver = split_state = None
-        split_controls = split_newton_controls(backend_policy["solver"]) if representation == "split" else {}
+        split_controls = newton_controls if representation == "split" else {}
         supplied_split = initial_potential_V if isinstance(initial_potential_V, SplitVoltageState) else None
         if supplied_split is not None and representation != "split":
             raise ValueError("split initial state requires split potential representation")
@@ -1292,7 +1294,7 @@ class SlowRPCSimulation:
                 "integration": asdict(ctl),
                 "backend": backend_policy,
                 "potential_representation": representation,
-                **({"split_newton": split_controls} if representation == "split" else {}),
+                ("split_newton" if representation == "split" else "ordinary_newton"): newton_controls,
             },
             terminal_reaction_history=(terminal_recorder.arrays() if terminal_recorder is not None else None),
         )
