@@ -1,8 +1,9 @@
 # RPC-074 | 2026-12-10
 
-Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
+Status: BLOCKED / incomplete. Tested checkpoint `51b92d52d651d4a6bae2c682c59acb5c1c0c127e`; PR #35. Partial evidence: [RPC-074 execution report](../reports/RPC-074-execution.md).
 
-- RPC-073 accepted: byte-identical 29/545 plan inputs, 123 focused/574 full passed, 4 known warnings, exact PR job verified. Evidence 44a30d68fae0b9fcf611837e167891d28eb540fb. Reusable worktree only.
-- Reject unknown/cross-dimension Newton and stationary keys in selected temporal block; validate selected nonlinear policy during planning. Recognized dormant keys and stationary aliases retained; no numerical/config/data changes.
-- [RPC-074 bounded packet](../reports/RPC-074.md): reuse ~/.local/state/rpc-eqs/audit-worktree, repeat byte-compare all resolved plan inputs, compile/focused/conditional full, explicit env/raw logs. Expect 589 full/4 known warnings. No new checkout, repairs, retries or merge. Record RPC-074-execution.md and mark EXECUTED/BLOCKED, return ownership.
-- Next ChatGPT: review evidence, then mesh configuration validation and inheritance provenance.
+- Reused `/home/csoneira/.local/state/rpc-eqs/audit-worktree`; sole registered detached audit worktree, clean except ignored pytest/Python caches. Baseline preflight and `plan_before` exited 0; baseline digest `e0da8a2f…f7775a18`, snapshot 2,998,205 bytes. Tested-checkpoint preflight exited 0 and returned changed digest `c9f83150…a95760d`.
+- Execution stopped at an erroneous extra check that required the new digest to equal baseline. This was an operator guard error, not a software failure. Plan comparison, compile and tests were not run; no retry per packet. Partial logs/hashes retained at `/home/csoneira/rpc-eqs-audit-artifacts/rpc074-51b92d52d651d4a6bae2c682c59acb5c1c0c127e/`.
+- Exact-checkpoint push/PR CI `48570363929`/`48570380282` passed. PR #35 open, draft, mergeable. No source/config/test/data changes.
+
+Next owner: **CHATGPT** to review and provide any replacement/resumption packet. No merge or simulation was performed.
