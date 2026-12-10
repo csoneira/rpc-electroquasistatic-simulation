@@ -44,6 +44,8 @@ class SimulationResult:
     potential_correction_V: np.ndarray | None = None
     # Restart-only fixed-reference epoch for split voltage-stability policies.
     stability_correction_history_V: np.ndarray | None = None
+    # In-memory guard against relabeling a result with a mutated configuration.
+    resolved_execution_signature: str | None = None
 
     @property
     def V(self) -> np.ndarray:

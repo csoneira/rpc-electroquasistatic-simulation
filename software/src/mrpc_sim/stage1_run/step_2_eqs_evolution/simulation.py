@@ -49,6 +49,7 @@ from .split_eqs import (
 from .terminal_reactions import TerminalReactionRecorder
 from .capacitive_jump import certify_capacitive_jump, certify_ordinary_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_sim.storage.fingerprint import resolved_execution_signature
 from mrpc_sim.storage.potential_history import DiskPotentialHistory
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
 
@@ -276,6 +277,9 @@ class SlowRPCSimulation:
         self.backend = backend_for_dimension(spec.dimension)
         self._simulation_input_digest = simulation_code_digest()
         self.model = build_model(spec)
+        self._construction_signature = resolved_execution_signature(
+            self.spec, self.model, allow_adaptive_time_changes=True,
+        )
 
     @classmethod
     def from_world_setup(
@@ -300,7 +304,22 @@ class SlowRPCSimulation:
         instance._simulation_input_digest = simulation_code_digest()
         clear_charge_closure_caches()
         instance.model = backend.build_from_world_setup(spec, setup, mesh_nodes)
+        instance._construction_signature = resolved_execution_signature(
+            instance.spec, instance.model, allow_adaptive_time_changes=True,
+        )
         return instance
+
+    def _begin_execution(self) -> str:
+        """Reject stale assembled configurations; capture the actual run inputs."""
+        if resolved_execution_signature(
+            self.spec, self.model, allow_adaptive_time_changes=True,
+        ) != self._construction_signature:
+            raise RuntimeError("resolved configuration changed after model construction; rebuild the model")
+        return resolved_execution_signature(self.spec, self.model)
+
+    def _check_execution_configuration(self, signature: str) -> None:
+        if resolved_execution_signature(self.spec, self.model) != signature:
+            raise RuntimeError("resolved configuration changed during execution; result cannot be certified")
 
     def run_transient(
         self,
@@ -333,6 +352,7 @@ class SlowRPCSimulation:
         environment = execution_environment()
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
+        execution_signature = self._begin_execution()
         if stop_policy is None:
             if end_time_s is None:
                 raise ValueError("either end_time_s or stop_policy is required")
@@ -1242,6 +1262,7 @@ class SlowRPCSimulation:
                 (corrections.array() if history_buffer == "disk" else np.stack(corrections))
             ),
             simulation_input_digest=self._simulation_input_digest,
+            resolved_execution_signature=execution_signature,
             execution_environment=environment,
             effective_solver_settings={
                 "integration": asdict(ctl),
@@ -1260,6 +1281,7 @@ class SlowRPCSimulation:
                 "status": stop_reason,
                 "details": {"completed": bool(completed)},
             })
+        self._check_execution_configuration(execution_signature)
         return result
 
     def solve_stationary(
@@ -1271,6 +1293,7 @@ class SlowRPCSimulation:
 
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
+        execution_signature = self._begin_execution()
         continuation = None
         if continuation_dt_s is None and continuation_max_steps is None:
             solved: StationaryEQSResult = solve_stationary_eqs(
@@ -1308,6 +1331,7 @@ class SlowRPCSimulation:
             iterations, residual = stationary.iterations, stationary.free_residual_inf_A
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed during execution; result cannot be certified")
+        self._check_execution_configuration(execution_signature)
         return StationarySimulationResult(
             spec=self.spec, model=self.model, potential_V=voltage.copy(),
             iterations=iterations, residual_inf_A=residual, continuation=continuation,

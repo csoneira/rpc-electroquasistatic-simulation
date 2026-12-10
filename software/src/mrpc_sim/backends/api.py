@@ -24,6 +24,7 @@ class EQSSpatialModel(Protocol):
     to the concrete spatial backend.
     """
 
+    cfg: dict
     N: int
     E0: float
     fixed_idx: Any
