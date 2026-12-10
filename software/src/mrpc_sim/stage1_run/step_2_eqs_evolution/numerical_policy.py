@@ -1,6 +1,7 @@
 """Representation-aware resolved transient nonlinear controls."""
 from __future__ import annotations
 
+from .configuration_keys import newton_settings
 from .eqs_solver import ordinary_transient_newton_controls
 from .split_eqs import split_newton_controls
 
@@ -12,7 +13,7 @@ def resolve_transient_newton_policy(cfg, temporal_key, *, ordinary_cfg=None):
     available, ordinary_cfg is the assembled backend's actual configuration.
     The returned controls describe policy, not measured solver work.
     """
-    settings = cfg.get(temporal_key, {}).get("newton", {})
+    settings = newton_settings(cfg, temporal_key)
     representation = settings.get("potential_representation", "absolute")
     if representation == "split":
         return representation, split_newton_controls(settings)

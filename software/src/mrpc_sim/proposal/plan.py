@@ -18,6 +18,8 @@ import warnings
 
 from mrpc_sim.shared.phase_space import NumericalPolicy
 from mrpc_sim.stage1_run.step_2_eqs_evolution.adaptive_time import AdaptiveTimeControl
+from mrpc_sim.stage1_run.step_2_eqs_evolution.configuration_keys import stationary_settings
+from mrpc_sim.stage1_run.step_2_eqs_evolution.numerical_policy import resolve_transient_newton_policy
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.shared.operations import OperationSchedule, operation_schedule_from_definition
 from mrpc_sim.shared.recording import RecordingPolicy, outputs_from_definition
@@ -312,6 +314,9 @@ def build_proposal_plan(
         )
         try:
             AdaptiveTimeControl.from_mapping(point_numerical_policy.time_integration)
+            temporal_key = f"temporal{point_dimension.lower()}"
+            resolve_transient_newton_policy(cfg, temporal_key)
+            stationary_settings(cfg, temporal_key)
         except (TypeError, ValueError) as error:
             raise ValueError(
                 f"proposal {proposal_id!r}, point {point_id!r}: {error}"

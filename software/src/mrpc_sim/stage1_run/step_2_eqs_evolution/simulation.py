@@ -47,6 +47,7 @@ from .split_eqs import (
     equipotential_reference_state, split_newton_controls,
 )
 from .adaptive_time import AdaptiveTimeControl
+from .configuration_keys import newton_settings
 from .numerical_policy import resolve_transient_newton_policy
 from .ordinary_linear_policy import resolve_ordinary_linear_policy
 from .capacitance_policy import resolve_capacitance_policy
@@ -1270,7 +1271,7 @@ class SlowRPCSimulation:
             if continuation_dt_s is None or continuation_max_steps is None:
                 raise ValueError("specify both continuation_dt_s and continuation_max_steps")
             seed = initial_potential_V
-            settings = self.backend.numerical_policy(self.spec.cfg)["solver"]
+            settings = newton_settings(self.spec.cfg, f"temporal{self.spec.dimension.lower()}")
             if seed is None:
                 threshold = settings.get("split_reference_min_conductance_S")
                 seed = self.model.initial_split_state(

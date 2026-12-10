@@ -11,6 +11,8 @@ Step-1 physics contract.
 from dataclasses import dataclass
 
 import numpy as np
+
+from .configuration_keys import newton_settings, stationary_settings
 from scipy.sparse import bmat, coo_matrix, csc_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 
@@ -45,7 +47,7 @@ def newton_current_balanced(matrix, voltage, rhs, current, residual):
 
 
 def transient_newton_settings(cfg, temporal_key, tol, max_iter):
-    settings = cfg.get(temporal_key, {}).get("newton", {})
+    settings = newton_settings(cfg, temporal_key)
     tol = float(settings.get("tol_V", 1e-7) if tol is None else tol)
     max_iter = int(settings.get("max_iter", 20) if max_iter is None else max_iter)
     if not np.isfinite(tol) or tol <= 0 or max_iter <= 0:
@@ -391,7 +393,7 @@ def solve_stationary_eqs(
 
     cfg = getattr(model, "cfg", {})
     temporal_key = f"temporal{getattr(model, 'dimension', '2D').lower()}"
-    solver_cfg = cfg.get(temporal_key, {}).get("stationary", {})
+    solver_cfg = stationary_settings(cfg, temporal_key)
     tol_V = float(solver_cfg.get("tol_V", 1e-8) if tol_V is None else tol_V)
     max_iter = int(solver_cfg.get("max_iter", 60) if max_iter is None else max_iter)
     max_line_search_steps = int(

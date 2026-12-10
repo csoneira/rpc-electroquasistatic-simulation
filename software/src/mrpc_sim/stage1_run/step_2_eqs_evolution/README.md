@@ -114,7 +114,12 @@ times and CG iterations are totals, fallback is any fallback, and
 No solver label or residual is inferred for an operation without a solve.
 Construction-time factorization is not counted as operation work.
 Failed operations still raise rather than return a success report.
-Stationary policy is not yet fully resolved. Older split region manifests may report
+Selected-dimension Newton and stationary blocks reject unknown keys during
+proposal planning. Transient policy resolution and ordinary stationary
+execution enforce the same key contracts. The selected split Newton
+sub-block retains its existing stricter validation. Recognized settings
+for dormant representations are allowed, not interpreted as performed
+work. Stationary policy is not yet fully resolved. Older split region manifests may report
 ordinary Newton settings; use the producing point's split settings where
 available rather than interpreting those legacy region values as split
 solver controls.
