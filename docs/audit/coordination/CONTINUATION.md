@@ -1,8 +1,9 @@
-# RPC-057 | 2026-12-10
+# RPC-058 | 2026-12-10
 
-Status: COMPLETE / MERGED BASELINE. No active Codex packet.
+Status: READY. Owner: local Codex. Branch: audit/scientific-transparency. Baseline main: 3b7fdd6ea65935524d3b2923e73ba4e0183a125e.
 
-- User requested production housekeeping: coordination and audit records now organized under docs/audit/{coordination,reports,archive}; root agent/report files removed. Historical reports retained; current navigation updated.
-- Former legacy/PAST_ARTIFACTS payloads preserved in tag v0.1.0-preproduction at 53a092b75b5c439c57c612283fcb604ba8fefde6, tree 6112f68ad585243c31d433e013d294cd58a8c01d. Removed from current tree so a full checkout needs no special exclusion. See [archive retrieval](../archive/historical_artifacts.md). No tag moved, no history rewrite.
-- PR #34 baseline remains scientifically unchanged. Prior CI 48489900385 passed; [readiness](../../release/READINESS.md) and [final campaign](../reports/RPC-053.md) define verified scope. Full finite-feed switching, active 3D and peak convergence remain unverified. No new simulations, solver, config, tests or measurements changed.
-- Next: synchronize local main, disable sparse checkout after updating, verify CI and working tree. New scientific work only on user direction. Agent sessions explicitly load this file and sibling AGENTS.md.
+- User requested deep scientific transparency and architectural encapsulation review. Main and pre-production tag remain unchanged.
+- Static review found a vacuous nested analyzer architecture test. Corrected recursive discovery and named-call checks, with one explicit sparse-algebra benchmark exception. No simulation source, configuration, numerical policy or data change.
+- Evidence, limitations and bounded commands: [RPC-058](../reports/RPC-058.md).
+- Execute only the focused architecture test and conditional full suite in isolated worktree; record evidence in RPC-058-execution.md and update this handover to EXECUTED or BLOCKED. No source/test repairs, retries, simulations or merge. Verify current branch, imports/resources and CI. If remote advances, stop.
+- Next ChatGPT: review evidence and remaining transparency findings before proposing any source changes. Prior merged baseline handover remains in main history.
