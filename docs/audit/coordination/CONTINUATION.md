@@ -1,9 +1,8 @@
-# RPC-074 | 2026-12-10
+# RPC-074 recovery | 2026-12-10
 
-Status: BLOCKED / incomplete. Tested checkpoint `51b92d52d651d4a6bae2c682c59acb5c1c0c127e`; PR #35. Partial evidence: [RPC-074 execution report](../reports/RPC-074-execution.md).
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Original implementation 51b92d52d651d4a6bae2c682c59acb5c1c0c127e.
 
-- Reused `/home/csoneira/.local/state/rpc-eqs/audit-worktree`; sole registered detached audit worktree, clean except ignored pytest/Python caches. Baseline preflight and `plan_before` exited 0; baseline digest `e0da8a2f…f7775a18`, snapshot 2,998,205 bytes. Tested-checkpoint preflight exited 0 and returned changed digest `c9f83150…a95760d`.
-- Execution stopped at an erroneous extra check that required the new digest to equal baseline. This was an operator guard error, not a software failure. Plan comparison, compile and tests were not run; no retry per packet. Partial logs/hashes retained at `/home/csoneira/rpc-eqs-audit-artifacts/rpc074-51b92d52d651d4a6bae2c682c59acb5c1c0c127e/`.
-- Exact-checkpoint push/PR CI `48570363929`/`48570380282` passed. PR #35 open, draft, mergeable. No source/config/test/data changes.
-
-Next owner: **CHATGPT** to review and provide any replacement/resumption packet. No merge or simulation was performed.
+- Partial attempt stopped on operator-added incorrect digest equality guard, not software failure. Exact PR job 149236476846 independently verified 589 passed/4 warnings. Evidence 0a2fb217b58a964f53842012a96858a5b7d425ac.
+- [Authorized recovery packet](../reports/RPC-074-recovery.md): reuse existing detached worktree, test ORIGINAL implementation SHA, verify retained baseline snapshot read-only, save new artifacts separately. New digest MUST differ from baseline and equal recorded new digest at both preflights. No new worktree, code changes or extra retries.
+- Complete after snapshot, byte comparison of 29/545 plans, compile/focused/conditional full (expect 589/4). Append to RPC-074-execution.md and mark EXECUTED/BLOCKED, return ownership. Only those two evidence files authorized; no merge.
+- Next ChatGPT: review evidence, then mesh configuration validation and inheritance provenance.
