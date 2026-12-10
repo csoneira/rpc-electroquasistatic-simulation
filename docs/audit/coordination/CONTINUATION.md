@@ -1,8 +1,9 @@
-# RPC-068 | 2026-12-10
+# RPC-068 handover | 2026-12-10
 
-Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
+Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
 
-- RPC-067 accepted: 101 focused/544 full passed, 4 known warnings, exact PR job independently verified. Evidence 0358bf6c195e96e142da74e1cb51af699640315e.
-- Fix region effective_transient_newton reporting ordinary controls for split points. Shared representation-specific resolver; point manifests now record resolved ordinary common nonlinear controls, split unchanged. Centralize existing roundoff and line-search constants without changing values. No physics/config/data changes.
-- [RPC-068 report and bounded commands](../reports/RPC-068.md). Compile, focused then conditional full suite, one shell with explicit env and raw logs. Expect 550 full/4 known warnings; new digest. Record RPC-068-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
-- Next ChatGPT: review evidence, then ordinary linear/capacitance settings and configuration validation.
+- Tested `audit/scientific-transparency` commit `a0e5f256eb6325c64858fadff1bf0c7142ba4795`; parent `0358bf6c195e96e142da74e1cb51af699640315e`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
+- New digest `e54d13a5ee4ca2e75454fffd9e1b75671c58330cb78a690d67a936e00492630c` matched both preflights. Compile passed; focused 82 passed; full 550 passed, 4 known warnings. Exact push/PR CI passed (550/4 each).
+- Commands, environment, raw-log hashes, and artifact paths: [RPC-068 execution report](../reports/RPC-068-execution.md). Artifacts: `/home/csoneira/rpc-eqs-audit-artifacts/rpc068-a0e5f256eb6325c64858fadff1bf0c7142ba4795/`.
+
+CHATGPT: review evidence, then audit ordinary linear/capacitance settings and configuration validation. No merge or release action.
