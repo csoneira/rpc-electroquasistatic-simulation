@@ -63,6 +63,8 @@ def test_region_and_persisted_point_resolve_same_selected_controls(
     other = "ordinary_newton" if representation == "split" else "split_newton"
     assert other not in settings
     controls = settings[label]
+    assert settings["capacitance"] == region["effective_capacitance"][point.point_id]
+    assert settings["capacitance"]["requested_method"] == "direct"
     if representation == "absolute":
         assert settings["ordinary_linear"] == region["effective_ordinary_linear"][point.point_id]
     else:

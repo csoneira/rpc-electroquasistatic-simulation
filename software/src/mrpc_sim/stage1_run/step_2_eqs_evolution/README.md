@@ -95,8 +95,19 @@ solve arguments and preconditioner policy, passive direct factor/cache
 policy, and the common residual acceptance factor. Split points do not
 resolve dormant ordinary controls. These describe available branches,
 not work actually performed. A null GMRES maxiter delegates to SciPy;
-AMG internals delegate to the installed pyamg version. Capacitance
-and stationary policies are not yet fully resolved in this metadata. Older split region manifests may report
+AMG internals delegate to the installed pyamg version.
+Both representations record a separate capacitance policy in region
+`effective_capacitance` and point `capacitance`: selected direct or
+Jacobi-CG method, factorization strategy, caching and linear verification
+tolerances. A CG direct fallback (including later cached solves) retains
+the configured CG tolerance; it is not the direct-only policy. The
+3D direct-only factor uses diagonal scaling, unlike CG fallback LU.
+These policies do not certify the physical charge balance; independent
+edge-charge checks retain their existing criteria. The legacy capacitance
+solver label is supplemented by `capacitance_used_solver` when a solve
+is reported. Split refinement telemetry still describes the last solve
+rather than a full per-refinement history; no work is inferred from policy.
+Stationary policy is not yet fully resolved. Older split region manifests may report
 ordinary Newton settings; use the producing point's split settings where
 available rather than interpreting those legacy region values as split
 solver controls.

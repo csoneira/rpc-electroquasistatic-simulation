@@ -1,9 +1,8 @@
-# RPC-070 handover | 2026-12-10
+# RPC-071 | 2026-12-10
 
-Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Tested `audit/scientific-transparency` commit `4a3ad26a8950d929e718a43281423bbc7e922e86`; parent `ebdd7ec1fa064cae5a5d0fc3be68a7309757c1d7`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
-- New digest `be395d41ea9c1906419f6a335008b08adea7fff057da75ce932f81096f8ecbc0` matched both preflights. Compile passed; expanded focused 214 passed/4 warnings; full 558 passed/4 warnings. Exact push/PR CI passed (558/4 each).
-- Commands, environment, raw-log hashes, and artifact paths: [RPC-070 execution report](../reports/RPC-070-execution.md). Artifacts: `/home/csoneira/rpc-eqs-audit-artifacts/rpc070-4a3ad26a8950d929e718a43281423bbc7e922e86/`.
-
-CHATGPT: jointly review RPC-069/070 evidence, then resolve capacitance policy. No merge or release action.
+- RPC-069/070 accepted jointly: 214 focused/558 full passed, 4 known warnings, exact PR job independently verified. Evidence c6d35a2adf2ef61033a4bc170dc11e88f99a300d.
+- Resolve shared capacitance policy for both representations; direct/CG/cached fallback tolerances, factor/cache semantics, requested vs used solver diagnostics. Preserve physical charge certificates, algorithms, defaults, config/data.
+- [RPC-071 report and bounded commands](../reports/RPC-071.md). Compile, focused then conditional full; explicit env/raw logs. Expect 564 full/4 known warnings; new digest. Record RPC-071-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
+- Next ChatGPT: review evidence, then call-local capacitance refinement telemetry and configuration validation.

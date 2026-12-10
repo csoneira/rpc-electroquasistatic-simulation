@@ -15,11 +15,16 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     ordinary_step_report,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
-    solve_sparse_system, verify_linear_solution,
+    solve_sparse_system, verify_linear_solution, DIRECT_PERMC_SPEC,
 )
 
 
 from .ordinary_linear_policy import ordinary_2d_active_controls
+
+
+from .capacitance_policy import (
+    capacitance_method, capacitance_cg_rtol, capacitance_cg_controls,
+)
 
 
 class RPC2DLinearSolverMixin:
@@ -28,12 +33,7 @@ class RPC2DLinearSolverMixin:
     def _factorize_capacitance(self):
         """Factor the fixed capacitance block used by HV-boundary updates."""
 
-        newton_cfg = self.cfg.get("temporal2d", {}).get("newton", {})
-        method = str(newton_cfg.get("capacitance_solver", "direct")).lower()
-        if method not in {"direct", "jacobi_cg"}:
-            raise ValueError(
-                "temporal2d.newton.capacitance_solver must be 'direct' or 'jacobi_cg'"
-            )
+        method = capacitance_method(self.cfg, "2D")
         self._capacitance_solver = method
         self._last_capacitance_solver_timing = {}
         if method == "jacobi_cg":
@@ -42,13 +42,12 @@ class RPC2DLinearSolverMixin:
             # definite after fixed-node elimination.
             self._factorized_capacitance = None
             return
-        self._factorized_capacitance = splu(self.Cff, permc_spec="MMD_AT_PLUS_A")
+        self._factorized_capacitance = splu(self.Cff, permc_spec=DIRECT_PERMC_SPEC)
 
     def _solve_capacitance(self, rhs):
         """Solve the fixed capacitance system and retain solver telemetry."""
 
-        cfg = self.cfg.get("temporal2d", {}).get("newton", {})
-        rtol = float(cfg.get("capacitance_cg_rtol", 1e-10))
+        rtol = capacitance_cg_rtol(self.cfg, "2D")
         if self._capacitance_solver == "jacobi_cg":
             if self._factorized_capacitance is not None:
                 solve_started = perf_counter()
@@ -58,6 +57,7 @@ class RPC2DLinearSolverMixin:
                     "capacitance_relative_residual": relative,
                     "capacitance_backward_error_inf": backward,
                     "capacitance_solver": "direct_fallback_cached",
+                    "capacitance_used_solver": "direct_fallback_cached",
                     "capacitance_direct_fallback": True,
                     "capacitance_solve_s": perf_counter() - solve_started,
                 }
@@ -65,15 +65,12 @@ class RPC2DLinearSolverMixin:
             report = solve_sparse_system(
                 self.Cff,
                 rhs,
-                method="cg",
-                preconditioner="jacobi",
-                rtol=rtol,
-                maxiter=int(cfg.get("capacitance_cg_maxiter", 2000)),
-                assume_spd=True,
-                fallback_to_direct=True,
+                **capacitance_cg_controls(self.cfg, "2D"),
             )
             self._last_capacitance_solver_timing = {
                 "capacitance_solver": "jacobi_cg",
+                "capacitance_used_solver": report.used_method,
+                "capacitance_backward_error_inf": report.backward_error_inf,
                 "capacitance_cg_iterations": report.iterations,
                 "capacitance_direct_fallback": report.fallback_used,
                 "capacitance_factorization_s": report.factorization_s,
@@ -91,6 +88,7 @@ class RPC2DLinearSolverMixin:
             "capacitance_relative_residual": relative,
             "capacitance_backward_error_inf": backward,
             "capacitance_solver": "direct",
+            "capacitance_used_solver": "direct",
             "capacitance_solve_s": perf_counter() - solve_started,
             "capacitance_direct_fallback": False,
         }
@@ -114,7 +112,7 @@ class RPC2DLinearSolverMixin:
             matrix = (self.Cff / dt_key + self.Gff).tocsc()
             self._step_factorization = splu(
                 matrix,
-                permc_spec="MMD_AT_PLUS_A",
+                permc_spec=DIRECT_PERMC_SPEC,
             )
             self._step_factorization_dt = dt_key
             factorization_s = perf_counter() - factorization_started
