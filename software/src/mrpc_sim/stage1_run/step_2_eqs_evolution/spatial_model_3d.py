@@ -44,6 +44,9 @@ from .ordinary_linear_policy import (
 )
 
 
+from .capacitance_reporting import CapacitanceSolveHistory
+
+
 class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolverMixin):
     dimension = "3D"
 
@@ -119,7 +122,6 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         # requested. Campaign 1 starts with every electrode at zero, so defer
         # its potentially expensive 3D factorization until HV is applied.
         self._factorized_capacitance = None
-        self._capacitance_factorization_s = 0.0
         self._step_factorization_dt = None
         self._step_factorization = None
         self._step_factorizations = OrderedDict()
@@ -193,12 +195,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             voltage = self.full_from_free(np.zeros(len(self.free_idx), dtype=float))
             diagnostics.update(electrostatic_initial_charge_diagnostics(self, voltage))
             return voltage
-        free_potential, solve_s = self._capacitance_solve(-self.Cfb @ self.fixed_V)
+        solves = CapacitanceSolveHistory(self._capacitance_solve)
+        free_potential = solves(-self.Cfb @ self.fixed_V)
         voltage = self.full_from_free(free_potential)
         diagnostics.update({
-            "capacitance_factorization_s": self._capacitance_factorization_s,
-            "capacitance_solve_s": solve_s,
-            **self._last_capacitance_solver_timing,
+            **solves.diagnostics(),
             **electrostatic_initial_charge_diagnostics(self, voltage),
         })
         return voltage
@@ -212,21 +213,13 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         return BoundaryStateReport(state, diagnostics)
 
     def _initial_split_state(self, diagnostics, *, min_conductance_S=None):
-        factorization_s = solve_s = 0.
-        def solve_free(rhs):
-            nonlocal factorization_s, solve_s
-            solution, elapsed = self._capacitance_solve(rhs)
-            factorization_s += self._capacitance_factorization_s
-            solve_s += elapsed
-            return solution
+        solves = CapacitanceSolveHistory(self._capacitance_solve)
         state, metrics = solve_split_electrostatic_state(
-            self, solve_free, min_conductance_S=min_conductance_S,
+            self, solves, min_conductance_S=min_conductance_S,
         )
         diagnostics.update({
-            **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
+            **solves.diagnostics(),
             **metrics,
-            "capacitance_factorization_s": factorization_s,
-            "capacitance_solve_s": solve_s,
         })
         return state
 
@@ -248,8 +241,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             raise ValueError("hv_scale must be finite and non-negative")
         if not np.isfinite(flux_scale) or flux_scale < 0.0:
             raise ValueError("flux_scale must be finite and non-negative")
-        factorization_s = 0.0
-        capacitance_solve_s = 0.0
+        solves = CapacitanceSolveHistory(self._capacitance_solve)
         with np.errstate(over="ignore", invalid="ignore"):
             next_fixed = self._nominal_fixed_V * hv_scale
             next_flux = self._nominal_flux_Hz_cm2 * flux_scale
@@ -265,22 +257,14 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             })
             return None
         if isinstance(potential_V, SplitVoltageState):
-            def solve_free(rhs):
-                nonlocal factorization_s, capacitance_solve_s
-                solution, elapsed = self._capacitance_solve(rhs)
-                factorization_s += self._capacitance_factorization_s
-                capacitance_solve_s += elapsed
-                return solution
             updated, certificate = apply_split_capacitive_jump(
-                self, potential_V, next_fixed, solve_free,
+                self, potential_V, next_fixed, solves,
                 min_conductance_S=self.cfg.get("temporal3d", {}).get("newton", {}).get(
                     "split_reference_min_conductance_S"),
             )
             diagnostics.update({
-                **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
+                **solves.diagnostics(),
                 **certificate,
-                "capacitance_factorization_s": factorization_s,
-                "capacitance_solve_s": capacitance_solve_s,
                 "operation_total_s": perf_counter() - operation_started,
             })
             self._flux_Hz_cm2 = next_flux
@@ -292,8 +276,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         delta = next_fixed - self.fixed_V
         certificate = {}
         if np.any(delta):
-            free_delta, capacitance_solve_s = self._capacitance_solve(-(self.Cfb @ delta))
-            factorization_s = self._capacitance_factorization_s
+            free_delta = solves(-(self.Cfb @ delta))
             jump = np.zeros(self.N)
             jump[self.fixed_idx] = delta
             jump[self.free_idx] = free_delta
@@ -305,15 +288,9 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         self._flux_Hz_cm2 = next_flux
         self.fixed_V = next_fixed
         diagnostics.update({
-            "capacitance_factorization_s": factorization_s,
-            "capacitance_solve_s": capacitance_solve_s,
+            **solves.diagnostics(),
             "operation_total_s": perf_counter() - operation_started,
             **certificate,
-            **(
-                self._last_capacitance_solver_timing
-                if potential_V is not None and np.any(delta)
-                else {}
-            ),
         })
         return updated
 

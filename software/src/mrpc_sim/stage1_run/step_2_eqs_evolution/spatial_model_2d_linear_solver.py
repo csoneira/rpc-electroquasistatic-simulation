@@ -22,6 +22,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
 from .ordinary_linear_policy import ordinary_2d_active_controls
 
 
+from .capacitance_reporting import CapacitanceSolveReport
 from .capacitance_policy import (
     capacitance_method, capacitance_cg_rtol, capacitance_cg_controls,
 )
@@ -35,7 +36,6 @@ class RPC2DLinearSolverMixin:
 
         method = capacitance_method(self.cfg, "2D")
         self._capacitance_solver = method
-        self._last_capacitance_solver_timing = {}
         if method == "jacobi_cg":
             # Avoid building a direct factorization that the configured solver
             # will not use. The capacitance matrix is symmetric positive
@@ -45,7 +45,7 @@ class RPC2DLinearSolverMixin:
         self._factorized_capacitance = splu(self.Cff, permc_spec=DIRECT_PERMC_SPEC)
 
     def _solve_capacitance(self, rhs):
-        """Solve the fixed capacitance system and retain solver telemetry."""
+        """Return the solution and diagnostics of this capacitance solve."""
 
         rtol = capacitance_cg_rtol(self.cfg, "2D")
         if self._capacitance_solver == "jacobi_cg":
@@ -53,7 +53,7 @@ class RPC2DLinearSolverMixin:
                 solve_started = perf_counter()
                 result = self._factorized_capacitance.solve(rhs)
                 relative, backward = verify_linear_solution(self.Cff, rhs, result, rtol=rtol, context="cached 2D capacitance fallback")
-                self._last_capacitance_solver_timing = {
+                diagnostics = {
                     "capacitance_relative_residual": relative,
                     "capacitance_backward_error_inf": backward,
                     "capacitance_solver": "direct_fallback_cached",
@@ -61,13 +61,13 @@ class RPC2DLinearSolverMixin:
                     "capacitance_direct_fallback": True,
                     "capacitance_solve_s": perf_counter() - solve_started,
                 }
-                return result
+                return CapacitanceSolveReport(result, diagnostics)
             report = solve_sparse_system(
                 self.Cff,
                 rhs,
                 **capacitance_cg_controls(self.cfg, "2D"),
             )
-            self._last_capacitance_solver_timing = {
+            diagnostics = {
                 "capacitance_solver": "jacobi_cg",
                 "capacitance_used_solver": report.used_method,
                 "capacitance_backward_error_inf": report.backward_error_inf,
@@ -79,12 +79,12 @@ class RPC2DLinearSolverMixin:
             }
             if report.fallback_used:
                 self._factorized_capacitance = report.direct_factorization
-            return report.solution
+            return CapacitanceSolveReport(report.solution, diagnostics)
 
         solve_started = perf_counter()
         result = self._factorized_capacitance.solve(rhs)
         relative, backward = verify_linear_solution(self.Cff, rhs, result, context="2D capacitance")
-        self._last_capacitance_solver_timing = {
+        diagnostics = {
             "capacitance_relative_residual": relative,
             "capacitance_backward_error_inf": backward,
             "capacitance_solver": "direct",
@@ -92,7 +92,7 @@ class RPC2DLinearSolverMixin:
             "capacitance_solve_s": perf_counter() - solve_started,
             "capacitance_direct_fallback": False,
         }
-        return result
+        return CapacitanceSolveReport(result, diagnostics)
 
     def implicit_step(self, Vold, dt, tol=None, max_iter=None):
         """Return the voltage only (legacy array-returning API)."""

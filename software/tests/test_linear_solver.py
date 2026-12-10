@@ -189,6 +189,7 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
     )
     states = {}
     models = {}
+    reports = {}
     for solver in ("direct", "jacobi_cg"):
         cfg = deepcopy(point.cfg)
         cfg["temporal2d"]["newton"].update(
@@ -196,7 +197,8 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
         )
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
-        states[solver] = model.initial_state()
+        reports[solver] = model.initial_state_report()
+        states[solver] = reports[solver].state
         models[solver] = model
 
     np.testing.assert_allclose(
@@ -208,7 +210,7 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
         rtol=1e-9,
         atol=2e-3,
     )
-    timing = models["jacobi_cg"]._last_capacitance_solver_timing
+    timing = reports["jacobi_cg"].diagnostics
     assert timing["capacitance_solver"] == "jacobi_cg"
     assert not timing["capacitance_direct_fallback"]
     assert timing["capacitance_relative_residual"] < 1e-11

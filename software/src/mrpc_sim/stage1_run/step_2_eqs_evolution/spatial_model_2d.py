@@ -27,6 +27,9 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_geometry import (
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_network import RPC2DNetworkMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_linear_solver import RPC2DLinearSolverMixin
 
+from .capacitance_reporting import CapacitanceSolveHistory
+
+
 class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolverMixin):
     """Full-WORLD x-z electroquasistatic nodal finite-volume model.
 
@@ -215,10 +218,11 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         return BoundaryStateReport(state, diagnostics)
 
     def _initial_state(self, diagnostics):
-        vf = self._solve_capacitance(-self.Cfb @ self.fixed_V)
+        solves = CapacitanceSolveHistory(self._solve_capacitance)
+        vf = solves(-self.Cfb @ self.fixed_V)
         voltage = self.full_from_free(vf)
         diagnostics.update({
-            **self._last_capacitance_solver_timing,
+            **solves.diagnostics(),
             **electrostatic_initial_charge_diagnostics(self, voltage),
         })
         return voltage
@@ -232,11 +236,12 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         return BoundaryStateReport(state, diagnostics)
 
     def _initial_split_state(self, diagnostics, *, min_conductance_S=None):
+        solves = CapacitanceSolveHistory(self._solve_capacitance)
         state, metrics = solve_split_electrostatic_state(
-            self, self._solve_capacitance, min_conductance_S=min_conductance_S,
+            self, solves, min_conductance_S=min_conductance_S,
         )
         diagnostics.update({
-            **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
+            **solves.diagnostics(),
             **metrics,
         })
         return state
@@ -269,14 +274,15 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             self.flux_Hz_cm2 = next_flux
             self.fixed_V = next_fixed
             return None
+        solves = CapacitanceSolveHistory(self._solve_capacitance)
         if isinstance(potential_V, SplitVoltageState):
             updated, certificate = apply_split_capacitive_jump(
-                self, potential_V, next_fixed, self._solve_capacitance,
+                self, potential_V, next_fixed, solves,
                 min_conductance_S=self.cfg.get("temporal2d", {}).get("newton", {}).get(
                     "split_reference_min_conductance_S"),
             )
             diagnostics.update({
-                **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
+                **solves.diagnostics(),
                 **certificate,
             })
             self.flux_Hz_cm2 = next_flux
@@ -287,13 +293,13 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             raise ValueError("potential_V has incompatible shape or values for operation update")
         fixed_delta = next_fixed - self.fixed_V
         if np.any(fixed_delta):
-            free_delta = self._solve_capacitance(-(self.Cfb @ fixed_delta))
+            free_delta = solves(-(self.Cfb @ fixed_delta))
             jump = np.zeros(self.N)
             jump[self.fixed_idx] = fixed_delta
             jump[self.free_idx] = free_delta
             certificate = certify_ordinary_capacitive_jump(self, jump)
             diagnostics.update({
-                **self._last_capacitance_solver_timing, **certificate,
+                **solves.diagnostics(), **certificate,
             })
             V[self.free_idx] += free_delta
         V[self.fixed_idx] = next_fixed

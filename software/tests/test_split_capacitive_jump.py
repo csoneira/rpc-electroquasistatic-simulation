@@ -109,6 +109,13 @@ def test_split_backend_recovers_extreme_weak_edge(dimension):
     span = model.nominal_fixed_V.max()-model.nominal_fixed_V.min()
     np.testing.assert_allclose(state.correction_V[f],-span*1e-18,rtol=1e-14,atol=0.)
     assert report.diagnostics["hv_jump_refinements"] == 1
+    assert report.diagnostics["capacitance_solve_count"] == 2
+    rows = report.diagnostics["capacitance_solves"]
+    assert len(rows) == 2
+    assert all(row["capacitance_used_solver"] == "direct" for row in rows)
+    assert report.diagnostics["capacitance_solve_s"] == sum(row["capacitance_solve_s"] for row in rows)
+    assert report.diagnostics["capacitance_max_backward_error_inf"] == max(
+        row["capacitance_backward_error_inf"] for row in rows)
 
 
 def test_grouped_split_jump_preserves_finite_lead_and_next_implicit_step():

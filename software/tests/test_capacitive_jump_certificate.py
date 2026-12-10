@@ -106,10 +106,11 @@ def test_failed_backend_operation_does_not_publish_setpoints(dimension, failure,
     fixed = model.fixed_V.copy()
     flux = model.flux_Hz_cm2
     if failure == "bad_jump":
-        if dimension == "2D":
-            monkeypatch.setattr(model, "_solve_capacitance", lambda rhs: np.zeros_like(rhs))
-        else:
-            monkeypatch.setattr(model, "_capacitance_solve", lambda rhs: (np.zeros_like(rhs), 0.))
+        from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitance_reporting import CapacitanceSolveReport
+        monkeypatch.setattr(
+            model, "_solve_capacitance" if dimension == "2D" else "_capacitance_solve",
+            lambda rhs: CapacitanceSolveReport(np.zeros_like(rhs), {}),
+        )
         with pytest.raises(RuntimeError, match="free-node charge conservation"):
             model.apply_operations(hv_scale=0.5, flux_scale=0., potential_V=state)
     elif failure == "bad_shape":

@@ -32,6 +32,7 @@ class _DiagonallyScaledFactor:
         return self.scale * self.factor.solve(self.scale * rhs)
 
 
+from .capacitance_reporting import CapacitanceSolveReport
 from .capacitance_policy import (
     capacitance_method, capacitance_cg_rtol, capacitance_cg_controls,
 )
@@ -41,70 +42,60 @@ class RPC3DLinearSolverMixin:
     """Own capacitance solves and cached implicit-step matrix factorizations."""
 
     def _capacitance_solve(self, rhs):
+        """Return the solution and diagnostics of this capacitance solve."""
         solver = capacitance_method(self.cfg, "3D")
-        cg_elapsed_s = 0.0
         rtol = capacitance_cg_rtol(self.cfg, "3D")
         if solver == "jacobi_cg" and self._factorized_capacitance is not None:
             started = perf_counter()
             solution = self._factorized_capacitance.solve(rhs)
             solve_elapsed = perf_counter() - started
             relative, backward = verify_linear_solution(self.Cff, rhs, solution, rtol=rtol, context="cached 3D capacitance fallback")
-            self._capacitance_factorization_s = 0.0
-            self._last_capacitance_solver_timing = {
+            return CapacitanceSolveReport(solution, {
                 "capacitance_linear_residual": relative,
                 "capacitance_backward_error_inf": backward,
                 "capacitance_solver": "direct_fallback_cached",
                 "capacitance_used_solver": "direct_fallback_cached",
                 "capacitance_cg_iterations": 0,
                 "capacitance_direct_fallback": True,
-            }
-            return solution, solve_elapsed
+                "capacitance_factorization_s": 0.0,
+                "capacitance_solve_s": solve_elapsed,
+            })
         if solver == "jacobi_cg":
             report = solve_sparse_system(
-                self.Cff,
-                rhs,
-                **capacitance_cg_controls(self.cfg, "3D"),
+                self.Cff, rhs, **capacitance_cg_controls(self.cfg, "3D"),
             )
-            solution = report.solution
-            self._last_capacitance_solver_timing = {
+            if report.fallback_used:
+                self._factorized_capacitance = report.direct_factorization
+            return CapacitanceSolveReport(report.solution, {
                 "capacitance_solver": "jacobi_cg",
                 "capacitance_used_solver": report.used_method,
                 "capacitance_backward_error_inf": report.backward_error_inf,
                 "capacitance_cg_iterations": report.iterations,
                 "capacitance_direct_fallback": report.fallback_used,
                 "capacitance_linear_residual": report.relative_residual,
-            }
-            self._capacitance_factorization_s = report.factorization_s
-            if report.fallback_used:
-                self._factorized_capacitance = report.direct_factorization
-            return solution, report.solve_s
-        else:
-            self._last_capacitance_solver_timing = {
-                "capacitance_solver": "direct",
-                "capacitance_used_solver": "direct",
-                "capacitance_cg_iterations": 0,
-                "capacitance_direct_fallback": False,
-            }
+                "capacitance_factorization_s": report.factorization_s,
+                "capacitance_solve_s": report.solve_s,
+            })
+        factorization_s = 0.0
         if self._factorized_capacitance is None:
             started = perf_counter()
             self._factorized_capacitance = _DiagonallyScaledFactor(self.Cff)
-            self._capacitance_factorization_s = perf_counter() - started
-        else:
-            self._capacitance_factorization_s = 0.0
+            factorization_s = perf_counter() - started
         started = perf_counter()
         solution = self._factorized_capacitance.solve(rhs)
         solve_elapsed = perf_counter() - started
         relative, backward = verify_linear_solution(self.Cff, rhs, solution, context="3D capacitance")
-        self._last_capacitance_solver_timing.update(
-            capacitance_linear_residual=relative, capacitance_backward_error_inf=backward,
-        )
-        self._last_capacitance_solver_timing["capacitance_direct_fallback"] = (
-            solver == "jacobi_cg"
-        )
-        self._last_capacitance_solver_timing["capacitance_cg_elapsed_s"] = (
-            cg_elapsed_s
-        )
-        return solution, cg_elapsed_s + solve_elapsed
+        return CapacitanceSolveReport(solution, {
+            "capacitance_solver": "direct",
+            "capacitance_used_solver": "direct",
+            "capacitance_cg_iterations": 0,
+            "capacitance_direct_fallback": False,
+            "capacitance_linear_residual": relative,
+            "capacitance_backward_error_inf": backward,
+            "capacitance_cg_elapsed_s": 0.0,
+            "capacitance_factorization_s": factorization_s,
+            "capacitance_solve_s": solve_elapsed,
+        })
 
     def _step_factor_for_dt(
         self, matrix, dt, cache_size, *, preconditioner_max_dt_ratio=1.0

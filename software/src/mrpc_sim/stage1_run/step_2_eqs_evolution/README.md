@@ -105,8 +105,15 @@ the configured CG tolerance; it is not the direct-only policy. The
 These policies do not certify the physical charge balance; independent
 edge-charge checks retain their existing criteria. The legacy capacitance
 solver label is supplemented by `capacitance_used_solver` when a solve
-is reported. Split refinement telemetry still describes the last solve
-rather than a full per-refinement history; no work is inferred from policy.
+is reported. Boundary reports contain ordered `capacitance_solves` diagnostics and
+`capacitance_solve_count` for completed solves within that operation.
+Top-level solver labels and legacy residual keys describe the final solve;
+times and CG iterations are totals, fallback is any fallback, and
+`capacitance_max_relative_residual` and
+`capacitance_max_backward_error_inf` describe maxima across solves.
+No solver label or residual is inferred for an operation without a solve.
+Construction-time factorization is not counted as operation work.
+Failed operations still raise rather than return a success report.
 Stationary policy is not yet fully resolved. Older split region manifests may report
 ordinary Newton settings; use the producing point's split settings where
 available rather than interpreting those legacy region values as split

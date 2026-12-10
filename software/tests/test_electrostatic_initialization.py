@@ -63,6 +63,13 @@ def test_driver_default_initialization_preserves_weak_charge(dimension):
                                -span*1e-18,rtol=1e-14,atol=0.)
     event = next(e for e in events if e["event"] == "initialize_state")
     assert event["details"]["initial_refinements"] == 1
+    assert event["details"]["capacitance_solve_count"] == 2
+    solves = event["details"]["capacitance_solves"]
+    assert len(solves) == 2
+    assert all(row["capacitance_used_solver"] == "direct" for row in solves)
+    assert event["details"]["capacitance_solve_s"] == sum(row["capacitance_solve_s"] for row in solves)
+    assert event["details"]["capacitance_max_backward_error_inf"] == max(
+        row["capacitance_backward_error_inf"] for row in solves)
     assert event["details"]["initial_free_charge_certified"] is True
     assert event["details"]["initial_free_charge_relative_error"] < 1e-6
 
@@ -106,6 +113,8 @@ def test_zero_hv_split_initial_state_does_not_solve(dimension, monkeypatch):
     assert not np.any(state.reference_V)
     assert not np.any(state.correction_V)
     assert report.diagnostics["initial_free_charge_residual_inf_C"] == 0.
+    assert "capacitance_solves" not in report.diagnostics
+    assert "capacitance_used_solver" not in report.diagnostics
 
 
 @pytest.mark.parametrize("dimension", ["2D","3D"])
