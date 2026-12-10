@@ -184,7 +184,7 @@ class RPC2DLinearSolverMixin:
                 phase_started = perf_counter()
                 J = (
                     base
-                    + self._source_jac(V, deposition)
+                    + self.deposition_residual_jacobian(deposition)
                 )
                 jacobian_assembly_s += perf_counter() - phase_started
                 solve_report = solve_sparse_system(

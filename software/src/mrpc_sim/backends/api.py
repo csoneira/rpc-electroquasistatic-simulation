@@ -129,7 +129,15 @@ class EQSSpatialModel(Protocol):
     def deposition_from_gap_fields(self, fields: np.ndarray, *, structural_polarity=None) -> DepositionResult: ...
     def deposition_connectivity_kernels(self, potential_V: np.ndarray) -> tuple: ...
     def full_from_free(self, free_potential_V: np.ndarray) -> np.ndarray: ...
-    def _source_jac(self, potential_V: np.ndarray | None, deposition: DepositionResult) -> spmatrix: ...
+    def deposition_residual_jacobian(self, deposition: DepositionResult) -> spmatrix:
+        """Return -dI_dep,f/dV_f (S) in free_idx order.
+
+        Use the evaluated deposition result for the current Newton iterate,
+        with the same model geometry and applied flux. Preserve the producer's
+        linearization convention at nonsmooth fields; never reconstruct an
+        absolute voltage from a split state for this operation.
+        """
+        ...
 
 
 class SpatialBackend(Protocol):

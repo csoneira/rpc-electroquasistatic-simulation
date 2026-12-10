@@ -1,9 +1,8 @@
-# RPC-066 handover | 2026-12-10
+# RPC-067 | 2026-12-10
 
-Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Tested `audit/scientific-transparency` commit `66a79aad527c7aff7cf987195a19a20c382d0c34`; parent `74b198b46784ffe33163e5eb3c4667a02dc46de9`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
-- New digest `fb138052a73a8804fb43afe7cb3334eb4bc4840b4b1d018d7934fb3f9190e227` matched both preflights. Compile passed; focused 196 passed; full 538 passed, 4 known warnings. Exact push/PR CI passed (538/4 each).
-- Commands, environment, raw-log hashes, and artifact paths: [RPC-066 execution report](../reports/RPC-066-execution.md). Artifacts: `/home/csoneira/rpc-eqs-audit-artifacts/rpc066-66a79aad527c7aff7cf987195a19a20c382d0c34/`.
-
-CHATGPT: review evidence, then inspect the numerical residual Jacobian contract. No merge or release action.
+- RPC-066 accepted: 196 focused/538 full passed, 4 known warnings, exact PR job independently verified. Evidence 1a01585bcf10a951325e69aed03c6d19760933b1.
+- Replace private _source_jac with public deposition_residual_jacobian(deposition), requiring evaluated source, documenting sign/units/free-node ordering. Shared stationary/split/2D Newton callers migrated. Preserve nonlocal 2D and optimized ordinary 3D paths, nonsmooth conventions and split precision; no physics/config/data changes.
+- [RPC-067 report and bounded commands](../reports/RPC-067.md). Compile, focused then conditional full suite, one shell with explicit env and raw logs. Expect 544 full/4 known warnings; new digest. Record RPC-067-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
+- Next ChatGPT: review evidence, then configuration validation/effective numerical defaults.

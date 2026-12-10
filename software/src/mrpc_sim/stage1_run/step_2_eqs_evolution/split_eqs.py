@@ -465,7 +465,7 @@ class SplitEQSSolver:
         max_linear_residual = None
         for iteration in range(1, max_iter + 1):
             dep, cond, disp, residual, error = evaluate(state)
-            jac = model._source_jac(None, dep)
+            jac = model.deposition_residual_jacobian(dep)
             _check_local_stationary_modes(membership, jac, residual[free], iteration)
             rhs = -np.asarray(residual[free], dtype=float)
             matrix = base + jac

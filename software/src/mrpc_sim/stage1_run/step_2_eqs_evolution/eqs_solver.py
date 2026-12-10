@@ -476,7 +476,7 @@ def solve_stationary_eqs(
         F = model.Gff @ vf - boundary_rhs - I[model.free_idx]
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
-        source_jacobian = model._source_jac(V, deposition)
+        source_jacobian = model.deposition_residual_jacobian(deposition)
         _check_local_stationary_modes(floating_membership, source_jacobian, F, iteration)
         J = model.Gff + source_jacobian
         matrix, rhs = J, -F

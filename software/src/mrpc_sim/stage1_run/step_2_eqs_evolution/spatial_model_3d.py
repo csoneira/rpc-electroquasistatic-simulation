@@ -694,16 +694,14 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             shape=(len(self.free_idx), len(self.free_idx)),
         ).tocsc()
 
-    def _source_jac(self, potential_V, deposition=None):
-        if deposition is not None:
-            derivative = np.asarray(deposition.dcharge_dratio_C).reshape(
-                self._deposition_geometry.source_shape
-            ).copy()
-            sign = np.asarray(deposition.field_sign).reshape(self._deposition_geometry.source_shape)
-            charge = np.asarray(deposition.charge_C_per_event).reshape(self._deposition_geometry.source_shape)
-            derivative[(sign == 0.0) & (charge != 0.0)] = 0.0
-        else:
-            derivative = self._local_deposition_terms(potential_V)[2]
+    def deposition_residual_jacobian(self, deposition):
+        """Assemble -dI_dep,f/dV_f (S) for supported local 3D transport."""
+        derivative = np.asarray(deposition.dcharge_dratio_C).reshape(
+            self._deposition_geometry.source_shape
+        ).copy()
+        sign = np.asarray(deposition.field_sign).reshape(self._deposition_geometry.source_shape)
+        charge = np.asarray(deposition.charge_C_per_event).reshape(self._deposition_geometry.source_shape)
+        derivative[(sign == 0.0) & (charge != 0.0)] = 0.0
         return self._local_source_jacobian(derivative)
 
     def potential_grid(self, potential_V):

@@ -370,9 +370,8 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         deposition = self.deposition_result(V)
         return deposition.current_A, deposition.gap_current_density_A_cm2
 
-    def _source_jac(self, V, deposition=None):
-        if deposition is None:
-            deposition = self.deposition_result(V)
+    def deposition_residual_jacobian(self, deposition):
+        """Assemble -dI_dep,f/dV_f (S) from the evaluated transport result."""
         return local_gap_column_residual_jacobian(
             result=deposition,
             geometry=self.deposition_geometry,

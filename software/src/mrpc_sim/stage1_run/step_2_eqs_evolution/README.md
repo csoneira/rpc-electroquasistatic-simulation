@@ -64,6 +64,18 @@ conductance operators. The model applies fixed-node boundary conditions and
 exposes `C_ff`, `G_ff`, the deposition source, and the implicit update to the
 integrator.
 
+Shared stationary and split Newton solvers, and the 2D ordinary Newton
+step, obtain the source contribution through
+`model.deposition_residual_jacobian(deposition)`. The input must be the
+already evaluated deposition result at the same iterate, geometry and
+applied flux. The returned sparse matrix is -dI_dep,f/dV_f in siemens,
+ordered by free_idx. This is a residual derivative, not a second deposition
+evaluation. At nonsmooth fields it preserves the established linearization
+convention instead of claiming a nonexistent classical derivative.
+The split solver evaluates deposition from signed split field differences,
+never from rounded absolute voltages. The ordinary 3D step retains its local
+optimized current/derivative assembly without building a full transport kernel.
+
 ## What to edit
 
 | Goal | Start here |

@@ -28,7 +28,7 @@ def _active_lead(lead):
         return evaluate_local_gap_column_deposition(
             E_V_m=fields, E0_V_m=2000., local_flux_Hz_cm2=np.array([1.]),
             geometry=geom, cfg=cfg, structural_polarity=structural_polarity)
-    def jacobian(_, dep):
+    def jacobian(dep):
         return deposition_residual_jacobian(
             result=dep, geometry=geom, E0_V_m=2000., gap_m=1.,
             global_to_free=np.array([-1, 0, -1]))
@@ -37,7 +37,7 @@ def _active_lead(lead):
         G=g, C=c, Gff=g[free,:][:,free], Gfb=g[free,:][:,fixed],
         Cff=c[free,:][:,free], cfg=cfg, gap=1., flux_Hz_cm2=1.,
         deposition_geometry=geom, deposition_from_gap_fields=deposition,
-        _source_jac=jacobian,
+        deposition_residual_jacobian=jacobian,
     )
 
 
@@ -103,7 +103,7 @@ def test_continuous_zero_spread_jacobian_at_zero_signed_field(dimension):
     dep = model.deposition_result(state)
     assert not np.any(dep.current_A)
     assert not np.any(dep.field_sign)
-    jacobian = model._source_jac(state, dep)
+    jacobian = model.deposition_residual_jacobian(dep)
     assert jacobian.nnz > 0
     direction = np.linspace(-1., 1., model.free_idx.size)
     perturbation = np.zeros(model.N)
@@ -129,7 +129,7 @@ def test_discontinuous_constant_charge_does_not_invent_zero_field_slope(dimensio
     model.apply_operations(hv_scale=0., flux_scale=1.)
     state = model.initial_state()
     assert not np.any(model.deposition_result(state).current_A)
-    assert model._source_jac(state).nnz == 0
+    assert model.deposition_residual_jacobian(model.deposition_result(state)).nnz == 0
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
