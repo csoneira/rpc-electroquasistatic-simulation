@@ -32,7 +32,7 @@ def test_isolated_conductor_preserves_nonzero_total_charge():
     g = csc_matrix([[4.0, -4.0], [-4.0, 4.0]])
     c = csc_matrix([[3.0, -1.0], [-1.0, 4.0]])
     model = SimpleNamespace(
-        cfg={}, _flux_Hz_cm2=0.0, N=4, free_idx=np.array([1, 2]),
+        cfg={}, flux_Hz_cm2=0.0, N=4, free_idx=np.array([1, 2]),
         fixed_idx=np.array([0, 3]), fixed_V=np.array([10.0, 0.0]),
         Gff=g, Gfb=csc_matrix((2, 2)), Cff=c,
         full_from_free=lambda vf: np.r_[10.0, vf, 0.0],

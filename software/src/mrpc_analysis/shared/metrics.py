@@ -141,7 +141,7 @@ def temporal_history_dataframe(result) -> pd.DataFrame:
             weights = _source_weights(model, fields.shape)
             deposition = model.deposition_result(potential_V)
             mean, median, std, minimum, maximum = _weighted_summary(fields, weights)
-            flux = float(model._flux_Hz_cm2)
+            flux = float(model.flux_Hz_cm2)
             if hasattr(model, "local_flux_Hz_cm2"):
                 local_flux = model.local_flux_Hz_cm2
                 source_widths = model.deposition_wx

@@ -120,7 +120,7 @@ def test_terminal_group_edge_reaction_avoids_large_common_mode_cancellation():
     new = np.array([2000.0, 2000.0, 0.0])
     model = SimpleNamespace(
         N=3, G=G, C=C, fixed_idx=np.arange(3), free_idx=np.array([], dtype=int),
-        nominal_fixed_V=new.copy(), _flux_Hz_cm2=0.0,
+        nominal_fixed_V=new.copy(), flux_Hz_cm2=0.0,
         deposition_result=lambda _: SimpleNamespace(current_A=np.zeros(3)),
     )
     assert abs(float((G @ new)[:2].sum()) - 2e-9) > 1e-10

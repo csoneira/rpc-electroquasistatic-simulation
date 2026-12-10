@@ -38,7 +38,7 @@ def _model(flat=False):
     return SimpleNamespace(
         cfg=cfg, N=4, fixed_idx=fixed, free_idx=free, fixed_V=np.array([10., 0.]),
         C=c, G=g, Cff=c[free,:][:,free], Gff=g[free,:][:,free],
-        Gfb=g[free,:][:,fixed], gap=1., _flux_Hz_cm2=1.,
+        Gfb=g[free,:][:,fixed], gap=1., flux_Hz_cm2=1.,
         deposition_geometry=geometry, deposition_from_gap_fields=dep,
         deposition_result=result, _source_jac=jac,
         deposition_connectivity_kernels=lambda v: tuple(result(v,p).kernel for p in (-1,1)),

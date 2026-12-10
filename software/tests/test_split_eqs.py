@@ -35,7 +35,7 @@ def _active_lead(lead):
     return SimpleNamespace(
         N=3, fixed_idx=fixed, free_idx=free, fixed_V=np.array([2000., 0.]),
         G=g, C=c, Gff=g[free,:][:,free], Gfb=g[free,:][:,fixed],
-        Cff=c[free,:][:,free], cfg=cfg, gap=1., _flux_Hz_cm2=1.,
+        Cff=c[free,:][:,free], cfg=cfg, gap=1., flux_Hz_cm2=1.,
         deposition_geometry=geom, deposition_from_gap_fields=deposition,
         _source_jac=jacobian,
     )

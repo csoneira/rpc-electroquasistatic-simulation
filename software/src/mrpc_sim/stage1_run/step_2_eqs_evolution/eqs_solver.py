@@ -411,7 +411,7 @@ def solve_stationary_eqs(
         return StationaryEQSResult(model.full_from_free(np.empty(0)), 0, 0.0)
 
     passive = (
-        getattr(model, "_flux_Hz_cm2", None) == 0.0
+        getattr(model, "flux_Hz_cm2", None) == 0.0
         or cfg.get("rate_loading", {}).get("deposited_charge_model") == "zero"
     )
     if passive:

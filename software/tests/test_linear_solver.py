@@ -253,12 +253,8 @@ def test_3d_base_preconditioned_gmres_matches_direct_physical_step():
         atol=2e-3,
     )
     np.testing.assert_allclose(
-        models["base_preconditioned_gmres"]._local_deposition_current(
-            models["base_preconditioned_gmres"]._local_deposition_terms(iterative)
-        ),
-        models["direct"]._local_deposition_current(
-            models["direct"]._local_deposition_terms(direct)
-        ),
+        models["base_preconditioned_gmres"].deposition_current_A(iterative),
+        models["direct"].deposition_current_A(direct),
         rtol=1e-9,
         atol=1e-18,
     )

@@ -155,6 +155,16 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         return self._deposition_geometry
 
     @property
+    def flux_Hz_cm2(self) -> float:
+        """Applied uniform incident flux in events/(s cm²)."""
+        return self._flux_Hz_cm2
+
+    @property
+    def nominal_flux_Hz_cm2(self) -> float:
+        """Nominal reference incident flux before operation scaling."""
+        return self._nominal_flux_Hz_cm2
+
+    @property
     def nominal_fixed_V(self) -> np.ndarray:
         """Return nominal Dirichlet setpoints in V, independent of HV scale."""
         return self._nominal_fixed_V.copy()
@@ -597,6 +607,10 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         for index, (lower, upper) in enumerate(self.gap_rows):
             fields[index] = (grid[upper] - grid[lower]) / self.gap
         return fields
+
+    def deposition_current_A(self, potential_V):
+        """Return nodal currents without constructing the full local transport kernel."""
+        return self._local_deposition_current(self._local_deposition_terms(potential_V))
 
     def deposition_result(self, potential_V, *, structural_polarity=None):
         return self.deposition_from_gap_fields(

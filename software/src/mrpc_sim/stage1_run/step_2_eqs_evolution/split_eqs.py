@@ -422,7 +422,7 @@ class SplitEQSSolver:
         constraints = membership = None
         base = model.Gff
         if dt is None:
-            passive = (getattr(model, "_flux_Hz_cm2", None) == 0
+            passive = (getattr(model, "flux_Hz_cm2", None) == 0
                        or model.cfg.get("rate_loading", {}).get("deposited_charge_model") == "zero")
             kernels = () if passive else tuple(
                 self._deposition(old, polarity).kernel for polarity in (-1, 1)

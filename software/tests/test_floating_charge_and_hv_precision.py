@@ -23,7 +23,7 @@ def test_floating_component_charge_ignores_internal_capacitance(internal_C):
     g = laplacian(4, np.array([1]), np.array([2]), np.array([4.]))
     free, fixed = np.array([1, 2]), np.array([0, 3])
     model = SimpleNamespace(
-        cfg={}, _flux_Hz_cm2=0., N=4, C=c, G=g, free_idx=free, fixed_idx=fixed,
+        cfg={}, flux_Hz_cm2=0., N=4, C=c, G=g, free_idx=free, fixed_idx=fixed,
         fixed_V=np.array([10., 0.]), Cff=c[free,:][:,free],
         Gff=g[free,:][:,free], Gfb=g[free,:][:,fixed],
         full_from_free=lambda vf: np.r_[10., vf, 0.],

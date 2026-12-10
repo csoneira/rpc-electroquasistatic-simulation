@@ -15,7 +15,7 @@ def test_series_lead_current_preserves_small_voltage_difference(lead_S):
     weights = np.array([lead_S, 1e-12])
     fixed, fixed_V = np.array([0, 2]), np.array([2000., 0.])
     model = SimpleNamespace(N=3, G=laplacian(3, u, v, weights),
-                            fixed_idx=fixed, fixed_V=fixed_V, _flux_Hz_cm2=0.)
+                            fixed_idx=fixed, fixed_V=fixed_V, flux_Hz_cm2=0.)
     solved = solve_passive_dc_currents(model, np.array([2000., 2000., 0.]))
     expected = 2000. / (1. / lead_S + 1e12)
     np.testing.assert_allclose(solved.terminal_current_A, [expected, -expected], rtol=1e-12)
@@ -36,7 +36,7 @@ def test_disconnected_components_have_zero_dc_current_not_preserved_charge():
 
 
 def test_current_only_api_rejects_active_model():
-    model = SimpleNamespace(_flux_Hz_cm2=1.)
+    model = SimpleNamespace(flux_Hz_cm2=1.)
     with pytest.raises(ValueError, match="zero irradiation"):
         solve_passive_dc_currents(model, np.zeros(3))
 

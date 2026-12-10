@@ -104,7 +104,7 @@ def test_failed_backend_operation_does_not_publish_setpoints(dimension, failure,
     model = planar_model(dimension, 1, active=True)
     state = model.initial_state()
     fixed = model.fixed_V.copy()
-    flux = model._flux_Hz_cm2
+    flux = model.flux_Hz_cm2
     if failure == "bad_jump":
         if dimension == "2D":
             monkeypatch.setattr(model, "_solve_capacitance", lambda rhs: np.zeros_like(rhs))
@@ -119,4 +119,4 @@ def test_failed_backend_operation_does_not_publish_setpoints(dimension, failure,
         with pytest.raises(ValueError, match="setpoints must be finite"):
             model.apply_operations(hv_scale=np.finfo(float).max, flux_scale=0.)
     np.testing.assert_array_equal(model.fixed_V, fixed)
-    assert model._flux_Hz_cm2 == flux
+    assert model.flux_Hz_cm2 == flux

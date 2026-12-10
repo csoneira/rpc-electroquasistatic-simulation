@@ -85,17 +85,15 @@ class TerminalReactionOperator:
     def _deposition(self, voltage, current=None):
         model = self.model
         if current is None:
-            if getattr(model, "_flux_Hz_cm2", None) == 0.0:
+            if getattr(model, "flux_Hz_cm2", None) == 0.0:
                 return np.zeros(len(self.levels), dtype=np.longdouble)
             if isinstance(voltage, SplitVoltageState):
                 geometry = model.deposition_geometry
                 fields = np.asarray(voltage.difference(geometry.upper_nodes, geometry.lower_nodes)
                                     / model.gap, dtype=float)
                 current = model.deposition_from_gap_fields(fields).current_A
-            elif hasattr(model, "_local_deposition_current") and hasattr(model, "_local_deposition_terms"):
-                current = model._local_deposition_current(model._local_deposition_terms(voltage))
             else:
-                current = model.deposition_result(voltage).current_A
+                current = model.deposition_current_A(voltage)
         return self._sum(np.asarray(current, dtype=np.longdouble)[self.fixed], self.groups)
 
     def stationary_terms(self, voltage, *, deposition_current_A=None):

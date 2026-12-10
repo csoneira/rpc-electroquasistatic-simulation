@@ -193,6 +193,11 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
 
     @property
+    def nominal_flux_Hz_cm2(self) -> float:
+        """Nominal reference incident flux before operation scaling."""
+        return self._nominal_flux_Hz_cm2
+
+    @property
     def nominal_fixed_V(self) -> np.ndarray:
         """Return nominal Dirichlet setpoints in V, independent of HV scale."""
         return self._nominal_fixed_V.copy()
@@ -319,6 +324,10 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
                 grid[hi] - grid[lo]
             ) / self.gap
         return out
+
+    def deposition_current_A(self, potential_V):
+        """Return the signed nodal deposition current using the configured transport."""
+        return self.deposition_result(potential_V).current_A
 
     def deposition_result(self, V, *, structural_polarity=None):
         """Run Step 1 and assemble all physical receivers into EQS I_dep."""

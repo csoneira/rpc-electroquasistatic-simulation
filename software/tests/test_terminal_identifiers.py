@@ -11,7 +11,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import Terminal
 def test_equal_voltage_terminals_keep_separate_currents_and_history():
     matrix = laplacian(3, np.array([0, 1]), np.array([2, 2]), np.array([1., 2.]))
     model = SimpleNamespace(N=3, fixed_idx=np.array([0, 1, 2]), C=matrix, G=matrix,
-                            _flux_Hz_cm2=0., nominal_fixed_V=np.array([10., 10., 0.]),
+                            flux_Hz_cm2=0., nominal_fixed_V=np.array([10., 10., 0.]),
                             fixed_terminal_ids=("branch_a", "branch_b", "return"))
     recorder = TerminalReactionRecorder(model)
     reaction, dep = recorder.stationary_terms(model.nominal_fixed_V)
