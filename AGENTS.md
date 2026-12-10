@@ -1,6 +1,6 @@
 # Agent protocol
 
-Repository: csoneira/rpc-electroquasistatic-simulation; branch audit/rpc-eqs-scientific; draft PR #34. Independent of other projects.
+Repository: csoneira/rpc-electroquasistatic-simulation; baseline main; PR #34 merged. Independent of other projects. New work requires an explicit task and a separate branch.
 
 - Read AGENTS.md and CONTINUATION.md; verify HEAD, PR, diff and CI. Latest handover owns work. ChatGPT leads diagnosis, design, code/tests and evidence review. Codex executes the bounded READY packet and edits only authorized evidence/handover files. No concurrent edits; if blocked, report and return ownership. No local source repairs unless authorized.
 - Use clean isolated worktrees; preserve dirty checkouts, stashes, results and tracked data. Recheck remote HEAD before committing/pushing; stop if advanced. Fast-forward only; no reset, force, merge, publication or production config changes without explicit user authorization.
