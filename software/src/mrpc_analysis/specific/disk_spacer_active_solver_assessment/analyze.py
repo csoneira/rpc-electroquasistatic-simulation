@@ -142,6 +142,23 @@ def _deposition_diagnostic(point_dir: Path) -> dict:
     }
 
 
+def _sum_work(details, key, legacy_key=None):
+    """Read recorded work, preserving the old split Newton counter name.
+
+    Old split rows recorded Newton iterations only. Missing Krylov/fallback
+    counts in those rows are unknown rather than measured zero.
+    """
+    total = 0
+    for item in details:
+        value = item.get(key)
+        if value is None and legacy_key is not None:
+            value = item.get(legacy_key)
+        if value is None and "newton_iterations" in item and "nonlinear_iterations" not in item:
+            return None
+        total += int(value or 0)
+    return total
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="proposal run directory")
@@ -231,15 +248,15 @@ def main() -> None:
             "active_window_median_step_wall_s": float(np.median(active_wall)) if active_wall else None,
             "active_window_p95_step_wall_s": float(np.percentile(active_wall, 95)) if active_wall else None,
             "active_window_p95_step_s_per_1000_unknowns": float(np.percentile(active_normalized, 95)) if active_normalized else None,
-            "active_window_newton_iterations": sum(int(item.get("nonlinear_iterations", 0) or 0) for item in active_details),
-            "active_window_krylov_iterations": sum(int(item.get("nonlinear_krylov_iterations", 0) or 0) for item in active_details),
-            "active_window_direct_fallbacks": sum(int(item.get("nonlinear_direct_fallbacks", 0) or 0) for item in active_details),
+            "active_window_newton_iterations": _sum_work(active_details, "nonlinear_iterations", "newton_iterations"),
+            "active_window_krylov_iterations": _sum_work(active_details, "nonlinear_krylov_iterations", "nonlinear_linear_iterations"),
+            "active_window_direct_fallbacks": _sum_work(active_details, "nonlinear_direct_fallbacks"),
             "active_window_deposition_eval_median_s": float(np.median(active_deposition_s)) if active_deposition_s else None,
             "active_window_preconditioner_median_s": float(np.median(active_factorization_s)) if active_factorization_s else None,
             "peak_rss_mib": max((float(row["peak_rss_mib"]) for row in point_rows if row.get("peak_rss_mib")), default=None),
-            "newton_iterations_total": sum(int(item.get("nonlinear_iterations", 0) or 0) for item in details),
-            "krylov_iterations_total": sum(int(item.get("nonlinear_krylov_iterations", 0) or 0) for item in details),
-            "direct_fallbacks_total": sum(int(item.get("nonlinear_direct_fallbacks", 0) or 0) for item in details),
+            "newton_iterations_total": _sum_work(details, "nonlinear_iterations", "newton_iterations"),
+            "krylov_iterations_total": _sum_work(details, "nonlinear_krylov_iterations", "nonlinear_linear_iterations"),
+            "direct_fallbacks_total": _sum_work(details, "nonlinear_direct_fallbacks"),
             "linear_relative_residual_max": max((float(item["nonlinear_linear_relative_residual"]) for item in details if item.get("nonlinear_linear_relative_residual") is not None), default=None),
             **dep,
         })

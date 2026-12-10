@@ -30,7 +30,8 @@ def _setup(dimension, monkeypatch, buffer="memory"):
         corr = state.correction_V.copy()
         nodes = np.unique(self.geometry.upper_nodes)
         corr[nodes] += RATE * dt
-        return SimpleNamespace(state=SplitVoltageState(state.reference_V, corr), iterations=1)
+        return SimpleNamespace(state=SplitVoltageState(state.reference_V, corr), iterations=1,
+                               timing_details=lambda: {"nonlinear_iterations": 1})
     monkeypatch.setattr(SplitEQSSolver, "step", step)
     monkeypatch.setattr(SplitEQSSolver, "stationary_residual_inf_A", lambda *_: 0.)
     return point
@@ -138,7 +139,8 @@ def test_correction_window_interpolates_boundary_and_includes_interior_extrema()
 def test_stable_split_epoch_still_certifies(mode, monkeypatch):
     point = _setup("2D", monkeypatch)
     def stationary_step(self, state, dt, **kwargs):
-        return SimpleNamespace(state=state, iterations=1)
+        return SimpleNamespace(state=state, iterations=1,
+                               timing_details=lambda: {"nonlinear_iterations": 1})
     monkeypatch.setattr(SplitEQSSolver, "step", stationary_step)
     policy = RecordingPolicy.full_state_history()
     criterion = PotentialEquilibriumCriterion(2*DT, TOL/6000.)

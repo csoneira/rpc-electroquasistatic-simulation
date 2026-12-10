@@ -105,7 +105,9 @@ def _step_doubling_timing(advances):
                 totals[key] = totals.get(key, 0) + value
             elif isinstance(value, bool):
                 totals[key] = totals.get(key, False) or value
-            elif key.endswith(("_residual", "_backward_error_inf")):
+            elif key.endswith(("_residual", "_backward_error_inf")) or key in {
+                "split_free_residual_inf_A", "split_max_normalized_current_error",
+            }:
                 totals[key] = max(totals.get(key, 0.0), value)
             else:
                 totals[key] = value
@@ -919,9 +921,18 @@ class SlowRPCSimulation:
 
                 def advance(state, step_dt, stage):
                     if split_solver is not None:
-                        report = split_solver.step(state, step_dt, **split_controls)
-                        advances.append({"stage": stage, "dt_s": step_dt,
-                                         "solver": {"newton_iterations": report.iterations}})
+                        if timing_callback is None:
+                            return split_solver.step(state, step_dt, **split_controls).state
+                        entry = {"stage": stage, "dt_s": step_dt}
+                        try:
+                            report = split_solver.step(state, step_dt, **split_controls)
+                        except RuntimeError:
+                            # No completed report exists; never invent work or
+                            # current certificates for a failed advance.
+                            advances.append({**entry, "status": "failed", "solver": {}})
+                            raise
+                        advances.append({**entry, "status": "completed",
+                                         "solver": report.timing_details()})
                         return report.state
                     if timing_callback is None:
                         return self.model.implicit_step(state, step_dt)
