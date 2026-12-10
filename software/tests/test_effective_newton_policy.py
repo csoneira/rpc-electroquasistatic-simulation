@@ -63,6 +63,11 @@ def test_region_and_persisted_point_resolve_same_selected_controls(
     other = "ordinary_newton" if representation == "split" else "split_newton"
     assert other not in settings
     controls = settings[label]
+    if representation == "absolute":
+        assert settings["ordinary_linear"] == region["effective_ordinary_linear"][point.point_id]
+    else:
+        assert "ordinary_linear" not in settings
+        assert point.point_id not in region["effective_ordinary_linear"]
     assert region["effective_transient_newton"][point.point_id] == {
         "potential_representation": representation, **controls,
     }

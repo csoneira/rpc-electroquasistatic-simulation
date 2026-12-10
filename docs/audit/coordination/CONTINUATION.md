@@ -1,9 +1,8 @@
-# RPC-068 handover | 2026-12-10
+# RPC-069 | 2026-12-10
 
-Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Tested `audit/scientific-transparency` commit `a0e5f256eb6325c64858fadff1bf0c7142ba4795`; parent `0358bf6c195e96e142da74e1cb51af699640315e`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
-- New digest `e54d13a5ee4ca2e75454fffd9e1b75671c58330cb78a690d67a936e00492630c` matched both preflights. Compile passed; focused 82 passed; full 550 passed, 4 known warnings. Exact push/PR CI passed (550/4 each).
-- Commands, environment, raw-log hashes, and artifact paths: [RPC-068 execution report](../reports/RPC-068-execution.md). Artifacts: `/home/csoneira/rpc-eqs-audit-artifacts/rpc068-a0e5f256eb6325c64858fadff1bf0c7142ba4795/`.
-
-CHATGPT: review evidence, then audit ordinary linear/capacitance settings and configuration validation. No merge or release action.
+- RPC-068 accepted: 82 focused/550 full passed, 4 known warnings, exact PR job independently verified. Evidence 5de389a2a8789b50e8154aa1ad18e744fda5a042.
+- Share ordinary active linear settings with execution and metadata; distinguish 2D direct/GMRES and 3D direct/base-LU/base-ILU, passive exact caches and fallback policy. Add region/point ordinary linear policy, skip split. Numerical values/algorithms/config/data unchanged.
+- [RPC-069 report and bounded commands](../reports/RPC-069.md). Compile, focused then conditional full suite, one shell with explicit env and raw logs. Expect 556 full/4 known warnings; new digest. Record RPC-069-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
+- Next ChatGPT: review evidence, then capacitance policy and configuration validation.

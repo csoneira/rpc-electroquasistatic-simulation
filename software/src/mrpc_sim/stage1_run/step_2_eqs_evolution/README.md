@@ -89,8 +89,14 @@ are resolved from the assembled model configuration at execution, while
 the region uses the planned point configuration. Raw backend policy remains
 separate. These are resolved policies, not evidence that a nonlinear solve
 was performed (for example during passive intervals or zero-step runs).
-Dimension-specific ordinary linear and capacitance policies are not yet
-fully resolved in this metadata. Older split region manifests may report
+Ordinary linear policies are recorded separately in region
+`effective_ordinary_linear` and point `ordinary_linear`: active linear
+solve arguments and preconditioner policy, passive direct factor/cache
+policy, and the common residual acceptance factor. Split points do not
+resolve dormant ordinary controls. These describe available branches,
+not work actually performed. A null GMRES maxiter delegates to SciPy;
+AMG internals delegate to the installed pyamg version. Capacitance
+and stationary policies are not yet fully resolved in this metadata. Older split region manifests may report
 ordinary Newton settings; use the producing point's split settings where
 available rather than interpreting those legacy region values as split
 solver controls.

@@ -39,6 +39,11 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
 )
 
 
+from .ordinary_linear_policy import (
+    ordinary_3d_active_controls, ordinary_3d_cache_size, ordinary_3d_ilu_controls,
+)
+
+
 class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolverMixin):
     dimension = "3D"
 
@@ -341,15 +346,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
 
         base = (self.Cff / key + self.Gff).tocsc()
         if self._flux_Hz_cm2 <= 0.0:
-            cache_size = int(
-                self.cfg.get("temporal3d", {}).get("newton", {}).get(
-                    "factorization_cache_size", 1
-                )
-            )
-            if cache_size < 1 or cache_size > 4:
-                raise ValueError(
-                    "temporal3d.newton.factorization_cache_size must be between 1 and 4"
-                )
+            cache_size = ordinary_3d_cache_size(self.cfg)
             factor, factorization_s, factorization_rebuilt, factor_dt = self._step_factor_for_dt(
                 base, key, cache_size
             )
@@ -395,43 +392,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             "factorization_rebuilt": False,
             "factorization_s": 0.0,
         })
-        newton_cfg = self.cfg.get("temporal3d", {}).get("newton", {})
-        linear_solver = str(newton_cfg.get("linear_solver", "direct")).lower()
-        if linear_solver not in {
-            "direct", "base_preconditioned_gmres", "base_ilu_gmres"
-        }:
-            raise ValueError(
-                "temporal3d.newton.linear_solver must be 'direct', "
-                "'base_preconditioned_gmres', or 'base_ilu_gmres'"
-            )
-        gmres_rtol = float(
-            newton_cfg.get(
-                "ilu_gmres_rtol", 1e-7
-            )
-            if linear_solver == "base_ilu_gmres"
-            else newton_cfg.get("gmres_rtol", 1e-8)
-        )
-        gmres_maxiter = int(
-            newton_cfg.get("ilu_gmres_maxiter", 100)
-            if linear_solver == "base_ilu_gmres"
-            else newton_cfg.get("gmres_maxiter", 100)
-        )
-        factorization_cache_size = int(newton_cfg.get("factorization_cache_size", 1))
-        preconditioner_max_dt_ratio = float(
-            newton_cfg.get("preconditioner_max_dt_ratio", 1.0)
-        )
-        if not np.isfinite(gmres_rtol) or gmres_rtol <= 0.0:
-            raise ValueError("temporal3d.newton.gmres_rtol must be finite and positive")
-        if gmres_maxiter <= 0:
-            raise ValueError("temporal3d.newton.gmres_maxiter must be positive")
-        if factorization_cache_size < 1 or factorization_cache_size > 4:
-            raise ValueError(
-                "temporal3d.newton.factorization_cache_size must be between 1 and 4"
-            )
-        if not np.isfinite(preconditioner_max_dt_ratio) or preconditioner_max_dt_ratio < 1.0:
-            raise ValueError(
-                "temporal3d.newton.preconditioner_max_dt_ratio must be finite and at least 1"
-            )
+        active_policy = ordinary_3d_active_controls(self.cfg)
+        linear_solver = active_policy["strategy"]
+        linear_controls = active_policy["linear_solver"]
+        factorization_cache_size = active_policy["factorization_cache_size"]
+        preconditioner_max_dt_ratio = active_policy["preconditioner_max_dt_ratio"]
         preconditioner_factorization_s = 0.0
         ilu_preconditioner = None
         try:
@@ -457,20 +422,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                                 factorization_s = 0.0
                                 factorization_rebuilt = False
                             else:
-                                ilu_drop_tol = float(newton_cfg.get("ilu_drop_tol", 1e-6))
-                                ilu_fill_factor = float(newton_cfg.get("ilu_fill_factor", 30.0))
-                                if (
-                                    not np.isfinite(ilu_drop_tol)
-                                    or ilu_drop_tol <= 0.0
-                                    or not np.isfinite(ilu_fill_factor)
-                                    or ilu_fill_factor < 1.0
-                                ):
-                                    raise ValueError("ILU drop tolerance and fill factor are invalid")
+                                ilu_controls = ordinary_3d_ilu_controls(self.cfg)
                                 factor_started = perf_counter()
                                 ilu_factor = spilu(
                                     base,
-                                    drop_tol=ilu_drop_tol,
-                                    fill_factor=ilu_fill_factor,
+                                    **ilu_controls,
                                 )
                                 factorization_s = perf_counter() - factor_started
                                 factorization_rebuilt = True
@@ -522,11 +478,8 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     solve_report = solve_sparse_system(
                         jacobian,
                         -residual,
-                        method="gmres",
                         preconditioner_operator=preconditioner,
-                        rtol=gmres_rtol,
-                        maxiter=gmres_maxiter,
-                        fallback_to_direct=linear_solver != "base_ilu_gmres",
+                        **linear_controls,
                     )
                     delta = solve_report.solution
                     iteration_count = solve_report.iterations
@@ -540,7 +493,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     nonlinear_linear_relative_residual = (solve_report.relative_residual if nonlinear_linear_relative_residual is None
                                                       else max(nonlinear_linear_relative_residual, solve_report.relative_residual))
                 else:
-                    solve_report = solve_sparse_system(jacobian, -residual, method="direct")
+                    solve_report = solve_sparse_system(jacobian, -residual, **linear_controls)
                     delta = solve_report.solution
                     nonlinear_factorization_s += solve_report.factorization_s
                     nonlinear_triangular_solve_s += solve_report.solve_s

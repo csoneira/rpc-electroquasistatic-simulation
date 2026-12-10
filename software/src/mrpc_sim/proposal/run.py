@@ -29,6 +29,7 @@ from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
 from mrpc_sim.stage1_run.step_2_eqs_evolution.numerical_policy import resolve_transient_newton_policy
+from mrpc_sim.stage1_run.step_2_eqs_evolution.ordinary_linear_policy import resolve_ordinary_linear_policy
 from mrpc_sim.storage.timing_log import ExecutionTimingLog, simulation_code_digest
 
 
@@ -195,6 +196,7 @@ def _region_manifest(
         },
     }
     manifest["effective_transient_newton"] = {}
+    manifest["effective_ordinary_linear"] = {}
     for point in plan.region.points:
         temporal_key = f"temporal{str(point.dimension).lower()}"
         representation, controls = resolve_transient_newton_policy(point.cfg, temporal_key)
@@ -202,6 +204,10 @@ def _region_manifest(
             "potential_representation": representation,
             **controls,
         }
+        if representation == "absolute":
+            manifest["effective_ordinary_linear"][point.point_id] = (
+                resolve_ordinary_linear_policy(point.cfg, point.dimension)
+            )
     if resumed:
         manifest["resumed_utc"] = now
     if initial_state_seed_run is not None:

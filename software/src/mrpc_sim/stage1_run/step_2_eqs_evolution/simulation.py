@@ -47,6 +47,7 @@ from .split_eqs import (
     equipotential_reference_state, split_newton_controls,
 )
 from .numerical_policy import resolve_transient_newton_policy
+from .ordinary_linear_policy import resolve_ordinary_linear_policy
 from .terminal_reactions import TerminalReactionRecorder
 from .capacitive_jump import certify_capacitive_jump, certify_ordinary_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
@@ -418,6 +419,8 @@ class SlowRPCSimulation:
             self.spec.cfg, f"temporal{self.spec.dimension.lower()}",
             ordinary_cfg=self.model.cfg,
         )
+        ordinary_linear = (resolve_ordinary_linear_policy(self.model.cfg, self.spec.dimension)
+                           if representation == "absolute" else None)
         split_solver = split_state = None
         split_controls = newton_controls if representation == "split" else {}
         supplied_split = initial_potential_V if isinstance(initial_potential_V, SplitVoltageState) else None
@@ -1295,6 +1298,7 @@ class SlowRPCSimulation:
                 "backend": backend_policy,
                 "potential_representation": representation,
                 ("split_newton" if representation == "split" else "ordinary_newton"): newton_controls,
+                **({"ordinary_linear": ordinary_linear} if ordinary_linear is not None else {}),
             },
             terminal_reaction_history=(terminal_recorder.arrays() if terminal_recorder is not None else None),
         )

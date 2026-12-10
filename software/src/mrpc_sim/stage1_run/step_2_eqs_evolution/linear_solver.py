@@ -10,6 +10,15 @@ from scipy.sparse import issparse
 from scipy.sparse.linalg import LinearOperator, cg, gmres, spilu, splu
 
 
+DEFAULT_LINEAR_RTOL = 1e-8
+DEFAULT_LINEAR_ATOL = 0.0
+DEFAULT_GMRES_RESTART = 40
+LINEAR_RESIDUAL_ACCEPTANCE_FACTOR = 1.05
+DIRECT_PERMC_SPEC = "MMD_AT_PLUS_A"
+NAMED_ILU_DROP_TOL = 1e-4
+NAMED_ILU_FILL_FACTOR = 10
+
+
 @dataclass(frozen=True)
 class LinearSolveReport:
     """Linear-solve output plus inexpensive convergence/timing diagnostics."""
@@ -50,7 +59,7 @@ def _make_preconditioner(matrix, kind: str):
             matrix.shape, matvec=lambda value: value / diagonal, dtype=np.float64
         )
     elif kind == "ilu":
-        factor = spilu(matrix.tocsc(), drop_tol=1e-4, fill_factor=10)
+        factor = spilu(matrix.tocsc(), drop_tol=NAMED_ILU_DROP_TOL, fill_factor=NAMED_ILU_FILL_FACTOR)
         operator = LinearOperator(matrix.shape, matvec=factor.solve, dtype=np.float64)
     elif kind == "amg":
         try:
@@ -66,7 +75,7 @@ def _make_preconditioner(matrix, kind: str):
     return operator, perf_counter() - started
 
 
-def verify_linear_solution(matrix, rhs, solution, *, rtol=1e-8, atol=0.0, context="direct"):
+def verify_linear_solution(matrix, rhs, solution, *, rtol=DEFAULT_LINEAR_RTOL, atol=DEFAULT_LINEAR_ATOL, context="direct"):
     """Validate a solution in original coordinates, including cached LU solves."""
     if not np.isfinite(rtol) or rtol <= 0 or not np.isfinite(atol) or atol < 0:
         raise ValueError("linear solution verification requires finite tolerances")
@@ -86,7 +95,7 @@ def verify_linear_solution(matrix, rhs, solution, *, rtol=1e-8, atol=0.0, contex
         not np.all(np.isfinite(solution))
         or not np.isfinite(residual)
         or not np.isfinite(backward_error)
-        or residual > threshold * 1.05
+        or residual > threshold * LINEAR_RESIDUAL_ACCEPTANCE_FACTOR
     ):
         raise RuntimeError(
             f"{context} did not converge: relative residual={relative_residual:.6e}, "
@@ -101,10 +110,10 @@ def solve_sparse_system(
     *,
     method: str = "direct",
     preconditioner: str = "none",
-    rtol: float = 1e-8,
-    atol: float = 0.0,
+    rtol: float = DEFAULT_LINEAR_RTOL,
+    atol: float = DEFAULT_LINEAR_ATOL,
     maxiter: int | None = None,
-    restart: int = 40,
+    restart: int = DEFAULT_GMRES_RESTART,
     assume_spd: bool = False,
     fallback_to_direct: bool = True,
     preconditioner_operator=None,
@@ -172,7 +181,7 @@ def solve_sparse_system(
 
     if requested == "direct":
         factor_start = perf_counter()
-        factor = splu(matrix.tocsc(), permc_spec="MMD_AT_PLUS_A")
+        factor = splu(matrix.tocsc(), permc_spec=DIRECT_PERMC_SPEC)
         direct_factorization = factor
         factorization_s = perf_counter() - factor_start
         solve_start = perf_counter()
@@ -194,7 +203,7 @@ def solve_sparse_system(
 
         if setup_failed:
             factor_start = perf_counter()
-            factor = splu(matrix.tocsc(), permc_spec="MMD_AT_PLUS_A")
+            factor = splu(matrix.tocsc(), permc_spec=DIRECT_PERMC_SPEC)
             direct_factorization = factor
             factorization_s = perf_counter() - factor_start
             solve_start = perf_counter()
@@ -234,12 +243,12 @@ def solve_sparse_system(
             iterations = count[0]
             residual = float(np.linalg.norm(matrix @ solution - rhs))
             threshold = max(atol, rtol * float(np.linalg.norm(rhs)))
-            converged = info == 0 and np.isfinite(residual) and residual <= threshold * 1.05
+            converged = info == 0 and np.isfinite(residual) and residual <= threshold * LINEAR_RESIDUAL_ACCEPTANCE_FACTOR
             if not converged and fallback_to_direct:
                 fallback = True
                 used = "direct_fallback"
                 factor_start = perf_counter()
-                factor = splu(matrix.tocsc(), permc_spec="MMD_AT_PLUS_A")
+                factor = splu(matrix.tocsc(), permc_spec=DIRECT_PERMC_SPEC)
                 direct_factorization = factor
                 factorization_s = perf_counter() - factor_start
                 solve_start = perf_counter()

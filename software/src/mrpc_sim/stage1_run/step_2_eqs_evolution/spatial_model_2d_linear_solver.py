@@ -19,6 +19,9 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import (
 )
 
 
+from .ordinary_linear_policy import ordinary_2d_active_controls
+
+
 class RPC2DLinearSolverMixin:
     """Advance one coupled deposition/EQS superstep in x-z."""
 
@@ -156,20 +159,7 @@ class RPC2DLinearSolverMixin:
         deposition_evaluation_s = 0.0
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
-        solver_cfg = (
-            self.cfg.get("temporal2d", {}).get("newton", {})
-            if isinstance(self.cfg, dict)
-            else {}
-        )
-        linear_method = str(solver_cfg.get("linear_solver", "direct")).lower()
-        linear_preconditioner = str(
-            solver_cfg.get("linear_preconditioner", "jacobi")
-        ).lower()
-        linear_rtol = float(solver_cfg.get("linear_rtol", 1e-8))
-        linear_maxiter = solver_cfg.get("linear_maxiter")
-        if linear_maxiter is not None:
-            linear_maxiter = int(linear_maxiter)
-        linear_restart = int(solver_cfg.get("linear_restart", 40))
+        linear_controls = ordinary_2d_active_controls(self.cfg)
         try:
             for _ in range(max_iter):
                 nonlinear_iterations += 1
@@ -192,14 +182,7 @@ class RPC2DLinearSolverMixin:
                 solve_report = solve_sparse_system(
                     J,
                     -F,
-                    method=linear_method,
-                    preconditioner=linear_preconditioner,
-                    rtol=linear_rtol,
-                    maxiter=linear_maxiter,
-                    restart=linear_restart,
-                    # Deposition Jacobians may be nonsymmetric or indefinite.
-                    assume_spd=False,
-                    fallback_to_direct=True,
+                    **linear_controls,
                 )
                 delta = solve_report.solution
                 nonlinear_solve_s += solve_report.solve_s
