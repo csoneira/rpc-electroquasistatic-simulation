@@ -254,8 +254,8 @@ class RPC2DLinearSolverMixin:
                 "jacobian_assembly_s": jacobian_assembly_s,
                 "line_search_s": line_search_s,
                 "newton_converged_without_descent": converged_without_descent,
-                "linear_solver": linear_method,
-                "linear_preconditioner": linear_preconditioner,
+                "linear_solver": linear_controls["method"],
+                "linear_preconditioner": linear_controls["preconditioner"],
             })
             if nonlinear_residual is not None:
                 diagnostics.update(

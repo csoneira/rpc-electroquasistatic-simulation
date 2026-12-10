@@ -83,3 +83,38 @@ def test_named_2d_ilu_policy_is_not_base_3d_ilu():
     }
     assert policy["active"]["linear_solver"]["maxiter"] is None
     assert policy["active"]["linear_solver"]["fallback_to_direct"]
+
+
+@pytest.mark.parametrize("strategy", ["direct", "gmres"])
+def test_2d_linear_policy_diagnostics_survive_success_and_failure(strategy, monkeypatch):
+    """Report the requested policy without masking the original solver error."""
+    import numpy as np
+    from mrpc_sim.backends.api import ImplicitStepFailure
+
+    point = planar_spec("2D", 2, active=True)
+    point.cfg["temporal2d"]["newton"] = {
+        "linear_solver": strategy.upper(), "linear_preconditioner": "JACOBI",
+    }
+    model = SlowRPCSimulation(point).model
+    initial = model.initial_state()
+    expected = model.implicit_step(initial, 0.0001)
+    report = model.implicit_step_report(initial, 0.0001)
+    np.testing.assert_array_equal(report.potential_V, expected)
+    assert report.diagnostics["linear_solver"] == strategy
+    assert report.diagnostics["linear_preconditioner"] == "jacobi"
+    assert report.diagnostics["nonlinear_iterations"] > 0
+    assert report.diagnostics["nonlinear_linear_residual_measured"] is True
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("deliberate sparse solver failure")
+
+    monkeypatch.setattr(spatial_model_2d_linear_solver, "solve_sparse_system", fail)
+    with pytest.raises(ImplicitStepFailure, match="deliberate sparse solver failure") as caught:
+        model.implicit_step_report(initial, 0.0001)
+    assert isinstance(caught.value.__cause__, RuntimeError)
+    assert str(caught.value.__cause__) == "deliberate sparse solver failure"
+    assert caught.value.diagnostics["linear_solver"] == strategy
+    assert caught.value.diagnostics["linear_preconditioner"] == "jacobi"
+    assert caught.value.diagnostics["nonlinear_iterations"] == 1
+    assert "nonlinear_linear_relative_residual" not in caught.value.diagnostics
+    assert report.diagnostics["nonlinear_linear_residual_measured"] is True

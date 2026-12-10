@@ -1,9 +1,8 @@
-# RPC-069 handover | 2026-12-10
+# RPC-070 | 2026-12-10
 
-Status: EXECUTED. Next owner: CHATGPT. No active local execution packet.
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Tested `audit/scientific-transparency` commit `299071e9cb855ec7bc6763b6674b3a4ff1b6d728`; parent `5de389a2a8789b50e8154aa1ad18e744fda5a042`; baseline main `3b7fdd6ea65935524d3b2923e73ba4e0183a125e`.
-- Compile passed. Focused suite: 53 passed, 15 failed in 2D ordinary telemetry (`NameError: linear_method`, `spatial_model_2d_linear_solver.py:257`). Push/PR CI: 521 passed, 35 failed, 4 known warnings; same error. Full local suite skipped as instructed. No repairs or retries.
-- Raw logs and hashes: `/home/csoneira/rpc-eqs-audit-artifacts/rpc069-299071e9cb855ec7bc6763b6674b3a4ff1b6d728/`. Details: [RPC-069 execution report](../reports/RPC-069-execution.md).
-
-CHATGPT: review failure evidence, fix the telemetry defect, then issue the next validation packet. No local source changes, merge, or release action.
+- RPC-069 not accepted: compile passed; 53 focused passed/15 failed; exact PR job 149103219899 verified 521 passed/35 failed/4 warnings. Codex stopped correctly. Evidence ebdd7ec1fa064cae5a5d0fc3be68a7309757c1d7.
+- Fix two stale 2D diagnostic references to removed linear_method/linear_preconditioner locals; use resolved linear_controls. Preserve original requested-policy semantics and numerical execution. Two new direct/GMRES success/failure report tests.
+- [RPC-070 report and bounded commands](../reports/RPC-070.md). Compile, expanded focused (300 s cap), then conditional full suite; explicit env/raw logs. Expect 558 full/4 known warnings; new digest. Record RPC-070-execution.md and mark EXECUTED or BLOCKED; return ownership. No repairs, retries or merge.
+- Next ChatGPT: review evidence, jointly accept RPC-069/070 if verified, then capacitance policy.
