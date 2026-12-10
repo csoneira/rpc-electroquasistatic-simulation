@@ -17,3 +17,5 @@ Focused detector and numerical studies, with supporting data and figures.
 ## Collections
 
 - [`electromechanical_pullin/`](electromechanical_pullin/)
+
+Historical study payloads referenced by these notes are available from the [tagged archive](../../audit/archive/historical_artifacts.md), not required in the current production checkout.

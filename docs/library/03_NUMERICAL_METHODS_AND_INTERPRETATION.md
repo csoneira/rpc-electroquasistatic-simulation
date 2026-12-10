@@ -510,14 +510,14 @@ events leave the pair unchanged. Within an accepted implicit advance,
 the reference remains fixed, allowing backward-Euler increments to use
 the correction differences.
 
-Evidence and limits: [RPC-037](../audit/RPC-037.md) to
-[RPC-041](../audit/RPC-041.md) verify seeded finite-feed irradiation and
-dark recovery. [RPC-044](../audit/RPC-044.md) shows that a 10 s smoothstep
+Evidence and limits: [RPC-037](../audit/reports/RPC-037.md) to
+[RPC-041](../audit/reports/RPC-041.md) verify seeded finite-feed irradiation and
+dark recovery. [RPC-044](../audit/reports/RPC-044.md) shows that a 10 s smoothstep
 staircase alone did not resolve the first post-HV-event solve.
-[RPC-045](../audit/RPC-045.md) restored the coordinates and reduced the
+[RPC-045](../audit/reports/RPC-045.md) restored the coordinates and reduced the
 normalized current error from 4.96e7 to 6.47e-4 for the same 2 ms
 advance, independently certified against the original post-event state.
-[RPC-046](../audit/RPC-046.md) accepted the first event and six following
+[RPC-046](../audit/reports/RPC-046.md) accepted the first event and six following
 adaptive steps, but rejected the second event (local residual
 3.07e-29 C exceeded 1.25e-29 C). Full finite-feed switching remains
 experimental. The charge tolerance was not relaxed. Smoothstep is a

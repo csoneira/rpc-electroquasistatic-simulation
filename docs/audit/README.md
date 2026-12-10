@@ -1,0 +1,8 @@
+# Scientific audit and development records
+
+This directory preserves the audit trail without exposing development-only documents at the repository root.
+
+- [Coordination protocol](coordination/AGENTS.md) and [current handover](coordination/CONTINUATION.md): short operational instructions for agents; load explicitly at session start. The current handover replaces its predecessor.
+- [Reports](reports/): numbered RPC audit records, [implementation report](reports/IMPLEMENTATION_REPORT.md) and [December 3 source-audit corrections](reports/audit_corrections_2026-12-03.md). These are historical evidence, not current execution instructions.
+- [Archive](archive/): frozen earlier handover, superseded agent notes and [historical study artifact retrieval](archive/historical_artifacts.md). Historical text may retain original paths; numbered reports now live in reports/.
+- [Release readiness](../release/READINESS.md), [proposal register](../release/PROPOSALS.md) and [architecture](../release/ARCHITECTURE.md): maintained operational scope. The [scientific reference book](../library/00_BOOK_GUIDE.md) remains the maintained physical/numerical reference.

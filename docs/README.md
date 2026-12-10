@@ -9,4 +9,4 @@ The current article manuscript is in [`article/`](article/README.md). The previo
 - [Release readiness and bounded validation gates](release/READINESS.md)
 - [Proposal register and scientific disposition](release/PROPOSALS.md)
 - [Production architecture and code map](release/ARCHITECTURE.md)
-- [Current agent handover](../CONTINUATION.md) and [historical RPC-001 to RPC-041 continuation](audit/CONTINUATION_RPC001_RPC041.md)
+- [Audit and development records](audit/README.md), including [agent protocol](audit/coordination/AGENTS.md), [current handover](audit/coordination/CONTINUATION.md), reports and historical archives.

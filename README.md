@@ -68,6 +68,8 @@ See the ordered [project book](docs/library/00_BOOK_GUIDE.md) for the physical m
 
 For the current production scope, proposal classification, outstanding validation and limitations, see [release readiness](docs/release/READINESS.md), the [proposal register](docs/release/PROPOSALS.md), and the [production code map](docs/release/ARCHITECTURE.md). These are revision-specific operational documents; the scientific reference book remains separate.
 
+Development coordination and audit records are indexed in [docs/audit/](docs/audit/README.md). Agents must explicitly read the [protocol](docs/audit/coordination/AGENTS.md) and [current handover](docs/audit/coordination/CONTINUATION.md); no root-level agent instructions are required by the simulator.
+
 ## Verified reference workflows
 
 The restricted release candidate has passed representative direct-electrode 2D
@@ -252,10 +254,11 @@ configs/             shared inputs and study-specific definitions
 
 legacy/              historical workflows, archived inputs and old results
 results/             generated proposal-run and validation stores
-legacy/PAST_ARTIFACTS/ selected historical study evidence
 legacy/PAST_RESULTS/   archived simulation outputs
 data/                measurements and simulations
 docs/library/        ordered project book: model, workflow, tutorials, evidence
+docs/audit/          audit coordination, reports and historical archive index
+docs/release/        verification scope, proposal register and architecture
 docs/article/        current clean-start LaTeX manuscript
 docs/legacy/         previous documentation, article drafts and historical files
 ```
@@ -324,12 +327,11 @@ Each completed fixed experiment (stored internally as a point) carries its resol
 policy/provenance and primitive outputs. The proposal directory groups all of
 its runs; each full run or smoke run has its own subdirectory. Compatible
 completed fixed experiments can therefore be reused during `--resume`, and analyses can
-be added later without recomputing the simulation. Selected historical
-study evidence is archived under `legacy/PAST_ARTIFACTS/`.
-
-Earlier selected-study evidence is retained under
-`legacy/PAST_ARTIFACTS/<study>/` for reference. New proposal results and
-analysis outputs belong under `results/<proposal>/<run>/`.
+be added later without recomputing the simulation. Historical study payloads
+from the former `legacy/PAST_ARTIFACTS/` directory are retained at the
+`v0.1.0-preproduction` tag, not in current main. See the [archive retrieval
+instructions](docs/audit/archive/historical_artifacts.md). New proposal
+results and analysis outputs belong under `results/<proposal>/<run>/`.
 
 ## Historical code
 
