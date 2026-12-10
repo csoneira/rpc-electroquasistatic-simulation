@@ -66,11 +66,12 @@ def test_split_planar_backend_preserves_charge_and_noop(dimension, method):
         model._factorize_capacitance()
     model.apply_operations(hv_scale=0., flux_scale=0.)
     old = SplitVoltageState.from_reference(model.initial_state())
-    state = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=old)
+    report = model.apply_operations_report(hv_scale=1., flux_scale=0., potential_V=old)
+    state = report.state
     assert isinstance(state, SplitVoltageState)
     np.testing.assert_allclose(model.gap_effective_fields(state.rounded_potential_V())*model.gap,
                                INITIAL_GAS_V, rtol=2e-10)
-    assert model._last_operation_timing["realized_hv_jump_free_charge_relative_error"] < 1e-6
+    assert report.diagnostics["realized_hv_jump_free_charge_relative_error"] < 1e-6
     noop = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=state)
     assert noop is state
 
@@ -94,18 +95,19 @@ def test_split_backend_recovers_extreme_weak_edge(dimension):
     else:
         model._factorized_capacitance = None
     old = SplitVoltageState.from_reference(np.zeros(model.N))
-    ordinary = model.apply_operations(
+    ordinary_report = model.apply_operations_report(
         hv_scale=1.,flux_scale=0.,potential_V=old.rounded_potential_V())
+    ordinary = ordinary_report.state
     # Ordinary precision cannot resolve this extreme correction. Its
     # backward-error check may pass but the strict certificate must not.
-    assert model._last_operation_timing["hv_jump_strict_charge_certified"] is False
+    assert ordinary_report.diagnostics["hv_jump_strict_charge_certified"] is False
     with pytest.raises(RuntimeError,match="free-node charge conservation"):
         certify_capacitive_jump(model,ordinary)
     model.apply_operations(hv_scale=0.,flux_scale=0.)
     state = model.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=old)
     span = model._nominal_fixed_V.max()-model._nominal_fixed_V.min()
     np.testing.assert_allclose(state.correction_V[f],-span*1e-18,rtol=1e-14,atol=0.)
-    assert model._last_operation_timing["hv_jump_refinements"] == 1
+    assert report.diagnostics["hv_jump_refinements"] == 1
 
 
 def test_grouped_split_jump_preserves_finite_lead_and_next_implicit_step():
@@ -181,12 +183,13 @@ def test_backend_reuses_grouping_policy_at_hv_events(dimension):
     else:
         model._factorized_capacitance = None
     old = SplitVoltageState.from_reference(np.zeros(model.N))
-    state = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=old)
+    report = model.apply_operations_report(hv_scale=1., flux_scale=0., potential_V=old)
+    state = report.state
     high = model._nominal_fixed_V.max()
     low = model._nominal_fixed_V.min()
     np.testing.assert_array_equal(state.reference_V[f], np.full(f.size, high))
     np.testing.assert_allclose(state.rounded_potential_V()[f], (high+low)/2.,
                                rtol=0., atol=1e-10)
-    assert model._last_operation_timing["split_reference_rebased_nodes"] == f.size
-    assert model._last_operation_timing["realized_hv_jump_free_charge_relative_error"] < 1e-6
+    assert report.diagnostics["split_reference_rebased_nodes"] == f.size
+    assert report.diagnostics["realized_hv_jump_free_charge_relative_error"] < 1e-6
     assert model.apply_operations(hv_scale=1., flux_scale=0., potential_V=state) is state

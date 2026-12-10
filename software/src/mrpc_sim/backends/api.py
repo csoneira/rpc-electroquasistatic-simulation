@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Mapping, Protocol
+from typing import Any, Mapping, Protocol, TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
 
 
 @dataclass(frozen=True)
@@ -14,6 +17,21 @@ class ImplicitStepReport:
     """One ordinary implicit advance and its call-local diagnostics."""
 
     potential_V: np.ndarray
+    diagnostics: Mapping[str, object]
+
+    def __post_init__(self):
+        object.__setattr__(self, "diagnostics", MappingProxyType(dict(self.diagnostics)))
+
+
+@dataclass(frozen=True)
+class BoundaryStateReport:
+    """One initialization or setpoint update and its call-local diagnostics.
+
+    A setpoint-only update has no voltage state. Its diagnostics are not an
+    electrostatic initialization certificate.
+    """
+
+    state: np.ndarray | SplitVoltageState | None
     diagnostics: Mapping[str, object]
 
     def __post_init__(self):
@@ -58,8 +76,11 @@ class EQSSpatialModel(Protocol):
     Gfb: Any
 
     def initial_state(self) -> Any: ...
+    def initial_state_report(self) -> BoundaryStateReport: ...
     def initial_split_state(self, *, min_conductance_S: float | None = None) -> Any: ...
+    def initial_split_state_report(self, *, min_conductance_S: float | None = None) -> BoundaryStateReport: ...
     def apply_operations(self, *, hv_scale: float, flux_scale: float, potential_V=None) -> Any: ...
+    def apply_operations_report(self, *, hv_scale: float, flux_scale: float, potential_V=None) -> BoundaryStateReport: ...
     def implicit_step(self, potential_V: Any, dt: float, tol=None, max_iter=None) -> Any: ...
     def implicit_step_report(self, potential_V: Any, dt: float, tol=None, max_iter=None) -> ImplicitStepReport: ...
     def gap_effective_fields(self, potential_V: Any) -> Any: ...

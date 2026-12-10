@@ -43,12 +43,13 @@ def test_planar_jump_charge_and_capacitive_division(dimension, method):
         model._factorize_capacitance()
     model.apply_operations(hv_scale=0., flux_scale=0.)
     initial = model.initial_state()
-    final = model.apply_operations(hv_scale=1., flux_scale=0., potential_V=initial)
+    operation_report = model.apply_operations_report(hv_scale=1., flux_scale=0., potential_V=initial)
+    final = operation_report.state
     np.testing.assert_allclose(model.gap_effective_fields(final)*model.gap,
                                INITIAL_GAS_V, rtol=2e-10)
     report = certify_capacitive_jump(model, final-initial)
     assert report["hv_jump_free_charge_relative_error"] < 1e-6
-    assert "hv_jump_free_charge_residual_inf_C" in model._last_operation_timing
+    assert "hv_jump_free_charge_residual_inf_C" in operation_report.diagnostics
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
@@ -59,9 +60,11 @@ def test_driver_rejects_bad_realized_hv_jump(dimension, representation, monkeypa
     cfg["newton"] = {"potential_representation":representation}
     cfg["adaptive_time"] = dict(dt_initial_s=1e-4, dt_min_s=1e-4, dt_max_s=1e-4)
     sim = simulation.SlowRPCSimulation(point)
-    original = sim.model.apply_operations
+    from dataclasses import replace
+    original = sim.model.apply_operations_report
     def corrupt(**kwargs):
-        v = original(**kwargs)
+        report = original(**kwargs)
+        v = report.state
         if v is not None and kwargs["hv_scale"] == 1.:
             if isinstance(v, SplitVoltageState):
                 correction = v.correction_V.copy()
@@ -69,8 +72,8 @@ def test_driver_rejects_bad_realized_hv_jump(dimension, representation, monkeypa
                 v = SplitVoltageState(v.reference_V, correction)
             else:
                 v[sim.model.free_idx[0]] += 1.
-        return v
-    monkeypatch.setattr(sim.model, "apply_operations", corrupt)
+        return replace(report, state=v)
+    monkeypatch.setattr(sim.model, "apply_operations_report", corrupt)
     schedule = OperationSchedule((OperationEvent(1e-4, hv_scale=1.),),
                                  initial_hv_scale=0., initial_flux_scale=0.)
     with pytest.raises(RuntimeError, match="free-node charge conservation"):

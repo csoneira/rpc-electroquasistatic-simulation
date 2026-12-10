@@ -281,12 +281,18 @@ def test_resume_does_not_recompute_initial_state(monkeypatch):
     def unexpected():
         raise AssertionError("checkpoint restart must not recompute the initial state")
     monkeypatch.setattr(restarted.model, "initial_state", unexpected)
-    result = restarted.run_transient(end_time_s=0.003, resume_state={
+    monkeypatch.setattr(restarted.model, "initial_state_report", unexpected)
+    events = []
+    result = restarted.run_transient(end_time_s=0.003, timing_callback=events.append, resume_state={
         "controller": partial.resume_checkpoint, "potential_V": partial.V,
         "times_s": partial.times_s, "accepted_dt_s": partial.accepted_dt_s,
         "max_gap_field_change_fraction": partial.max_gap_field_change_fraction,
     })
     assert result.completed
+    event = next(e for e in events if e["event"] == "initialize_state")
+    assert event["details"] == {
+        "unknowns": restarted.model.N, "initialization_mode": "checkpoint_restore",
+    }
 
 
 @pytest.mark.parametrize("factor", [1.0, 0.5])

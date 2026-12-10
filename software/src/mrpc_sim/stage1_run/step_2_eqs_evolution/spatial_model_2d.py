@@ -5,6 +5,7 @@ from time import perf_counter
 
 import numpy as np
 
+from mrpc_sim.backends.api import BoundaryStateReport
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
     certify_ordinary_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
     electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
@@ -192,31 +193,51 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
 
     def initial_state(self):
+        return self._initial_state({})
+
+    def initial_state_report(self) -> BoundaryStateReport:
+        diagnostics = {}
+        state = self._initial_state(diagnostics)
+        return BoundaryStateReport(state, diagnostics)
+
+    def _initial_state(self, diagnostics):
         vf = self._solve_capacitance(-self.Cfb @ self.fixed_V)
         voltage = self.full_from_free(vf)
-        self._last_operation_timing = {
+        diagnostics.update({
             **self._last_capacitance_solver_timing,
             **electrostatic_initial_charge_diagnostics(self, voltage),
-        }
+        })
         return voltage
 
     def initial_split_state(self, *, min_conductance_S=None):
+        return self._initial_split_state({}, min_conductance_S=min_conductance_S)
+
+    def initial_split_state_report(self, *, min_conductance_S=None) -> BoundaryStateReport:
+        diagnostics = {}
+        state = self._initial_split_state(diagnostics, min_conductance_S=min_conductance_S)
+        return BoundaryStateReport(state, diagnostics)
+
+    def _initial_split_state(self, diagnostics, *, min_conductance_S=None):
         state, metrics = solve_split_electrostatic_state(
             self, self._solve_capacitance, min_conductance_S=min_conductance_S,
         )
-        self._last_operation_timing = {
+        diagnostics.update({
             **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
             **metrics,
-        }
+        })
         return state
 
-    def apply_operations(
-        self,
-        *,
-        hv_scale: float,
-        flux_scale: float,
-        potential_V=None,
-    ):
+    def apply_operations(self, *, hv_scale, flux_scale, potential_V=None):
+        return self._apply_operations({}, hv_scale=hv_scale, flux_scale=flux_scale,
+                                      potential_V=potential_V)
+
+    def apply_operations_report(self, *, hv_scale, flux_scale, potential_V=None) -> BoundaryStateReport:
+        diagnostics = {}
+        state = self._apply_operations(diagnostics, hv_scale=hv_scale, flux_scale=flux_scale,
+                                       potential_V=potential_V)
+        return BoundaryStateReport(state, diagnostics)
+
+    def _apply_operations(self, diagnostics, *, hv_scale, flux_scale, potential_V=None):
         """Apply setpoints and the capacitive jump from an ideal HV step."""
 
         hv_scale = float(hv_scale)
@@ -230,7 +251,6 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             next_flux = self._nominal_flux_Hz_cm2 * flux_scale
         if not np.all(np.isfinite(next_fixed)) or not np.isfinite(next_flux):
             raise ValueError("scaled operation setpoints must be finite")
-        self._last_operation_timing = {}
         if potential_V is None:
             self.flux_Hz_cm2 = next_flux
             self.fixed_V = next_fixed
@@ -241,10 +261,10 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
                 min_conductance_S=self.cfg.get("temporal2d", {}).get("newton", {}).get(
                     "split_reference_min_conductance_S"),
             )
-            self._last_operation_timing = {
+            diagnostics.update({
                 **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
                 **certificate,
-            }
+            })
             self.flux_Hz_cm2 = next_flux
             self.fixed_V = next_fixed
             return updated
@@ -258,9 +278,9 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             jump[self.fixed_idx] = fixed_delta
             jump[self.free_idx] = free_delta
             certificate = certify_ordinary_capacitive_jump(self, jump)
-            self._last_operation_timing = {
+            diagnostics.update({
                 **self._last_capacitance_solver_timing, **certificate,
-            }
+            })
             V[self.free_idx] += free_delta
         V[self.fixed_idx] = next_fixed
         if not np.all(np.isfinite(V)):

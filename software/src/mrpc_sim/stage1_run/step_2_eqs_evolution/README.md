@@ -35,6 +35,15 @@ attribute to transfer step telemetry. A failed reported advance raises
 `ImplicitStepFailure` with only the recorded diagnostics, not a candidate
 state. The driver does not assemble the sparse EQS matrices.
 
+Initialization and HV/flux operations expose `initial_state_report`,
+`initial_split_state_report` and `apply_operations_report`. Each returns a
+`BoundaryStateReport` with a state (or `None` for setpoint-only updates) and
+call-local diagnostics. The state-only methods remain available. The driver
+records electrostatic initialization evidence only when the model actually
+initializes the state; supplied seeds and restored checkpoints are identified
+separately. Realized HV-jump conservation is still independently certified by
+the driver.
+
 ## Spatial model construction and sparse matrices
 
 ```text

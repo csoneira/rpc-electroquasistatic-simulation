@@ -430,11 +430,12 @@ class SlowRPCSimulation:
             operation_started = perf_counter()
             old_split = split_state
             previous_fixed = self.model.fixed_V.copy() if trigger != "initial" else None
-            updated = self.model.apply_operations(
+            operation_report = self.model.apply_operations_report(
                 hv_scale=hv_scale,
                 flux_scale=flux_scale,
                 potential_V=(old_split if old_split is not None else potential_V),
             )
+            updated = operation_report.state
             if old_split is not None:
                 if not isinstance(updated, SplitVoltageState):
                     raise TypeError("split operation backend must return a split voltage state")
@@ -446,7 +447,7 @@ class SlowRPCSimulation:
                         self.model, split_solver.geometry, old_split, split_state,
                         allow_reference_change=True,
                     )
-            operation_details = dict(getattr(self.model, "_last_operation_timing", {}))
+            operation_details = dict(operation_report.diagnostics)
             if trigger != "initial" and not np.array_equal(previous_fixed, self.model.fixed_V):
                 # Certify the realized transition independently of the solved
                 # increment. Ordinary addition can round a valid jump away.
@@ -512,6 +513,11 @@ class SlowRPCSimulation:
         ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
         dt = ctl.dt_initial_s
         initialization_started = perf_counter()
+        initialization_details = {}
+        initialization_mode = (
+            "checkpoint_restore" if resume_state is not None else
+            "model_default" if initial_potential_V is None else "supplied_state"
+        )
         default_split = None
         if resume_state is not None:
             # The checkpoint already contains the physical initial condition.
@@ -519,12 +525,15 @@ class SlowRPCSimulation:
         elif initial_potential_V is None:
             if representation == "split":
                 threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
-                default_split = self.model.initial_split_state(
+                initialization_report = self.model.initial_split_state_report(
                     min_conductance_S=None if threshold is None else float(threshold),
                 )
+                default_split = initialization_report.state
                 V = default_split.rounded_potential_V()
             else:
-                V = self.model.initial_state()
+                initialization_report = self.model.initial_state_report()
+                V = initialization_report.state
+            initialization_details = dict(initialization_report.diagnostics)
             initial_state_source = "model_default"
         else:
             V = supplied_split.rounded_potential_V() if supplied_split is not None else np.asarray(initial_potential_V, dtype=float).copy()
@@ -588,7 +597,8 @@ class SlowRPCSimulation:
                 "status": initial_state_source,
                 "details": {
                     "unknowns": int(self.model.N),
-                    **getattr(self.model, "_last_operation_timing", {}),
+                    "initialization_mode": initialization_mode,
+                    **initialization_details,
                 },
             })
 
