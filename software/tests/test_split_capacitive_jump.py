@@ -104,7 +104,8 @@ def test_split_backend_recovers_extreme_weak_edge(dimension):
     with pytest.raises(RuntimeError,match="free-node charge conservation"):
         certify_capacitive_jump(model,ordinary)
     model.apply_operations(hv_scale=0.,flux_scale=0.)
-    state = model.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=old)
+    report = model.apply_operations_report(hv_scale=1., flux_scale=0., potential_V=old)
+    state = report.state
     span = model._nominal_fixed_V.max()-model._nominal_fixed_V.min()
     np.testing.assert_allclose(state.correction_V[f],-span*1e-18,rtol=1e-14,atol=0.)
     assert report.diagnostics["hv_jump_refinements"] == 1
