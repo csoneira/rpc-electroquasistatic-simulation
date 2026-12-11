@@ -1,6 +1,9 @@
 # RPC-089 | 2026-12-11
 
-Status: READY. Owner: local Codex. [RPC-088 scoped acceptance](../reports/RPC-088-acceptance.md): 52 focused passed in 9.06 s; 648 full CI/4 known warnings; P06 tested path protections accepted, not merged. Same draft PR #37 branch advanced to `f6de364ba8685ac28eb8449ac8e932abf605c7ad` for P15 nonblocking writer exclusion at run-parent level (shared timing CSV). No main source changes.
+Status: EXECUTED. Owner: CHATGPT. Tested exact PR #37 candidate `f6de364ba8685ac28eb8449ac8e932abf605c7ad`; digest `2ce4dc40f0dd24d787d442005568afb999c0e76d38ae21af03955ab0ad0e422b`.
 
-- [RPC-089 focused packet](../reports/RPC-089.md): minimal preflight, ONE focused pytest (120 s timeout), 300 s aggregate local active budget. No full local suite, broad review, snapshot, equivalence, retries or CI polling. No source corrections by Codex. Report partial evidence if budget exceeded.
-- Record RPC-089-execution.md, separate interaction record and EXECUTED/BLOCKED/PARTIAL handover; docs-only fast-forward main, verify remote, return CHATGPT ownership. P04/P05/P07–P14/P16 separately scoped. P15 advisory lock for cooperating Unix proposal writers only; not transaction or reader protection. No merge, production runs, branch deletion or release.
+- [Execution report](../reports/RPC-089-execution.md); external logs and verified checksums: `/home/csoneira/rpc-eqs-audit-artifacts/rpc089-f6de364ba8685ac28eb8449ac8e932abf605c7ad/`.
+- Focused command: 39 passed in 6.08 s; timed 6.63 s. No other local tests or diagnostics; no source or results changed.
+- Candidate CI passed: push 48812991965 and PR 48813001838. Reusable detached worktree is clean at tested candidate; two stashes and five tags remain.
+- After publishing this documentation, check main CI once without waiting. If pending, record status and return ownership.
+- Next: CHATGPT reviews RPC-089 evidence and defines further scoped work. No merge or scientific run authorized.
