@@ -56,12 +56,38 @@ def _stop_policy_manifest(plan: ProposalPlan) -> dict[str, object]:
     }
 
 
+def _effective_recording_policies(plan: ProposalPlan, override=None) -> dict[str, RecordingPolicy]:
+    """Resolve explicit overrides; unspecified points inherit the plan request."""
+    if isinstance(override, Mapping):
+        unknown = set(override) - {point.point_id for point in plan.region.points}
+        if unknown:
+            raise ValueError(f"unknown recording-policy point IDs: {sorted(unknown)}")
+    elif override is not None and not isinstance(override, RecordingPolicy):
+        raise TypeError("recording_policy must be a RecordingPolicy or point mapping")
+    policies = {
+        point.point_id: (
+            override.get(point.point_id, plan.recording_policy)
+            if isinstance(override, Mapping)
+            else plan.recording_policy if override is None else override
+        )
+        for point in plan.region.points
+    }
+    if any(not isinstance(policy, RecordingPolicy) for policy in policies.values()):
+        raise TypeError("every effective recording policy must be a RecordingPolicy")
+    return policies
+
+
+def _recording_manifest(policies: Mapping[str, RecordingPolicy]) -> dict:
+    return {point_id: jsonable(asdict(policy)) for point_id, policy in policies.items()}
+
+
 def proposal_run_matches_plan(
     output_directory: str | Path,
     plan: ProposalPlan,
     *,
     revision: str | None = None,
     code_digest: str | None = None,
+    recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None = None,
 ) -> bool:
     """Return whether an existing proposal run matches execution-level policy.
 
@@ -113,6 +139,14 @@ def proposal_run_matches_plan(
         asdict(plan.recording_policy)
     ):
         return False
+    effective = _recording_manifest(_effective_recording_policies(plan, recording_policy))
+    stored_effective = manifest.get("effective_recording_policy_by_point")
+    if stored_effective is None:
+        # Older manifests have only the declared policy; never infer an override.
+        if effective != _recording_manifest(_effective_recording_policies(plan)):
+            return False
+    elif stored_effective != effective:
+        return False
     if manifest.get("point_order") != [point.point_id for point in plan.region.points]:
         return False
     return True
@@ -158,6 +192,7 @@ def _region_manifest(
     created_utc: str | None = None,
     resumed: bool = False,
     initial_state_seed_run: str | None = None,
+    effective_recording_policies: Mapping[str, RecordingPolicy] | None = None,
 ) -> dict[str, object]:
     now = datetime.now(timezone.utc).isoformat()
     manifest: dict[str, object] = {
@@ -187,7 +222,12 @@ def _region_manifest(
         "numerical_policy": _numerical_policy_manifest(plan),
         "stop_policy": _stop_policy_manifest(plan),
         "operation_schedule": _operation_manifest(plan),
+        # The proposal declaration and effective per-point policies are distinct.
         "requested_outputs": jsonable(asdict(plan.recording_policy)),
+        "effective_recording_policy_by_point": _recording_manifest(
+            _effective_recording_policies(plan)
+            if effective_recording_policies is None else effective_recording_policies
+        ),
         "point_order": [point.point_id for point in plan.region.points],
         "execution": {
             "status": "running",
@@ -239,9 +279,13 @@ def execute_proposal_to_store(
     ``resume=True`` is conservative and opt-in. Existing point outputs are reused
     only when the proposal revision/numerical/stop policy is compatible and the
     point store itself is complete, physically identical and contains exactly the
-    requested recording payload. Otherwise that point is recomputed.
+    requested recording payload. Otherwise that point is recomputed. Resume
+    requires an existing compatible manifest and is unsupported for seeded runs.
+    Recording defaults to the plan; explicit per-point overrides are persisted
+    separately from the declared request and must match on resume.
     """
 
+    policies = _effective_recording_policies(plan, recording_policy)
     seed_root = (
         Path(initial_state_from).expanduser().resolve()
         if initial_state_from
@@ -270,22 +314,40 @@ def execute_proposal_to_store(
     root = Path(output_directory).expanduser().resolve()
     if seed_root is not None and root == seed_root:
         raise ValueError("output directory must differ from the final-state seed run")
-    root.mkdir(parents=True, exist_ok=True)
     existing_manifest_path = root / "region_manifest.json"
     revision = implementation_revision()
     code_digest = simulation_code_digest()
 
     existing_manifest = None
-    if resume and existing_manifest_path.exists():
+    if resume:
+        if not existing_manifest_path.is_file():
+            raise RuntimeError("cannot resume proposal run: existing region manifest is required")
         if not proposal_run_matches_plan(
-            root, plan, revision=revision, code_digest=code_digest
+            root, plan, revision=revision, code_digest=code_digest,
+            recording_policy=recording_policy,
         ):
             raise RuntimeError(
                 "cannot resume proposal run: existing store does not match current "
                 "revision, numerical policy, stop policy, output request, or point plan"
             )
         existing_manifest = json.loads(existing_manifest_path.read_text(encoding="utf-8"))
+        if existing_manifest.get("initial_state_seed_run") is not None:
+            raise RuntimeError("cannot resume a final-state seeded proposal run")
+        # A previous buggy resume may have lost the region seed marker.
+        # Inspect surviving point provenance before replacing any payload.
+        for point in plan.region.points:
+            point_manifest_path = root / "points" / point.point_id / "manifest.json"
+            if point_manifest_path.is_file():
+                try:
+                    point_manifest = json.loads(point_manifest_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue  # ordinary damaged-point recovery remains supported
+                if isinstance(point_manifest, dict):
+                    execution = point_manifest.get("execution")
+                    if isinstance(execution, dict) and execution.get("initial_state_source") == "final_state_seed":
+                        raise RuntimeError("cannot resume a final-state seeded proposal point")
 
+    root.mkdir(parents=True, exist_ok=True)
     region_manifest = _region_manifest(
         plan,
         revision=revision,
@@ -297,6 +359,7 @@ def execute_proposal_to_store(
         ),
         resumed=existing_manifest is not None,
         initial_state_seed_run=str(seed_root) if seed_root is not None else None,
+        effective_recording_policies=policies,
     )
     _write_region_manifest(root, region_manifest)
 
@@ -307,10 +370,7 @@ def execute_proposal_to_store(
     timing_log_path = root.parent / "metadata" / "execution_timing.csv"
 
     for index, point in enumerate(plan.region.points):
-        if isinstance(recording_policy, Mapping):
-            policy = recording_policy.get(point.point_id, RecordingPolicy.final_only())
-        else:
-            policy = recording_policy or RecordingPolicy.final_only()
+        policy = policies[point.point_id]
 
         point_dir = root / "points" / point.point_id
         if (

@@ -10,6 +10,8 @@ ABSTRACT_EXPERIMENT_FLAGS = $(foreach item,$(ABSTRACT_EXPERIMENT_LIST),--abstrac
 YES_FLAG = $(if $(filter 1 true yes,$(YES)),--yes,)
 DIMENSION_FLAG = --dimension $(DIMENSION)
 EXPERIMENT_TAG = $(if $(strip $(ABSTRACT_EXPERIMENTS)),selected,$(DIMENSION))
+# Capture an explicitly supplied resume target before assigning new-run defaults.
+RESUME_TARGET_EXPLICIT := $(strip $(RUN)$(PROPOSAL_RUN_DIR))
 RUN_TAG ?= $(shell date -u +%Y%m%dT%H%M%SZ)
 ifeq ($(DIMENSION),3D)
 ifeq ($(strip $(SKIP_ANALYSIS)),)
@@ -99,6 +101,7 @@ proposal-run:
 	$(ANALYSIS_COMMAND)
 
 proposal-resume:
+	$(if $(RESUME_TARGET_EXPLICIT),,$(error proposal-resume requires explicit RUN or PROPOSAL_RUN_DIR))
 	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --resume $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
 	$(ANALYSIS_COMMAND)
 

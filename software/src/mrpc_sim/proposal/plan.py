@@ -167,6 +167,19 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
         raise TypeError("proposal stop block must be a mapping")
 
     mode = str(raw.get("mode", "")).strip().lower()
+    allowed_by_mode = {
+        "fixed_time": {"mode", "end_time_s"},
+        "equilibrium": {
+            "mode", "residual_inf_A", "min_time_s", "max_time_s", "consecutive_steps",
+            "current_density_atol_A_m3", "local_current_rtol",
+            "surface_current_atol_A_m2", "stability_window_s", "stability_atol_V",
+        },
+        "wall_clock": {"mode", "max_wall_time_s", "max_time_s"},
+    }
+    if mode in allowed_by_mode:
+        unknown = set(raw) - allowed_by_mode[mode]
+        if unknown:
+            raise ValueError(f"unknown {mode} stop keys: {sorted(unknown)}")
     if mode == "fixed_time":
         if "end_time_s" in raw:
             end_time_s = raw["end_time_s"]
@@ -182,7 +195,7 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
             residual_inf_A=float(raw.get("residual_inf_A", defaults.residual_inf_A)),
             min_time_s=float(raw.get("min_time_s", defaults.min_time_s)),
             max_time_s=float(raw.get("max_time_s", defaults.max_time_s)),
-            consecutive_steps=int(raw.get("consecutive_steps", defaults.consecutive_steps)),
+            consecutive_steps=raw.get("consecutive_steps", defaults.consecutive_steps),
             current_density_atol_A_m3=(
                 float(raw["current_density_atol_A_m3"])
                 if raw.get("current_density_atol_A_m3") is not None else None
