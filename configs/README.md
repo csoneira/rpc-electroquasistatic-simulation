@@ -126,3 +126,7 @@ region**. A **run** executes some or all fixed experiments and stores each as
 an internal point. A **scan** means expanding values or axes; it is not a
 separate config object. Earlier campaign- and scan-oriented commands remain
 compatibility aliases.
+
+### Setup inheritance provenance
+
+New proposal region manifests record `abstract_experiments[...].setup_inheritance` for the physical and computational setups. Each contains the base-to-leaf `sources` (resolved absolute path, SHA-256 of the exact JSON file bytes, and whether that file declares `_variables`) and resolved `variable_targets` before fixed-experiment expansion. The corresponding fixed-experiment parameters and resolved point configuration remain authoritative for applied values. This is setup-source provenance, not a per-property origin map or a snapshot of external data. Existing manifests are not rewritten.

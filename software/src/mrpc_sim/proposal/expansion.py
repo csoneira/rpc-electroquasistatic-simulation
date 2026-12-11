@@ -9,7 +9,9 @@ from typing import Any
 import numpy as np
 
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
-from mrpc_sim.shared.config import load_config, load_config_pair, load_setup_variables
+from mrpc_sim.shared.config import (
+    load_config, load_config_pair, load_config_pair_with_sources, load_setup_variables,
+)
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import load_charge_closure_registry
 from mrpc_sim.stage1_run.step_1_deposition.irradiation import IRRADIATION_PROFILES
 from mrpc_sim.stage1_run.step_1_deposition.rate_loading import CHARGE_MODELS
@@ -447,7 +449,8 @@ def expand_proposal(
 
 
 def resolve_setup_configs(
-    proposal_dir: str | Path, definition: dict[str, Any]
+    proposal_dir: str | Path, definition: dict[str, Any], *,
+    setup_provenance: dict[str, Any] | None = None,
 ) -> tuple[Path, Path, dict[str, Any], dict[str, Any]]:
     """Load the physical and computational setup that define an experiment."""
     proposal_dir = Path(proposal_dir)
@@ -469,6 +472,12 @@ def resolve_setup_configs(
             raise ValueError(
                 "abstract-experiment setup paths must stay inside the proposal or configs/shared"
             )
+    if setup_provenance is not None:
+        cfg, computational, provenance = load_config_pair_with_sources(
+            physical_path, computational_path
+        )
+        setup_provenance.update(provenance)
+        return physical_path, computational_path, cfg, computational
     return (
         physical_path,
         computational_path,
@@ -535,17 +544,22 @@ def validate_setup_variables(
     cfg: dict[str, Any],
     *,
     computational_setup_path: str | Path | None = None,
+    setup_provenance: dict[str, Any] | None = None,
     varied_parameters: set[str],
     parameters: dict[str, Any],
 ) -> dict[str, str]:
     """Require varied setup properties to be declared and explicitly null."""
 
-    physical_variables = load_setup_variables(physical_setup_path)
-    computational_variables = (
-        load_setup_variables(computational_setup_path)
-        if computational_setup_path is not None
-        else {}
-    )
+    if setup_provenance is not None:
+        physical_variables = setup_provenance["physical"]["variable_targets"]
+        computational_variables = setup_provenance["computational"]["variable_targets"]
+    else:
+        physical_variables = load_setup_variables(physical_setup_path)
+        computational_variables = (
+            load_setup_variables(computational_setup_path)
+            if computational_setup_path is not None
+            else {}
+        )
     overlap = set(physical_variables) & set(computational_variables)
     if overlap:
         raise ValueError(f"variables declared in both setup domains: {sorted(overlap)}")

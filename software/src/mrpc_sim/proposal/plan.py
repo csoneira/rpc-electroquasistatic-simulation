@@ -33,7 +33,6 @@ from mrpc_sim.proposal.expansion import (
     config_for_point,
     expand_proposal,
     load_proposal_catalog,
-    load_setup_variables,
     resolve_setup_configs,
     validate_setup_variables,
 )
@@ -277,6 +276,7 @@ def build_proposal_plan(
     default_program = definition.get("physical_program")
     operation_schedules: dict[str, OperationSchedule] = {}
     experiment_manifest: dict[str, dict[str, object]] = {}
+    inheritance_by_experiment: dict[str, dict[str, object]] = {}
     closure_scope_warnings: set[str] = set()
 
     points = []
@@ -293,9 +293,13 @@ def build_proposal_plan(
         for key in ("physical_setup", "computational_setup"):
             if key in setup_definition:
                 config_definition[key] = setup_definition[key]
+        setup_provenance = {}
         physical_path, computational_path, cfg, _ = resolve_setup_configs(
-            proposal_dir, config_definition
+            proposal_dir, config_definition, setup_provenance=setup_provenance
         )
+        previous = inheritance_by_experiment.setdefault(abstract_experiment_id, setup_provenance)
+        if previous != setup_provenance:
+            raise ValueError(f"proposal {proposal_id!r}, point {point_id!r}: setup sources changed during planning")
         varied_parameters = set(definition.get("axes", {}))
         varied_parameters.update(setup_definition.get("axes", {}))
         varied_parameters.difference_update(setup_definition.get("fixed", {}))
@@ -304,6 +308,7 @@ def build_proposal_plan(
             physical_path,
             cfg,
             computational_setup_path=computational_path,
+            setup_provenance=setup_provenance,
             varied_parameters=varied_parameters,
             parameters=parameters,
         )
@@ -358,8 +363,8 @@ def build_proposal_plan(
             )
             point_schedule.validate_horizon(horizon_s)
             operation_schedules[point_id] = point_schedule
-        physical_variables = set(load_setup_variables(physical_path))
-        computational_variables = set(load_setup_variables(computational_path))
+        physical_variables = set(setup_provenance["physical"]["variable_targets"])
+        computational_variables = set(setup_provenance["computational"]["variable_targets"])
         experiment_manifest[point_id] = {
             "fixed_experiment_id": point_id,
             "abstract_experiment_id": abstract_experiment_id,
@@ -425,6 +430,7 @@ def build_proposal_plan(
                             "computational_dimension", dimension
                         ),
                         "physical_setup": str(physical_paths[abstract_id]),
+                        "setup_inheritance": inheritance_by_experiment[abstract_id],
                         "computational_setup": (
                             str(computational_paths[abstract_id])
                             if abstract_id in computational_paths

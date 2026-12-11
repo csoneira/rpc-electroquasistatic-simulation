@@ -1,9 +1,8 @@
-# RPC-075 | 2026-12-11
+# RPC-076 | 2026-12-11
 
-Status: EXECUTED. Tested `cd02f7408caa19c0d56d27c14c087bc18f33966e`; parent/evidence `9afdf8c83e6a9417cc35308bf0108857c2accd3f`; audit branch / PR #35. Evidence: [RPC-075 execution report](../reports/RPC-075-execution.md).
+Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
 
-- Reused sole registered worktree `/home/csoneira/.local/state/rpc-eqs/audit-worktree`; clean apart from ignored pytest/Python caches. Accepted RPC-074 snapshot hashes verified. Baseline/new digest `c9f83150…a95760d` / `38ffafb2…a828418`; both new preflights matched. Plan comparison passed: 29 proposals, 337 2D/208 3D points, byte-identical.
-- Compile passed; focused 54 passed (17.85 s); full 604 passed, 4 known warnings (125.99 s). All 9 exits 0. No simulation or local source/config/test/data changes. Logs/hashes: `/home/csoneira/rpc-eqs-audit-artifacts/rpc075-cd02f7408caa19c0d56d27c14c087bc18f33966e/`.
-- Exact-checkpoint push/PR CI `48583371896`/`48583397389` passed. PR #35 open, draft, mergeable.
-
-Next owner: **CHATGPT** to review evidence, then lead inheritance provenance and integrated numerical equivalence. No merge or simulation was performed.
+- RPC-075 accepted: byte-identical 29/545 plan inputs, 54 focused/604 full passed, 4 known warnings, exact PR job verified. Evidence f4c2613ab01440d37b5e3403ae9f997dcc023178.
+- Record same-read ordered setup inheritance source paths/hashes and resolved variable targets in abstract experiment metadata; preserve config/merge semantics and point inputs, reject changed sources within repeated abstract experiment.
+- [RPC-076 bounded packet](../reports/RPC-076.md): reuse ~/.local/state/rpc-eqs/audit-worktree, checksum/reuse RPC-075 snapshot, compare all inputs, compile/focused/conditional full, explicit digest checks and raw logs. Expect 609 full/4 known warnings. No new checkout, repairs, retries or merge. Record RPC-076-execution.md and mark EXECUTED/BLOCKED, return ownership.
+- Next ChatGPT: review evidence, then bounded integrated numerical equivalence and final acceptance review.

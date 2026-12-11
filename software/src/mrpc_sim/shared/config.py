@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -54,17 +55,34 @@ def load_config(path: str | Path) -> dict[str, Any]:
     return _load_config(Path(path).resolve(), ())
 
 
-def _load_config(path: Path, ancestors: tuple[Path, ...]) -> dict[str, Any]:
+def load_config_with_sources(path: str | Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Resolve inheritance and capture exact parsed file bytes, parent first."""
+    sources: list[dict[str, Any]] = []
+    config = _load_config(Path(path).resolve(), (), sources=sources)
+    return config, sources
+
+
+def _load_config(
+    path: Path, ancestors: tuple[Path, ...], *,
+    sources: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     if path in ancestors:
         chain = " -> ".join(str(item) for item in (*ancestors, path))
         raise ValueError(f"cyclic configuration inheritance: {chain}")
-    with path.open("r", encoding="utf-8") as f:
-        config = json.load(f)
+    raw = path.read_bytes()
+    config = json.loads(raw.decode("utf-8"))
     parent = config.pop("_extends", None)
     if parent is None:
-        return config
-    base = _load_config((path.parent / parent).resolve(), (*ancestors, path))
-    merged = _deep_merge(base, config)
+        merged = config
+    else:
+        base = _load_config((path.parent / parent).resolve(), (*ancestors, path), sources=sources)
+        merged = _deep_merge(base, config)
+    if sources is not None:
+        sources.append({
+            "path": str(path),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "declares_variables": "_variables" in config,
+        })
     # Omission inherits the parent's declarations. An explicit _variables
     # object replaces them entirely (including {} to clear them), rather
     # than merging declarations from different setup levels.
@@ -81,7 +99,10 @@ def load_setup_variables(path: str | Path) -> dict[str, str]:
     phase-space point (such as layout or irradiation rate).
     """
 
-    config = load_config(path)
+    return _setup_variables(load_config(path), path)
+
+
+def _setup_variables(config: dict[str, Any], path: str | Path) -> dict[str, str]:
     variables = config.get("_variables", {})
     if not isinstance(variables, dict):
         raise ValueError(f"_variables in {path} must be an object")
@@ -100,10 +121,37 @@ def load_config_pair(
 ) -> dict[str, Any]:
     """Load and combine disjoint physical and computational setup files."""
 
-    physical = load_config(physical_setup)
-    computational = load_config(computational_setup)
-    physical.pop("_variables", None)
-    computational.pop("_variables", None)
+    return _combine_setup_configs(load_config(physical_setup), load_config(computational_setup))
+
+
+def load_config_pair_with_sources(
+    physical_setup: str | Path, computational_setup: str | Path,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Return combined inputs, computational setup and same-read provenance.
+
+    Sources are absolute resolved paths and SHA-256 of exact file bytes,
+    ordered base to leaf. Variable declarations precede point expansion.
+    """
+    physical, physical_sources = load_config_with_sources(physical_setup)
+    computational, computational_sources = load_config_with_sources(computational_setup)
+    provenance = {
+        "physical": {
+            "sources": physical_sources,
+            "variable_targets": _setup_variables(physical, physical_setup),
+        },
+        "computational": {
+            "sources": computational_sources,
+            "variable_targets": _setup_variables(computational, computational_setup),
+        },
+    }
+    return _combine_setup_configs(physical, computational), computational, provenance
+
+
+def _combine_setup_configs(
+    physical: dict[str, Any], computational: dict[str, Any],
+) -> dict[str, Any]:
+    physical = {key: value for key, value in physical.items() if key != "_variables"}
+    computational = {key: value for key, value in computational.items() if key != "_variables"}
     invalid_physical = set(physical) - PHYSICAL_CONFIG_KEYS
     invalid_computational = set(computational) - COMPUTATIONAL_CONFIG_KEYS
     overlap = set(physical) & set(computational)
