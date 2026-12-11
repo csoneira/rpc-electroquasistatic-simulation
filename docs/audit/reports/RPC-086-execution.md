@@ -9,6 +9,7 @@ Date: 2026-12-11. Status: **EXECUTED**. Scope was limited to the authorized prod
 - Two registered worktrees remained: the principal checkout and the reusable audit worktree. Two stashes and five tags were preserved. RPC-084 and RPC-085 external evidence checksum manifests verified before execution. No new worktree or directory under `~/REPOSITORIES` was created.
 - Actual-process preflight: Python 3.10.12, NumPy 2.2.6, SciPy 1.15.3; modules imported from the audit worktree using absolute `PYTHONPATH`; config and data roots resolved inside that worktree; `MPLBACKEND=Agg`; OpenBLAS/OMP/MKL each one thread; digest matched the accepted value. Details: external `preflight.log`.
 - Existing CI: baseline run [48778355626](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48778355626) passed on the tested SHA. At handover preparation the current documentation-only `main` run [48779925660](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48779925660) also passed. PR #36 remains merged at `9d07f5eb462bdb222eab6cacfc424b5ffd964207`.
+- Post-push CI for documentation handover `eb70bf59a95b0f09e03778e7c918b718566b6778`: [run 48784099638](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48784099638) completed successfully, 630 passed and 4 known warnings in 46.95 s. The external `handover-ci.log` retains its workflow output.
 
 ## Executed commands and regression evidence
 
