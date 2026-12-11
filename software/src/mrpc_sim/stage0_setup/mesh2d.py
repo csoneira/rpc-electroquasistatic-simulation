@@ -6,13 +6,11 @@ from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.stage0_setup.geometry2d import all_spacer_centers_mm
 
 
+from mrpc_sim.stage0_setup.mesh_policy import effective_2d_mesh
+
+
 def _mesh_config(cfg: dict, spacer_shape: str | None = None) -> dict:
-    mesh = dict(cfg["temporal2d"]["mesh"])
-    if spacer_shape is not None:
-        mesh.update(
-            cfg["temporal2d"].get("mesh_by_shape", {}).get(spacer_shape, {})
-        )
-    return mesh
+    return effective_2d_mesh(cfg, spacer_shape)
 
 
 def _subdivide_critical_intervals(

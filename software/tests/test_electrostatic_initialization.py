@@ -34,11 +34,12 @@ def test_planar_initial_state_is_certified(dimension, method):
     if dimension == "2D":
         model._factorize_capacitance()
     ordinary = model.initial_state()
-    state = model.initial_split_state()
+    report = model.initial_split_state_report()
+    state = report.state
     np.testing.assert_allclose(model.gap_effective_fields(ordinary)*model.gap,
                                INITIAL_GAS_V, rtol=2e-10)
     np.testing.assert_allclose(state.rounded_potential_V(), ordinary, rtol=2e-10)
-    assert model._last_operation_timing["initial_free_charge_relative_error"] < 1e-6
+    assert report.diagnostics["initial_free_charge_relative_error"] < 1e-6
     np.testing.assert_array_equal(state.reference_V[model.fixed_idx], model.fixed_V)
     assert not np.any(state.correction_V[model.fixed_idx])
 
@@ -50,8 +51,9 @@ def test_driver_default_initialization_preserves_weak_charge(dimension):
     sim = SlowRPCSimulation(point)
     model = sim.model
     _extreme_graph(model)
-    ordinary = model.initial_state()
-    assert model._last_operation_timing["initial_free_charge_certified"] is False
+    report = model.initial_state_report()
+    ordinary = report.state
+    assert report.diagnostics["initial_free_charge_certified"] is False
     with pytest.raises(RuntimeError, match="electrostatic initialization failed free-node charge"):
         certify_electrostatic_initial_state(model, ordinary)
     events = []
@@ -61,6 +63,13 @@ def test_driver_default_initialization_preserves_weak_charge(dimension):
                                -span*1e-18,rtol=1e-14,atol=0.)
     event = next(e for e in events if e["event"] == "initialize_state")
     assert event["details"]["initial_refinements"] == 1
+    assert event["details"]["capacitance_solve_count"] == 2
+    solves = event["details"]["capacitance_solves"]
+    assert len(solves) == 2
+    assert all(row["capacitance_used_solver"] == "direct" for row in solves)
+    assert event["details"]["capacitance_solve_s"] == sum(row["capacitance_solve_s"] for row in solves)
+    assert event["details"]["capacitance_max_backward_error_inf"] == max(
+        row["capacitance_backward_error_inf"] for row in solves)
     assert event["details"]["initial_free_charge_certified"] is True
     assert event["details"]["initial_free_charge_relative_error"] < 1e-6
 
@@ -99,10 +108,13 @@ def test_zero_hv_split_initial_state_does_not_solve(dimension, monkeypatch):
     def forbidden(*args):
         raise AssertionError("zero voltage initialization must not solve")
     monkeypatch.setattr(model, "_solve_capacitance" if dimension == "2D" else "_capacitance_solve", forbidden)
-    state = model.initial_split_state()
+    report = model.initial_split_state_report()
+    state = report.state
     assert not np.any(state.reference_V)
     assert not np.any(state.correction_V)
-    assert model._last_operation_timing["initial_free_charge_residual_inf_C"] == 0.
+    assert report.diagnostics["initial_free_charge_residual_inf_C"] == 0.
+    assert "capacitance_solves" not in report.diagnostics
+    assert "capacitance_used_solver" not in report.diagnostics
 
 
 @pytest.mark.parametrize("dimension", ["2D","3D"])
@@ -148,9 +160,11 @@ def test_split_initialization_on_proposal_planar_mesh(method):
     cfg = deepcopy(point.cfg)
     cfg["temporal2d"]["newton"].update(capacitance_solver=method, capacitance_cg_rtol=1e-11)
     model = build_model(replace(point, cfg=cfg))
-    ordinary = model.initial_state()
-    assert isinstance(model._last_operation_timing["initial_free_charge_certified"], bool)
-    split = model.initial_split_state()
-    assert model._last_operation_timing["initial_free_charge_certified"] is True
+    ordinary_report = model.initial_state_report()
+    ordinary = ordinary_report.state
+    assert isinstance(ordinary_report.diagnostics["initial_free_charge_certified"], bool)
+    split_report = model.initial_split_state_report()
+    split = split_report.state
+    assert split_report.diagnostics["initial_free_charge_certified"] is True
     certify_electrostatic_initial_state(model, split.reference_V, split.correction_V)
     np.testing.assert_allclose(split.rounded_potential_V(), ordinary, rtol=1e-8, atol=1e-7)

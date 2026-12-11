@@ -16,6 +16,7 @@ import numpy as np
 from mrpc_sim.stage0_setup.geometry2d import spacer_centers_by_gap_mm
 from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm, fishing_line_diameter_mm
 from mrpc_sim.stage0_setup.mesh2d import build_temporal_2d_x_mesh, build_temporal_2d_z_mesh
+from mrpc_sim.stage0_setup.mesh_policy import effective_2d_mesh, validate_mesh_configuration
 from mrpc_sim.stage0_setup.world import (
     RPC_OBJECT_ID,
     World2D,
@@ -614,6 +615,7 @@ def build_rpc_world_mesh(
     cells are added only where the selected region extends beyond the detector.
     """
 
+    validate_mesh_configuration(cfg, "2D")
     local_x, _, _ = build_temporal_2d_x_mesh(cfg, layout, spacer_shape)
     local_z, _, _ = build_temporal_2d_z_mesh(cfg, spacer_shape)
     detector = setup.detector
@@ -628,10 +630,7 @@ def build_rpc_world_mesh(
         detector_x = local_x + origin_x
     detector_z = local_z + origin_z
 
-    mesh_cfg = cfg["temporal2d"]["mesh"]
-    shape_overrides = cfg["temporal2d"].get("mesh_by_shape", {}).get(spacer_shape, {})
-    effective_mesh = dict(mesh_cfg)
-    effective_mesh.update(shape_overrides)
+    effective_mesh = effective_2d_mesh(cfg, spacer_shape)
     world_cfg = cfg.get("world", {}) or {}
     exterior_dx = float(
         world_cfg.get("exterior_dx_mm", effective_mesh["x_coarse_dx_mm"])
@@ -673,9 +672,7 @@ def build_rpc_world_mesh(
                 [region_bounds.z_min_m, region_bounds.z_max_m]
             )
     if cross_section.get("type") == "theta_b":
-        mesh = dict(cfg["temporal2d"]["mesh"])
-        shape_overrides = cfg["temporal2d"].get("mesh_by_shape", {}).get(spacer_shape, {})
-        mesh.update(shape_overrides)
+        mesh = effective_mesh
         fine_step = float(mesh["x_fine_dx_mm"]) * 1e-3
         medium_step = float(mesh["x_medium_dx_mm"]) * 1e-3
         fine_hw = float(mesh["x_fine_halfwidth_mm"]) * 1e-3

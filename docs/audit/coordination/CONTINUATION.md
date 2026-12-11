@@ -1,8 +1,7 @@
-# RPC-057 | 2026-12-10
+# RPC-079 | 2026-12-11
 
-Status: COMPLETE / MERGED BASELINE. No active Codex packet.
+Status: COMPLETE (scoped technical acceptance; merge pending user authorization). Owner: USER. Branch audit/scientific-transparency, draft PR #35. Main 3b7fdd6ea65935524d3b2923e73ba4e0183a125e.
 
-- User requested production housekeeping: coordination and audit records now organized under docs/audit/{coordination,reports,archive}; root agent/report files removed. Historical reports retained; current navigation updated.
-- Former legacy/PAST_ARTIFACTS payloads preserved in tag v0.1.0-preproduction at 53a092b75b5c439c57c612283fcb604ba8fefde6, tree 6112f68ad585243c31d433e013d294cd58a8c01d. Removed from current tree so a full checkout needs no special exclusion. See [archive retrieval](../archive/historical_artifacts.md). No tag moved, no history rewrite.
-- PR #34 baseline remains scientifically unchanged. Prior CI 48489900385 passed; [readiness](../../release/READINESS.md) and [final campaign](../reports/RPC-053.md) define verified scope. Full finite-feed switching, active 3D and peak convergence remain unverified. No new simulations, solver, config, tests or measurements changed.
-- Next: synchronize local main, disable sparse checkout after updating, verify CI and working tree. New scientific work only on user direction. Agent sessions explicitly load this file and sibling AGENTS.md.
+- RPC-078 accepted: 29/545 byte-identical plan inputs, 12 completed cases per version, 572 exact array comparisons, zero mismatches; 609 tests/4 known warnings. Exact PR jobs independently verified. Evidence e4a16fdfcd4818d63b282097824426ab7fc3e185.
+- [Final acceptance and limitations](../reports/RPC-079.md); [release scope](../../release/READINESS.md), [architecture](../../release/ARCHITECTURE.md). Existing preproduction restrictions unchanged. No source/config/data changes in closing checkpoint. Local numerical evidence retained outside Git; reusable worktree only.
+- No further Codex packet or speculative refactor. Verify closing CI and await explicit user decision on PR #35 integration. No merge or release publication authorized. Preserve local stashes, worktree and artifacts.

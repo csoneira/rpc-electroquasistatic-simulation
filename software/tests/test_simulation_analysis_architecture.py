@@ -250,19 +250,46 @@ def test_study_scripts_cannot_bypass_canonical_simulation_facade():
 
 
 def test_validation_scripts_cannot_touch_production_solver_internals():
-    """Independent references are allowed; production internals are not."""
+    """Inspect nested analyzers; distinguish benchmark algebra from evolution."""
     validations = ROOT / "software" / "src" / "mrpc_analysis" / "specific"
+    paths = sorted(validations.rglob("*.py"))
+    benchmark = validations / "disk_spacer_mesh_scaling" / "analyze.py"
+    assert benchmark in paths, "nested analysis package was not discovered"
     forbidden_imports = {
         "mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d",
+        "mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d",
         "mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver",
         "mrpc_sim_legacy.frontends.two_d_nodal",
         "scipy.sparse.linalg",
     }
-    for path in validations.glob("*.py"):
+    forbidden_calls = {
+        "RPC2DNodalTemporal",
+        "RPC3DNodalTemporal",
+        "implicit_step",
+        "implicit_step_report",
+        "_implicit_step",
+        "run_transient",
+        "solve_stationary",
+        "execute_point",
+    }
+    for path in paths:
         imports = _imported_modules(path)
-        text = path.read_text(encoding="utf-8")
-        assert not (imports & forbidden_imports), path
-        assert "RPC2DNodalTemporal(" not in text, path
-        assert ".implicit_step(" not in text, path
+        forbidden = forbidden_imports
+        if path == benchmark:
+            # This explicitly designated performance study benchmarks sparse
+            # algebra on an assembled passive system, not a stored trajectory.
+            forbidden = forbidden - {"scipy.sparse.linalg"}
+        violations = {
+            module for module in imports
+            if any(module == prefix or module.startswith(prefix + ".")
+                   for prefix in forbidden)
+        }
+        assert not violations, (path, sorted(violations))
 
-
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                name = (node.func.attr if isinstance(node.func, ast.Attribute)
+                        else node.func.id if isinstance(node.func, ast.Name)
+                        else None)
+                assert name not in forbidden_calls, (path, node.lineno, name)

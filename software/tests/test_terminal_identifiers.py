@@ -11,10 +11,10 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import Terminal
 def test_equal_voltage_terminals_keep_separate_currents_and_history():
     matrix = laplacian(3, np.array([0, 1]), np.array([2, 2]), np.array([1., 2.]))
     model = SimpleNamespace(N=3, fixed_idx=np.array([0, 1, 2]), C=matrix, G=matrix,
-                            _flux_Hz_cm2=0., _nominal_fixed_V=np.array([10., 10., 0.]),
+                            flux_Hz_cm2=0., nominal_fixed_V=np.array([10., 10., 0.]),
                             fixed_terminal_ids=("branch_a", "branch_b", "return"))
     recorder = TerminalReactionRecorder(model)
-    reaction, dep = recorder.stationary_terms(model._nominal_fixed_V)
+    reaction, dep = recorder.stationary_terms(model.nominal_fixed_V)
     np.testing.assert_array_equal(reaction - dep, [-30, 10, 20])
     recorder.append(1., reaction)
     arrays = recorder.arrays()
@@ -39,10 +39,10 @@ def test_legacy_reaction_aggregates_all_independent_hv_terminals():
     from mrpc_analysis.shared.electrode_currents import backward_euler_reaction
     matrix = laplacian(3, np.array([0, 1]), np.array([2, 2]), np.array([1., 2.]))
     model = SimpleNamespace(N=3, fixed_idx=np.array([0, 1, 2]), free_idx=np.array([], dtype=int),
-                            C=matrix, G=matrix, _nominal_fixed_V=np.array([10., 10., 0.]),
+                            C=matrix, G=matrix, nominal_fixed_V=np.array([10., 10., 0.]),
                             fixed_terminal_ids=("branch_a", "branch_b", "return"),
                             deposition_result=lambda _: SimpleNamespace(current_A=np.zeros(3)))
-    v = model._nominal_fixed_V
+    v = model.nominal_fixed_V
     result = backward_euler_reaction(model, v, v, 1.)
     assert result["I_plus_A"] == 30.
     assert result["I_minus_A"] == -30.

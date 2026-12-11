@@ -14,6 +14,7 @@ import hashlib
 import json
 
 from mrpc_sim.backends import backend_for_dimension
+from mrpc_sim.backends.serialization import jsonable
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 
 
@@ -80,3 +81,29 @@ def world_point_physical_fingerprint(point: WorldRPCSpec) -> str:
         allow_nan=False,
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def resolved_execution_signature(spec, model, *, allow_adaptive_time_changes=False) -> str:
+    """Identify the declared point and the actual backend configuration.
+
+    The latter may legitimately differ after DOMAIN clipping or slice
+    construction. Compare each against its own original value. Only the
+    active dimension's adaptive time controls may be changed between model
+    construction and execution; they are read by the temporal driver.
+    This is distinct from the physical point identity used for seed matching.
+    """
+    point = backend_for_dimension(spec.dimension).point_manifest(spec)
+    model_cfg = jsonable(model.cfg)
+    if allow_adaptive_time_changes:
+        temporal_key = f"temporal{str(spec.dimension).lower()}"
+        for cfg in (point["cfg"], model_cfg):
+            temporal = cfg.get(temporal_key)
+            if isinstance(temporal, dict):
+                temporal.pop("adaptive_time", None)
+                if not temporal:
+                    cfg.pop(temporal_key)
+    payload = json.dumps(
+        {"point": point, "model_cfg": model_cfg},
+        sort_keys=True, separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()

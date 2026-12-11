@@ -23,11 +23,12 @@ def test_real_abbrescia_hv_startup(point_id):
     expected = model.initial_state()
     model.apply_operations(hv_scale=0.,flux_scale=0.)
     old = model.initial_state()
-    updated = model.apply_operations(hv_scale=1.,flux_scale=0.,potential_V=old)
+    report = model.apply_operations_report(hv_scale=1.,flux_scale=0.,potential_V=old)
+    updated = report.state
     np.testing.assert_array_equal(updated, expected)
     np.testing.assert_array_equal(updated[model.fixed_idx], model.fixed_V)
     assert np.all(np.isfinite(model.gap_effective_fields(updated)))
-    assert model._last_operation_timing["hv_jump_roundoff_allowance_inf_C"] > 0.
+    assert report.diagnostics["hv_jump_roundoff_allowance_inf_C"] > 0.
     # This operation must work without changing the configured timestep,
     # physical model or charge closure. Do not claim the later transient
     # meets the existing minimum-timestep accuracy requirement.

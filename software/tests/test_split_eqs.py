@@ -28,16 +28,16 @@ def _active_lead(lead):
         return evaluate_local_gap_column_deposition(
             E_V_m=fields, E0_V_m=2000., local_flux_Hz_cm2=np.array([1.]),
             geometry=geom, cfg=cfg, structural_polarity=structural_polarity)
-    def jacobian(_, dep):
+    def jacobian(dep):
         return deposition_residual_jacobian(
             result=dep, geometry=geom, E0_V_m=2000., gap_m=1.,
             global_to_free=np.array([-1, 0, -1]))
     return SimpleNamespace(
         N=3, fixed_idx=fixed, free_idx=free, fixed_V=np.array([2000., 0.]),
         G=g, C=c, Gff=g[free,:][:,free], Gfb=g[free,:][:,fixed],
-        Cff=c[free,:][:,free], cfg=cfg, gap=1., _flux_Hz_cm2=1.,
+        Cff=c[free,:][:,free], cfg=cfg, gap=1., flux_Hz_cm2=1.,
         deposition_geometry=geom, deposition_from_gap_fields=deposition,
-        _source_jac=jacobian,
+        deposition_residual_jacobian=jacobian,
     )
 
 
@@ -103,7 +103,7 @@ def test_continuous_zero_spread_jacobian_at_zero_signed_field(dimension):
     dep = model.deposition_result(state)
     assert not np.any(dep.current_A)
     assert not np.any(dep.field_sign)
-    jacobian = model._source_jac(state, dep)
+    jacobian = model.deposition_residual_jacobian(dep)
     assert jacobian.nnz > 0
     direction = np.linspace(-1., 1., model.free_idx.size)
     perturbation = np.zeros(model.N)
@@ -129,7 +129,7 @@ def test_discontinuous_constant_charge_does_not_invent_zero_field_slope(dimensio
     model.apply_operations(hv_scale=0., flux_scale=1.)
     state = model.initial_state()
     assert not np.any(model.deposition_result(state).current_A)
-    assert model._source_jac(state).nnz == 0
+    assert model.deposition_residual_jacobian(model.deposition_result(state)).nnz == 0
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
@@ -276,7 +276,7 @@ def test_split_production_hv_jump_matches_analytical_capacitive_division(dimensi
 def test_split_final_analysis_uses_edge_current_below_absolute_voltage_resolution():
     from mrpc_analysis.shared.derived_point import _electrical_diagnostics
     model = _active_lead(1e6)
-    model._nominal_fixed_V = model.fixed_V
+    model.nominal_fixed_V = model.fixed_V
     solver = SplitEQSSolver(model)
     result = solver.solve_stationary(SplitVoltageState.from_reference([2000., 2000., 0.]))
     deposition = model.deposition_from_gap_fields(solver.fields(result.state))
@@ -348,7 +348,7 @@ def test_split_newton_rejects_invalid_explicit_controls(block):
 def test_split_backward_euler_diagnostic_matches_reference_current():
     from mrpc_analysis.shared.electrode_currents import backward_euler_reaction
     model = _active_lead(1e6)
-    model._nominal_fixed_V = model.fixed_V
+    model.nominal_fixed_V = model.fixed_V
     solver = SplitEQSSolver(model)
     seed = SplitVoltageState.from_reference([2000., 2000., 0.])
     result = solver.step(seed, 1e-18)

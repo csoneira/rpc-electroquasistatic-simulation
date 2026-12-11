@@ -107,3 +107,19 @@ def test_modified_raw_payload_is_rejected(tmp_path, monkeypatch):
 def test_static_schedule_defaults_to_nominal_scales():
     assert analyze._current_scales({}) == (1., 1.)
     assert analyze._flux_window({}) == (0., None)
+
+
+def test_work_counters_read_legacy_split_and_ordinary_2d_rows():
+    legacy_split = {"newton_iterations": 5}
+    ordinary_2d = {"nonlinear_iterations": 3, "nonlinear_linear_iterations": 7,
+                   "nonlinear_direct_fallbacks": 1}
+    new_split = {"nonlinear_iterations": 4, "nonlinear_krylov_iterations": 6,
+                 "nonlinear_direct_fallbacks": 0}
+    assert analyze._sum_work([legacy_split, ordinary_2d, new_split],
+                             "nonlinear_iterations", "newton_iterations") == 12
+    assert analyze._sum_work([ordinary_2d, new_split],
+                             "nonlinear_krylov_iterations", "nonlinear_linear_iterations") == 13
+    assert analyze._sum_work([legacy_split, new_split],
+                             "nonlinear_krylov_iterations", "nonlinear_linear_iterations") is None
+    assert analyze._sum_work([legacy_split], "nonlinear_direct_fallbacks") is None
+    assert analyze._sum_work([{}], "nonlinear_direct_fallbacks") == 0

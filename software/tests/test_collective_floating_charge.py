@@ -31,16 +31,16 @@ def _model(flat=False):
             geometry=geometry, cfg=cfg, structural_polarity=structural_polarity)
     def result(v, structural_polarity=None):
         return dep(np.array([[v[1]-v[2]]]), structural_polarity)
-    def jac(_, deposition):
+    def jac(deposition):
         return deposition_residual_jacobian(
             result=deposition, geometry=geometry, E0_V_m=10., gap_m=1.,
             global_to_free=np.array([-1, 0, 1, -1]))
     return SimpleNamespace(
         cfg=cfg, N=4, fixed_idx=fixed, free_idx=free, fixed_V=np.array([10., 0.]),
         C=c, G=g, Cff=c[free,:][:,free], Gff=g[free,:][:,free],
-        Gfb=g[free,:][:,fixed], gap=1., _flux_Hz_cm2=1.,
+        Gfb=g[free,:][:,fixed], gap=1., flux_Hz_cm2=1.,
         deposition_geometry=geometry, deposition_from_gap_fields=dep,
-        deposition_result=result, _source_jac=jac,
+        deposition_result=result, deposition_residual_jacobian=jac,
         deposition_connectivity_kernels=lambda v: tuple(result(v,p).kernel for p in (-1,1)),
         full_from_free=lambda vf: np.r_[10.,vf,0.],
     )

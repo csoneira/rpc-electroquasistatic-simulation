@@ -11,19 +11,35 @@ Step-1 physics contract.
 from dataclasses import dataclass
 
 import numpy as np
+
+from .configuration_keys import newton_settings, stationary_settings
 from scipy.sparse import bmat, coo_matrix, csc_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 
+from mrpc_sim.backends.api import ImplicitStepFailure, ImplicitStepReport
 from mrpc_sim.stage1_run.step_2_eqs_evolution.linear_solver import solve_sparse_system
+
+
+def ordinary_step_report(advance, potential_V, dt, tol, max_iter) -> ImplicitStepReport:
+    """Call the numerical implementation with a fresh diagnostics sink."""
+    diagnostics = {}
+    try:
+        potential = advance(potential_V, dt, tol, max_iter, diagnostics)
+    except RuntimeError as error:
+        raise ImplicitStepFailure(str(error), diagnostics) from error
+    return ImplicitStepReport(potential, diagnostics)
 
 
 NEWTON_CURRENT_ATOL_A = 1e-12
 NEWTON_CURRENT_RTOL = 1e-8
+NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER = 32
+TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS = 8
+TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR = 0.5
 
 
 def newton_current_balanced(matrix, voltage, rhs, current, residual):
     """Check nodal current balance with a local floating-point allowance."""
-    roundoff = 32 * np.finfo(float).eps * (
+    roundoff = NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER * np.finfo(float).eps * (
         abs(matrix) @ np.abs(voltage) + np.abs(rhs) + np.abs(current)
     )
     tolerance = NEWTON_CURRENT_ATOL_A + NEWTON_CURRENT_RTOL * np.abs(current) + roundoff
@@ -31,12 +47,26 @@ def newton_current_balanced(matrix, voltage, rhs, current, residual):
 
 
 def transient_newton_settings(cfg, temporal_key, tol, max_iter):
-    settings = cfg.get(temporal_key, {}).get("newton", {})
+    settings = newton_settings(cfg, temporal_key)
     tol = float(settings.get("tol_V", 1e-7) if tol is None else tol)
     max_iter = int(settings.get("max_iter", 20) if max_iter is None else max_iter)
     if not np.isfinite(tol) or tol <= 0 or max_iter <= 0:
         raise ValueError(f"{temporal_key}.newton requires positive tol_V and max_iter")
     return tol, max_iter
+
+
+def ordinary_transient_newton_controls(cfg, temporal_key):
+    """Resolve common ordinary transient nonlinear controls, not linear policy."""
+    tol, max_iter = transient_newton_settings(cfg, temporal_key, None, None)
+    return {
+        "tol_V": tol,
+        "max_iter": max_iter,
+        "current_atol_A": NEWTON_CURRENT_ATOL_A,
+        "current_rtol": NEWTON_CURRENT_RTOL,
+        "current_roundoff_eps_multiplier": NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER,
+        "max_line_search_trials": TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS,
+        "line_search_shrink_factor": TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR,
+    }
 
 
 class StationarySolveError(RuntimeError):
@@ -312,9 +342,7 @@ def scaled_stationary_current_balance(model, potential_V, *, density_atol, rtol,
     if split_state is None:
         deposition = model.deposition_result(voltage)
     else:
-        geometry = getattr(model, "_deposition_geometry", None)
-        if geometry is None:
-            geometry = model.deposition_geometry
+        geometry = model.deposition_geometry
         fields = split_state.difference(geometry.upper_nodes, geometry.lower_nodes) / model.gap
         deposition = model.deposition_from_gap_fields(np.asarray(fields, dtype=float))
     deposited = deposition.current_A
@@ -365,7 +393,7 @@ def solve_stationary_eqs(
 
     cfg = getattr(model, "cfg", {})
     temporal_key = f"temporal{getattr(model, 'dimension', '2D').lower()}"
-    solver_cfg = cfg.get(temporal_key, {}).get("stationary", {})
+    solver_cfg = stationary_settings(cfg, temporal_key)
     tol_V = float(solver_cfg.get("tol_V", 1e-8) if tol_V is None else tol_V)
     max_iter = int(solver_cfg.get("max_iter", 60) if max_iter is None else max_iter)
     max_line_search_steps = int(
@@ -402,7 +430,7 @@ def solve_stationary_eqs(
         return StationaryEQSResult(model.full_from_free(np.empty(0)), 0, 0.0)
 
     passive = (
-        getattr(model, "_flux_Hz_cm2", None) == 0.0
+        getattr(model, "flux_Hz_cm2", None) == 0.0
         or cfg.get("rate_loading", {}).get("deposited_charge_model") == "zero"
     )
     if passive:
@@ -467,7 +495,7 @@ def solve_stationary_eqs(
         F = model.Gff @ vf - boundary_rhs - I[model.free_idx]
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
-        source_jacobian = model._source_jac(V, deposition)
+        source_jacobian = model.deposition_residual_jacobian(deposition)
         _check_local_stationary_modes(floating_membership, source_jacobian, F, iteration)
         J = model.Gff + source_jacobian
         matrix, rhs = J, -F

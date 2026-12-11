@@ -177,7 +177,7 @@ def solve_passive_dc_currents(model, reference_V, *, current_rtol=1e-6,
     The result is not a charge-conserving electrostatic state and must not
     be used to initialize a transient. Active deposition is unsupported.
     """
-    if getattr(model, "_flux_Hz_cm2", None) != 0.0:
+    if getattr(model, "flux_Hz_cm2", None) != 0.0:
         raise ValueError("passive DC current solve requires zero irradiation")
     edges = triu(model.G, k=1, format="coo")
     if np.any(edges.data > 0) or not np.all(np.isfinite(edges.data)):

@@ -5,11 +5,13 @@ from time import perf_counter
 
 import numpy as np
 
+from mrpc_sim.backends.api import BoundaryStateReport
 from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
     certify_ordinary_capacitive_jump, apply_split_capacitive_jump, SplitVoltageState,
     electrostatic_initial_charge_diagnostics, solve_split_electrostatic_state,
 )
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
+from mrpc_sim.stage0_setup.mesh_policy import validate_mesh_configuration
 from mrpc_sim.stage1_run.step_1_deposition.deposition_jacobian import local_gap_column_residual_jacobian
 from mrpc_sim.stage1_run.step_1_deposition.deposition_models import (
     evaluate_gap_column_deposition,
@@ -25,6 +27,9 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_geometry import (
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_network import RPC2DNetworkMixin
 from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d_linear_solver import RPC2DLinearSolverMixin
+
+from .capacitance_reporting import CapacitanceSolveHistory
+
 
 class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolverMixin):
     """Full-WORLD x-z electroquasistatic nodal finite-volume model.
@@ -63,6 +68,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         materials: Mapping[str, EQSMaterial2D],
     ):
         constructor_started = perf_counter()
+        validate_mesh_configuration(cfg, "2D")
         self._build_timing = {}
         validate_deposition_geometry_compatibility(
             cfg, spacer_shape=spacer_shape
@@ -162,7 +168,6 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         self._build_timing["boundary_reduction_and_capacitance_s"] = perf_counter() - phase_started
         self._step_factorization_dt = None
         self._step_factorization = None
-        self._last_step_timing = {}
         self._build_timing["model_constructor_total_s"] = perf_counter() - constructor_started
 
     @property
@@ -192,32 +197,68 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
 
 
 
+    @property
+    def nominal_flux_Hz_cm2(self) -> float:
+        """Nominal reference incident flux before operation scaling."""
+        return self._nominal_flux_Hz_cm2
+
+    @property
+    def nominal_fixed_V(self) -> np.ndarray:
+        """Return nominal Dirichlet setpoints in V, independent of HV scale."""
+        return self._nominal_fixed_V.copy()
+
+    def construction_diagnostics(self) -> dict[str, float]:
+        """Return a detached snapshot of measured construction phases (s)."""
+        return dict(self._build_timing)
+
     def initial_state(self):
-        vf = self._solve_capacitance(-self.Cfb @ self.fixed_V)
+        return self._initial_state({})
+
+    def initial_state_report(self) -> BoundaryStateReport:
+        diagnostics = {}
+        state = self._initial_state(diagnostics)
+        return BoundaryStateReport(state, diagnostics)
+
+    def _initial_state(self, diagnostics):
+        solves = CapacitanceSolveHistory(self._solve_capacitance)
+        vf = solves(-self.Cfb @ self.fixed_V)
         voltage = self.full_from_free(vf)
-        self._last_operation_timing = {
-            **self._last_capacitance_solver_timing,
+        diagnostics.update({
+            **solves.diagnostics(),
             **electrostatic_initial_charge_diagnostics(self, voltage),
-        }
+        })
         return voltage
 
     def initial_split_state(self, *, min_conductance_S=None):
+        return self._initial_split_state({}, min_conductance_S=min_conductance_S)
+
+    def initial_split_state_report(self, *, min_conductance_S=None) -> BoundaryStateReport:
+        diagnostics = {}
+        state = self._initial_split_state(diagnostics, min_conductance_S=min_conductance_S)
+        return BoundaryStateReport(state, diagnostics)
+
+    def _initial_split_state(self, diagnostics, *, min_conductance_S=None):
+        solves = CapacitanceSolveHistory(self._solve_capacitance)
         state, metrics = solve_split_electrostatic_state(
-            self, self._solve_capacitance, min_conductance_S=min_conductance_S,
+            self, solves, min_conductance_S=min_conductance_S,
         )
-        self._last_operation_timing = {
-            **(self._last_capacitance_solver_timing if np.any(self.fixed_V) else {}),
+        diagnostics.update({
+            **solves.diagnostics(),
             **metrics,
-        }
+        })
         return state
 
-    def apply_operations(
-        self,
-        *,
-        hv_scale: float,
-        flux_scale: float,
-        potential_V=None,
-    ):
+    def apply_operations(self, *, hv_scale, flux_scale, potential_V=None):
+        return self._apply_operations({}, hv_scale=hv_scale, flux_scale=flux_scale,
+                                      potential_V=potential_V)
+
+    def apply_operations_report(self, *, hv_scale, flux_scale, potential_V=None) -> BoundaryStateReport:
+        diagnostics = {}
+        state = self._apply_operations(diagnostics, hv_scale=hv_scale, flux_scale=flux_scale,
+                                       potential_V=potential_V)
+        return BoundaryStateReport(state, diagnostics)
+
+    def _apply_operations(self, diagnostics, *, hv_scale, flux_scale, potential_V=None):
         """Apply setpoints and the capacitive jump from an ideal HV step."""
 
         hv_scale = float(hv_scale)
@@ -231,21 +272,21 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             next_flux = self._nominal_flux_Hz_cm2 * flux_scale
         if not np.all(np.isfinite(next_fixed)) or not np.isfinite(next_flux):
             raise ValueError("scaled operation setpoints must be finite")
-        self._last_operation_timing = {}
         if potential_V is None:
             self.flux_Hz_cm2 = next_flux
             self.fixed_V = next_fixed
             return None
+        solves = CapacitanceSolveHistory(self._solve_capacitance)
         if isinstance(potential_V, SplitVoltageState):
             updated, certificate = apply_split_capacitive_jump(
-                self, potential_V, next_fixed, self._solve_capacitance,
+                self, potential_V, next_fixed, solves,
                 min_conductance_S=self.cfg.get("temporal2d", {}).get("newton", {}).get(
                     "split_reference_min_conductance_S"),
             )
-            self._last_operation_timing = {
-                **(self._last_capacitance_solver_timing if np.any(next_fixed != self.fixed_V) else {}),
+            diagnostics.update({
+                **solves.diagnostics(),
                 **certificate,
-            }
+            })
             self.flux_Hz_cm2 = next_flux
             self.fixed_V = next_fixed
             return updated
@@ -254,14 +295,14 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
             raise ValueError("potential_V has incompatible shape or values for operation update")
         fixed_delta = next_fixed - self.fixed_V
         if np.any(fixed_delta):
-            free_delta = self._solve_capacitance(-(self.Cfb @ fixed_delta))
+            free_delta = solves(-(self.Cfb @ fixed_delta))
             jump = np.zeros(self.N)
             jump[self.fixed_idx] = fixed_delta
             jump[self.free_idx] = free_delta
             certificate = certify_ordinary_capacitive_jump(self, jump)
-            self._last_operation_timing = {
-                **self._last_capacitance_solver_timing, **certificate,
-            }
+            diagnostics.update({
+                **solves.diagnostics(), **certificate,
+            })
             V[self.free_idx] += free_delta
         V[self.fixed_idx] = next_fixed
         if not np.all(np.isfinite(V)):
@@ -291,6 +332,10 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
                 grid[hi] - grid[lo]
             ) / self.gap
         return out
+
+    def deposition_current_A(self, potential_V):
+        """Return the signed nodal deposition current using the configured transport."""
+        return self.deposition_result(potential_V).current_A
 
     def deposition_result(self, V, *, structural_polarity=None):
         """Run Step 1 and assemble all physical receivers into EQS I_dep."""
@@ -333,9 +378,8 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         deposition = self.deposition_result(V)
         return deposition.current_A, deposition.gap_current_density_A_cm2
 
-    def _source_jac(self, V, deposition=None):
-        if deposition is None:
-            deposition = self.deposition_result(V)
+    def deposition_residual_jacobian(self, deposition):
+        """Assemble -dI_dep,f/dV_f (S) from the evaluated transport result."""
         return local_gap_column_residual_jacobian(
             result=deposition,
             geometry=self.deposition_geometry,

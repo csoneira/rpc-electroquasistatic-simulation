@@ -143,17 +143,20 @@ class ExecutionTimingLog:
             else:
                 self._rejected_attempts += 1
             if isinstance(details, Mapping):
-                self._newton_iterations += int(details.get("nonlinear_iterations", 0) or 0)
+                self._newton_iterations += int(details.get(
+                    "nonlinear_iterations", details.get("newton_iterations", 0)
+                ) or 0)
                 self._krylov_iterations += int(details.get(
                     "nonlinear_krylov_iterations", details.get("nonlinear_linear_iterations", 0)
                 ) or 0)
                 self._direct_fallbacks += int(details.get("nonlinear_direct_fallbacks", 0) or 0)
                 residual = details.get("nonlinear_linear_relative_residual")
                 solver = str(details.get("linear_solver", "direct")).lower()
-                # The direct path currently reports a placeholder zero rather
-                # than computing a residual, so retain residuals for iterative
-                # solves only; zero must not look like measured perfect accuracy.
-                if residual is not None and solver != "direct":
+                # Historical direct rows may contain placeholder zeros. New
+                # split reports explicitly identify measured linear residuals.
+                if residual is not None and (
+                    details.get("nonlinear_linear_residual_measured") is True or solver != "direct"
+                ):
                     self._linear_residuals.append(float(residual))
 
         self._writer.writerow(row)
@@ -199,6 +202,7 @@ class ExecutionTimingLog:
                     "status": "exception" if exc_type is not None else "complete",
                     "details": {
                         "rss_measurement": "process high-water mark; run each comparison in a separate process",
+                        "work_counter_scope": "reported advances only, including rejected attempts; failed advances may have unreported work",
                     },
                 }
                 self.write(summary)

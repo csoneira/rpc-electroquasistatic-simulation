@@ -33,7 +33,7 @@ from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
 )
 from mrpc_sim.backends import backend_for_dimension
-from mrpc_sim.backends.api import EQSSpatialModel, SimulationPointSpec
+from mrpc_sim.backends.api import EQSSpatialModel, ImplicitStepFailure, SimulationPointSpec
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.operations import OperationSchedule
 from mrpc_sim.shared.recording import RecordingPolicy
@@ -46,9 +46,15 @@ from .split_eqs import (
     SplitEQSSolver, SplitVoltageState, StationaryContinuationResult,
     equipotential_reference_state, split_newton_controls,
 )
+from .adaptive_time import AdaptiveTimeControl
+from .configuration_keys import newton_settings
+from .numerical_policy import resolve_transient_newton_policy
+from .ordinary_linear_policy import resolve_ordinary_linear_policy
+from .capacitance_policy import resolve_capacitance_policy
 from .terminal_reactions import TerminalReactionRecorder
 from .capacitive_jump import certify_capacitive_jump, certify_ordinary_capacitive_jump
 from mrpc_sim.storage.timing_log import simulation_code_digest
+from mrpc_sim.storage.fingerprint import resolved_execution_signature
 from mrpc_sim.storage.potential_history import DiskPotentialHistory
 from mrpc_sim.stage1_run.step_1_deposition.charge_closures import clear_charge_closure_caches
 
@@ -104,86 +110,30 @@ def _step_doubling_timing(advances):
                 totals[key] = totals.get(key, 0) + value
             elif isinstance(value, bool):
                 totals[key] = totals.get(key, False) or value
-            elif key.endswith(("_residual", "_backward_error_inf")):
+            elif key.endswith(("_residual", "_backward_error_inf")) or key in {
+                "split_free_residual_inf_A", "split_max_normalized_current_error",
+            }:
                 totals[key] = max(totals.get(key, 0.0), value)
             else:
                 totals[key] = value
     return {**totals, "implicit_advances": advances}
 
 
-@dataclass(frozen=True)
-class AdaptiveTimeControl:
-    dt_min_s: float
-    dt_initial_s: float
-    dt_max_s: float
-    growth_factor: float
-    shrink_factor: float
-    max_gap_field_change_fraction: float
-    grow_below_fraction: float
-    potential_atol_V: float
-    potential_rtol: float
-    gap_field_atol_V_m: float | None = None
-    gap_field_rtol: float = 0.0
-    enforce_max_gap_field_change: bool = False
 
-    @classmethod
-    def from_mapping(cls, block: Mapping[str, object]) -> "AdaptiveTimeControl":
-        hard_limit = block.get("enforce_max_gap_field_change", False)
-        if not isinstance(hard_limit, bool):
-            raise ValueError("enforce_max_gap_field_change must be a boolean")
-        out = cls(
-            dt_min_s=float(block.get("dt_min_s", 0.002)),
-            dt_initial_s=float(block.get("dt_initial_s", 0.002)),
-            dt_max_s=float(block.get("dt_max_s", 500.0)),
-            growth_factor=float(block.get("growth_factor", 2.0)),
-            shrink_factor=float(block.get("shrink_factor", 0.5)),
-            max_gap_field_change_fraction=float(
-                block.get("max_gap_field_change_fraction", 0.01)
-            ),
-            grow_below_fraction=float(block.get("grow_below_fraction", 0.001)),
-            potential_atol_V=float(block.get("potential_atol_V", 1.0)),
-            potential_rtol=float(block.get("potential_rtol", 1e-3)),
-            gap_field_atol_V_m=(None if block.get("gap_field_atol_V_m") is None else float(block["gap_field_atol_V_m"])),
-            gap_field_rtol=float(block.get("gap_field_rtol", 0.0)),
-            enforce_max_gap_field_change=hard_limit,
-        )
-        if not all(np.isfinite(value) for value in (
-            out.dt_min_s, out.dt_initial_s, out.dt_max_s, out.growth_factor,
-            out.shrink_factor, out.max_gap_field_change_fraction,
-            out.grow_below_fraction,
-        )):
-            raise ValueError("adaptive time controls must be finite")
-        if out.dt_min_s <= 0.0 or out.dt_initial_s <= 0.0 or out.dt_max_s <= 0.0:
-            raise ValueError("adaptive timesteps must be positive")
-        if out.dt_min_s > out.dt_max_s:
-            raise ValueError("dt_min_s must not exceed dt_max_s")
-        if out.growth_factor <= 1.0:
-            raise ValueError("growth_factor must exceed one")
-        if not 0.0 < out.shrink_factor < 1.0:
-            raise ValueError("shrink_factor must lie in (0,1)")
-        if out.max_gap_field_change_fraction <= 0.0:
-            raise ValueError("max_gap_field_change_fraction must be positive")
-        if out.grow_below_fraction < 0.0:
-            raise ValueError("grow_below_fraction must be non-negative")
-        if not np.isfinite(out.potential_atol_V) or out.potential_atol_V <= 0.0:
-            raise ValueError("potential_atol_V must be finite and positive")
-        if not np.isfinite(out.potential_rtol) or out.potential_rtol < 0.0:
-            raise ValueError("potential_rtol must be finite and non-negative")
-        if out.gap_field_atol_V_m is not None and (
-            not np.isfinite(out.gap_field_atol_V_m) or out.gap_field_atol_V_m <= 0.0
-        ):
-            raise ValueError("gap_field_atol_V_m must be finite and positive")
-        if not np.isfinite(out.gap_field_rtol) or out.gap_field_rtol < 0.0:
-            raise ValueError("gap_field_rtol must be finite and non-negative")
-        if out.gap_field_atol_V_m is None and out.gap_field_rtol != 0.0:
-            raise ValueError("gap_field_rtol requires gap_field_atol_V_m")
-        return out
+def _nominal_voltage_scale_V(model: EQSSpatialModel) -> float:
+    """Voltage scale for relative potential-stability criteria, floored at 1 V.
+
+    Nominal prescribed voltages are independent of the current HV scale.
+    A field in V/m is not a valid substitute for this voltage scale.
+    """
+    nominal = np.asarray(model.nominal_fixed_V, dtype=float)
+    if nominal.shape != (len(model.fixed_idx),) or not np.all(np.isfinite(nominal)):
+        raise ValueError("nominal_fixed_V must contain finite voltages ordered by fixed_idx")
+    return max(float(np.max(np.abs(nominal), initial=0.0)), 1.0)
 
 
 def _active_gap_mask(model, shape):
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = model.deposition_geometry
+    geometry = model.deposition_geometry
     return ~np.asarray(geometry.blocked_columns, dtype=bool).reshape(shape)
 
 
@@ -276,6 +226,9 @@ class SlowRPCSimulation:
         self.backend = backend_for_dimension(spec.dimension)
         self._simulation_input_digest = simulation_code_digest()
         self.model = build_model(spec)
+        self._construction_signature = resolved_execution_signature(
+            self.spec, self.model, allow_adaptive_time_changes=True,
+        )
 
     @classmethod
     def from_world_setup(
@@ -300,7 +253,22 @@ class SlowRPCSimulation:
         instance._simulation_input_digest = simulation_code_digest()
         clear_charge_closure_caches()
         instance.model = backend.build_from_world_setup(spec, setup, mesh_nodes)
+        instance._construction_signature = resolved_execution_signature(
+            instance.spec, instance.model, allow_adaptive_time_changes=True,
+        )
         return instance
+
+    def _begin_execution(self) -> str:
+        """Reject stale assembled configurations; capture the actual run inputs."""
+        if resolved_execution_signature(
+            self.spec, self.model, allow_adaptive_time_changes=True,
+        ) != self._construction_signature:
+            raise RuntimeError("resolved configuration changed after model construction; rebuild the model")
+        return resolved_execution_signature(self.spec, self.model)
+
+    def _check_execution_configuration(self, signature: str) -> None:
+        if resolved_execution_signature(self.spec, self.model) != signature:
+            raise RuntimeError("resolved configuration changed during execution; result cannot be certified")
 
     def run_transient(
         self,
@@ -333,6 +301,7 @@ class SlowRPCSimulation:
         environment = execution_environment()
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
+        execution_signature = self._begin_execution()
         if stop_policy is None:
             if end_time_s is None:
                 raise ValueError("either end_time_s or stop_policy is required")
@@ -381,11 +350,15 @@ class SlowRPCSimulation:
             operation_hv_scale = operation_flux_scale = 1.0
 
         backend_policy = self.backend.numerical_policy(self.spec.cfg)
-        representation = backend_policy["solver"].get("potential_representation", "absolute")
-        if representation not in {"absolute", "split"}:
-            raise ValueError("potential_representation must be absolute or split")
+        representation, newton_controls = resolve_transient_newton_policy(
+            self.spec.cfg, f"temporal{self.spec.dimension.lower()}",
+            ordinary_cfg=self.model.cfg,
+        )
+        ordinary_linear = (resolve_ordinary_linear_policy(self.model.cfg, self.spec.dimension)
+                           if representation == "absolute" else None)
+        capacitance_policy = resolve_capacitance_policy(self.model.cfg, self.spec.dimension)
         split_solver = split_state = None
-        split_controls = split_newton_controls(backend_policy["solver"]) if representation == "split" else {}
+        split_controls = newton_controls if representation == "split" else {}
         supplied_split = initial_potential_V if isinstance(initial_potential_V, SplitVoltageState) else None
         if supplied_split is not None and representation != "split":
             raise ValueError("split initial state requires split potential representation")
@@ -408,11 +381,12 @@ class SlowRPCSimulation:
             operation_started = perf_counter()
             old_split = split_state
             previous_fixed = self.model.fixed_V.copy() if trigger != "initial" else None
-            updated = self.model.apply_operations(
+            operation_report = self.model.apply_operations_report(
                 hv_scale=hv_scale,
                 flux_scale=flux_scale,
                 potential_V=(old_split if old_split is not None else potential_V),
             )
+            updated = operation_report.state
             if old_split is not None:
                 if not isinstance(updated, SplitVoltageState):
                     raise TypeError("split operation backend must return a split voltage state")
@@ -424,7 +398,7 @@ class SlowRPCSimulation:
                         self.model, split_solver.geometry, old_split, split_state,
                         allow_reference_change=True,
                     )
-            operation_details = dict(getattr(self.model, "_last_operation_timing", {}))
+            operation_details = dict(operation_report.diagnostics)
             if trigger != "initial" and not np.array_equal(previous_fixed, self.model.fixed_V):
                 # Certify the realized transition independently of the solved
                 # increment. Ordinary addition can round a valid jump away.
@@ -490,6 +464,11 @@ class SlowRPCSimulation:
         ctl = AdaptiveTimeControl.from_mapping(backend_policy["time_integration"])
         dt = ctl.dt_initial_s
         initialization_started = perf_counter()
+        initialization_details = {}
+        initialization_mode = (
+            "checkpoint_restore" if resume_state is not None else
+            "model_default" if initial_potential_V is None else "supplied_state"
+        )
         default_split = None
         if resume_state is not None:
             # The checkpoint already contains the physical initial condition.
@@ -497,12 +476,15 @@ class SlowRPCSimulation:
         elif initial_potential_V is None:
             if representation == "split":
                 threshold = backend_policy["solver"].get("split_reference_min_conductance_S")
-                default_split = self.model.initial_split_state(
+                initialization_report = self.model.initial_split_state_report(
                     min_conductance_S=None if threshold is None else float(threshold),
                 )
+                default_split = initialization_report.state
                 V = default_split.rounded_potential_V()
             else:
-                V = self.model.initial_state()
+                initialization_report = self.model.initial_state_report()
+                V = initialization_report.state
+            initialization_details = dict(initialization_report.diagnostics)
             initial_state_source = "model_default"
         else:
             V = supplied_split.rounded_potential_V() if supplied_split is not None else np.asarray(initial_potential_V, dtype=float).copy()
@@ -566,7 +548,8 @@ class SlowRPCSimulation:
                 "status": initial_state_source,
                 "details": {
                     "unknowns": int(self.model.N),
-                    **getattr(self.model, "_last_operation_timing", {}),
+                    "initialization_mode": initialization_mode,
+                    **initialization_details,
                 },
             })
 
@@ -740,13 +723,8 @@ class SlowRPCSimulation:
             ):
                 return
             max_delta_V = window_span(t - cutoff.window_s)
-            nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
-            voltage_scale = (
-                float(np.max(np.abs(nominal_fixed)))
-                if nominal_fixed is not None and np.size(nominal_fixed)
-                else max(float(getattr(self.model, "E0", 0.0)), 1.0)
-            )
-            relative_delta = max_delta_V / max(voltage_scale, 1.0)
+            voltage_scale_V = _nominal_voltage_scale_V(self.model)
+            relative_delta = max_delta_V / voltage_scale_V
             if relative_delta > cutoff.relative_tolerance:
                 return
             V = apply_model_operations(
@@ -790,13 +768,8 @@ class SlowRPCSimulation:
             ):
                 return False
             max_delta_V = window_span(t - cutoff.window_s)
-            nominal_fixed = getattr(self.model, "_nominal_fixed_V", None)
-            voltage_scale = (
-                float(np.max(np.abs(nominal_fixed)))
-                if nominal_fixed is not None and np.size(nominal_fixed)
-                else max(float(getattr(self.model, "E0", 0.0)), 1.0)
-            )
-            return max_delta_V <= cutoff.relative_tolerance * max(voltage_scale, 1.0)
+            voltage_scale_V = _nominal_voltage_scale_V(self.model)
+            return max_delta_V <= cutoff.relative_tolerance * voltage_scale_V
 
         if resume_state is None:
             record(0.0, 0.0, 0.0)
@@ -899,19 +872,31 @@ class SlowRPCSimulation:
 
                 def advance(state, step_dt, stage):
                     if split_solver is not None:
-                        report = split_solver.step(state, step_dt, **split_controls)
-                        advances.append({"stage": stage, "dt_s": step_dt,
-                                         "solver": {"newton_iterations": report.iterations}})
+                        if timing_callback is None:
+                            return split_solver.step(state, step_dt, **split_controls).state
+                        entry = {"stage": stage, "dt_s": step_dt}
+                        try:
+                            report = split_solver.step(state, step_dt, **split_controls)
+                        except RuntimeError:
+                            # No completed report exists; never invent work or
+                            # current certificates for a failed advance.
+                            advances.append({**entry, "status": "failed", "solver": {}})
+                            raise
+                        advances.append({**entry, "status": "completed",
+                                         "solver": report.timing_details()})
                         return report.state
                     if timing_callback is None:
                         return self.model.implicit_step(state, step_dt)
-                    self.model._last_step_timing = {}
                     entry = {"stage": stage, "dt_s": step_dt}
                     try:
-                        return self.model.implicit_step(state, step_dt)
-                    finally:
-                        entry["solver"] = dict(self.model._last_step_timing)
-                        advances.append(entry)
+                        report = self.model.implicit_step_report(state, step_dt)
+                    except ImplicitStepFailure as error:
+                        advances.append({**entry, "status": "failed",
+                                         "solver": dict(error.diagnostics)})
+                        raise
+                    advances.append({**entry, "status": "completed",
+                                     "solver": dict(report.diagnostics)})
+                    return report.potential_V
 
                 try:
                     solve_started = perf_counter()
@@ -1242,12 +1227,15 @@ class SlowRPCSimulation:
                 (corrections.array() if history_buffer == "disk" else np.stack(corrections))
             ),
             simulation_input_digest=self._simulation_input_digest,
+            resolved_execution_signature=execution_signature,
             execution_environment=environment,
             effective_solver_settings={
                 "integration": asdict(ctl),
                 "backend": backend_policy,
                 "potential_representation": representation,
-                **({"split_newton": split_controls} if representation == "split" else {}),
+                ("split_newton" if representation == "split" else "ordinary_newton"): newton_controls,
+                **({"ordinary_linear": ordinary_linear} if ordinary_linear is not None else {}),
+                "capacitance": capacitance_policy,
             },
             terminal_reaction_history=(terminal_recorder.arrays() if terminal_recorder is not None else None),
         )
@@ -1260,6 +1248,7 @@ class SlowRPCSimulation:
                 "status": stop_reason,
                 "details": {"completed": bool(completed)},
             })
+        self._check_execution_configuration(execution_signature)
         return result
 
     def solve_stationary(
@@ -1271,6 +1260,7 @@ class SlowRPCSimulation:
 
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
+        execution_signature = self._begin_execution()
         continuation = None
         if continuation_dt_s is None and continuation_max_steps is None:
             solved: StationaryEQSResult = solve_stationary_eqs(
@@ -1281,7 +1271,7 @@ class SlowRPCSimulation:
             if continuation_dt_s is None or continuation_max_steps is None:
                 raise ValueError("specify both continuation_dt_s and continuation_max_steps")
             seed = initial_potential_V
-            settings = self.backend.numerical_policy(self.spec.cfg)["solver"]
+            settings = newton_settings(self.spec.cfg, f"temporal{self.spec.dimension.lower()}")
             if seed is None:
                 threshold = settings.get("split_reference_min_conductance_S")
                 seed = self.model.initial_split_state(
@@ -1308,6 +1298,7 @@ class SlowRPCSimulation:
             iterations, residual = stationary.iterations, stationary.free_residual_inf_A
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed during execution; result cannot be certified")
+        self._check_execution_configuration(execution_signature)
         return StationarySimulationResult(
             spec=self.spec, model=self.model, potential_V=voltage.copy(),
             iterations=iterations, residual_inf_A=residual, continuation=continuation,
@@ -1362,7 +1353,7 @@ def execute_point(
                     axis: int(len(getattr(model, axis)))
                     for axis in ("x", "y", "z") if hasattr(model, axis)
                 },
-                "model_constructor_phases_s": getattr(model, "_build_timing", {}),
+                "model_constructor_phases_s": model.construction_diagnostics(),
             },
         })
     return simulation.run_transient(

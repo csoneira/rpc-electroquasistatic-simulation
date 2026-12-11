@@ -131,6 +131,7 @@ def test_2d_transient_gmres_matches_direct_potential_field_and_deposition():
     )
     outcomes = {}
     models = {}
+    reports = {}
     for method in ("direct", "gmres"):
         cfg = deepcopy(point.cfg)
         cfg["temporal2d"]["newton"].update(
@@ -148,7 +149,8 @@ def test_2d_transient_gmres_matches_direct_potential_field_and_deposition():
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
         initial = model.initial_state()
-        outcomes[method] = model.implicit_step(initial, 0.002)
+        reports[method] = model.implicit_step_report(initial, 0.002)
+        outcomes[method] = reports[method].potential_V
         models[method] = model
 
     direct = outcomes["direct"]
@@ -166,7 +168,7 @@ def test_2d_transient_gmres_matches_direct_potential_field_and_deposition():
         rtol=1e-8,
         atol=1e-18,
     )
-    timing = models["gmres"]._last_step_timing
+    timing = reports["gmres"].diagnostics
     assert timing["linear_solver"] == "gmres"
     assert timing["nonlinear_linear_iterations"] > 0
     assert timing["nonlinear_direct_fallbacks"] == 0
@@ -187,6 +189,7 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
     )
     states = {}
     models = {}
+    reports = {}
     for solver in ("direct", "jacobi_cg"):
         cfg = deepcopy(point.cfg)
         cfg["temporal2d"]["newton"].update(
@@ -194,7 +197,8 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
         )
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
-        states[solver] = model.initial_state()
+        reports[solver] = model.initial_state_report()
+        states[solver] = reports[solver].state
         models[solver] = model
 
     np.testing.assert_allclose(
@@ -206,7 +210,7 @@ def test_2d_capacitance_cg_matches_direct_with_explicit_tolerance():
         rtol=1e-9,
         atol=2e-3,
     )
-    timing = models["jacobi_cg"]._last_capacitance_solver_timing
+    timing = reports["jacobi_cg"].diagnostics
     assert timing["capacitance_solver"] == "jacobi_cg"
     assert not timing["capacitance_direct_fallback"]
     assert timing["capacitance_relative_residual"] < 1e-11
@@ -223,6 +227,7 @@ def test_3d_base_preconditioned_gmres_matches_direct_physical_step():
     )
     states = {}
     models = {}
+    reports = {}
     for mode in ("direct", "base_preconditioned_gmres"):
         cfg = deepcopy(point.cfg)
         cfg["temporal3d"]["newton"].update(
@@ -234,7 +239,8 @@ def test_3d_base_preconditioned_gmres_matches_direct_physical_step():
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
         initial = model.initial_state()
-        states[mode] = model.implicit_step(initial, 0.002, tol=1e-7, max_iter=20)
+        reports[mode] = model.implicit_step_report(initial, 0.002, tol=1e-7, max_iter=20)
+        states[mode] = reports[mode].potential_V
         models[mode] = model
 
     direct = states["direct"]
@@ -249,16 +255,12 @@ def test_3d_base_preconditioned_gmres_matches_direct_physical_step():
         atol=2e-3,
     )
     np.testing.assert_allclose(
-        models["base_preconditioned_gmres"]._local_deposition_current(
-            models["base_preconditioned_gmres"]._local_deposition_terms(iterative)
-        ),
-        models["direct"]._local_deposition_current(
-            models["direct"]._local_deposition_terms(direct)
-        ),
+        models["base_preconditioned_gmres"].deposition_current_A(iterative),
+        models["direct"].deposition_current_A(direct),
         rtol=1e-9,
         atol=1e-18,
     )
-    timing = models["base_preconditioned_gmres"]._last_step_timing
+    timing = reports["base_preconditioned_gmres"].diagnostics
     assert timing["linear_solver"] == "base_preconditioned_gmres"
     assert timing["nonlinear_krylov_iterations"] > 0
     assert timing["nonlinear_direct_fallbacks"] == 0
@@ -275,6 +277,7 @@ def test_3d_base_ilu_gmres_matches_direct_physical_step():
     )
     states = {}
     models = {}
+    reports = {}
     for mode in ("direct", "base_ilu_gmres"):
         cfg = deepcopy(point.cfg)
         cfg["temporal3d"]["newton"].update(
@@ -290,11 +293,12 @@ def test_3d_base_ilu_gmres_matches_direct_physical_step():
         model = build_model(replace(point, cfg=cfg))
         model.apply_operations(hv_scale=1.0, flux_scale=1.0)
         initial = model.initial_state()
-        states[mode] = model.implicit_step(initial, 0.002, tol=1e-7, max_iter=20)
+        reports[mode] = model.implicit_step_report(initial, 0.002, tol=1e-7, max_iter=20)
+        states[mode] = reports[mode].potential_V
         models[mode] = model
 
     np.testing.assert_allclose(states["base_ilu_gmres"], states["direct"], rtol=2e-7, atol=2e-6)
-    timing = models["base_ilu_gmres"]._last_step_timing
+    timing = reports["base_ilu_gmres"].diagnostics
     assert timing["linear_solver"] == "base_ilu_gmres"
     assert timing["nonlinear_krylov_iterations"] > 0
     assert timing["nonlinear_direct_fallbacks"] == 0

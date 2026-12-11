@@ -394,7 +394,7 @@ def main() -> None:
         "C_ff_nnz": int(model.Cff.nnz),
         "G_ff_nnz": int(model.Gff.nnz),
         "model_build_s": model_build_s,
-        "model_build_stages_s": getattr(model, "_build_timing", {}),
+        "model_build_stages_s": model.construction_diagnostics(),
         "environment": {
             "python": platform.python_version(),
             "numpy": np.__version__,

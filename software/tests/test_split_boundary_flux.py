@@ -42,7 +42,7 @@ def test_direct_split_boundary_flux_preserves_small_signed_currents(increment):
 
     model = SimpleNamespace(
         N=6, nx=2, nz=3, fixed_idx=fixed, free_idx=np.array([2, 3]),
-        fixed_V=nominal, _nominal_fixed_V=nominal, C=c, G=g,
+        fixed_V=nominal, nominal_fixed_V=nominal, C=c, G=g,
         dx=np.ones(1), dz=np.ones(2), depth=1., gap=1.,
         epsr_elem=np.ones((2, 1)), sigma_elem=np.array([[0.], [sigma]]),
         lower_interface_rows=[1], upper_interface_rows=[2],

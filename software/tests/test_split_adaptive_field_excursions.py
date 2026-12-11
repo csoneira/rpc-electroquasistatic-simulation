@@ -74,7 +74,8 @@ def test_split_driver_rejects_sub_resolution_signed_field_change(dimension, monk
         nodes = np.unique(self.geometry.upper_nodes)
         assert not np.intersect1d(nodes, self.fixed).size
         corr[nodes] += rate * step_dt
-        return SimpleNamespace(state=SplitVoltageState(state.reference_V, corr), iterations=1)
+        return SimpleNamespace(state=SplitVoltageState(state.reference_V, corr), iterations=1,
+                               timing_details=lambda: {"nonlinear_iterations": 1})
 
     monkeypatch.setattr(SplitEQSSolver, "step", synthetic_step)
     rows = []

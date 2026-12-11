@@ -94,9 +94,7 @@ def test_closure_coverage_excludes_exterior(dimension):
     spec = planar_spec(dimension, 2)
     spec.cfg["world"].update(x_min_mm=-2.0, x_max_mm=8.0)
     model = simulation.build_model(spec)
-    geometry = getattr(model, "_deposition_geometry", None)
-    if geometry is None:
-        geometry = model.deposition_geometry
+    geometry = model.deposition_geometry
     fields = _flat_finite_fields(model, model.initial_state())
     assert fields.size == np.count_nonzero(~geometry.blocked_columns)
     assert np.any(geometry.blocked_columns)
@@ -129,7 +127,7 @@ def test_temporal_dataframe_restores_actual_flux(dimension):
     assert list(on.incident_flux_Hz_cm2) == [0.0, 1000.0]
     assert on.mean_abs_j_nAcm2.iloc[0] == 0.0
     assert on.mean_abs_j_nAcm2.iloc[1] > 0.0
-    assert sim.model._flux_Hz_cm2 == 0.0
+    assert sim.model.flux_Hz_cm2 == 0.0
 
 
 def test_embedded_electrodes_use_prescribed_nodes():
@@ -281,12 +279,18 @@ def test_resume_does_not_recompute_initial_state(monkeypatch):
     def unexpected():
         raise AssertionError("checkpoint restart must not recompute the initial state")
     monkeypatch.setattr(restarted.model, "initial_state", unexpected)
-    result = restarted.run_transient(end_time_s=0.003, resume_state={
+    monkeypatch.setattr(restarted.model, "initial_state_report", unexpected)
+    events = []
+    result = restarted.run_transient(end_time_s=0.003, timing_callback=events.append, resume_state={
         "controller": partial.resume_checkpoint, "potential_V": partial.V,
         "times_s": partial.times_s, "accepted_dt_s": partial.accepted_dt_s,
         "max_gap_field_change_fraction": partial.max_gap_field_change_fraction,
     })
     assert result.completed
+    event = next(e for e in events if e["event"] == "initialize_state")
+    assert event["details"] == {
+        "unknowns": restarted.model.N, "initialization_mode": "checkpoint_restore",
+    }
 
 
 @pytest.mark.parametrize("factor", [1.0, 0.5])
@@ -305,7 +309,7 @@ def test_fractional_3d_disk_source_area_and_current(factor):
         reference_charge={"source": "fixed_pC", "value_pC": 20.0},
     )
     model = simulation.build_model(spec)
-    geometry = model._deposition_geometry
+    geometry = model.deposition_geometry
     expected_area = (36.0 - np.pi*0.65**2)*1e-6
     assert geometry.patch_area_m2.sum() == pytest.approx(expected_area, rel=1e-9)
     voltage = model.initial_state()
@@ -313,7 +317,7 @@ def test_fractional_3d_disk_source_area_and_current(factor):
     expected_current = expected_area * spec.rate_hz_cm2 * 1e4 * 20e-12
     assert np.abs(deposition.current_A).sum()/2 == pytest.approx(expected_current, rel=1e-9)
     np.testing.assert_allclose(
-        model._local_deposition_current(model._local_deposition_terms(voltage)),
+        model.deposition_current_A(voltage),
         deposition.current_A, rtol=1e-12, atol=1e-25,
     )
 
@@ -401,7 +405,7 @@ def test_terminal_charge_records_two_half_steps_and_hv_impulse(dimension, tmp_pa
     model = sim.model
     fixed = model.fixed_idx
     levels = data["terminal_nominal_voltage_V"]
-    groups = [fixed[model._nominal_fixed_V == level] for level in levels]
+    groups = [fixed[model.nominal_fixed_V == level] for level in levels]
     operations = history_scales(schedule.as_dict(), result.applied_operation_events,
                                 result.times_s, result.accepted_dt_s)
     for i in range(1, len(result.times_s)):
@@ -535,7 +539,7 @@ def test_unscheduled_run_restores_nominal_conditions_after_previous_run(dimensio
     fresh = _simulation(dimension, 0.001, voltage_atol=100.0, active=True)
     reference = fresh.run_transient(end_time_s=0.002)
     np.testing.assert_allclose(nominal.V, reference.V, rtol=1e-11, atol=1e-9)
-    assert sim.model._flux_Hz_cm2 == sim.spec.rate_hz_cm2
+    assert sim.model.flux_Hz_cm2 == sim.spec.rate_hz_cm2
 
 
 @pytest.mark.parametrize("dimension", ["2D", "3D"])

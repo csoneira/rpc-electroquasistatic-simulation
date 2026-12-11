@@ -16,7 +16,9 @@ import numpy as np
 
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.backends.serialization import jsonable
-from mrpc_sim.storage.fingerprint import world_point_physical_fingerprint
+from mrpc_sim.storage.fingerprint import (
+    resolved_execution_signature, world_point_physical_fingerprint,
+)
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.recording import RecordingPolicy
@@ -226,6 +228,9 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
     producing_digest = result.simulation_input_digest
     if producing_digest is not None and producing_digest != simulation_code_digest():
         raise RuntimeError("simulation inputs changed since execution; refusing to mislabel the result")
+    producing_signature = result.resolved_execution_signature
+    if producing_signature is not None and producing_signature != resolved_execution_signature(result.spec, result.model):
+        raise RuntimeError("resolved configuration changed since execution; refusing to mislabel the result")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     history_path = directory / "history.npz"

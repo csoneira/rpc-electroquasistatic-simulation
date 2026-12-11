@@ -224,6 +224,25 @@ class SplitEQSResult:
     reaction_A: np.ndarray
     free_residual_inf_A: float
     max_normalized_current_error: float
+    linear_iterations: int
+    linear_direct_fallbacks: int
+    max_linear_relative_residual: float | None
+
+    def timing_details(self) -> dict[str, object]:
+        """Diagnostics for this completed advance, not an accepted superstep."""
+        details = {
+            "nonlinear_iterations": self.iterations,
+            "nonlinear_krylov_iterations": self.linear_iterations,
+            "nonlinear_direct_fallbacks": self.linear_direct_fallbacks,
+            "split_free_residual_inf_A": self.free_residual_inf_A,
+            "split_max_normalized_current_error": self.max_normalized_current_error,
+        }
+        if self.max_linear_relative_residual is not None:
+            details.update(
+                nonlinear_linear_relative_residual=self.max_linear_relative_residual,
+                nonlinear_linear_residual_measured=True,
+            )
+        return details
 
 
 @dataclass(frozen=True)
@@ -293,9 +312,7 @@ class SplitEQSSolver:
         self.fixed = np.asarray(model.fixed_idx, dtype=int)
         self.free = np.asarray(model.free_idx, dtype=int)
         self.fixed_V = np.asarray(model.fixed_V, dtype=float).copy()
-        self.geometry = getattr(model, "_deposition_geometry", None)
-        if self.geometry is None:
-            self.geometry = model.deposition_geometry
+        self.geometry = model.deposition_geometry
 
     def _validate(self, state):
         if not isinstance(state, SplitVoltageState) or state.reference_V.shape != (self.model.N,):
@@ -405,7 +422,7 @@ class SplitEQSSolver:
         constraints = membership = None
         base = model.Gff
         if dt is None:
-            passive = (getattr(model, "_flux_Hz_cm2", None) == 0
+            passive = (getattr(model, "flux_Hz_cm2", None) == 0
                        or model.cfg.get("rate_loading", {}).get("deposited_charge_model") == "zero")
             kernels = () if passive else tuple(
                 self._deposition(old, polarity).kernel for polarity in (-1, 1)
@@ -443,24 +460,34 @@ class SplitEQSSolver:
             return constraints[1] @ (old.correction_V[free] - state.correction_V[free])
 
         state = old
+        linear_iterations = 0
+        linear_fallbacks = 0
+        max_linear_residual = None
         for iteration in range(1, max_iter + 1):
             dep, cond, disp, residual, error = evaluate(state)
-            jac = model._source_jac(None, dep)
+            jac = model.deposition_residual_jacobian(dep)
             _check_local_stationary_modes(membership, jac, residual[free], iteration)
             rhs = -np.asarray(residual[free], dtype=float)
             matrix = base + jac
             charge_rhs = charge_error(state)
             if constraints is not None:
                 matrix, rhs = _augment_charge_constraints(matrix, rhs, constraints, charge_rhs)
-            delta = (
-                solve_sparse_system(matrix, rhs, **linear_controls).solution[:free.size]
-                if free.size else np.empty(0)
-            )
+            if free.size:
+                linear_report = solve_sparse_system(matrix, rhs, **linear_controls)
+                delta = linear_report.solution[:free.size]
+                linear_iterations += linear_report.iterations
+                linear_fallbacks += int(linear_report.fallback_used)
+                residual_rel = linear_report.relative_residual
+                max_linear_residual = (residual_rel if max_linear_residual is None
+                                       else max(max_linear_residual, residual_rel))
+            else:
+                delta = np.empty(0)
             if (error <= 1.0 and np.max(np.abs(delta), initial=0.0) <= voltage_atol_V
                     and np.max(np.abs(charge_rhs), initial=0.0) <= voltage_atol_V):
                 return SplitEQSResult(
                     state, iteration, cond, disp, np.asarray(dep.current_A), residual,
                     float(np.max(np.abs(residual[free]), initial=0.0)), error,
+                    linear_iterations, linear_fallbacks, max_linear_residual,
                 )
             # Use a fixed physical-current merit scale for the line search.
             # The scale-dependent acceptance certificate is checked separately.

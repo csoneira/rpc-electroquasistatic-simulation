@@ -61,7 +61,7 @@ def summarize(result, archived, elapsed):
     state = SplitVoltageState(result.potential_reference_V, result.potential_correction_V)
     # The coating average is linear. Evaluate the nominal-referenced drop
     # without subtracting a rounded absolute voltage from nominal HV.
-    nominal = float(m._nominal_fixed_V.max())
+    nominal = float(m.nominal_fixed_V.max())
     _, reference_drop = top_hv_coating_profile(
         result.spec.cfg, m.x, m.z, (nominal - state.reference_V).reshape(m.nz, m.nx),
     )
