@@ -8,6 +8,7 @@ Repository: csoneira/rpc-electroquasistatic-simulation; stable main; PRs #34, #3
 - Prioritize physical verification, intelligible proposals and smallest justified fixes. No speculative solvers, refactors or sweeps. Preserve resolved plans, IDs and data; compare before/after. Never tune tolerances or closure to force agreement.
 - Compile and run relevant regressions; inspect CI and numeric evidence. Verify tracked inputs, absolute PYTHONPATH, import origins, data/config roots and digest in actual process. Bound execution; retain unique durable artifacts outside Git and /tmp with hashes. No invented results, provenance bypass, test weakening or automatic retries.
 - Replace CONTINUATION.md each handover (<2,000 characters); latest changes, evidence/commit, status, next owner/task only. Long commands/criteria in linked packets; history in docs/audit/reports and archive. No cumulative log. Commit and verify remote/CI. Do not reread archives routinely.
+- Scientific research backlog: [SCIENTIFIC_LIMITATIONS](../../SCIENTIFIC_LIMITATIONS.md). Preserve limitation IDs and evidence; update status only after independent acceptance. The register does not authorize runs.
 - Current scope: [READINESS](../../release/READINESS.md); [PROPOSALS](../../release/PROPOSALS.md); [ARCHITECTURE](../../release/ARCHITECTURE.md). Read only relevant links. No root auto-discovery; explicitly load this protocol.
 
 ## Permanent interaction archive (user authorization, 2026-12-11)
