@@ -30,6 +30,8 @@ The existing execution-order mock fixture now exposes the result’s digest, rec
 
 The candidate check was already complete at preflight; GitHub reported success for push CI [48786018642](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48786018642) and PR CI [48786067145](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48786067145). A second status read after the focused run reconfirmed success; there was no wait or polling loop. The synchronized main documentation checkpoint CI [48786335583](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48786335583) passed.
 
+After the evidence handover was pushed to main, the single permitted status query found CI run [48788126325](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48788126325) `in_progress`. It was not polled; verification ownership returns to ChatGPT.
+
 External preflight/focused logs, elapsed time and exit files are covered by that directory’s `SHA256SUMS`, which was verified. No large output or scientific artifact was generated. Local changes on main are documentation-only handover/interaction records. RPC-086 findings outside P01–P03 remain open as documented in its execution report.
 
 ## Handover
