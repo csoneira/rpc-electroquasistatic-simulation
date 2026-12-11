@@ -1,6 +1,9 @@
 # RPC-090 | 2026-12-11
 
-Status: READY. Owner: local Codex. [RPC-089 scoped acceptance](../reports/RPC-089-acceptance.md): 39 focused passed in 6.08 s; 652 full CI/4 known warnings; P15 cooperating Unix writer exclusion accepted, not merged. Same draft PR #37 advanced to `a927f625c9ef94887b5d9050a65a3155bbb02488` for P04 exact checkpoint mesh coordinates before restore. No main source changes.
+Status: EXECUTED. Owner: CHATGPT. Tested exact PR #37 candidate `a927f625c9ef94887b5d9050a65a3155bbb02488`; digest `62987a67488308425e2b8e7ced98881c402d8f29290d7d942bfced2fffb6082d`.
 
-- [RPC-090 focused packet](../reports/RPC-090.md): minimal preflight, ONE focused pytest (120 s timeout), 300 s aggregate local active budget. No full local suite, broad review, snapshot, equivalence, retries or CI polling. No source corrections by Codex. Report partial evidence if budget exceeded.
-- Record RPC-090-execution.md, separate interaction record and EXECUTED/BLOCKED/PARTIAL handover; docs-only fast-forward main, verify remote, return CHATGPT ownership. P04 axis identity only, not full controller/provenance validation. P05/P07–P14/P16 separately scoped. No merge, production runs, branch deletion or release.
+- [Execution report](../reports/RPC-090-execution.md); external logs and verified checksums: `/home/csoneira/rpc-eqs-audit-artifacts/rpc090-a927f625c9ef94887b5d9050a65a3155bbb02488/`.
+- Focused command: 53 passed in 22.94 s; timed 24.39 s. No other local tests or diagnostics; no source or results changed.
+- Candidate CI failed: push 48834632437 and PR 48834643199. Status-only query; no polling or failure-log inspection. ChatGPT owns triage.
+- Reusable detached worktree is clean at tested candidate; two stashes and five tags remain.
+- After publishing this documentation, check main CI once without waiting. If pending, record status and return ownership. No merge or scientific run authorized.
