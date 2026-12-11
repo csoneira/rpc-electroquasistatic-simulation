@@ -1,7 +1,7 @@
 # RPC-085 | 2026-12-11
 
-Status: EXECUTED. PR #36 merge `9d07f5eb462bdb222eab6cacfc424b5ffd964207` and current main `d3a9a050b3bda3e7999c3c19cbda0cb8d5c7398b` verified; post-merge CI 48775986060 and current-main CI 48776294770 passed (630 tests, 4 known warnings each). Principal checkout fast-forwarded; sole reusable audit worktree synchronized detached to d3a. Runtime preflight passed at accepted digest `5a4b6c91588bc1365a3b94d15f9a1e10bd321736c6eca2fa3bcdc8460203522e`. RPC-084 artifacts, 2 stashes, 5 tags, clean states preserved.
+Status: CLOSED. PR #36 merged at `9d07f5eb462bdb222eab6cacfc424b5ffd964207`; integrated source digest `5a4b6c91588bc1365a3b94d15f9a1e10bd321736c6eca2fa3bcdc8460203522e`. Post-merge CI 48775986060: 630 passed/4 known warnings; independent log reviewed. RPC-085 execution evidence at `6750e999581e71949c9259a6c59dd4e77822650c`, CI 48777361067 passed. Local principal and sole detached audit worktree synchronized to authorized implementation at d3a9a05; local RPC-084 checksums, two stashes and five tags preserved. Subsequent commits documentation only.
 
-Evidence: [RPC-085 execution report](../reports/RPC-085-execution.md); external logs/checksums `/home/csoneira/rpc-eqs-audit-artifacts/rpc085-d3a9a050b3bda3e7999c3c19cbda0cb8d5c7398b/`. This turn's separate interaction record is in [docs/interactions](../../interactions/README.md).
-
-Next owner: **CHATGPT** for final closeout. No source changes, tests, simulations, branch deletions, or release publication.
+- [Final closeout](../reports/RPC-085-acceptance.md); [READINESS](../../release/READINESS.md) governs restricted scientific scope. All 545 plans unchanged; 12 bounded trajectories/572 arrays exactly equal. No further general audit or source work pending.
+- [Interaction archive](../../interactions/README.md) operational for both agents; log each repository-related prompt/answer separately.
+- Owner: none pending a new explicit user objective. No READY packet. Do not launch simulations, delete branches/tags, merge or publish a release without separate authorization. Documentation-only local lag is expected after remote closeout; synchronize at next authorized task.
