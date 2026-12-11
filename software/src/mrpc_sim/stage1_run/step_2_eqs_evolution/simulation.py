@@ -302,6 +302,18 @@ class SlowRPCSimulation:
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
         execution_signature = self._begin_execution()
+        if resume_state is not None:
+            mesh_nodes = resume_state.get("mesh_nodes")
+            axes = ("x", "y", "z") if str(self.spec.dimension).upper() == "3D" else ("x", "z")
+            expected_keys = {f"{axis}_nodes_m" for axis in axes}
+            if not isinstance(mesh_nodes, Mapping) or set(mesh_nodes) != expected_keys:
+                raise ValueError("resume checkpoint lacks compatible mesh coordinates")
+            for axis in axes:
+                key = f"{axis}_nodes_m"
+                saved = np.asarray(mesh_nodes[key], dtype=float)
+                current = np.asarray(getattr(self.model, axis), dtype=float)
+                if not np.all(np.isfinite(saved)) or not np.array_equal(saved, current):
+                    raise ValueError(f"resume checkpoint mesh {key} does not match reconstructed model")
         if stop_policy is None:
             if end_time_s is None:
                 raise ValueError("either end_time_s or stop_policy is required")

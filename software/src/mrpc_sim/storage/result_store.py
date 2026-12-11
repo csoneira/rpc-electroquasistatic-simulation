@@ -472,7 +472,11 @@ def load_wall_clock_resume_state(
     recording_policy: RecordingPolicy,
     operation_schedule=None,
 ) -> dict[str, Any] | None:
-    """Load a compatible incomplete wall-clock checkpoint for continuation."""
+    """Load a candidate wall-clock checkpoint, including its original mesh.
+
+    The transient driver checks the persisted coordinates against the actual
+    reconstructed model before restoring the state; no second model is built.
+    """
 
     if not isinstance(point, WorldRPCSpec):
         return None
@@ -506,6 +510,11 @@ def load_wall_clock_resume_state(
             return None
         with np.load(final_path, allow_pickle=False) as stored:
             potential = np.asarray(stored["potential_V"], dtype=float)
+            axes = ("x", "y", "z") if str(point.dimension).upper() == "3D" else ("x", "z")
+            mesh_nodes = {
+                f"{axis}_nodes_m": np.asarray(stored[f"{axis}_nodes_m"], dtype=float)
+                for axis in axes
+            }
             split = {key: np.asarray(stored[key], dtype=float)
                      for key in ("potential_reference_V", "potential_correction_V")} if controller["version"] in {2, 3} else {}
         with np.load(diagnostics_path, allow_pickle=False) as stored:
@@ -539,6 +548,7 @@ def load_wall_clock_resume_state(
         return {
             **split,
             "controller": controller,
+            "mesh_nodes": mesh_nodes,
             "potential_V": potential,
             "times_s": diagnostics["time_s"],
             "accepted_dt_s": diagnostics["accepted_dt_s"],
