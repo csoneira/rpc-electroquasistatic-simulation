@@ -29,4 +29,6 @@ Do not modify production configurations or measurement data, weaken regression t
 
 When an active execution packet exists, follow its ownership and authorization rules. Otherwise, proceed only with the scientific or development objective specified by the user.
 
+The user requires one summarized prompt-and-answer record for every repository-related exchange, including `continue`, in [docs/interactions](../../interactions/README.md). Follow the permanent interaction-archive rule in AGENTS.md; persist the individual record through an authorized documentation-only commit and verify it remotely. This applies to ChatGPT and Codex.
+
 This project is independent of `mingo-computing`.
