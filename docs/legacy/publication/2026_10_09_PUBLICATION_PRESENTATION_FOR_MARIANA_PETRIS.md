@@ -6,6 +6,8 @@
 
 Every quantitative map, profile, transient and validation curve below is generated from the repository model or its archived validation data. No numerical model figure in the presentation is an illustrative placeholder.
 
+**Historical image note:** Five large SVGs below link to the verified historical revision [`53a092b75b5c439c57c612283fcb604ba8fefde6`](https://github.com/csoneira/rpc-electroquasistatic-simulation/tree/53a092b75b5c439c57c612283fcb604ba8fefde6). Reproducing the complete original presentation or its LaTeX source requires that archived revision; the links preserve the figures without loading them inline from current main.
+
 ---
 
 # 1 — The original design question: can staggering reduce dead area?
@@ -81,11 +83,11 @@ Selected frames:
 | 10 | 63% |
 | 30 | 100% |
 
-![Passive potential evolution after the ideal HV step](./mariana_presentation_results/03_passive_potential_time_frames.svg)
+[Passive potential evolution after the ideal HV step](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/53a092b75b5c439c57c612283fcb604ba8fefde6/docs/legacy/publication/mariana_presentation_results/03_passive_potential_time_frames.svg)
 
 Because the absolute potential is dominated by the applied HV gradient, the same frames are also shown as the difference relative to the final solution. This makes the evolving redistribution directly visible:
 
-![Potential redistribution relative to the final passive state](./mariana_presentation_results/03_passive_relaxation_residual_frames.svg)
+[Potential redistribution relative to the final passive state](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/53a092b75b5c439c57c612283fcb604ba8fefde6/docs/legacy/publication/mariana_presentation_results/03_passive_relaxation_residual_frames.svg)
 
 Material interfaces are overlaid on both frame sequences.
 
@@ -330,11 +332,11 @@ For the local fishing-line study, use exactly the same idealized local problem a
 
 **Potential**
 
-![Full-contact fishing-line potential](./mariana_presentation_results/07_fishing_line_potential_map.svg)
+[Full-contact fishing-line potential](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/53a092b75b5c439c57c612283fcb604ba8fefde6/docs/legacy/publication/mariana_presentation_results/07_fishing_line_potential_map.svg)
 
 **Local field magnitude**
 
-![Full-contact fishing-line local field](./mariana_presentation_results/07_fishing_line_reduced_field_map.svg)
+[Full-contact fishing-line local field](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/53a092b75b5c439c57c612283fcb604ba8fefde6/docs/legacy/publication/mariana_presentation_results/07_fishing_line_reduced_field_map.svg)
 
 The perturbation is narrow in $x$, but the field is locally enhanced close to the idealized tangent contact. In this solve the gas-field distribution has approximately
 
@@ -426,7 +428,7 @@ The final figure returns to the original design question in a representative **f
 
 For this stress test the deposited charge is fixed to **0.46 pC per modeled gap**, obtained by dividing the 4.6 pC total avalanche-charge scale quoted for the ten-gap DSRPC2015 by ten. This is deliberately an **experimental sensitivity anchor**, not a calibrated $q(E)$ law for the target DFH chamber or gas mixture.
 
-![Local reduced field in the five-gap staggered disk-spacer configuration at 50 kHz/cm²](./mariana_presentation_results/08_dfh_anchor_reduced_field_50000_staggered.svg)
+[Local reduced field in the five-gap staggered disk-spacer configuration at 50 kHz/cm²](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/53a092b75b5c439c57c612283fcb604ba8fefde6/docs/legacy/publication/mariana_presentation_results/08_dfh_anchor_reduced_field_50000_staggered.svg)
 
 The plotted quantity is the local reduced field,
 

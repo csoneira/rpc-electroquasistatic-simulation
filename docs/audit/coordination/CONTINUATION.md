@@ -1,7 +1,7 @@
 # RPC-082 | 2026-12-11
 
-Status: READY. Owner: local Codex. Stable main 97c62fc30cc782732025c98cd54e4b49ebe61045; RPC-081 complete, 609 tests/4 known warnings; one main branch.
+Status: EXECUTED. Tested starting commit `03ecfcdb4a2de3d91a58f5e978ae20790c5cd14d`; main was clean and synchronized before work. Removed the 14 inventory SVGs (217,874,253 bytes / 207.78 MiB) after confirming all blobs in main and both pinned tags and finding no active references. The collection retains 63 files; the remaining blobs are unchanged except its README. Updated archive retrieval docs and five presentation links. No source, tests, configs, scientific inputs/results, tags or stashes changed.
 
-- User approved targeted historical archival review. Remote tree comparison verified all 14 heavyweight SVG exports (217874253 bytes) are identical by blob ID/size at both existing version tags. No new archive branch/tag or history rewrite.
-- [RPC-082 bounded packet](../reports/RPC-082.md) and [exact inventory](../reports/RPC-082-svg-inventory.tsv): exhaustive local reference audit, verify all archive blobs, remove only listed figures if no active dependencies; update archive retrieval docs and historical presentation links, preserve remaining collection and all science. Full 609-test gate, clean fast-forward main only. No new checkout or arbitrary deletion.
-- Record RPC-082-execution.md and EXECUTED/BLOCKED handover; return ownership to ChatGPT. No solver changes or release publication.
+Validation: preflight imports/config root/digest passed; `pytest -q software/tests`: 609 passed, 4 known warnings in 110.75 s. Detailed commands, classifications, and retained evidence: [RPC-082 execution report](../reports/RPC-082-execution.md); external logs at `/home/csoneira/rpc-eqs-audit-artifacts/rpc082-03ecfcdb4a2de3d91a58f5e978ae20790c5cd14d/`.
+
+Validation ran in the principal checkout. The single reusable detached worktree remains at `/home/csoneira/.local/state/rpc-eqs/audit-worktree`; tags and stashes are preserved. Next owner: CHATGPT; review evidence and CI.
