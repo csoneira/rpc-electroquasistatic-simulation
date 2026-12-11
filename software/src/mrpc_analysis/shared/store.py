@@ -23,6 +23,7 @@ from mrpc_sim.shared.storage_contracts import (
 
 from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
 from mrpc_sim.shared.execution_identity import verify_point_parent_region
+from mrpc_sim.shared.store_paths import managed_path, region_point_ids
 
 
 STORE_SCHEMA_VERSION = PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
@@ -287,12 +288,7 @@ def load_stored_region(
             f"expected {STORE_SCHEMA_VERSION}"
         )
 
-    raw_order = manifest.get("point_order")
-    if not isinstance(raw_order, list) or not raw_order:
-        raise RuntimeError("region manifest has no non-empty point_order")
-    point_order = tuple(str(point_id) for point_id in raw_order)
-    if len(set(point_order)) != len(point_order):
-        raise RuntimeError("region manifest point_order contains duplicate point IDs")
+    point_order = region_point_ids(manifest)
 
     execution = manifest.get("execution", {})
     status = str(execution.get("status", "unknown"))
@@ -315,7 +311,7 @@ def load_stored_region(
     missing: list[str] = []
     incomplete: list[str] = []
     for point_id in selected_ids:
-        point_dir = directory / "points" / point_id
+        point_dir = managed_path(directory, "points", point_id)
         if not (point_dir / "manifest.json").exists():
             missing.append(point_id)
             continue
@@ -381,9 +377,7 @@ def iter_stored_region_points(
     manifest = json.loads((directory / "region_manifest.json").read_text(encoding="utf-8"))
     if manifest.get("schema_version") != STORE_SCHEMA_VERSION:
         raise RuntimeError("unsupported region-store schema")
-    order = tuple(str(value) for value in manifest.get("point_order", ()))
-    if not order or len(set(order)) != len(order):
-        raise RuntimeError("region manifest has invalid point_order")
+    order = region_point_ids(manifest)
     selected_ids = order if point_ids is None else tuple(
         point_id for point_id in order if point_id in set(point_ids)
     )
@@ -403,7 +397,7 @@ def iter_stored_region_points(
     if require_complete and completed_ids is not None and [str(x) for x in completed_ids] != list(order):
         raise RuntimeError("completed region manifest completed_point_ids does not match point_order")
     for point_id in selected_ids:
-        point_dir = directory / "points" / point_id
+        point_dir = managed_path(directory, "points", point_id)
         if not (point_dir / "manifest.json").is_file():
             if require_complete:
                 raise RuntimeError(f"completed region is missing point {point_id!r}")

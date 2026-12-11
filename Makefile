@@ -12,6 +12,7 @@ DIMENSION_FLAG = --dimension $(DIMENSION)
 EXPERIMENT_TAG = $(if $(strip $(ABSTRACT_EXPERIMENTS)),selected,$(DIMENSION))
 # Capture an explicitly supplied resume target before assigning new-run defaults.
 RESUME_TARGET_EXPLICIT := $(strip $(RUN)$(PROPOSAL_RUN_DIR))
+EXPLICIT_RUN_DIR := $(strip $(PROPOSAL_RUN_DIR))
 RUN_TAG ?= $(shell date -u +%Y%m%dT%H%M%SZ)
 ifeq ($(DIMENSION),3D)
 ifeq ($(strip $(SKIP_ANALYSIS)),)
@@ -28,6 +29,7 @@ else
 RUN ?= $(PROPOSAL)_$(EXPERIMENT_TAG)_smoke_$(STOP_AFTER_STEPS)_steps_$(RUN_TAG)
 endif
 PROPOSAL_RUN_DIR ?= results/$(PROPOSAL)/$(RUN)
+RUN_OUTPUT_FLAG = $(if $(EXPLICIT_RUN_DIR),--output "$(PROPOSAL_RUN_DIR)",--run-id "$(RUN)")
 STOP_AFTER_FLAG = $(if $(strip $(STOP_AFTER_STEPS)),--stop-after-steps $(STOP_AFTER_STEPS),)
 STOP_AFTER_WALL_FLAG = $(if $(strip $(STOP_AFTER_WALL_SECONDS)),--stop-after-wall-seconds $(STOP_AFTER_WALL_SECONDS),)
 PROPOSAL_RUNNER ?= software/orchestration/run_proposal.py
@@ -94,15 +96,15 @@ proposal-list:
 	$(PYTHON) $(PROPOSAL_RUNNER) --proposal-root $(PROPOSAL_ROOT) --list
 
 proposal-plan:
-	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --plan-only $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) $(RUN_OUTPUT_FLAG) --plan-only $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS)
 
 proposal-run:
-	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) $(RUN_OUTPUT_FLAG) $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
 	$(ANALYSIS_COMMAND)
 
 proposal-resume:
 	$(if $(RESUME_TARGET_EXPLICIT),,$(error proposal-resume requires explicit RUN or PROPOSAL_RUN_DIR))
-	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) --output $(PROPOSAL_RUN_DIR) --resume $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
+	$(PYTHON) $(PROPOSAL_RUNNER) --proposal $(PROPOSAL) --proposal-root $(PROPOSAL_ROOT) $(RUN_OUTPUT_FLAG) --resume $(DIMENSION_FLAG) $(STOP_AFTER_FLAG) $(STOP_AFTER_WALL_FLAG) $(ABSTRACT_EXPERIMENT_FLAGS) $(YES_FLAG)
 	$(ANALYSIS_COMMAND)
 
 analyze:

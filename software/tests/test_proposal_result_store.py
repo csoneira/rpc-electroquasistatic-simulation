@@ -486,3 +486,52 @@ def test_matching_execution_identity_survives_resume(tmp_path):
     assert after["proposal_execution_id"] == before["proposal_execution_id"]
     assert after["point_execution_identities"] == before["point_execution_identities"]
     assert point_marker.read_bytes() == point_bytes
+
+
+@pytest.mark.parametrize("point_id", ["", ".", "..", "../../victim", "/absolute", "a/b", "a" + chr(92) + "b", "C:drive"])
+def test_invalid_point_ids_refused(point_id):
+    point = replace(_tiny_plan().region.points[0], point_id=point_id)
+    with pytest.raises(ValueError, match="single path component"):
+        PhaseSpaceRegion("tiny", (point,))
+
+
+@pytest.mark.parametrize("redirect", ["points", "point", "payload", "timing"])
+def test_managed_run_paths_refuse_symlinks_before_mutation(tmp_path, redirect):
+    root = tmp_path / "run"
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    sentinel = victim / "sentinel"
+    sentinel.write_bytes(b"untouched")
+    root.mkdir()
+    if redirect == "points":
+        (root / "points").symlink_to(victim, target_is_directory=True)
+    elif redirect == "point":
+        (root / "points").mkdir()
+        (root / "points" / "p0001").symlink_to(victim, target_is_directory=True)
+    elif redirect == "payload":
+        point_dir = root / "points" / "p0001"
+        point_dir.mkdir(parents=True)
+        (point_dir / "final_state.npz").symlink_to(sentinel)
+    else:
+        (tmp_path / "metadata").mkdir()
+        (tmp_path / "metadata" / "execution_timing.csv").symlink_to(sentinel)
+    for resume in (False, True):
+        with pytest.raises(ValueError, match="symbolic link"):
+            execute_proposal_to_store(_tiny_plan(), root, resume=resume)
+        assert sentinel.read_bytes() == b"untouched"
+        assert not (root / "region_manifest.json").exists()
+
+
+def test_region_analysis_refuses_unsafe_point_order(tmp_path):
+    from mrpc_analysis.shared.store import iter_stored_region_points
+    run = execute_proposal_to_store(_tiny_plan(), tmp_path)
+    marker = tmp_path / "region_manifest.json"
+    manifest = json.loads(marker.read_text())
+    manifest["point_order"] = ["../../victim"]
+    marker.write_text(json.dumps(manifest))
+    for read in (lambda: load_stored_region(run.output_directory),
+                 lambda: list(iter_stored_region_points(run.output_directory)),
+                 lambda: derive_proposal_run_outputs(run.output_directory)):
+        with pytest.raises(ValueError, match="single path component"):
+            read()
+    assert not (tmp_path / "analysis").exists()

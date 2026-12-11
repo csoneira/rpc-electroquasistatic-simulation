@@ -9,6 +9,7 @@ from typing import Mapping
 import numpy as np
 
 from mrpc_sim.backends.api import SimulationPointSpec
+from mrpc_sim.shared.store_paths import safe_component
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class PhaseSpaceRegion:
             raise ValueError("region_id must be non-empty")
         if not self.points:
             raise ValueError("phase-space region must contain at least one point")
-        ids = [point.point_id for point in self.points]
+        ids = [safe_component(point.point_id, "point ID") for point in self.points]
         if len(set(ids)) != len(ids):
             raise ValueError("point_id values must be unique inside a phase-space region")
 

@@ -19,6 +19,7 @@ from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.shared.execution_identity import verify_point_parent_region, verify_region_point_identity
+from mrpc_sim.shared.store_paths import managed_path, region_point_ids
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
@@ -431,14 +432,15 @@ def derive_proposal_run_outputs(
     )
     if region_manifest.get("execution", {}).get("status") != "completed":
         raise ValueError("common analysis requires a completed proposal run")
-    # Validate membership of the complete campaign before deriving any point.
-    for point_id in region_manifest["point_order"]:
-        marker = run_directory / "points" / str(point_id) / "manifest.json"
+    # Validate paths and membership of the complete campaign before deriving any point.
+    point_ids = region_point_ids(region_manifest)
+    for point_id in point_ids:
+        marker = managed_path(run_directory, "points", point_id, "manifest.json")
         point_manifest = json.loads(marker.read_text(encoding="utf-8"))
-        verify_region_point_identity(region_manifest, point_manifest, str(point_id))
+        verify_region_point_identity(region_manifest, point_manifest, point_id)
     outputs = []
-    for point_id in region_manifest["point_order"]:
-        point_directory = run_directory / "points" / str(point_id)
+    for point_id in point_ids:
+        point_directory = managed_path(run_directory, "points", point_id)
         outputs.append(derive_point_outputs(
             point_directory, allow_changed_simulation_inputs=allow_changed_simulation_inputs
         ))
