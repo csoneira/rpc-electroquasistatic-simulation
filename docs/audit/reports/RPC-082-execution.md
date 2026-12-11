@@ -32,4 +32,6 @@ Result: **609 passed, 4 warnings in 110.75s**. All four are the known `ChargeClo
 
 External logs, status snapshots, inventory, and match review are retained under `/home/csoneira/rpc-eqs-audit-artifacts/rpc082-03ecfcdb4a2de3d91a58f5e978ae20790c5cd14d/`. Existing scientific result paths remain present. The test run created/updated ignored Python and pytest caches; no result-generation command ran.
 
-Status: validation complete; awaiting final commit/push checks. Next owner: CHATGPT.
+## Handover
+
+Commit `f2df0b76d08efc7f608f94ec59a3caa3b42da7a0` was pushed to main; local `main` and `origin/main` agree, and the worktree is clean. GitHub Actions EQS regression run [48761667555](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48761667555) completed successfully for that commit. Status: EXECUTED. Next owner: CHATGPT.
