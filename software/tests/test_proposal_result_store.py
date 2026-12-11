@@ -416,3 +416,73 @@ def test_resume_requires_existing_manifest_without_creating_or_deleting_store(tm
         execute_proposal_to_store(_tiny_plan(), orphan, resume=True)
     assert payload.read_bytes() == b"preserve original"
     assert not (orphan / "region_manifest.json").exists()
+
+
+def test_resume_refuses_valid_point_from_different_stop(tmp_path):
+    import shutil
+    plan = _tiny_plan()
+    source = execute_proposal_to_store(replace(plan, stop_policy=FixedTimeStop(0.001)), tmp_path / "source")
+    target = execute_proposal_to_store(plan, tmp_path / "target")
+    point_dir = target.fixed_experiment_directories[0]
+    shutil.copytree(source.fixed_experiment_directories[0], point_dir, dirs_exist_ok=True)
+    before = {p.relative_to(target.output_directory): p.read_bytes()
+              for p in target.output_directory.rglob("*") if p.is_file()}
+    with pytest.raises(RuntimeError, match="execution identity"):
+        execute_proposal_to_store(plan, target.output_directory, resume=True)
+    assert before == {p.relative_to(target.output_directory): p.read_bytes()
+                      for p in target.output_directory.rglob("*") if p.is_file()}
+
+
+def test_numerical_policy_divergence_refused_before_mutation(tmp_path):
+    plan = _tiny_plan()
+    target = execute_proposal_to_store(plan, tmp_path / "target")
+    point = plan.region.points[0]
+    cfg = deepcopy(point.cfg)
+    cfg["temporal2d"]["adaptive_time"].update(dt_initial_s=0.0005, dt_min_s=0.0005, dt_max_s=0.0005)
+    changed_point = replace(point, cfg=cfg)
+    changed = replace(plan, region=replace(plan.region, points=(changed_point,)))
+    marker = target.output_directory / "region_manifest.json"
+    before = marker.read_bytes()
+    with pytest.raises(ValueError, match="declared numerical policy"):
+        execute_proposal_to_store(changed, target.output_directory, resume=True)
+    assert marker.read_bytes() == before
+    missing = tmp_path / "missing"
+    with pytest.raises(ValueError, match="declared numerical policy"):
+        execute_proposal_to_store(changed, missing)
+    assert not missing.exists()
+
+
+def test_wrong_campaign_member_refused_by_all_analysis_paths(tmp_path):
+    import shutil
+    from mrpc_analysis.shared.store import iter_stored_region_points, load_stored_point
+    plan = _tiny_plan()
+    source = execute_proposal_to_store(plan, tmp_path / "source")
+    point = replace(plan.region.points[0], rate_hz_cm2=2.0)
+    coords = deepcopy(plan.fixed_experiment_parameters)
+    coords[point.point_id]["rate_Hz_cm2"] = 2.0
+    target_plan = replace(plan, region=replace(plan.region, points=(point,)),
+                          fixed_experiment_parameters=coords)
+    target = execute_proposal_to_store(target_plan, tmp_path / "target")
+    point_dir = target.fixed_experiment_directories[0]
+    shutil.copytree(source.fixed_experiment_directories[0], point_dir, dirs_exist_ok=True)
+    for read in (lambda: load_stored_point(point_dir),
+                 lambda: load_stored_region(target.output_directory),
+                 lambda: list(iter_stored_region_points(target.output_directory)),
+                 lambda: derive_proposal_run_outputs(target.output_directory)):
+        with pytest.raises(RuntimeError, match="execution identity"):
+            read()
+    assert not (target.output_directory / "analysis").exists()
+
+
+def test_matching_execution_identity_survives_resume(tmp_path):
+    plan = _tiny_plan()
+    run = execute_proposal_to_store(plan, tmp_path)
+    marker = tmp_path / "region_manifest.json"
+    before = json.loads(marker.read_text())
+    point_marker = run.fixed_experiment_directories[0] / "manifest.json"
+    point_bytes = point_marker.read_bytes()
+    assert execute_proposal_to_store(plan, tmp_path, resume=True).completed
+    after = json.loads(marker.read_text())
+    assert after["proposal_execution_id"] == before["proposal_execution_id"]
+    assert after["point_execution_identities"] == before["point_execution_identities"]
+    assert point_marker.read_bytes() == point_bytes

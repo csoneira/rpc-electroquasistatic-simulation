@@ -14,7 +14,9 @@ from pathlib import Path
 import shutil
 from time import perf_counter
 from typing import Mapping
+from uuid import uuid4
 
+from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.backends.serialization import jsonable
 from mrpc_sim.storage.result_store import (
     load_wall_clock_resume_state,
@@ -22,7 +24,8 @@ from mrpc_sim.storage.result_store import (
     save_point_result,
     stored_world_point_is_reusable,
 )
-from mrpc_sim.proposal.plan import ProposalPlan
+from mrpc_sim.proposal.plan import ProposalPlan, numerical_policy_from_config
+from mrpc_sim.shared.execution_identity import point_execution_identity, verify_region_point_identity
 from mrpc_sim.shared.recording import RecordingPolicy
 from mrpc_sim.shared.execution_environment import execution_environment, git_revision
 from mrpc_sim.shared.atomic_json import atomic_write_json
@@ -79,6 +82,30 @@ def _effective_recording_policies(plan: ProposalPlan, override=None) -> dict[str
 
 def _recording_manifest(policies: Mapping[str, RecordingPolicy]) -> dict:
     return {point_id: jsonable(asdict(policy)) for point_id, policy in policies.items()}
+
+
+def _validate_declared_numerical_policy(plan: ProposalPlan) -> None:
+    declared = plan.numerical_policy
+    ids = {point.point_id for point in plan.region.points}
+    if isinstance(declared, Mapping) and set(declared) != ids:
+        raise ValueError("numerical-policy mapping must cover exactly the planned points")
+    for point in plan.region.points:
+        policy = declared[point.point_id] if isinstance(declared, Mapping) else declared
+        actual = numerical_policy_from_config(point.cfg, dimension=point.dimension)
+        if policy != actual:
+            raise ValueError(f"declared numerical policy differs from point configuration: {point.point_id}")
+
+
+def _point_contracts(plan, policies, execution_id, code_digest):
+    return {
+        point.point_id: point_execution_identity(
+            execution_id, _stop_policy_manifest(plan), code_digest,
+            backend_for_dimension(point.dimension).point_manifest(point),
+            jsonable(asdict(policies[point.point_id])),
+            operation.as_dict() if (operation := _point_operation(plan, point.point_id)) is not None else None,
+        )
+        for point in plan.region.points
+    }
 
 
 def proposal_run_matches_plan(
@@ -149,6 +176,25 @@ def proposal_run_matches_plan(
         return False
     if manifest.get("point_order") != [point.point_id for point in plan.region.points]:
         return False
+    # New runs have an exact execution binding. Older regions remain readable
+    # for historical analysis, but cannot establish safe current resume.
+    execution_id = manifest.get("proposal_execution_id")
+    if not isinstance(execution_id, str) or not execution_id:
+        return False
+    try:
+        _validate_declared_numerical_policy(plan)
+        expected = _point_contracts(
+            plan, _effective_recording_policies(plan, recording_policy),
+            execution_id, current_code_digest,
+        )
+    except (TypeError, ValueError, KeyError):
+        return False
+    if manifest.get("point_execution_identities") != expected:
+        return False
+    if manifest.get("fixed_experiment_parameters") != jsonable(plan.fixed_experiment_parameters):
+        return False
+    if manifest.get("fixed_experiments") != jsonable((plan.region.metadata or {}).get("fixed_experiments", {})):
+        return False
     return True
 
 
@@ -193,10 +239,16 @@ def _region_manifest(
     resumed: bool = False,
     initial_state_seed_run: str | None = None,
     effective_recording_policies: Mapping[str, RecordingPolicy] | None = None,
+    proposal_execution_id: str | None = None,
 ) -> dict[str, object]:
+    execution_id = proposal_execution_id or uuid4().hex
+    policies = (_effective_recording_policies(plan) if effective_recording_policies is None
+                else effective_recording_policies)
     now = datetime.now(timezone.utc).isoformat()
     manifest: dict[str, object] = {
         "schema_version": PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION,
+        "proposal_execution_id": execution_id,
+        "point_execution_identities": _point_contracts(plan, policies, execution_id, code_digest),
         "proposal_id": plan.proposal_id,
         "dimension": str((plan.region.metadata or {}).get("dimension", "2D")).upper(),
         "post_analysis": jsonable(
@@ -285,6 +337,7 @@ def execute_proposal_to_store(
     separately from the declared request and must match on resume.
     """
 
+    _validate_declared_numerical_policy(plan)
     policies = _effective_recording_policies(plan, recording_policy)
     seed_root = (
         Path(initial_state_from).expanduser().resolve()
@@ -346,6 +399,9 @@ def execute_proposal_to_store(
                     execution = point_manifest.get("execution")
                     if isinstance(execution, dict) and execution.get("initial_state_source") == "final_state_seed":
                         raise RuntimeError("cannot resume a final-state seeded proposal point")
+                    # An intact manifest from another run is not an ordinary
+                    # missing point. Refuse before modifying either store.
+                    verify_region_point_identity(existing_manifest, point_manifest, point.point_id)
 
     root.mkdir(parents=True, exist_ok=True)
     region_manifest = _region_manifest(
@@ -360,6 +416,8 @@ def execute_proposal_to_store(
         resumed=existing_manifest is not None,
         initial_state_seed_run=str(seed_root) if seed_root is not None else None,
         effective_recording_policies=policies,
+        proposal_execution_id=(existing_manifest.get("proposal_execution_id")
+                               if existing_manifest is not None else None),
     )
     _write_region_manifest(root, region_manifest)
 
@@ -455,7 +513,18 @@ def execute_proposal_to_store(
             try:
                 result = execute_point(point, plan.stop_policy, **execution_options)
                 persistence_started = perf_counter()
-                point_dir = save_point_result(result, point_dir)
+                actual_identity = point_execution_identity(
+                    region_manifest["proposal_execution_id"], _stop_policy_manifest(plan),
+                    result.simulation_input_digest,
+                    backend_for_dimension(result.spec.dimension).point_manifest(result.spec),
+                    jsonable(asdict(result.recording_policy)),
+                    result.operation_schedule.as_dict() if result.operation_schedule is not None else None,
+                )
+                if actual_identity != region_manifest["point_execution_identities"][point.point_id]:
+                    raise RuntimeError("executed point does not match planned execution identity")
+                point_dir = save_point_result(
+                    result, point_dir, proposal_execution_identity=actual_identity,
+                )
                 timing_log.write({
                     "event": "persist_point",
                     "elapsed_s": perf_counter() - persistence_started,

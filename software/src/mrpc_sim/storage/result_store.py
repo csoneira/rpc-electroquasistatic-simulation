@@ -216,7 +216,8 @@ def load_final_state_seed_for_point(
     }
 
 
-def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
+def save_point_result(result: SimulationResult, directory: str | Path, *,
+                      proposal_execution_identity: str | None = None) -> Path:
     """Persist one completed/incomplete point without introducing analysis choices.
 
     Numerical payloads are written before ``manifest.json``. The manifest is the
@@ -282,6 +283,9 @@ def save_point_result(result: SimulationResult, directory: str | Path) -> Path:
             "resume_checkpoint": jsonable(result.resume_checkpoint),
         },
     }
+
+    if proposal_execution_identity is not None:
+        manifest["proposal_execution_identity"] = proposal_execution_identity
 
     final_state = {"potential_V": np.asarray(result.V, dtype=float)}
     if result.potential_reference_V is not None:
