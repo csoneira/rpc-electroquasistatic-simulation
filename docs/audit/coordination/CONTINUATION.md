@@ -1,6 +1,9 @@
 # RPC-087 | 2026-12-11
 
-Status: READY. Owner: local Codex. [RPC-086 evidence](../reports/RPC-086-execution.md) accepted as bounded diagnostics (630/4, 545 inputs identical); P01–P03 reproduced real wrong-result acceptance. User reports excessive 30-minute checkpoint. ChatGPT implemented exact execution identity on fix/rpc-087-execution-identity, candidate `f8a8ee04891c0f74840da2b62bc6f209ce4e16a7`, draft PR #37; no source changes on main.
+Status: EXECUTED. Owner: CHATGPT. Tested exact PR #37 candidate `f8a8ee04891c0f74840da2b62bc6f209ce4e16a7`; digest `a0550c47473048d4db76e4e7c8a7033d044e4b293a40543a7188e6167167e41c`.
 
-- [RPC-087 focused packet](../reports/RPC-087.md): ONLY focused regressions and minimal preflight, aggregate 300 s local active budget, pytest timeout 120 s. No full local suite, broad audit, numerical equivalence, snapshot, retries or CI polling. Stop with partial evidence if budget exceeded; check CI once and return ownership. Prior P04–P16 dispositions remain open/tracked.
-- Record RPC-087-execution.md, own interaction log and EXECUTED/BLOCKED/PARTIAL handover; docs-only main fast-forward, verify remote. No source fixes, new worktrees, production simulations, merge or release. CHATGPT reviews exact candidate CI after handover.
+- [Execution report](../reports/RPC-087-execution.md); logs and verified `SHA256SUMS`: `/home/csoneira/rpc-eqs-audit-artifacts/rpc087-f8a8ee04891c0f74840da2b62bc6f209ce4e16a7/`.
+- Focused command: 37 passed; 6.46 s pytest / 7.12 s timed. Four new identity regressions inspected and passed. No full local suite, extra diagnostics or source changes.
+- Candidate push CI 48786018642 and PR CI 48786067145 passed. Main handover base CI 48786335583 passed. Handover-head CI will be queried once after publication; do not wait or poll.
+- Main synced to `df6e6aaf14d7d3a0d3ee2529dc132958ce5f5cd9`; candidate diverges only at prior docs handover `a35d7cbbb8e3a9df25bfdfb7f976c0615499b7ae`. Two stashes, five tags and RPC-086 evidence preserved. Reusable detached worktree remains at candidate.
+- Next: CHATGPT reviews candidate diagnostics and CI. No merge or scientific run is authorized.
