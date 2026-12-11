@@ -1,9 +1,6 @@
-# RPC-087 | 2026-12-11
+# RPC-088 | 2026-12-11
 
-Status: EXECUTED. Owner: CHATGPT. Tested exact PR #37 candidate `f8a8ee04891c0f74840da2b62bc6f209ce4e16a7`; digest `a0550c47473048d4db76e4e7c8a7033d044e4b293a40543a7188e6167167e41c`.
+Status: READY. Owner: local Codex. [RPC-087 scoped acceptance](../reports/RPC-087-acceptance.md): 37 focused passed in 6.46 s, 634 full CI/4 warnings, P01–P03 tested corrections accepted (not merged). Same draft PR #37 branch advanced to `a85ac1c059dd89d2927d4190cc586a578deb8bb5` for P06 safe identifiers and managed result paths. No main source changes.
 
-- [Execution report](../reports/RPC-087-execution.md); logs and verified `SHA256SUMS`: `/home/csoneira/rpc-eqs-audit-artifacts/rpc087-f8a8ee04891c0f74840da2b62bc6f209ce4e16a7/`.
-- Focused command: 37 passed; 6.46 s pytest / 7.12 s timed. Four new identity regressions inspected and passed. No full local suite, extra diagnostics or source changes.
-- Candidate push CI 48786018642 and PR CI 48786067145 passed. Main handover base CI 48786335583 passed. Single post-push query found handover CI [48788126325](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48788126325) in progress; it was not polled. CHATGPT owns follow-up.
-- Main synced to `df6e6aaf14d7d3a0d3ee2529dc132958ce5f5cd9`; candidate diverges only at prior docs handover `a35d7cbbb8e3a9df25bfdfb7f976c0615499b7ae`. Two stashes, five tags and RPC-086 evidence preserved. Reusable detached worktree remains at candidate.
-- Next: CHATGPT reviews candidate diagnostics and CI. No merge or scientific run is authorized.
+- [RPC-088 focused packet](../reports/RPC-088.md): minimal preflight, ONE focused pytest (120 s timeout), 300 s aggregate local active budget. No full local suite, broad review, snapshot, equivalence, retries or CI polling. No source corrections by Codex. Report partial evidence if budget exceeded.
+- Record RPC-088-execution.md, separate interaction record and EXECUTED/BLOCKED/PARTIAL handover; docs-only fast-forward main, verify remote, return CHATGPT ownership. P04/P05/P07–P16 remain separately scoped; P06 trusted-filesystem preflight only. No merge, production runs, branch deletion or release.
