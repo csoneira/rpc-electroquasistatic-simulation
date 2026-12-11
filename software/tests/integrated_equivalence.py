@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -21,6 +22,22 @@ def write_json(path, value):
 
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# Match the existing integration-loop endpoint resolution, not the looser
+# FixedTimeStop completion flag tolerance. Cross-version times remain exact.
+ENDPOINT_ATOL_S = 1e-12
+
+
+def require_endpoint(completed, stop_reason, actual, requested):
+    if (not completed or stop_reason != "fixed_time_reached"
+            or not math.isfinite(actual)
+            or abs(actual - requested) > ENDPOINT_ATOL_S):
+        raise AssertionError(
+            f"fixed-time endpoint not reached: completed={completed}, "
+            f"stop_reason={stop_reason!r}, actual={actual!r}, "
+            f"requested={requested!r}, difference={actual-requested!r}"
+        )
 
 
 def capture(root, output, expected_digest):
@@ -97,9 +114,25 @@ def capture(root, output, expected_digest):
             record_potential_history=True, record_terminal_reaction_history=True,
             snapshot_times_s=(0., horizon),
         )
-        result = execute_point(point, FixedTimeStop(horizon), recording_policy=policy,
-                               operation_schedule=operations, timing_callback=events.append)
-        assert result.completed and result.end_time_s == horizon
+        try:
+            result = execute_point(point, FixedTimeStop(horizon), recording_policy=policy,
+                                   operation_schedule=operations, timing_callback=events.append)
+        finally:
+            # Preserve the trajectory diagnostics even when execution raises.
+            (case / "timing_events.json").write_text(
+                json.dumps(jsonable(events), sort_keys=True, indent=2, default=str) + "\n",
+                encoding="utf-8")
+        completion = {
+            "completed": bool(result.completed), "stop_reason": result.stop_reason,
+            "requested_end_time_s": horizon, "actual_end_time_s": result.end_time_s,
+            "endpoint_difference_s": result.end_time_s - horizon,
+            "supersteps": result.supersteps, "nodes": result.model.N,
+            "applied_operation_events": list(result.applied_operation_events),
+            "attempts": sum(e["event"] == "solver_attempt" for e in events),
+        }
+        write_json(case / "completion.json", jsonable(completion))
+        print("COMPLETION", name, json.dumps(jsonable(completion), sort_keys=True), flush=True)
+        require_endpoint(result.completed, result.stop_reason, result.end_time_s, horizon)
         assert result.supersteps > 0 and result.potential_history_V is not None
         assert np.all(np.isfinite(result.V))
         assert np.array_equal(result.V[result.model.fixed_idx], result.model.fixed_V)
@@ -148,11 +181,6 @@ def capture(root, output, expected_digest):
             assert any("realized_hv_jump_free_charge_residual_inf_C" in c["details"]
                        for c in certificates)
         assert sum(a["status"] == "accepted" for a in attempts) == result.supersteps
-        (case / "timing_events.json").write_text(
-            json.dumps(jsonable(events), sort_keys=True, indent=2, default=str) + "\n",
-            encoding="utf-8")
-        # Raw diagnostic telemetry may contain nonfinite placeholders; the
-        # comparison contract contains only shared physical finite quantities.
         derived = derive_point_outputs(raw)
         assert before == {p.name: sha256(p) for p in raw.iterdir() if p.is_file()}
         verify_point_payloads(raw, manifest)
@@ -167,6 +195,7 @@ def capture(root, output, expected_digest):
         execution = manifest["execution"]
         write_json(case / "comparison.json", jsonable({
             "point": manifest["point"],
+            "completion": completion,
             "execution": {k: execution[k] for k in (
                 "completed", "stop_reason", "end_time_s", "supersteps", "recording_policy",
                 "operation_schedule", "applied_operation_events", "initial_state_source")},
