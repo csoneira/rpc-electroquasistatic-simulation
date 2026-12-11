@@ -1,8 +1,9 @@
 # RPC-076 | 2026-12-11
 
-Status: READY. Owner: local Codex. Branch audit/scientific-transparency, PR #35. Baseline main 3b7fdd6.
+Status: EXECUTED. Tested `fa673459443dfa16375fac9bb846582eb50d316f`; parent/evidence `f4c2613ab01440d37b5e3403ae9f997dcc023178`; audit branch / PR #35. Evidence: [RPC-076 execution report](../reports/RPC-076-execution.md).
 
-- RPC-075 accepted: byte-identical 29/545 plan inputs, 54 focused/604 full passed, 4 known warnings, exact PR job verified. Evidence f4c2613ab01440d37b5e3403ae9f997dcc023178.
-- Record same-read ordered setup inheritance source paths/hashes and resolved variable targets in abstract experiment metadata; preserve config/merge semantics and point inputs, reject changed sources within repeated abstract experiment.
-- [RPC-076 bounded packet](../reports/RPC-076.md): reuse ~/.local/state/rpc-eqs/audit-worktree, checksum/reuse RPC-075 snapshot, compare all inputs, compile/focused/conditional full, explicit digest checks and raw logs. Expect 609 full/4 known warnings. No new checkout, repairs, retries or merge. Record RPC-076-execution.md and mark EXECUTED/BLOCKED, return ownership.
-- Next ChatGPT: review evidence, then bounded integrated numerical equivalence and final acceptance review.
+- Reused sole registered worktree `/home/csoneira/.local/state/rpc-eqs/audit-worktree`; clean apart from ignored pytest/Python caches. Accepted RPC-075 artifacts were hash-verified. Baseline/new digest `38ffafb2…a828418` / `3f15854d…ad89719`; both new preflights matched. Plan comparison passed: 29 proposals, 337 2D/208 3D points, byte-identical.
+- Compile passed; focused 115 passed (15.27 s); full 609 passed, 4 known warnings (101.38 s). All 9 exits 0. No simulation or local source/config/test/data changes. Logs/hashes: `/home/csoneira/rpc-eqs-audit-artifacts/rpc076-fa673459443dfa16375fac9bb846582eb50d316f/`.
+- Exact-checkpoint push/PR CI `48732918912`/`48732928436` passed. PR #35 open, draft, mergeable.
+
+Next owner: **CHATGPT** to review evidence, then lead integrated numerical equivalence and final acceptance review. No merge or simulation was performed.
