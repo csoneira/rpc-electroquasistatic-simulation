@@ -102,3 +102,28 @@ def test_native_3d_runtime_budget_preserved(tmp_path: Path):
     assert result.returncode == 0, result.stderr
     assert "stop: up to 180 wall-clock s per launch; physical target: fixed time 11000 s" in result.stdout
     assert not output.exists()
+
+
+
+def test_resume_cli_requires_explicit_target():
+    result = _run(*_selected_experiment_args(), "--resume", "--yes")
+    assert result.returncode == 2
+    assert "--resume requires an explicit --output or --run-id" in result.stderr
+
+
+def test_make_resume_requires_explicit_target():
+    import os
+    import shutil
+    import pytest
+    if shutil.which("make") is None:
+        pytest.skip("GNU Make is not available")
+    env = {k: v for k, v in os.environ.items()
+           if k not in {"RUN", "PROPOSAL_RUN_DIR", "MAKEFLAGS", "MAKEOVERRIDES"}}
+    result = subprocess.run(["make", "-n", "proposal-resume"], cwd=ROOT,
+                            env=env, text=True, capture_output=True)
+    assert result.returncode != 0
+    assert "proposal-resume requires explicit RUN or PROPOSAL_RUN_DIR" in result.stderr
+    explicit = subprocess.run(["make", "-n", "proposal-resume", "RUN=known-run"],
+                              cwd=ROOT, env=env, text=True, capture_output=True)
+    assert explicit.returncode == 0, explicit.stderr
+    assert "--resume" in explicit.stdout and "known-run" in explicit.stdout

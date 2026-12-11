@@ -333,3 +333,86 @@ def test_in_memory_split_history_summary_rejects_rounded_view():
     )
     with pytest.raises(ValueError, match="authoritative historical current"):
         temporal_history_dataframe(result)
+
+
+
+@pytest.mark.parametrize("override", [None, {}])
+def test_declared_recording_policy_is_effective_by_default(tmp_path, override):
+    from dataclasses import asdict
+    from mrpc_sim.backends.serialization import jsonable
+
+    rich = RecordingPolicy.full_state_history()
+    plan = replace(_tiny_plan(), recording_policy=rich)
+    run = execute_proposal_to_store(plan, tmp_path, recording_policy=override)
+    point_dir = run.fixed_experiment_directories[0]
+    region = json.loads((tmp_path / "region_manifest.json").read_text())
+    point = json.loads((point_dir / "manifest.json").read_text())
+    expected = jsonable(asdict(rich))
+    assert region["requested_outputs"] == expected
+    assert region["effective_recording_policy_by_point"]["p0001"] == expected
+    assert point["execution"]["recording_policy"] == expected
+    assert (point_dir / "history.npz").is_file()
+
+
+def test_explicit_recording_override_is_distinct_and_resume_must_match(tmp_path):
+    from dataclasses import asdict
+    from mrpc_sim.backends.serialization import jsonable
+    from mrpc_sim.proposal.run import proposal_run_matches_plan
+
+    rich = RecordingPolicy.full_state_history()
+    light = RecordingPolicy.final_only()
+    plan = replace(_tiny_plan(), recording_policy=rich)
+    run = execute_proposal_to_store(plan, tmp_path, recording_policy={"p0001": light})
+    point_dir = run.fixed_experiment_directories[0]
+    region_path = tmp_path / "region_manifest.json"
+    original = region_path.read_bytes()
+    region = json.loads(original)
+    assert region["requested_outputs"] == jsonable(asdict(rich))
+    assert region["effective_recording_policy_by_point"]["p0001"] == jsonable(asdict(light))
+    assert not (point_dir / "history.npz").exists()
+    assert proposal_run_matches_plan(tmp_path, plan, recording_policy=light)
+    assert not proposal_run_matches_plan(tmp_path, plan)
+    with pytest.raises(RuntimeError, match="cannot resume"):
+        execute_proposal_to_store(plan, tmp_path, resume=True)
+    assert region_path.read_bytes() == original
+    assert execute_proposal_to_store(plan, tmp_path, resume=True, recording_policy=light).completed
+
+
+@pytest.mark.parametrize("region_seed,point_seed", [(True, False), (False, True)])
+def test_seeded_resume_rejected_before_any_mutation(tmp_path, monkeypatch, region_seed, point_seed):
+    plan = _tiny_plan()
+    run = execute_proposal_to_store(plan, tmp_path)
+    region_path = tmp_path / "region_manifest.json"
+    point_path = run.fixed_experiment_directories[0] / "manifest.json"
+    if region_seed:
+        region = json.loads(region_path.read_text())
+        region["initial_state_seed_run"] = "/synthetic/original/seed"
+        region_path.write_text(json.dumps(region))
+    if point_seed:
+        point = json.loads(point_path.read_text())
+        point["execution"]["initial_state_source"] = "final_state_seed"
+        point_path.write_text(json.dumps(point))
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    from mrpc_sim.proposal import run as runner
+    monkeypatch.setattr(runner, "execute_point", lambda *a, **k: pytest.fail("seeded resume executed"))
+    with pytest.raises(RuntimeError, match="seeded proposal"):
+        execute_proposal_to_store(plan, tmp_path, resume=True)
+    after = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert after == before
+
+
+def test_resume_requires_existing_manifest_without_creating_or_deleting_store(tmp_path, monkeypatch):
+    from mrpc_sim.proposal import run as runner
+    monkeypatch.setattr(runner, "execute_point", lambda *a, **k: pytest.fail("invalid resume executed"))
+    missing = tmp_path / "missing"
+    with pytest.raises(RuntimeError, match="existing region manifest"):
+        execute_proposal_to_store(_tiny_plan(), missing, resume=True)
+    assert not missing.exists()
+    orphan = tmp_path / "orphan"
+    payload = orphan / "points" / "p0001" / "original-payload.txt"
+    payload.parent.mkdir(parents=True)
+    payload.write_bytes(b"preserve original")
+    with pytest.raises(RuntimeError, match="existing region manifest"):
+        execute_proposal_to_store(_tiny_plan(), orphan, resume=True)
+    assert payload.read_bytes() == b"preserve original"
+    assert not (orphan / "region_manifest.json").exists()

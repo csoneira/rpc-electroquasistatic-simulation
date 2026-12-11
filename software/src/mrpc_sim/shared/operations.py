@@ -125,9 +125,9 @@ def operation_schedule_from_definition(
         events.append(
             OperationEvent(
                 time_s=float(row["time_s"]),
-                hv_scale=(float(row["hv_scale"]) if "hv_scale" in row else None),
+                hv_scale=(float(row["hv_scale"]) if row.get("hv_scale") is not None else None),
                 flux_scale=(
-                    float(row["flux_scale"]) if "flux_scale" in row else None
+                    float(row["flux_scale"]) if row.get("flux_scale") is not None else None
                 ),
             )
         )

@@ -3,6 +3,7 @@ from __future__ import annotations
 """Dimension-neutral point-region and stop-policy contracts."""
 
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Mapping
 
 import numpy as np
@@ -83,8 +84,10 @@ class EquilibriumStop:
             or self.stability_atol_V <= 0
         ):
             raise ValueError("equilibrium stability needs a positive voltage tolerance and a window within the horizon")
-        if self.consecutive_steps <= 0:
-            raise ValueError("consecutive_steps must be positive")
+        if (isinstance(self.consecutive_steps, bool)
+                or not isinstance(self.consecutive_steps, Integral)
+                or self.consecutive_steps <= 0):
+            raise ValueError("consecutive_steps must be a positive integer")
 
 
 @dataclass(frozen=True)

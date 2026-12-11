@@ -212,6 +212,8 @@ def main() -> None:
 
     if args.resume and args.initial_state_from is not None:
         parser.error("--resume and --initial-state-from are separate restart modes")
+    if args.resume and args.output is None and not args.run_id:
+        parser.error("--resume requires an explicit --output or --run-id")
 
     if args.list:
         _list_proposals(args.proposal_root)
