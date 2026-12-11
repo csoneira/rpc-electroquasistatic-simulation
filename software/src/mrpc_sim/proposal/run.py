@@ -30,6 +30,7 @@ from mrpc_sim.shared.recording import RecordingPolicy
 from mrpc_sim.shared.execution_environment import execution_environment, git_revision
 from mrpc_sim.shared.atomic_json import atomic_write_json
 from mrpc_sim.shared.store_paths import safe_component, validate_run_paths
+from mrpc_sim.shared.writer_lock import proposal_writer_lock
 from mrpc_sim.shared.storage_contracts import PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
 from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
 from mrpc_sim.stage1_run.step_2_eqs_evolution.numerical_policy import resolve_transient_newton_policy
@@ -340,6 +341,31 @@ def execute_proposal_to_store(
 
     safe_component(plan.proposal_id, "proposal ID")
     root = Path(output_directory).expanduser().resolve()
+    validate_run_paths(root, (point.point_id for point in plan.region.points))
+    _validate_declared_numerical_policy(plan)
+    _effective_recording_policies(plan, recording_policy)
+    if resume and not root.parent.is_dir():
+        raise RuntimeError("cannot resume proposal run: existing region manifest is required")
+    root.parent.mkdir(parents=True, exist_ok=True)
+    with proposal_writer_lock(root.parent):
+        return _execute_proposal_to_store_locked(
+            plan, root, recording_policy=recording_policy, progress=progress,
+            fail_on_incomplete=fail_on_incomplete, resume=resume,
+            initial_state_from=initial_state_from,
+        )
+
+
+def _execute_proposal_to_store_locked(
+    plan: ProposalPlan,
+    root: Path,
+    *,
+    recording_policy: RecordingPolicy | Mapping[str, RecordingPolicy] | None,
+    progress,
+    fail_on_incomplete: bool,
+    resume: bool,
+    initial_state_from: str | Path | None,
+) -> ProposalRunResult:
+    # Validate again under ownership before reading or changing the store.
     validate_run_paths(root, (point.point_id for point in plan.region.points))
     _validate_declared_numerical_policy(plan)
     policies = _effective_recording_policies(plan, recording_policy)

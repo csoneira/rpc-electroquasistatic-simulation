@@ -535,3 +535,73 @@ def test_region_analysis_refuses_unsafe_point_order(tmp_path):
         with pytest.raises(ValueError, match="single path component"):
             read()
     assert not (tmp_path / "analysis").exists()
+
+
+@pytest.mark.parametrize("sibling", [False, True])
+def test_proposal_writer_rejects_interleaved_execution(tmp_path, sibling):
+    from mrpc_sim.proposal import run as runner
+    from mrpc_sim.shared.writer_lock import proposal_writer_lock
+
+    plan = _tiny_plan()
+    root = tmp_path / "run"
+    other = tmp_path / "other" if sibling else root
+    attempted = []
+
+    def competing_writer(fraction, point_id):
+        if attempted:
+            return
+        before = {p.relative_to(tmp_path): p.read_bytes()
+                  for p in tmp_path.rglob("*") if p.is_file()}
+        for resume in (False, True):
+            with pytest.raises(RuntimeError, match="active writer"):
+                runner.execute_proposal_to_store(
+                    replace(plan, stop_policy=FixedTimeStop(0.001)), other,
+                    resume=resume,
+                )
+        after = {p.relative_to(tmp_path): p.read_bytes()
+                 for p in tmp_path.rglob("*") if p.is_file()}
+        assert after == before
+        attempted.append(True)
+
+    run = runner.execute_proposal_to_store(plan, root, progress=competing_writer)
+    assert attempted and run.completed
+    assert load_stored_region(root).points[0].completed
+    if sibling:
+        assert not other.exists()
+    # Sequential writers can proceed again when the first run returns.
+    with proposal_writer_lock(tmp_path):
+        pass
+    assert runner.execute_proposal_to_store(plan, root, resume=True).completed
+
+
+def test_proposal_writer_lock_released_after_execution_error(tmp_path, monkeypatch):
+    from mrpc_sim.proposal import run as runner
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("injected execution failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runner, "execute_point", fail)
+        with pytest.raises(RuntimeError, match="injected execution failure"):
+            runner.execute_proposal_to_store(_tiny_plan(), tmp_path / "run")
+    # Failure must not leave a stale owner preventing later execution.
+    assert runner.execute_proposal_to_store(_tiny_plan(), tmp_path / "new").completed
+
+
+def test_proposal_writer_lock_excludes_other_process(tmp_path):
+    import subprocess
+    import sys
+    from mrpc_sim.shared.writer_lock import proposal_writer_lock
+
+    code = (
+        "import sys; from mrpc_sim.shared.writer_lock import proposal_writer_lock; "
+        "lock = proposal_writer_lock(sys.argv[1]); lock.__enter__()"
+    )
+    with proposal_writer_lock(tmp_path):
+        result = subprocess.run([sys.executable, "-c", code, str(tmp_path)],
+                                capture_output=True, text=True, timeout=15)
+    assert result.returncode != 0
+    assert "active writer" in result.stderr
+    result = subprocess.run([sys.executable, "-c", code, str(tmp_path)],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
