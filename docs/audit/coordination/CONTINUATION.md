@@ -1,7 +1,7 @@
-# RPC-081 | 2026-12-11
+# RPC-082 | 2026-12-11
 
-Status: COMPLETE. Owner: CHATGPT. Stable main at `fc3672bd2ad022b332e9f3f764dde2ca71d27ce3` before this evidence commit; PR #35 merged; post-merge CI passed.
+Status: READY. Owner: local Codex. Stable main 97c62fc30cc782732025c98cd54e4b49ebe61045; RPC-081 complete, 609 tests/4 known warnings; one main branch.
 
-- Disabled principal sparse checkout; removed only the fully merged local and remote `audit/scientific-transparency` refs with ancestry and exact-ref lease checks. Audit commit remains reachable from main and in the detached reusable worktree.
-- Preserved ignored results, artifacts, worktrees, two stashes and five tags. Final inventory: main only, two worktrees, two stashes, five tags; clean tracked/untracked state. Detailed commands and checks: [RPC-081 execution report](../reports/RPC-081-execution.md).
-- Next ChatGPT: final verification. No further local cleanup task, source changes, tests, simulations, or release publication.
+- User approved targeted historical archival review. Remote tree comparison verified all 14 heavyweight SVG exports (217874253 bytes) are identical by blob ID/size at both existing version tags. No new archive branch/tag or history rewrite.
+- [RPC-082 bounded packet](../reports/RPC-082.md) and [exact inventory](../reports/RPC-082-svg-inventory.tsv): exhaustive local reference audit, verify all archive blobs, remove only listed figures if no active dependencies; update archive retrieval docs and historical presentation links, preserve remaining collection and all science. Full 609-test gate, clean fast-forward main only. No new checkout or arbitrary deletion.
+- Record RPC-082-execution.md and EXECUTED/BLOCKED handover; return ownership to ChatGPT. No solver changes or release publication.
