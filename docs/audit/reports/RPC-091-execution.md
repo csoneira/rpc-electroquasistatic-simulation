@@ -1,0 +1,32 @@
+# RPC-091 execution | PARTIAL
+
+2026-12-12 UTC. Starting main `b64d2146f4b03ee37f209c5e778d34455b9ac82b`; starting candidate `4506e03ebf2d658f502eb7e750c4b476e5f2d397`. Sole reusable detached worktree: `/home/csoneira/.local/state/rpc-eqs/audit-worktree`. Three fast-forward candidate commits were pushed: `cbb99d67daa368792de2e2257152d49e3f050159`, `6dab393d55e49f534d6efc39e0c87de3924ecebf`, final `4aaf65e93f93ebaa1640f06cdf1d2e849498b93b`. Final simulation-input digest `b9918961f72854d031dd6464a691e84acc089abaebf0e1e0f0a6fc5148d8618e`. No tracked config, data, result, tag or stash changes; PR #37 remained draft. Candidate PR checks were queued at the one post-push read: run 48972100525, Python 3.10 and 3.11 jobs.
+
+The UTC wall interval from first recorded precondition check (07:04:16) to candidate CI read (12:05:16) exceeded the packet's 90-minute active-work ceiling. Active effort was not instrumented separately. I conservatively stopped new investigation and return PARTIAL. The 600-second full suite, offline wheel probe, pinned 545-plan snapshot and 12-case numerical equivalence were **not run** on this candidate. No acceptance or numerical equivalence claim is made.
+
+## Dispositions
+
+| ID | Disposition at final candidate |
+| --- | --- |
+| P01–P03 | Prior scoped fixes preserved; focused proposal tests passed. Final full CI pending. |
+| P04 | Prior mesh check preserved; added standalone checkpoint rejection of mismatched producing digest, controller/manifest, time, step count and seed source. 13 focused checkpoint/resume tests passed. Further controller boundary review pending. |
+| P05 | Staged sibling point payloads and checksum manifest; old point survives injected early/late staging failures and publication rollback. Single-backup recovery API and resume recovery tested; corrupt point retained until recomputation. Publication uses two directory renames with rollback, **not an atomic multi-directory transaction** or power-loss durability guarantee. Reader races, hardlinks and distributed filesystems remain outside the tested contract. Region-level replacement is not transactional. |
+| P06 | Prior accepted path protections retained; focused proposal tests passed. |
+| P07 | Common derived schema 7 requires current analysis-source digest, simulation-input digest and exact raw manifest hash; legacy products become stale, not trusted. Valid reuse, altered digest, malformed metadata and raw marker preservation tested. Campaign-specific caches consuming external measurements were not audited. |
+| P08 | Strict JSON now rejects duplicate keys, nonfinite tokens/overflow and invalid roots at config/proposal/closure/external-metadata entrypoints. Stop policy rejects boolean numeric values and invalid target type. Other metadata parser paths were not exhaustively audited. |
+| P09 | SUPPORTED LIMITATION: exact producing Git revision remains required for proposal resume; documented in README. |
+| P10 | Explicit `MRPC_DATA_ROOT` contract added and tested in checkout; offline wheel extraction/import/data probe not repeated, so installed-wheel completion remains unverified. |
+| P11 | Supported Python 3.10/3.11 matrix committed; exact candidate CI queued, result pending. Other platforms/dependency versions unverified. |
+| P12 | Common summary/mesh launcher now requests no temporal histories or snapshots; three-point test confirmed no history NPZ loads and exact common summary equality. Peak memory was not remeasured; final spatial arrays remain eager. Campaign hooks retain their own read behavior. |
+| P13 | Existing planned/executed point identity guard rejected incompatible result digest before point publication or completed region; new regression passed. |
+| P14 | Manual workflow names now identify native Abbrescia/Carboni study analysis. Neither workflow dispatched; no direct-electrode or Carboni quantitative validation claim. |
+| P15 | Prior accepted cooperating-writer lock preserved; no new concurrency proof. |
+| P16 | Original CSV header inspected before pandas mangling; malformed numeric tokens and infinities rejected, declared blanks normalized, legitimate string column retained. Current tracked datasets passed focused tests; full inventory pending. |
+
+## Evidence and commands
+
+External retained logs and SHA256SUMS: `/home/csoneira/rpc-eqs-audit-artifacts/rpc091-4506e03ebf2d658f502eb7e750c4b476e5f2d397/`. `sha256sum -c SHA256SUMS` passed after correcting an initial artifact command run from outside Git that had produced empty `commits.log` and `changed_paths.log`; both were regenerated with `git -C` before hashing. Python 3.10.12, NumPy 2.2.6, SciPy 1.15.3; actual imports/config/data roots resolved in the reusable audit worktree. Explicit absolute `PYTHONPATH`, `MPLBACKEND=Agg`, and one-thread OpenBLAS/OMP/MKL/NUMEXPR were used.
+
+Final focused command: `timeout 180 .venv/bin/python -m pytest -q software/tests/test_strict_scientific_inputs.py software/tests/test_external_data.py software/tests/test_configuration_integrity.py software/tests/test_configuration_provenance.py software/tests/test_charge_closure_registry.py software/tests/test_execution_contract_invariants.py software/tests/test_proposal_execution_order.py software/tests/test_proposal_result_store.py software/tests/test_checkpoint_mesh_identity.py software/tests/test_audit_correctness.py software/tests/test_analysis_only_launcher.py` (principal absolute venv executable). Result: **197 passed in 18.07 s**, timed 18.56 s, peak 162752 KiB, exit 0. `python -m py_compile` on modified Python files: exit 0. `git diff --check`: exit 0. Earlier focused runs: 35, 5, 73, 43, 13, 17, 7, 9, 13, 7 tests passed in their respective selected groups. A first new test draft had a SyntaxError; a staged-writer refactor first failed with `NameError: producing_digest`; the old interrupted-replacement assertion failed after the new behavior succeeded. These were corrected before commit. Complete intermediate failure transcripts were not retained externally; the final focused output and provenance logs are retained.
+
+The final candidate changes only 24 source/test/workflow/README paths, listed in `changed_paths.log`. No pinned plan snapshot, numerical arrays, wheel or campaign artifacts were generated in this packet. Next owner: **CHATGPT** for independent review, exact-candidate full CI, and a new bounded packet for unresolved P05/P07/P08/P10/P11/P12 integration and final gates. No merge or release authorization.
