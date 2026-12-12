@@ -1,0 +1,9 @@
+# RPC-091 partial review and RPC-092 integration checkpoint
+
+- UTC record preparation time: 2026-12-12 16:53:37 (observed clock, not prompt receipt).
+- Agent: ChatGPT.
+- User prompt: "continue".
+
+Reviewed actual RPC-091 PARTIAL evidence, main `bfa1a4bc919b3cf9d456276e3d57d2f0ce49eb05` with CI passed, candidate `958d84f3ee5587176f587d6ab51a518ca9459408`, four recovered commits published. Independently read PR CI jobs 150626318551 and 150626318904: both 687 passed / 4 warnings, Python 3.11 57.44 s and 3.10 50.71 s. Local reports 197 broad focused/18.07 s and 34 final/1.34 s; local raw artifacts not directly accessible. No final local suite/snapshot/equivalence/wheel probe, so not accepted. Reviewed substantive source changes and recorded per-ID scope/residuals in RPC-091-review.md.
+
+Synthetic pandas reproduction showed ragged CSV silently shifting numeric data; corrected original row validation and boolean numeric inference, added five cases. Strengthened P13 to cover second point after first commits. Also found source seed loading missing bound campaign identity; applied existing guard and restricted exact/interpolation to declared complete region (standalone historical seeds still supported), added two cases. Source gap not independently reproduced as wrong seeded physical trajectory. Same draft PR #37 advanced via 7cee12a to `014b106a5c0f79c443d2aece394561478c44c0bb`. New tests/CI pending at preparation. No production config/data/solver advancement changes. Published RPC-092 focused integration packet, one-time 1,200 s ceiling for missing previously authorized full suite, pinned snapshot/equivalence and offline wheel/declared dataset probes, no broad audit or source corrections by Codex. No merge/release/new scientific runs. Prior pending usage-limit interaction separately archived; no local artifact access. User can tell Codex continue.

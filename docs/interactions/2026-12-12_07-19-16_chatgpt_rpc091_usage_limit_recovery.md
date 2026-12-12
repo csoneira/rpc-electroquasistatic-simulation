@@ -1,0 +1,6 @@
+# RPC-091 usage-limit recovery
+
+- UTC record preparation time: 2026-12-12 07:19:16 (observed clock, not prompt receipt).
+- Agent: ChatGPT. Checkpoint: RPC-091, interrupted.
+- Prompt summary: User pasted Codex terminal transcript ending in usage-limit exhaustion, after strict input validation, distribution/CI changes, digest-drift regression, derived provenance, selective reads and transactional point-publication changes. Two commits reported locally; later modifications apparently uncommitted.
+- Answer summary: checked remote main `b64d2146f4b03ee37f209c5e778d34455b9ac82b`, candidate `4506e03ebf2d658f502eb7e750c4b476e5f2d397`, draft PR #37 and both reported local SHAs (GitHub returned no commit). Classified transcript evidence as preliminary, not accepted. Warned to preserve local commits and dirty worktree, resume same RPC-091 rather than restart. Queued recovery note in PR #37 metadata; no main/source changes while Codex owns execution. Remaining full suite, pinned plan snapshot and equivalence, remote publication and handover not demonstrated. Cannot access local worktree or confirm actual file state. User may resume with continue when usage permits. No merge or production scientific run authorized.
