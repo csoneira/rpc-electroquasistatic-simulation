@@ -1,0 +1,29 @@
+# RPC-092 execution | PARTIAL
+
+2026-12-12 UTC. Started main `40a7f9b29fba668a8a64a7206ceecfd0a0f7a53e`, exact candidate `014b106a5c0f79c443d2aece394561478c44c0bb` on `fix/rpc-087-execution-identity`, draft PR #37. Sole reusable detached audit worktree `/home/csoneira/.local/state/rpc-eqs/audit-worktree` was clean tracked/untracked; ignored entries were only `.pytest_cache` and Python bytecode. Two stashes and five tags were preserved. Exact-candidate push/PR Python 3.10/3.11 checks were successful at the one initial PR read. No source, tests, scientific configs/data or production results were changed by Codex.
+
+Actual-process preflight: Python 3.10.12, NumPy 2.2.6, SciPy 1.15.3; `mrpc_sim` and `mrpc_analysis` imports, config and data roots all resolved inside the reusable worktree. Candidate simulation digest `2b1d9e47c15e8079016f3971c08fcfcdd0f8c358f17c1b1389853ed1b48f9743`. Changed Python files compiled with `python -m py_compile` (exit 0); `git diff --check 958d84f..014b106` exited 0. `PYTHONPATH` was the absolute worktree `software/src`, `MPLBACKEND=Agg`, OpenBLAS/OMP/MKL/NUMEXPR one thread. Existing principal `.venv/bin/python` was used throughout. External evidence: `/home/csoneira/rpc-eqs-audit-artifacts/rpc092-014b106a5c0f79c443d2aece394561478c44c0bb/`.
+
+## Completed gates
+
+| Gate | Actual command and result |
+| --- | --- |
+| Full local suite | `timeout 600 "$PY" -m pytest -q "$WT/software/tests"`; **695 passed, 4 known ChargeClosureDomainWarning** in 138.43 s; wrapper 140.00 s, peak 234084 KiB, exit 0. Full output `full-suite.log`. No retry. |
+| Pinned plan | Both baseline scripts copied with `git show 62597cd:<path>` and `cmp` matched candidate tracked copies. `timeout 120 "$PY" "$ART/plan_input_snapshot.py" "$WT"`; **29 plans, 545 points (337 2D/208 3D)**, exactly 2,998,205 bytes, SHA256 `542ed1a2e42ddc56fa4e57a35227ee7c5edbed49bf3372d283cdff854acba0c7`; byte identical to retained RPC-084 `plan_after.log`. Wrapper 5.00 s, peak 84944 KiB, exit 0. |
+| Numerical equivalence | Switched sole clean detached worktree to exact baseline `62597cdb9077bc7b674c827ba0bf9c24ae30ea2e`, actual-process digest `5a4b6c91588bc1365a3b94d15f9a1e10bd321736c6eca2fa3bcdc8460203522e`, then back to exact candidate. Pinned harness `timeout 300 "$PY" "$ART/integrated_equivalence.py" capture "$WT" "$ART/before" "$BASE_DIGEST"`, analogous after with candidate digest; wrappers 5.51/5.85 s, exits 0. `timeout 120 "$PY" "$ART/integrated_equivalence.py" compare "$ART/before" "$ART/after" "$ART/equivalence.json"`; **12 completed trajectories, 572 arrays exactly equal, no mismatches**; endpoint and selected shared physical metadata equal. Wrapper 0.40 s, exit 0. No production proposal or sweep. |
+| Offline wheel build | `git archive --format=tar HEAD` extracted to external `build-source`; `timeout 120 "$PY" -m pip wheel --no-deps --no-build-isolation --no-index --wheel-dir "$ART/wheels" "$ART/build-source"`; exit 0, 2.72 s, wheel 674958 bytes, SHA256 `89d8e836f2a110bbfbc0561d4b927ea8a439d3cea0f88d1aa5473c64bb2f6339`. Extracted under external `wheel-extract`, no install or network. |
+
+## Stopping point: external dataset inventory probe
+
+The retained `probe_installed_layout.py` ran from the artifact directory with `env -i`, `PYTHONPATH` pointing only to the extracted wheel, and `MRPC_DATA_ROOT` set to the candidate tracked `data/`. Wheel imports and bundled config root resolved inside the extracted wheel; all 29 plans and 545 points resolved; absent override path was explicitly refused. The script enumerated every `metadata.json` under `data/measurements` and `data/simulations`, then incorrectly assumed every declaration was supported by the experimental/reference loader. It loaded **10 datasets** and failed on two legacy declarations (`wheel-probe.json`, `wheel-probe.stderr`, exit 1, 4.38 s, peak 109700 KiB):
+
+- `data/measurements/akindinov_et_al_2004_nima_532_562/metadata.json`, `charge_curve`.
+- `data/simulations/lippmann_riegler_2004_nima_517_54/metadata.json`, `source_curves`.
+
+Both metadata files declare `classification: digitized_source`; the loader accepts only `experimental` or `reference`. This is a **probe scope error**, not evidence that the ten supported datasets or loader failed. Their exact errors and the ten successful row counts, source hashes and values are retained in `wheel-probe.json`; four existing proposal scope warnings appear on stderr. In accordance with the packet's stop-on-failure/no-retry rule, I did not alter or rerun the probe, run the checkout-side value comparison, or perform the remaining P07 campaign-cache source review. No raw scientific data changed. A follow-up should filter metadata by declared supported classification, then run isolated checkout and wheel probes and compare NaN-aware values and source hashes. The 10 wheel-side successes alone do not complete installed-layout acceptance.
+
+## Evidence and limits
+
+External `SHA256SUMS` covers 2,427 retained files (wheel, scripts, source snapshot, captures, logs and outputs); `sha256sum -c SHA256SUMS` passed. `checksum-verification.log` is the verification transcript and is not included in its own manifest. Monotonic elapsed at evidence hashing was 399.939 s, within the 1,200-second ceiling. Required commands ran once; no retries, source fixes, new worktrees or branches. The final reusable worktree remains detached and clean at `014b106`.
+
+P05 region replacement/reader races, P08 legacy parser completeness, P11 untested environments and P12 final-array/per-point memory limits remain as documented in [RPC-091 review](RPC-091-review.md). P07 campaign-specific cache reuse review and the wheel/checkout declared-data comparison remain uncompleted due to the probe failure. The 14 scientific research limitations remain open. Next owner: **CHATGPT** to review this partial evidence and define a narrow corrected probe packet; no merge or release authorization.
