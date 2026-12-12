@@ -8,12 +8,15 @@ module or depend on either data category.
 """
 
 from dataclasses import dataclass
+import csv
 import json
+import os
 from pathlib import Path
 from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
+from mrpc_sim.shared.strict_json import load_strict_json
 
 
 class DatasetFormatError(ValueError):
@@ -31,8 +34,14 @@ class ExternalDataset:
 
 
 def repository_data_root() -> Path:
-    """Return the repository's canonical scientific-data directory."""
+    """Return explicitly configured external data or the checkout data directory."""
 
+    configured = os.environ.get("MRPC_DATA_ROOT")
+    if configured is not None:
+        root = Path(configured).expanduser().resolve()
+        if not root.is_dir():
+            raise FileNotFoundError(f"MRPC_DATA_ROOT is not a directory: {root}")
+        return root
     return Path(__file__).resolve().parents[4] / "data"
 
 
@@ -62,13 +71,16 @@ def _load_external_dataset(
     metadata_path = source_dir / "metadata.json"
 
     try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata = load_strict_json(metadata_path)
     except FileNotFoundError:
         raise FileNotFoundError(
             f"missing {classification} dataset metadata: {metadata_path}"
         ) from None
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, ValueError) as exc:
         raise DatasetFormatError(f"invalid JSON metadata: {metadata_path}") from exc
+
+    if not isinstance(metadata, dict):
+        raise DatasetFormatError(f"metadata root must be an object: {metadata_path}")
 
     if metadata.get("classification") != classification:
         raise DatasetFormatError(
@@ -90,11 +102,22 @@ def _load_external_dataset(
     if not isinstance(columns, dict) or not columns:
         raise DatasetFormatError(f"dataset {name!r} must declare its columns")
     string_columns = dataset_metadata.get("string_columns", [])
-    if not isinstance(string_columns, list) or not set(string_columns) <= set(columns):
+    if (not isinstance(string_columns, list)
+            or any(not isinstance(column, str) for column in string_columns)
+            or not set(string_columns) <= set(columns)):
         raise DatasetFormatError(f"dataset {name!r} has invalid string_columns")
 
     try:
-        frame = pd.read_csv(path, dtype={column: str for column in string_columns})
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            header = next(csv.reader(handle))
+    except (OSError, StopIteration, csv.Error) as exc:
+        raise DatasetFormatError(f"cannot read dataset header: {path}") from exc
+    if len(header) != len(set(header)):
+        raise DatasetFormatError(f"dataset {path} has duplicate columns")
+
+    try:
+        frame = pd.read_csv(path, dtype={column: str for column in string_columns},
+                            keep_default_na=False, na_values=[""])
     except (OSError, ValueError) as exc:
         raise DatasetFormatError(f"cannot read dataset {path}") from exc
     if frame.empty:
@@ -108,12 +131,15 @@ def _load_external_dataset(
     for column, specification in columns.items():
         if column in string_columns:
             continue
+        declared_missing = specification.get("allow_missing", False) if isinstance(specification, dict) else False
+        if not isinstance(declared_missing, bool):
+            raise DatasetFormatError(f"dataset {name!r} has invalid allow_missing for {column}")
+        original_missing = frame[column].isna().to_numpy()
         values = pd.to_numeric(frame[column], errors="coerce").to_numpy(dtype=float)
-        allow_missing = bool(
-            isinstance(specification, dict) and specification.get("allow_missing", False)
-        )
-        if np.any(np.isinf(values)) or (not allow_missing and np.any(np.isnan(values))):
+        if (np.any(np.isinf(values)) or np.any(np.isnan(values) & ~original_missing)
+                or (not declared_missing and np.any(original_missing))):
             raise DatasetFormatError(f"dataset {path} has invalid numeric values in {column}")
+        frame[column] = values
 
     provenance = {key: value for key, value in metadata.items() if key != "datasets"}
     provenance.update(dataset_metadata)

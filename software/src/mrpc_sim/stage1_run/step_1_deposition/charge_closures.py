@@ -13,6 +13,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 from mrpc_sim.shared.resources import project_configs_root
+from mrpc_sim.shared.strict_json import load_strict_json
 from typing import Any
 
 import numpy as np
@@ -56,8 +57,9 @@ def _load_payload(path: str | Path | None = None) -> dict[str, Any]:
         raise ChargeClosureRegistryError(
             f"Missing charge-closure registry: {registry_path}"
         )
-    with registry_path.open("r", encoding="utf-8") as handle:
-        payload = json.load(handle)
+    payload = load_strict_json(registry_path)
+    if not isinstance(payload, dict):
+        raise ChargeClosureRegistryError(f"{registry_path} must contain an object")
     table = payload.get("charge_closures")
     if not isinstance(table, dict) or not table:
         raise ChargeClosureRegistryError(

@@ -10,6 +10,7 @@ import numpy as np
 
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
 from mrpc_sim.shared.store_paths import safe_component
+from mrpc_sim.shared.strict_json import load_strict_json
 from mrpc_sim.shared.config import (
     load_config, load_config_pair, load_config_pair_with_sources, load_setup_variables,
 )
@@ -108,8 +109,9 @@ def load_proposal_catalog(path: str | Path) -> dict[str, Any]:
     proposals: dict[str, Any] = {}
     proposal_dir_by_id: dict[str, str] = {}
     for proposal_path in proposal_paths:
-        with proposal_path.open(encoding="utf-8") as handle:
-            proposal = json.load(handle)
+        proposal = load_strict_json(proposal_path)
+        if not isinstance(proposal, dict):
+            raise ValueError(f"Proposal root must be an object: {proposal_path}")
         status = proposal.get("status", "active")
         if status == "draft":
             continue
