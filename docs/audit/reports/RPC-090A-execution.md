@@ -24,3 +24,5 @@ Result: **86 passed in 11.08 s**, timed command elapsed **11.85 s**. Preflight p
 Preflight output/exit, complete test output, elapsed time and exit are retained at `/home/csoneira/rpc-eqs-audit-artifacts/rpc090a-4506e03ebf2d658f502eb7e750c4b476e5f2d397/`; the included `SHA256SUMS` verified. No generated numerical artifacts were created.
 
 Only this report, a separate timestamped interaction record and the <2,000-character continuation are authorized on main. After publication, perform one main CI status read without waiting. If pending, record it and return ownership. Next owner: **CHATGPT** to review focused checkpoint API evidence and verify exact-candidate full CI before accepting P04. No merge, branch deletion, production simulation or release publication is authorized.
+
+Post-push verification: report and interaction record are remotely accessible; local/remote heads matched at evidence commit `ca7abf5dd33f58d7373925cba4641bef188e9d15`. The single main CI query returned [48943882478](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48943882478) `in_progress`. It was not polled; verification ownership returns to ChatGPT.
