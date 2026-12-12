@@ -1,0 +1,14 @@
+# RPC-092 | Independent acceptance of completed integration gates
+
+2026-12-12. [RPC-092 execution report](RPC-092-execution.md) reviewed at main `9f4b5398920e4b895879ee62b1aebbe42d794149`; main CI 49001607821 passed. Draft PR #37 exact candidate `014b106a5c0f79c443d2aece394561478c44c0bb`, simulation-input digest `2b1d9e47c15e8079016f3971c08fcfcdd0f8c358f17c1b1389853ed1b48f9743`. Both exact-candidate push and PR workflows passed; independently read PR 49000288459 jobs 150715127744 (Python 3.10: 695 passed / 4 warnings in 69.55 s) and 150715127971 (Python 3.11: 695 passed / 4 warnings in 41.89 s). No scientific configuration or data changes in candidate diff against 62597cd. Local evidence reported by Codex, with actual artifact checksums verified locally; ChatGPT cannot directly inspect local bytes.
+
+| Gate | Independent disposition |
+|---|---|
+| Final complete local suite | ACCEPTED, 695 passed / 4 known ChargeClosureDomainWarning, exit 0, 138.43 s. |
+| Plan preservation | ACCEPTED: 29 plans, 545 points (337 2D/208 3D), 2,998,205 bytes, SHA256 542ed1a2e42ddc56fa4e57a35227ee7c5edbed49bf3372d283cdff854acba0c7, byte identical to retained RPC-084 snapshot. |
+| Representative numerical equivalence | ACCEPTED: exact stable 62597cdb9077bc7b674c827ba0bf9c24ae30ea2e vs candidate, pinned unchanged harness, 12 completed trajectories, 572 arrays exactly equal, endpoint and selected shared physical metadata equal. No numerical mismatches. Scoped representative evidence, not new scientific validation. |
+| Offline wheel | ACCEPTED build/extraction: 674958 bytes SHA256 89d8e836f2a110bbfbc0561d4b927ea8a439d3cea0f88d1aa5473c64bb2f6339. No install or network. |
+| Installed-layout comparison | PARTIAL: actual isolated wheel imports/config root, 29 plans/545 points, explicit MRPC_DATA_ROOT and absent override refusal, 10 supported datasets loaded. Probe exited 1 because it wrongly tried two digitized_source declarations as supported datasets. Checkout comparison not run. |
+| Campaign cache P07 | NOT YET REVIEWED fully: common schema 7 correction and tests accepted; campaign-specific external-input reuse review remains. |
+
+Independent metadata inspection at candidate confirms exactly 10 supported declarations: experimental Abbrescia 4, experimental Mondal 4, reference Lippmann/Riegler/Kalweit 2. Two legacy digitized_source declarations (Akindinov charge_curve and Lippmann/Riegler source_curves) explicitly outside supported loader. Probe scope error, not a confirmed loader failure; no modification to legacy source data authorized. See RPC-093 narrow completion packet. No need to rerun already accepted gates, rebuild wheel, rerun numerical cases or expand audit. Residual production constraints in RPC-091-review.md and scientific limitations register unchanged. P03/P13/P16 follow-up regressions passed in full suite; no merge or release authorization.

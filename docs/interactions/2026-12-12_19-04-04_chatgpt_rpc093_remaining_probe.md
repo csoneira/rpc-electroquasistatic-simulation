@@ -1,0 +1,7 @@
+# RPC-092 completed-gate acceptance and narrow remaining probe
+
+- UTC record preparation time: 2026-12-12 19:04:04 (observed clock, not prompt receipt).
+- Agent: ChatGPT.
+- User prompt: "continue".
+
+Reviewed actual RPC-092 PARTIAL evidence, main `9f4b5398920e4b895879ee62b1aebbe42d794149`, passing main CI 49001607821, unchanged candidate `014b106a5c0f79c443d2aece394561478c44c0bb`, draft PR #37. Independently inspected both PR CI job logs: 695 passed/4 known warnings on Python 3.10 (69.55 s) and 3.11 (41.89 s). Accepted full local 695/138.43 s, exact 29-plan/545-point snapshot, pinned 12-case/572-array numerical equivalence with zero mismatches, and offline wheel build in tested scope. Local artifact bytes not directly accessible; evidence from report. Installed probe successfully imported wheel, resolved configs/plans and loaded 10 datasets but erroneously included two unsupported historical digitized_source declarations. Confirmed metadata inventory directly from GitHub: 10 supported and 2 legacy exclusions. No confirmed loader defect; checkout value comparison and narrow P07 cache review remain. An attempted broad hook-source retrieval exceeded connector call limit; no full source-review claim. Published RPC-093 narrow 300 s packet, reusing verified wheel and existing evidence, correcting only external probe scope, completing checkout comparison and bounded P07 review. No source changes, repeated full suite, numerical run or rebuild authorized. No merge/release or scientific research runs. User can tell Codex continue.
