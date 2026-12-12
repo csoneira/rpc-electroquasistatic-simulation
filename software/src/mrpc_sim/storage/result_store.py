@@ -33,7 +33,8 @@ from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERS
 from mrpc_sim.storage.potential_history import load_history_memmap
 from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads, sha256_file
 from mrpc_sim.shared.atomic_json import atomic_write_json
-from mrpc_sim.shared.store_paths import managed_path
+from mrpc_sim.shared.store_paths import managed_path, region_point_ids, safe_component
+from mrpc_sim.shared.execution_identity import verify_point_parent_region
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState, interpolate_split_states
 
 SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
@@ -63,6 +64,7 @@ def load_final_state_seed(
         raise FileNotFoundError(f"missing final-state seed files in {directory}")
     source_manifest_sha256 = sha256_file(manifest_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    verify_point_parent_region(directory, manifest)
     source_point = manifest.get("point", {})
     if manifest.get("schema_version") not in {2, SCHEMA_VERSION}:
         raise ValueError(f"unsupported final-state seed schema in {directory}")
@@ -130,8 +132,25 @@ def load_final_state_seed_for_point(
     """Load an exact seed or interpolate matching endpoint seeds in log-rate."""
 
     run_directory = Path(run_directory)
-    source_point_dir = run_directory / "points" / point.point_id
-    if (source_point_dir / "manifest.json").is_file():
+    safe_component(point.point_id, "point ID")
+    region_path = managed_path(run_directory, "region_manifest.json")
+    points_directory = managed_path(run_directory, "points")
+    if region_path.is_file():
+        region = json.loads(region_path.read_text(encoding="utf-8"))
+        if region.get("execution", {}).get("status") != "completed":
+            raise ValueError("final-state seed run is not complete")
+        declared_ids = region_point_ids(region)
+        candidate_directories = [
+            managed_path(points_directory, point_id) for point_id in declared_ids
+        ]
+    else:
+        # Standalone historical endpoint stores have no campaign marker.
+        # Bound points still require their parent identity in the loader.
+        declared_ids = None
+        candidate_directories = sorted(points_directory.iterdir())
+    source_point_dir = managed_path(points_directory, point.point_id)
+    if ((declared_ids is None or point.point_id in declared_ids)
+            and managed_path(source_point_dir, "manifest.json").is_file()):
         source_manifest = json.loads(
             (source_point_dir / "manifest.json").read_text(encoding="utf-8")
         )
@@ -144,12 +163,13 @@ def load_final_state_seed_for_point(
         raise ValueError("log-rate initial-state interpolation requires positive rates")
     point_setup_id = point.point_id.rsplit("__p", 1)[0]
     candidates: list[tuple[float, Path]] = []
-    for candidate_dir in sorted((run_directory / "points").iterdir()):
+    for candidate_dir in candidate_directories:
         if not candidate_dir.is_dir() or not candidate_dir.name.startswith(
             point_setup_id + "__p"
         ):
             continue
-        manifest_path = candidate_dir / "manifest.json"
+        candidate_dir = managed_path(points_directory, candidate_dir.name)
+        manifest_path = managed_path(candidate_dir, "manifest.json")
         if not manifest_path.is_file():
             continue
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

@@ -767,3 +767,42 @@ def test_proposal_writer_lock_excludes_other_process(tmp_path):
     result = subprocess.run([sys.executable, "-c", code, str(tmp_path)],
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
+
+
+def test_seed_refuses_point_from_different_bound_run(tmp_path):
+    import shutil
+    from mrpc_sim.storage.result_store import load_final_state_seed, load_final_state_seed_for_point
+
+    plan = _tiny_plan()
+    point = plan.region.points[0]
+    source = execute_proposal_to_store(replace(plan, stop_policy=FixedTimeStop(0.001)), tmp_path / "source")
+    target = execute_proposal_to_store(plan, tmp_path / "target")
+    point_dir = target.fixed_experiment_directories[0]
+    assert load_final_state_seed_for_point(target.output_directory, point)["provenance"]["method"] == "exact"
+    shutil.copytree(source.fixed_experiment_directories[0], point_dir, dirs_exist_ok=True)
+    for read in (lambda: load_final_state_seed(point_dir, point),
+                 lambda: load_final_state_seed_for_point(target.output_directory, point)):
+        with pytest.raises(RuntimeError, match="execution identity"):
+            read()
+
+
+def test_seed_interpolation_ignores_undeclared_point_directory(tmp_path):
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+    from mrpc_sim.storage.result_store import load_final_state_seed_for_point, save_point_result
+
+    base = _tiny_plan()
+    points = tuple(replace(base.region.points[0], point_id=f"scan__p{i}", rate_hz_cm2=rate)
+                   for i, rate in enumerate((1., 100.)))
+    parameters = {point.point_id: {**base.fixed_experiment_parameters["p0001"],
+                                   "rate_Hz_cm2": point.rate_hz_cm2}
+                  for point in points}
+    plan = replace(base, region=replace(base.region, points=points),
+                   fixed_experiment_parameters=parameters)
+    run = execute_proposal_to_store(plan, tmp_path / "run")
+    target = replace(points[0], point_id="scan__p2", rate_hz_cm2=10.)
+    orphan = run.output_directory / "points" / target.point_id
+    save_point_result(execute_point(target, base.stop_policy), orphan)
+    seed = load_final_state_seed_for_point(run.output_directory, target)
+    assert seed["provenance"]["method"] == "log_rate_interpolation"
+    assert [row["point_id"] for row in seed["provenance"]["source_points"]] == ["scan__p0", "scan__p1"]
+    assert [row["weight"] for row in seed["provenance"]["source_points"]] == pytest.approx([0.5, 0.5])
