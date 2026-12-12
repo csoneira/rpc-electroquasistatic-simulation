@@ -1,9 +1,7 @@
-# RPC-090A | 2026-12-12
+# RPC-091 | 2026-12-12
 
-Status: EXECUTED. Owner: CHATGPT. Tested exact PR #37 candidate `4506e03ebf2d658f502eb7e750c4b476e5f2d397`; digest `2ddf590e5acea55987fac8b0f7bc4a089944ced9bfcf38c7ae384173b332926c`.
+Status: READY. Owner: local Codex. User authorizes one extended autonomous development pass after changing model; next `continue` activates it. [RPC-090A acceptance](../reports/RPC-090A-acceptance.md): 86 focused/11.08 s, 657 full CI/4 warnings. P01–P04/P06/P15 scoped corrections accepted on candidate `4506e03ebf2d658f502eb7e750c4b476e5f2d397`, draft PR #37, not merged.
 
-- [Execution report](../reports/RPC-090A-execution.md); external logs and verified checksums: `/home/csoneira/rpc-eqs-audit-artifacts/rpc090a-4506e03ebf2d658f502eb7e750c4b476e5f2d397/`.
-- Focused command: 86 passed in 11.08 s; timed 11.85 s. No other local tests or diagnostics; no source or results changed.
-- Candidate CI passed: push 48942346357 and PR 48942352718. Reusable detached worktree remains clean at tested candidate; two stashes and five tags remain.
-- Evidence handover `ca7abf5dd33f58d7373925cba4641bef188e9d15` is remotely accessible; local/remote heads matched. Single post-push main CI query returned [48943882478](https://github.com/csoneira/rpc-electroquasistatic-simulation/actions/runs/48943882478) in progress; it was not polled. Follow-up is CHATGPT-owned.
-- P04 acceptance awaits ChatGPT’s exact-candidate full-CI review. No merge, production simulation or release authorized.
+- [RPC-091 consolidated packet](../reports/RPC-091.md) is authoritative: resolve/disposition every P01–P16, repair source/tests and commit/push coherent groups to existing candidate branch. One-time 90-minute active ceiling, focused timeouts, final full suite and pinned 545-plan/12-trajectory equivalence. No interim ChatGPT handovers; no blind retries or CI polling.
+- Preserve sole reusable detached worktree, existing venv, production data/config/results, tags/stashes, prior evidence; main docs-only. No merge, release, scientific campaigns or new worktrees. Scientific limitations register remains separate.
+- Publish RPC-091-execution.md, own timestamped interaction record and EXECUTED/PARTIAL/BLOCKED handover with exact final SHA/digest, dispositions, evidence and CI. Return CHATGPT ownership for independent consolidated acceptance. Queue in PR description superseded by this READY packet.
