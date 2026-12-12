@@ -295,6 +295,12 @@ class SlowRPCSimulation:
         ``initial_potential_V`` is an explicit preparation/initial-condition hook.
         When omitted, the model's uncharged electrostatic state is solved in
         the requested potential representation.
+
+        A resume_state must include mesh_nodes with the original checkpoint's
+        x_nodes_m and z_nodes_m (and y_nodes_m in 3D). These arrays must
+        match the reconstructed mesh exactly. The persisted checkpoint loader
+        supplies them; in-memory callers must use the producing model's axes,
+        not the destination model's axes.
         """
 
         transient_started = perf_counter()

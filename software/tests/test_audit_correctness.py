@@ -45,6 +45,10 @@ def test_resume_after_hv_step_preserves_state(dimension, monkeypatch):
     assert partial.end_time_s == pytest.approx(0.003)
     resume = {
         "controller": partial.resume_checkpoint,
+        "mesh_nodes": {
+            f"{axis}_nodes_m": getattr(partial.model, axis).copy()
+            for axis in (("x", "y", "z") if dimension == "3D" else ("x", "z"))
+        },
         "potential_V": partial.V,
         "times_s": partial.times_s,
         "accepted_dt_s": partial.accepted_dt_s,
@@ -283,6 +287,8 @@ def test_resume_does_not_recompute_initial_state(monkeypatch):
     events = []
     result = restarted.run_transient(end_time_s=0.003, timing_callback=events.append, resume_state={
         "controller": partial.resume_checkpoint, "potential_V": partial.V,
+        "mesh_nodes": {"x_nodes_m": partial.model.x.copy(),
+                       "z_nodes_m": partial.model.z.copy()},
         "times_s": partial.times_s, "accepted_dt_s": partial.accepted_dt_s,
         "max_gap_field_change_fraction": partial.max_gap_field_change_fraction,
     })
