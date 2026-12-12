@@ -27,6 +27,7 @@ DEFAULT_3D_WALL_BUDGET_S = 180.0
 sys.path.insert(0, str(REPO / "software" / "src"))
 
 from mrpc_sim.proposal.run import execute_proposal_to_store
+from mrpc_sim.shared.store_paths import safe_component, managed_path
 from mrpc_sim.proposal.plan import (
     build_proposal_plan,
     limit_proposal_plan_steps,
@@ -214,6 +215,11 @@ def main() -> None:
         parser.error("--resume and --initial-state-from are separate restart modes")
     if args.resume and args.output is None and not args.run_id:
         parser.error("--resume requires an explicit --output or --run-id")
+    if args.run_id is not None:
+        try:
+            safe_component(args.run_id, "run ID")
+        except ValueError as error:
+            parser.error(str(error))
 
     if args.list:
         _list_proposals(args.proposal_root)
@@ -330,8 +336,10 @@ def main() -> None:
                 else args.dimension.lower()
             )
             run_id = f"{args.proposal}_{selection_tag}_{prefix}_{timestamp}"
-        proposal_id = plan.proposal_id
-        output = REPO / "results" / str(proposal_id) / run_id
+        try:
+            output = managed_path((REPO / "results").resolve(), plan.proposal_id, run_id)
+        except ValueError as error:
+            parser.error(str(error))
     policy = plan.recording_policy
 
     print(f"proposal: {plan.proposal_id}")

@@ -295,6 +295,12 @@ class SlowRPCSimulation:
         ``initial_potential_V`` is an explicit preparation/initial-condition hook.
         When omitted, the model's uncharged electrostatic state is solved in
         the requested potential representation.
+
+        A resume_state must include mesh_nodes with the original checkpoint's
+        x_nodes_m and z_nodes_m (and y_nodes_m in 3D). These arrays must
+        match the reconstructed mesh exactly. The persisted checkpoint loader
+        supplies them; in-memory callers must use the producing model's axes,
+        not the destination model's axes.
         """
 
         transient_started = perf_counter()
@@ -302,6 +308,18 @@ class SlowRPCSimulation:
         if simulation_code_digest() != self._simulation_input_digest:
             raise RuntimeError("simulation inputs changed after model construction; rebuild the model")
         execution_signature = self._begin_execution()
+        if resume_state is not None:
+            mesh_nodes = resume_state.get("mesh_nodes")
+            axes = ("x", "y", "z") if str(self.spec.dimension).upper() == "3D" else ("x", "z")
+            expected_keys = {f"{axis}_nodes_m" for axis in axes}
+            if not isinstance(mesh_nodes, Mapping) or set(mesh_nodes) != expected_keys:
+                raise ValueError("resume checkpoint lacks compatible mesh coordinates")
+            for axis in axes:
+                key = f"{axis}_nodes_m"
+                saved = np.asarray(mesh_nodes[key], dtype=float)
+                current = np.asarray(getattr(self.model, axis), dtype=float)
+                if not np.all(np.isfinite(saved)) or not np.array_equal(saved, current):
+                    raise ValueError(f"resume checkpoint mesh {key} does not match reconstructed model")
         if stop_policy is None:
             if end_time_s is None:
                 raise ValueError("either end_time_s or stop_policy is required")

@@ -158,11 +158,16 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
     equilibrium, or wall-clock semantics.
     """
 
+    def numeric(value, field):
+        if isinstance(value, bool):
+            raise ValueError(f"{field} must be numeric")
+        return float(value)
+
     raw = definition.get("stop")
     if raw is None:
         if "end_time_s" not in definition:
             raise ValueError("proposal needs end_time_s or an explicit stop block")
-        return FixedTimeStop(float(definition["end_time_s"]))
+        return FixedTimeStop(numeric(definition["end_time_s"], "end_time_s"))
     if not isinstance(raw, Mapping):
         raise TypeError("proposal stop block must be a mapping")
 
@@ -187,30 +192,30 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
             end_time_s = definition["end_time_s"]
         else:
             raise ValueError("fixed_time stop needs end_time_s")
-        return FixedTimeStop(float(end_time_s))
+        return FixedTimeStop(numeric(end_time_s, "end_time_s"))
 
     if mode == "equilibrium":
         defaults = EquilibriumStop()
         return EquilibriumStop(
-            residual_inf_A=float(raw.get("residual_inf_A", defaults.residual_inf_A)),
-            min_time_s=float(raw.get("min_time_s", defaults.min_time_s)),
-            max_time_s=float(raw.get("max_time_s", defaults.max_time_s)),
+            residual_inf_A=numeric(raw.get("residual_inf_A", defaults.residual_inf_A), "residual_inf_A"),
+            min_time_s=numeric(raw.get("min_time_s", defaults.min_time_s), "min_time_s"),
+            max_time_s=numeric(raw.get("max_time_s", defaults.max_time_s), "max_time_s"),
             consecutive_steps=raw.get("consecutive_steps", defaults.consecutive_steps),
             current_density_atol_A_m3=(
-                float(raw["current_density_atol_A_m3"])
+                numeric(raw["current_density_atol_A_m3"], "current_density_atol_A_m3")
                 if raw.get("current_density_atol_A_m3") is not None else None
             ),
-            local_current_rtol=float(raw.get("local_current_rtol", defaults.local_current_rtol)),
+            local_current_rtol=numeric(raw.get("local_current_rtol", defaults.local_current_rtol), "local_current_rtol"),
             stability_window_s=(
-                float(raw["stability_window_s"])
+                numeric(raw["stability_window_s"], "stability_window_s")
                 if raw.get("stability_window_s") is not None else None
             ),
             stability_atol_V=(
-                float(raw["stability_atol_V"])
+                numeric(raw["stability_atol_V"], "stability_atol_V")
                 if raw.get("stability_atol_V") is not None else None
             ),
             surface_current_atol_A_m2=(
-                float(raw["surface_current_atol_A_m2"])
+                numeric(raw["surface_current_atol_A_m2"], "surface_current_atol_A_m2")
                 if raw.get("surface_current_atol_A_m2") is not None else None
             ),
         )
@@ -218,9 +223,9 @@ def stop_policy_from_definition(definition: Mapping[str, object]) -> StopPolicy:
     if mode == "wall_clock":
         if "max_wall_time_s" not in raw:
             raise ValueError("wall_clock stop needs max_wall_time_s")
-        max_time_s = float(raw.get("max_time_s", definition.get("end_time_s", 1e6)))
+        max_time_s = numeric(raw.get("max_time_s", definition.get("end_time_s", 1e6)), "max_time_s")
         return WallClockStop(
-            max_wall_time_s=float(raw["max_wall_time_s"]),
+            max_wall_time_s=numeric(raw["max_wall_time_s"], "max_wall_time_s"),
             max_time_s=max_time_s,
         )
 

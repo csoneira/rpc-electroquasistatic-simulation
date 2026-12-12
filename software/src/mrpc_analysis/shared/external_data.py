@@ -8,7 +8,10 @@ module or depend on either data category.
 """
 
 from dataclasses import dataclass
+import csv
 import json
+import math
+import os
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -18,6 +21,29 @@ import pandas as pd
 
 class DatasetFormatError(ValueError):
     """Raised when an external dataset or its provenance is malformed."""
+
+
+def _read_metadata(path: Path) -> Any:
+    # Keep external-evidence loading independent of the simulation package.
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key!r}")
+            result[key] = value
+        return result
+
+    def finite_float(token):
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError(f"nonfinite JSON number: {token}")
+        return value
+
+    def reject_constant(token):
+        raise ValueError(f"nonfinite JSON token: {token}")
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs,
+                      parse_float=finite_float, parse_constant=reject_constant)
 
 
 @dataclass(frozen=True)
@@ -31,8 +57,14 @@ class ExternalDataset:
 
 
 def repository_data_root() -> Path:
-    """Return the repository's canonical scientific-data directory."""
+    """Return explicitly configured external data or the checkout data directory."""
 
+    configured = os.environ.get("MRPC_DATA_ROOT")
+    if configured is not None:
+        root = Path(configured).expanduser().resolve()
+        if not root.is_dir():
+            raise FileNotFoundError(f"MRPC_DATA_ROOT is not a directory: {root}")
+        return root
     return Path(__file__).resolve().parents[4] / "data"
 
 
@@ -62,13 +94,16 @@ def _load_external_dataset(
     metadata_path = source_dir / "metadata.json"
 
     try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata = _read_metadata(metadata_path)
     except FileNotFoundError:
         raise FileNotFoundError(
             f"missing {classification} dataset metadata: {metadata_path}"
         ) from None
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, ValueError) as exc:
         raise DatasetFormatError(f"invalid JSON metadata: {metadata_path}") from exc
+
+    if not isinstance(metadata, dict):
+        raise DatasetFormatError(f"metadata root must be an object: {metadata_path}")
 
     if metadata.get("classification") != classification:
         raise DatasetFormatError(
@@ -90,12 +125,34 @@ def _load_external_dataset(
     if not isinstance(columns, dict) or not columns:
         raise DatasetFormatError(f"dataset {name!r} must declare its columns")
     string_columns = dataset_metadata.get("string_columns", [])
-    if not isinstance(string_columns, list) or not set(string_columns) <= set(columns):
+    if (not isinstance(string_columns, list)
+            or any(not isinstance(column, str) for column in string_columns)
+            or not set(string_columns) <= set(columns)):
         raise DatasetFormatError(f"dataset {name!r} has invalid string_columns")
 
     try:
-        frame = pd.read_csv(path, dtype={column: str for column in string_columns})
-    except (OSError, ValueError) as exc:
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            reader = csv.reader(handle, strict=True)
+            header = next(reader)
+            if not header or any(not name.strip() for name in header):
+                raise DatasetFormatError(f"dataset {path} has empty column names")
+            if len(header) != len(set(header)):
+                raise DatasetFormatError(f"dataset {path} has duplicate columns")
+            # Pandas can silently infer an index from excess fields, or pad
+            # short rows with missing values. Neither is a declared CSV cell.
+            for row in reader:
+                if not row:
+                    continue
+                if len(row) != len(header):
+                    raise DatasetFormatError(
+                        f"dataset {path} has invalid row width at line {reader.line_num}"
+                    )
+            handle.seek(0)
+            frame = pd.read_csv(handle, dtype={column: str for column in string_columns},
+                                keep_default_na=False, na_values=[""])
+    except DatasetFormatError:
+        raise
+    except (OSError, ValueError, StopIteration, csv.Error) as exc:
         raise DatasetFormatError(f"cannot read dataset {path}") from exc
     if frame.empty:
         raise DatasetFormatError(f"dataset {path} is empty")
@@ -108,12 +165,17 @@ def _load_external_dataset(
     for column, specification in columns.items():
         if column in string_columns:
             continue
-        values = pd.to_numeric(frame[column], errors="coerce").to_numpy(dtype=float)
-        allow_missing = bool(
-            isinstance(specification, dict) and specification.get("allow_missing", False)
-        )
-        if np.any(np.isinf(values)) or (not allow_missing and np.any(np.isnan(values))):
+        declared_missing = specification.get("allow_missing", False) if isinstance(specification, dict) else False
+        if not isinstance(declared_missing, bool):
+            raise DatasetFormatError(f"dataset {name!r} has invalid allow_missing for {column}")
+        if pd.api.types.is_bool_dtype(frame[column]):
             raise DatasetFormatError(f"dataset {path} has invalid numeric values in {column}")
+        original_missing = frame[column].isna().to_numpy()
+        values = pd.to_numeric(frame[column], errors="coerce").to_numpy(dtype=float)
+        if (np.any(np.isinf(values)) or np.any(np.isnan(values) & ~original_missing)
+                or (not declared_missing and np.any(original_missing))):
+            raise DatasetFormatError(f"dataset {path} has invalid numeric values in {column}")
+        frame[column] = values
 
     provenance = {key: value for key, value in metadata.items() if key != "datasets"}
     provenance.update(dataset_metadata)

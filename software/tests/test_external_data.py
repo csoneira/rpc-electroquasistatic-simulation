@@ -9,6 +9,7 @@ from mrpc_analysis.shared.external_data import (
     DatasetFormatError,
     load_experimental_dataset,
     load_reference_dataset,
+    repository_data_root,
 )
 
 
@@ -64,6 +65,16 @@ def test_load_reference_dataset_uses_separate_namespace(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         load_experimental_dataset("paper_2024", "curve", data_root=tmp_path)
+
+
+def test_explicit_external_data_root_for_installed_layout(tmp_path, monkeypatch):
+    _write_source(tmp_path, "experimental")
+    monkeypatch.setenv("MRPC_DATA_ROOT", str(tmp_path))
+    assert repository_data_root() == tmp_path.resolve()
+    assert load_experimental_dataset("paper_2024", "curve").data["value"].tolist() == [1.25, 2.5]
+    monkeypatch.setenv("MRPC_DATA_ROOT", str(tmp_path / "absent"))
+    with pytest.raises(FileNotFoundError, match="MRPC_DATA_ROOT"):
+        repository_data_root()
 
 
 def test_external_dataset_loader_rejects_missing_declared_column(tmp_path):

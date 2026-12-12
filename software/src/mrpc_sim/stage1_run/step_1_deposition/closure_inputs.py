@@ -7,6 +7,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 from mrpc_sim.shared.resources import project_configs_root
+from mrpc_sim.shared.strict_json import load_strict_json
 
 import numpy as np
 
@@ -29,8 +30,9 @@ def charge_closure_input_path(relative_path: str | Path) -> Path:
 
 @lru_cache(maxsize=1)
 def _load_catalog() -> dict:
-    with CHARGE_CLOSURE_CATALOG.open(encoding="utf-8") as handle:
-        payload = json.load(handle)
+    payload = load_strict_json(CHARGE_CLOSURE_CATALOG)
+    if not isinstance(payload, dict):
+        raise ValueError(f"{CHARGE_CLOSURE_CATALOG} needs an object")
     catalog = payload.get("charge_closures")
     if not isinstance(catalog, dict):
         raise ValueError(f"{CHARGE_CLOSURE_CATALOG} needs a charge_closures object")

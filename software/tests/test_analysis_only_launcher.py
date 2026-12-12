@@ -71,9 +71,10 @@ def test_common_only_analysis_keeps_common_outputs_and_does_not_resolve_hook(tmp
         calls.append("closure")
         return None, run / "closure.csv"
 
-    def load(directory, *, require_complete):
+    def load(directory, *, require_complete, load_history, load_snapshots):
         assert directory == run
         assert require_complete is True
+        assert load_history is False and load_snapshots is False
         calls.append("load")
         return SimpleNamespace(manifest=json.loads(marker.read_text()))
 

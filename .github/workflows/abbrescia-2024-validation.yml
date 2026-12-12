@@ -1,4 +1,4 @@
-name: Abbrescia 2024 ECOGas validation
+name: Abbrescia native 2D study analysis (manual)
 on:
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: python -m pip install -e '.[dev]'
-      - name: Run and analyze the canonical 2D proposal
+      - name: Run and analyze the native 2D proposal (no direct-electrode reference claim)
         run: |
           python software/orchestration/run_proposal.py --proposal abbrescia_alice --dimension 2D --yes --output "$RUNNER_TEMP/abbrescia_alice"
           python software/orchestration/analyze_proposal.py "$RUNNER_TEMP/abbrescia_alice"

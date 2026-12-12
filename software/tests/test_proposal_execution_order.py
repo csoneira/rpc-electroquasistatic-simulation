@@ -43,25 +43,10 @@ def _plan() -> ProposalPlan:
 
 
 def _compatible_manifest(plan: ProposalPlan, revision: str) -> dict:
-    return {
-        "schema_version": PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION,
-        "proposal_id": plan.proposal_id,
-        "dimension": "2D",
-        "abstract_experiments": {},
-        "created_utc": "2026-01-01T00:00:00+00:00",
-        "implementation_revision": revision,
-        "simulation_input_digest": proposal_run_module.simulation_code_digest(),
-        "numerical_policy": {
-            "mesh": {},
-            "time_integration": {},
-            "coupling": {"mode": "implicit_newton"},
-            "solver": {},
-        },
-        "stop_policy": {"type": "FixedTimeStop", "end_time_s": 1.0},
-        "operation_schedule": None,
-        "point_order": ["p1", "p2"],
-        "execution": {"status": "running"},
-    }
+    return proposal_run_module._region_manifest(
+        plan, revision=revision, code_digest=proposal_run_module.simulation_code_digest(),
+        created_utc="2026-01-01T00:00:00+00:00",
+    )
 
 
 def test_proposal_persists_each_fixed_experiment_before_starting_next(monkeypatch, tmp_path):
@@ -72,13 +57,16 @@ def test_proposal_persists_each_fixed_experiment_before_starting_next(monkeypatc
         events.append(f"run:{point.point_id}")
         return SimpleNamespace(
             spec=point,
+            simulation_input_digest=proposal_run_module.simulation_code_digest(),
+            recording_policy=recording_policy,
+            operation_schedule=None,
             completed=True,
             stop_reason="fixed_time_reached",
             end_time_s=0.0,
             supersteps=0,
         )
 
-    def fake_save_point_result(result, directory):
+    def fake_save_point_result(result, directory, *, proposal_execution_identity):
         events.append(f"save:{result.spec.point_id}")
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
@@ -148,13 +136,16 @@ def test_resume_skips_reusable_point_and_runs_only_missing_point(monkeypatch, tm
         events.append(f"run:{point.point_id}")
         return SimpleNamespace(
             spec=point,
+            simulation_input_digest=proposal_run_module.simulation_code_digest(),
+            recording_policy=recording_policy,
+            operation_schedule=None,
             completed=True,
             stop_reason="fixed_time_reached",
             end_time_s=0.0,
             supersteps=0,
         )
 
-    def fake_save_point_result(result, directory):
+    def fake_save_point_result(result, directory, *, proposal_execution_identity):
         events.append(f"save:{result.spec.point_id}")
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)

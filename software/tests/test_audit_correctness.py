@@ -45,6 +45,10 @@ def test_resume_after_hv_step_preserves_state(dimension, monkeypatch):
     assert partial.end_time_s == pytest.approx(0.003)
     resume = {
         "controller": partial.resume_checkpoint,
+        "mesh_nodes": {
+            f"{axis}_nodes_m": getattr(partial.model, axis).copy()
+            for axis in (("x", "y", "z") if dimension == "3D" else ("x", "z"))
+        },
         "potential_V": partial.V,
         "times_s": partial.times_s,
         "accepted_dt_s": partial.accepted_dt_s,
@@ -283,6 +287,8 @@ def test_resume_does_not_recompute_initial_state(monkeypatch):
     events = []
     result = restarted.run_transient(end_time_s=0.003, timing_callback=events.append, resume_state={
         "controller": partial.resume_checkpoint, "potential_V": partial.V,
+        "mesh_nodes": {"x_nodes_m": partial.model.x.copy(),
+                       "z_nodes_m": partial.model.z.copy()},
         "times_s": partial.times_s, "accepted_dt_s": partial.accepted_dt_s,
         "max_gap_field_change_fraction": partial.max_gap_field_change_fraction,
     })
@@ -348,6 +354,30 @@ def test_stale_derived_products_not_loaded_after_point_rerun(tmp_path):
     assert not any(key.startswith("final_") for key in stored.diagnostics)
     derive_point_outputs(point)
     assert load_stored_point(point).derived_state
+
+
+def test_derived_cache_requires_current_analysis_implementation(tmp_path, monkeypatch):
+    from mrpc_analysis.shared import store
+    from mrpc_analysis.shared.store import load_stored_point
+    from mrpc_sim.shared.payload_integrity import sha256_file
+    point = tmp_path / "run" / "points" / "p0"
+    sim = _simulation("2D", 0.001, voltage_atol=100.0)
+    save_point_result(sim.run_transient(end_time_s=0.001), point)
+    raw_hash = sha256_file(point / "manifest.json")
+    output = derive_point_outputs(point)
+    assert load_stored_point(point).derived_state
+    monkeypatch.setattr(store, "analysis_implementation_digest", lambda: "different")
+    with pytest.warns(RuntimeWarning, match="stale or unverified"):
+        assert not load_stored_point(point).derived_state
+    monkeypatch.undo()
+    marker = output / "manifest.json"
+    original = marker.read_bytes()
+    marker.write_text("{malformed", encoding="utf-8")
+    with pytest.warns(RuntimeWarning, match="stale or unverified"):
+        assert not load_stored_point(point).derived_state
+    marker.write_bytes(original)
+    assert load_stored_point(point).derived_state
+    assert sha256_file(point / "manifest.json") == raw_hash
 
 
 def test_derived_payload_checksum_is_verified(tmp_path):

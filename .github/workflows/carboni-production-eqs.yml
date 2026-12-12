@@ -1,4 +1,4 @@
-name: Carboni EQS validation
+name: Carboni native 2D study analysis (manual)
 on:
   workflow_dispatch:
 permissions:

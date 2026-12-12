@@ -9,6 +9,8 @@ from typing import Any
 import numpy as np
 
 from mrpc_sim.stage0_setup.geometry_dimensions import fishing_line_diameter_mm
+from mrpc_sim.shared.store_paths import safe_component
+from mrpc_sim.shared.strict_json import load_strict_json
 from mrpc_sim.shared.config import (
     load_config, load_config_pair, load_config_pair_with_sources, load_setup_variables,
 )
@@ -107,16 +109,16 @@ def load_proposal_catalog(path: str | Path) -> dict[str, Any]:
     proposals: dict[str, Any] = {}
     proposal_dir_by_id: dict[str, str] = {}
     for proposal_path in proposal_paths:
-        with proposal_path.open(encoding="utf-8") as handle:
-            proposal = json.load(handle)
+        proposal = load_strict_json(proposal_path)
+        if not isinstance(proposal, dict):
+            raise ValueError(f"Proposal root must be an object: {proposal_path}")
         status = proposal.get("status", "active")
         if status == "draft":
             continue
         if status != "active":
             raise ValueError(f"Proposal status must be 'active' or 'draft': {proposal_path}")
         proposal_id = proposal.get("proposal_id")
-        if not isinstance(proposal_id, str) or not proposal_id.strip():
-            raise ValueError(f"Proposal file needs a non-empty proposal_id: {proposal_path}")
+        safe_component(proposal_id, "proposal_id")
         if proposal_id in proposals:
             raise ValueError(f"Duplicate proposal_id '{proposal_id}' in {proposal_path}")
         if proposal.get("version") != 1:
@@ -345,6 +347,7 @@ def _expand_abstract_experiments(
     shared = {key: value for key, value in definition.items() if key != "abstract_experiments"}
     expanded_points: list[dict] = []
     for setup_id, setup in abstract_experiments.items():
+        safe_component(setup_id, "abstract experiment ID")
         if not isinstance(setup, dict):
             raise TypeError(
                 f"abstract experiment {setup_id!r} in proposal {proposal_id!r} must be an object"

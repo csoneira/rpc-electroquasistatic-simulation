@@ -127,3 +127,9 @@ def test_make_resume_requires_explicit_target():
                               cwd=ROOT, env=env, text=True, capture_output=True)
     assert explicit.returncode == 0, explicit.stderr
     assert "--resume" in explicit.stdout and "known-run" in explicit.stdout
+
+
+def test_cli_refuses_run_id_path_expression():
+    result = _run(*_selected_experiment_args(), "--run-id", "../escape", "--plan-only")
+    assert result.returncode == 2
+    assert "run ID must be a non-empty single path component" in result.stderr

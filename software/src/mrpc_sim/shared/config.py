@@ -5,6 +5,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 from mrpc_sim.shared.resources import project_configs_root
+from mrpc_sim.shared.strict_json import loads_strict_json
 from typing import Any
 
 
@@ -70,8 +71,12 @@ def _load_config(
         chain = " -> ".join(str(item) for item in (*ancestors, path))
         raise ValueError(f"cyclic configuration inheritance: {chain}")
     raw = path.read_bytes()
-    config = json.loads(raw.decode("utf-8"))
+    config = loads_strict_json(raw.decode("utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(f"configuration root must be an object: {path}")
     parent = config.pop("_extends", None)
+    if parent is not None and (not isinstance(parent, str) or not parent):
+        raise ValueError(f"_extends must be a non-empty path string: {path}")
     if parent is None:
         merged = config
     else:

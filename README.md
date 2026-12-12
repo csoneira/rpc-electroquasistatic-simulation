@@ -372,3 +372,23 @@ Use profiles, percentiles, active-column fractions and finite-region metrics rat
 For implementation responsibilities and current scientific boundaries, use
 the numbered [project book](docs/library/00_BOOK_GUIDE.md) and the root
 architecture summary above.
+
+# Scientific data and continuation
+
+Installed wheels include the simulation configuration resources, but external
+measurement and literature-reference CSV files are supplied separately. Set
+`MRPC_DATA_ROOT` to an existing directory containing the repository-compatible
+`measurements/` and `simulations/` subdirectories before running analysis that
+uses external datasets. A checkout uses its `data/` directory by default.
+Individual dataset loaders also accept an explicit `data_root` argument.
+
+Proposal continuation is intentionally tied to the exact Git revision and
+simulation-input digest that produced the stored run. To resume, check out
+that producing revision and use its original configuration, stop policy and
+point plan. A documentation-only commit changes the revision, so it is not
+accepted as the same run even if its simulation-input digest is unchanged.
+This conservative rule preserves the recorded producing provenance.
+
+The manual Abbrescia and Carboni workflows run native 2D study proposals.
+They do not establish direct-electrode literature validation or quantitative
+Carboni agreement on their own.

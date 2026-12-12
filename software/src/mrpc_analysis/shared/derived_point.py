@@ -18,6 +18,8 @@ import numpy as np
 from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.shared.phase_space import WorldRPCSpec
 from mrpc_sim.shared.atomic_json import atomic_write_json
+from mrpc_sim.shared.execution_identity import verify_point_parent_region, verify_region_point_identity
+from mrpc_sim.shared.store_paths import managed_path, region_point_ids
 from mrpc_sim.storage.timing_log import simulation_code_digest
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     stationary_residual_inf_A,
@@ -29,10 +31,11 @@ from .electrode_currents import terminal_groups
 from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
 from .metrics import _source_weights
+from .provenance import analysis_implementation_digest
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
-DERIVED_SCHEMA_VERSION = 6
+DERIVED_SCHEMA_VERSION = 7
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",
@@ -232,12 +235,14 @@ def derive_point_outputs(
     raw_manifest_path = point_directory / "manifest.json"
     source_manifest_sha256 = sha256_file(raw_manifest_path)
     manifest = json.loads(raw_manifest_path.read_text())
+    verify_point_parent_region(point_directory, manifest)
     verify_point_payloads(point_directory, manifest)
     if not manifest.get("execution", {}).get("completed"):
         raise ValueError(f"cannot analyze incomplete point {point_directory}")
     provenance = _check_input_provenance(
         point_directory, manifest, allow_changed_simulation_inputs
     )
+    analysis_digest = analysis_implementation_digest()
     spec = _spec_from_manifest(manifest)
     model = build_model(spec)
     backend = backend_for_dimension(spec.dimension)
@@ -355,6 +360,8 @@ def derive_point_outputs(
         raise RuntimeError("raw point changed during analysis")
     if simulation_code_digest() != provenance["analysis_simulation_input_digest"]:
         raise RuntimeError("simulation inputs changed during analysis")
+    if analysis_implementation_digest() != analysis_digest:
+        raise RuntimeError("analysis implementation changed during analysis")
     # Invalidate the prior derived commit marker before replacing any payload.
     (output / "manifest.json").unlink(missing_ok=True)
     closure_metadata = write_point_charge_closure_product(
@@ -380,9 +387,12 @@ def derive_point_outputs(
         payload_names.append("derived_history.npz")
     if sha256_file(raw_manifest_path) != source_manifest_sha256:
         raise RuntimeError("raw point changed during analysis")
+    if analysis_implementation_digest() != analysis_digest:
+        raise RuntimeError("analysis implementation changed during analysis")
     atomic_write_json(output / "manifest.json", {
                 "schema_version": DERIVED_SCHEMA_VERSION,
                 "source_manifest_sha256": source_manifest_sha256,
+                "analysis_implementation_digest": analysis_digest,
                 "derived_payload_sha256": {
                     name: sha256_file(output / name) for name in payload_names
                 },
@@ -429,9 +439,15 @@ def derive_proposal_run_outputs(
     )
     if region_manifest.get("execution", {}).get("status") != "completed":
         raise ValueError("common analysis requires a completed proposal run")
+    # Validate paths and membership of the complete campaign before deriving any point.
+    point_ids = region_point_ids(region_manifest)
+    for point_id in point_ids:
+        marker = managed_path(run_directory, "points", point_id, "manifest.json")
+        point_manifest = json.loads(marker.read_text(encoding="utf-8"))
+        verify_region_point_identity(region_manifest, point_manifest, point_id)
     outputs = []
-    for point_id in region_manifest["point_order"]:
-        point_directory = run_directory / "points" / str(point_id)
+    for point_id in point_ids:
+        point_directory = managed_path(run_directory, "points", point_id)
         outputs.append(derive_point_outputs(
             point_directory, allow_changed_simulation_inputs=allow_changed_simulation_inputs
         ))
