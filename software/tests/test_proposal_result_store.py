@@ -614,20 +614,40 @@ def test_matching_execution_identity_survives_resume(tmp_path):
     assert point_marker.read_bytes() == point_bytes
 
 
-def test_point_digest_drift_fails_before_publication(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failed_id,completed_ids", [("p0001", []), ("p0002", ["p0001"])])
+def test_point_digest_drift_fails_before_publication(tmp_path, monkeypatch, failed_id, completed_ids):
     from mrpc_sim.proposal import run as runner
+    from mrpc_sim.shared.payload_integrity import verify_point_payloads
     execute = runner.execute_point
+    base = _tiny_plan()
+    first = base.region.points[0]
+    second = replace(first, point_id="p0002", label="tiny/p0002")
+    plan = replace(base, region=replace(base.region, points=(first, second)),
+                   fixed_experiment_parameters={
+                       first.point_id: deepcopy(base.fixed_experiment_parameters[first.point_id]),
+                       second.point_id: deepcopy(base.fixed_experiment_parameters[first.point_id]),
+                   })
 
-    def incompatible_result(*args, **kwargs):
-        return replace(execute(*args, **kwargs), simulation_input_digest="incompatible-digest")
+    def incompatible_result(point, *args, **kwargs):
+        result = execute(point, *args, **kwargs)
+        if point.point_id == failed_id:
+            return replace(result, simulation_input_digest="incompatible-digest")
+        return result
 
     monkeypatch.setattr(runner, "execute_point", incompatible_result)
     with pytest.raises(RuntimeError, match="execution identity"):
-        execute_proposal_to_store(_tiny_plan(), tmp_path)
-    assert not (tmp_path / "points" / "p0001" / "manifest.json").exists()
+        execute_proposal_to_store(plan, tmp_path)
+    assert not (tmp_path / "points" / failed_id / "manifest.json").exists()
     region = json.loads((tmp_path / "region_manifest.json").read_text(encoding="utf-8"))
     assert region["execution"]["status"] == "failed"
-    assert region["execution"]["completed_point_ids"] == []
+    assert region["execution"]["completed_point_ids"] == completed_ids
+    assert region["execution"]["failed_point_id"] == failed_id
+    for point_id in completed_ids:
+        directory = tmp_path / "points" / point_id
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["simulation_input_digest"] == region["simulation_input_digest"]
+        assert manifest["execution"]["completed"]
+        verify_point_payloads(directory, manifest)
 
 
 @pytest.mark.parametrize("point_id", ["", ".", "..", "../../victim", "/absolute", "a/b", "a" + chr(92) + "b", "C:drive"])

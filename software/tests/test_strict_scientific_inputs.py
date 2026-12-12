@@ -86,3 +86,25 @@ def test_external_metadata_rejects_ambiguous_or_invalid_root(tmp_path, metadata)
     (source / "metadata.json").write_text(metadata, encoding="utf-8")
     with pytest.raises(DatasetFormatError):
         load_experimental_dataset("paper", "curve", data_root=tmp_path)
+
+
+@pytest.mark.parametrize("csv_text", ["x,label\n1,2,A\n", "x,label\n1,A\n2\n",
+                                      "x,label\n1,A\n2,B,C\n"])
+def test_scientific_csv_rejects_ragged_rows(tmp_path, csv_text):
+    _dataset(tmp_path, csv_text, allow_missing=True)
+    with pytest.raises(DatasetFormatError, match="invalid row width"):
+        load_experimental_dataset("paper", "curve", data_root=tmp_path)
+
+
+def test_scientific_csv_rejects_boolean_numeric_column(tmp_path):
+    _dataset(tmp_path, "x,label\nTrue,A\nFalse,B\n")
+    with pytest.raises(DatasetFormatError, match="invalid numeric"):
+        load_experimental_dataset("paper", "curve", data_root=tmp_path)
+
+
+def test_scientific_csv_preserves_quoted_fields_and_blank_cells(tmp_path):
+    _dataset(tmp_path, 'x,label\n1,"A,B"\n\n,"C"\n', allow_missing=True)
+    loaded = load_experimental_dataset("paper", "curve", data_root=tmp_path)
+    assert loaded.data["label"].tolist() == ["A,B", "C"]
+    assert loaded.data["x"].iloc[0] == 1.
+    assert np.isnan(loaded.data["x"].iloc[1])
