@@ -1,0 +1,7 @@
+# RPC-093 final scoped acceptance
+
+- UTC record preparation time: 2026-12-12 20:01:41 (observed clock, not prompt receipt).
+- Agent: ChatGPT.
+- User prompt: "continue".
+
+Reviewed RPC-093 EXECUTED report at main `765a89e42a7f103686483e70c567f6f07231d8d6`, passing main CI 49017880569, exact unchanged candidate `014b106a5c0f79c443d2aece394561478c44c0bb`, both candidate workflows successful. Accepted final installed-layout comparison: 10 supported datasets, 124 rows, exact ordered columns/NaN-aware values/metadata and CSV hashes, both isolated probes resolve 29 plans/545 points, two historical digitized_source exclusions. P07 source trace found configured paths regenerate outputs; residual historical campaign artifact provenance limitation. Local evidence/checksums per report, not directly accessed; earlier independent CI logs 695/4 both Python versions, local full tests and pinned 545-point/12-trajectory/572-array equality accepted. All P01–P16 dispositioned in tested scope; residual operational and 14 scientific research limitations unchanged. Independently compared complete tracked tree entries from common ancestor a35d7cbb: main 47 docs-only changes, candidate 32 changes, no overlaps, no production scientific config/data changes. Raw PR clean mergeable draft. Published final acceptance, READINESS update, handover awaiting explicit merge authorization and this separate archive. No source edits, merge, production runs or release; no further Codex tasks pending.
