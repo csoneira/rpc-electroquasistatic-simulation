@@ -488,6 +488,22 @@ def test_matching_execution_identity_survives_resume(tmp_path):
     assert point_marker.read_bytes() == point_bytes
 
 
+def test_point_digest_drift_fails_before_publication(tmp_path, monkeypatch):
+    from mrpc_sim.proposal import run as runner
+    execute = runner.execute_point
+
+    def incompatible_result(*args, **kwargs):
+        return replace(execute(*args, **kwargs), simulation_input_digest="incompatible-digest")
+
+    monkeypatch.setattr(runner, "execute_point", incompatible_result)
+    with pytest.raises(RuntimeError, match="execution identity"):
+        execute_proposal_to_store(_tiny_plan(), tmp_path)
+    assert not (tmp_path / "points" / "p0001" / "manifest.json").exists()
+    region = json.loads((tmp_path / "region_manifest.json").read_text(encoding="utf-8"))
+    assert region["execution"]["status"] == "failed"
+    assert region["execution"]["completed_point_ids"] == []
+
+
 @pytest.mark.parametrize("point_id", ["", ".", "..", "../../victim", "/absolute", "a/b", "a" + chr(92) + "b", "C:drive"])
 def test_invalid_point_ids_refused(point_id):
     point = replace(_tiny_plan().region.points[0], point_id=point_id)
