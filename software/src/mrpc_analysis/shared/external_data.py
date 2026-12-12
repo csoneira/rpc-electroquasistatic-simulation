@@ -10,17 +10,40 @@ module or depend on either data category.
 from dataclasses import dataclass
 import csv
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
-from mrpc_sim.shared.strict_json import load_strict_json
 
 
 class DatasetFormatError(ValueError):
     """Raised when an external dataset or its provenance is malformed."""
+
+
+def _read_metadata(path: Path) -> Any:
+    # Keep external-evidence loading independent of the simulation package.
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key!r}")
+            result[key] = value
+        return result
+
+    def finite_float(token):
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError(f"nonfinite JSON number: {token}")
+        return value
+
+    def reject_constant(token):
+        raise ValueError(f"nonfinite JSON token: {token}")
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs,
+                      parse_float=finite_float, parse_constant=reject_constant)
 
 
 @dataclass(frozen=True)
@@ -71,7 +94,7 @@ def _load_external_dataset(
     metadata_path = source_dir / "metadata.json"
 
     try:
-        metadata = load_strict_json(metadata_path)
+        metadata = _read_metadata(metadata_path)
     except FileNotFoundError:
         raise FileNotFoundError(
             f"missing {classification} dataset metadata: {metadata_path}"
