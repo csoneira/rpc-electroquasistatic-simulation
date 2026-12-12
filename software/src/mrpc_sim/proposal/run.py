@@ -11,7 +11,6 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import shutil
 from time import perf_counter
 from typing import Mapping
 from uuid import uuid4
@@ -20,6 +19,8 @@ from mrpc_sim.backends import backend_for_dimension
 from mrpc_sim.backends.serialization import jsonable
 from mrpc_sim.storage.result_store import (
     load_wall_clock_resume_state,
+    recover_interrupted_point_publication,
+    _publication_backups,
     load_final_state_seed_for_point,
     save_point_result,
     stored_world_point_is_reusable,
@@ -418,6 +419,12 @@ def _execute_proposal_to_store_locked(
         # A previous buggy resume may have lost the region seed marker.
         # Inspect surviving point provenance before replacing any payload.
         for point in plan.region.points:
+            point_dir = root / "points" / point.point_id
+            backups = _publication_backups(point_dir)
+            if backups and not point_dir.exists():
+                recover_interrupted_point_publication(point_dir)
+            elif backups:
+                raise RuntimeError("unresolved point publication backup; inspect before resume")
             point_manifest_path = root / "points" / point.point_id / "manifest.json"
             if point_manifest_path.is_file():
                 try:
@@ -503,8 +510,7 @@ def _execute_proposal_to_store_locked(
                 policy,
                 operation_schedule=_point_operation(plan, point.point_id),
             )
-            if resume_state is None:
-                shutil.rmtree(point_dir)
+            # Keep the old committed point until a replacement is fully staged.
 
         timing_context = {
             "proposal_id": plan.proposal_id,

@@ -184,6 +184,40 @@ def test_uncompressed_history_is_configurable_and_npz_compatible(tmp_path):
     assert "potential_V" in stored.history
 
 
+def test_common_summary_uses_selective_temporal_reads_for_three_points(tmp_path, monkeypatch):
+    from mrpc_analysis.shared import store
+    from mrpc_analysis.shared.region_summary import summarize_stored_region
+
+    base = _tiny_plan()
+    points = tuple(replace(base.region.points[0], point_id=f"p{i:04d}", label=f"tiny/p{i:04d}")
+                   for i in range(1, 4))
+    parameters = {point.point_id: deepcopy(base.fixed_experiment_parameters["p0001"])
+                  for point in points}
+    plan = replace(base, region=replace(base.region, points=points),
+                   fixed_experiment_parameters=parameters,
+                   recording_policy=RecordingPolicy.full_state_history())
+    execute_proposal_to_store(plan, tmp_path)
+    derive_proposal_run_outputs(tmp_path)
+    eager = load_stored_region(tmp_path)
+    expected = summarize_stored_region(eager)
+    assert all(point.history is not None for point in eager.points)
+
+    loaded_names = []
+    original = store._load_npz
+
+    def tracked(path, keys=None):
+        loaded_names.append(path.name)
+        return original(path, keys)
+
+    monkeypatch.setattr(store, "_load_npz", tracked)
+    selective = load_stored_region(tmp_path, load_history=False, load_snapshots=False)
+    assert summarize_stored_region(selective) == expected
+    assert all(point.history is None and point.snapshots is None for point in selective.points)
+    assert "history.npz" not in loaded_names
+    assert "derived_history.npz" not in loaded_names
+    assert "snapshots.npz" not in loaded_names
+
+
 def test_rerun_with_lighter_recording_removes_stale_optional_outputs(tmp_path):
     plan = _tiny_plan()
     rich = RecordingPolicy.temporal_analysis(snapshot_times_s=(0.001, 0.002))
@@ -227,7 +261,8 @@ def test_run_analysis_requires_completed_proposal_run_by_default(tmp_path):
     assert partial.manifest["execution"]["status"] == "running"
 
 
-def test_interrupted_replacement_invalidates_previous_point_manifest(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fail_call", [1, 2])
+def test_interrupted_replacement_preserves_previous_point_store(tmp_path, monkeypatch, fail_call):
     from mrpc_sim.storage.result_store import save_point_result
     from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
 
@@ -235,14 +270,105 @@ def test_interrupted_replacement_invalidates_previous_point_manifest(tmp_path, m
     run = execute_proposal_to_store(plan, tmp_path)
     directory = run.fixed_experiment_directories[0]
     result = execute_point(plan.region.points[0], plan.stop_policy)
+    before = {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()}
+    original = np.savez_compressed
+    calls = 0
 
     def interrupted(*args, **kwargs):
-        raise OSError("injected write failure")
+        nonlocal calls
+        calls += 1
+        if calls == fail_call:
+            raise OSError("injected write failure")
+        return original(*args, **kwargs)
 
     monkeypatch.setattr(np, "savez_compressed", interrupted)
     with pytest.raises(OSError, match="injected write failure"):
         save_point_result(result, directory)
-    assert not (directory / "manifest.json").exists()
+    assert {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()} == before
+    assert not list(directory.parent.glob(".p0001.stage-*"))
+    assert load_stored_region(tmp_path).points[0].completed
+
+
+def test_publication_failure_rolls_back_old_point(tmp_path, monkeypatch):
+    from mrpc_sim.storage import result_store
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+    plan = _tiny_plan()
+    run = execute_proposal_to_store(plan, tmp_path)
+    directory = run.fixed_experiment_directories[0]
+    before = {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()}
+    result = execute_point(plan.region.points[0], plan.stop_policy)
+    original = result_store.os.replace
+
+    def interrupted(source, target):
+        if Path(source).name.startswith(".p0001.stage-") and Path(target) == directory:
+            raise OSError("injected publication failure")
+        return original(source, target)
+
+    monkeypatch.setattr(result_store.os, "replace", interrupted)
+    with pytest.raises(OSError, match="publication failure"):
+        result_store.save_point_result(result, directory)
+    assert {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()} == before
+    assert not list(directory.parent.glob(".p0001.backup-*"))
+    assert not list(directory.parent.glob(".p0001.stage-*"))
+
+
+def test_interrupted_publication_backup_is_recoverable_on_resume(tmp_path):
+    from mrpc_sim.storage.result_store import recover_interrupted_point_publication
+    plan = _tiny_plan()
+    run = execute_proposal_to_store(plan, tmp_path)
+    directory = run.fixed_experiment_directories[0]
+    marker = (directory / "manifest.json").read_bytes()
+    backup = directory.parent / ".p0001.backup-interrupted"
+    directory.rename(backup)
+    assert recover_interrupted_point_publication(directory) == directory
+    assert (directory / "manifest.json").read_bytes() == marker
+    directory.rename(backup)
+    assert execute_proposal_to_store(plan, tmp_path, resume=True).completed
+    assert (directory / "manifest.json").read_bytes() == marker
+
+
+def test_fresh_point_publication_failure_leaves_no_committed_store(tmp_path, monkeypatch):
+    from mrpc_sim.storage import result_store
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import execute_point
+    plan = _tiny_plan()
+    result = execute_point(plan.region.points[0], plan.stop_policy)
+    directory = tmp_path / "p0001"
+    original = result_store.os.replace
+
+    def interrupted(source, target):
+        if Path(source).name.startswith(".p0001.stage-") and Path(target) == directory:
+            raise OSError("injected fresh publication failure")
+        return original(source, target)
+
+    monkeypatch.setattr(result_store.os, "replace", interrupted)
+    with pytest.raises(OSError, match="fresh publication failure"):
+        result_store.save_point_result(result, directory)
+    assert not directory.exists()
+    assert not list(tmp_path.glob(".p0001.stage-*"))
+
+
+def test_corrupt_point_is_not_deleted_before_resume_recomputation(tmp_path, monkeypatch):
+    from mrpc_sim.proposal import run as runner
+    plan = _tiny_plan()
+    run = execute_proposal_to_store(plan, tmp_path)
+    point_dir = run.fixed_experiment_directories[0]
+    diagnostics = point_dir / "diagnostics.npz"
+    with diagnostics.open("ab") as stream:
+        stream.write(b"corrupt")
+    original_bytes = diagnostics.read_bytes()
+    execute = runner.execute_point
+
+    def interrupted(*args, **kwargs):
+        assert diagnostics.read_bytes() == original_bytes
+        raise OSError("recomputation interrupted")
+
+    monkeypatch.setattr(runner, "execute_point", interrupted)
+    with pytest.raises(OSError, match="recomputation interrupted"):
+        execute_proposal_to_store(plan, tmp_path, resume=True)
+    assert diagnostics.read_bytes() == original_bytes
+    monkeypatch.setattr(runner, "execute_point", execute)
+    assert execute_proposal_to_store(plan, tmp_path, resume=True).completed
+    assert load_stored_region(tmp_path).points[0].completed
 
 
 def test_analysis_rejects_checksum_mismatch(tmp_path):
@@ -295,7 +421,7 @@ def test_split_common_analysis_does_not_publish_rounded_history(tmp_path):
     with pytest.warns(RuntimeWarning, match="electrical history diagnostics omitted"):
         out = derive_point_outputs(point)
     meta = json.loads((out / "manifest.json").read_text())
-    assert meta["schema_version"] == 6
+    assert meta["schema_version"] == 7
     assert meta["history_potential_precision"] == "rounded_split_view"
     assert set(meta["omitted_split_history_diagnostics"]) == {
         "gap_effective_fields_V_m", "gap_current_density_A_cm2",

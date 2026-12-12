@@ -69,3 +69,46 @@ def test_checkpoint_mesh_coordinates_must_match(dimension, axis, monkeypatch, tm
     missing = dict(checkpoint, mesh_nodes={})
     with pytest.raises(ValueError, match="lacks compatible mesh coordinates"):
         simulation.execute_point(point, stop, recording_policy=policy, resume_state=missing)
+
+
+@pytest.mark.parametrize("corruption", ["digest", "time", "step_count", "seed_source"])
+def test_standalone_checkpoint_rejects_provenance_and_controller_drift(
+    corruption, monkeypatch, tmp_path,
+):
+    point = planar_spec("2D", 1)
+    point.cfg["temporal2d"]["adaptive_time"] = dict(
+        dt_initial_s=0.001, dt_min_s=0.001, dt_max_s=0.001,
+    )
+    policy = RecordingPolicy.final_only()
+    timer = [0.]
+    monkeypatch.setattr(simulation, "perf_counter", lambda: timer[0])
+
+    def tick(event):
+        if event["event"] == "solver_attempt" and event["status"] == "accepted":
+            timer[0] = 2.
+
+    partial = simulation.execute_point(
+        point, WallClockStop(1., target_policy=FixedTimeStop(0.003)),
+        recording_policy=policy, timing_callback=tick,
+    )
+    save_point_result(partial, tmp_path)
+    assert load_wall_clock_resume_state(tmp_path, point, policy) is not None
+    marker = tmp_path / "manifest.json"
+    manifest = json.loads(marker.read_text(encoding="utf-8"))
+    if corruption == "digest":
+        manifest["simulation_input_digest"] = "incompatible"
+    else:
+        controller_path = tmp_path / "checkpoint.json"
+        controller = json.loads(controller_path.read_text(encoding="utf-8"))
+        if corruption == "time":
+            controller["time_s"] += 0.001
+        elif corruption == "step_count":
+            controller["accepted_steps"] += 1
+            manifest["execution"]["supersteps"] += 1
+        else:
+            controller["initial_state_source"] = "final_state_seed"
+        manifest["execution"]["resume_checkpoint"] = controller
+        controller_path.write_text(json.dumps(controller), encoding="utf-8")
+        manifest["payload_sha256"] = point_payload_checksums(tmp_path)
+    marker.write_text(json.dumps(manifest), encoding="utf-8")
+    assert load_wall_clock_resume_state(tmp_path, point, policy) is None

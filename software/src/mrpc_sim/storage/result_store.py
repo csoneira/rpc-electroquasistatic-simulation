@@ -9,8 +9,12 @@ module does not compute study metrics or plots.
 
 from dataclasses import asdict, replace
 import json
+import os
 from pathlib import Path
+import shutil
+import tempfile
 from typing import Any
+from uuid import uuid4
 
 import numpy as np
 
@@ -29,6 +33,7 @@ from mrpc_sim.shared.storage_contracts import FIXED_EXPERIMENT_STORE_SCHEMA_VERS
 from mrpc_sim.storage.potential_history import load_history_memmap
 from mrpc_sim.shared.payload_integrity import point_payload_checksums, verify_point_payloads, sha256_file
 from mrpc_sim.shared.atomic_json import atomic_write_json
+from mrpc_sim.shared.store_paths import managed_path
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState, interpolate_split_states
 
 SCHEMA_VERSION = FIXED_EXPERIMENT_STORE_SCHEMA_VERSION
@@ -220,10 +225,10 @@ def save_point_result(result: SimulationResult, directory: str | Path, *,
                       proposal_execution_identity: str | None = None) -> Path:
     """Persist one completed/incomplete point without introducing analysis choices.
 
-    Numerical payloads are written before ``manifest.json``. The manifest is the
-    point-store commit marker: downstream reuse/analysis never treats a partially
-    written new payload as a completed point merely because a new manifest was
-    published too early.
+    Write a complete sibling store before replacing the old directory. A
+    previous committed point remains readable after any staging failure. A
+    backup sibling can be recovered after interruption between publication
+    renames with :func:`recover_interrupted_point_publication`.
     """
 
     producing_digest = result.simulation_input_digest
@@ -233,7 +238,74 @@ def save_point_result(result: SimulationResult, directory: str | Path, *,
     if producing_signature is not None and producing_signature != resolved_execution_signature(result.spec, result.model):
         raise RuntimeError("resolved configuration changed since execution; refusing to mislabel the result")
     directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
+    if directory.is_symlink():
+        raise ValueError(f"point store must not be a symbolic link: {directory}")
+    for name in ("manifest.json", "final_state.npz", "diagnostics.npz",
+                 "history.npz", "snapshots.npz", "checkpoint.json"):
+        managed_path(directory, name)
+    if directory.exists():
+        allowed = {"manifest.json", "final_state.npz", "diagnostics.npz",
+                   "history.npz", "snapshots.npz", "checkpoint.json"}
+        unexpected = {path.name for path in directory.iterdir()} - allowed
+        if unexpected:
+            raise ValueError(f"point store contains unmanaged entries: {sorted(unexpected)}")
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    if _publication_backups(directory):
+        raise RuntimeError("unresolved point publication backup; recover or inspect before writing")
+    stage = Path(tempfile.mkdtemp(prefix=f".{directory.name}.stage-", dir=directory.parent))
+    try:
+        _write_staged_point_result(result, stage, proposal_execution_identity)
+        backup = directory.parent / f".{directory.name}.backup-{uuid4().hex}"
+        if directory.exists():
+            os.replace(directory, backup)
+            try:
+                os.replace(stage, directory)
+            except BaseException:
+                # The backup remains available even if rollback itself fails.
+                os.replace(backup, directory)
+                raise
+            shutil.rmtree(backup)
+        else:
+            os.replace(stage, directory)
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage)
+    return directory
+
+
+def recover_interrupted_point_publication(directory: str | Path) -> Path:
+    """Restore a backup left when publication stopped between directory renames.
+
+    Call only while holding the proposal writer lock, with no active writer.
+    A present point directory is never overwritten by recovery.
+    """
+    directory = Path(directory)
+    if directory.exists() or directory.is_symlink():
+        raise RuntimeError("point directory already exists; refusing backup recovery")
+    backups = _publication_backups(directory)
+    if len(backups) != 1 or backups[0].is_symlink() or not backups[0].is_dir():
+        raise RuntimeError("expected exactly one regular point publication backup")
+    backup = backups[0]
+    for name in ("manifest.json", "final_state.npz", "diagnostics.npz",
+                 "history.npz", "snapshots.npz", "checkpoint.json"):
+        managed_path(backup, name)
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    verify_point_payloads(backup, manifest)
+    os.replace(backup, directory)
+    return directory
+
+
+def _publication_backups(directory: Path) -> list[Path]:
+    if not directory.parent.is_dir():
+        return []
+    prefix = f".{directory.name}.backup-"
+    return [path for path in directory.parent.iterdir() if path.name.startswith(prefix)]
+
+
+def _write_staged_point_result(result: SimulationResult, directory: Path,
+                               proposal_execution_identity: str | None) -> None:
+    producing_digest = result.simulation_input_digest
     history_path = directory / "history.npz"
     history_compressed = bool(
         getattr(result.spec, "cfg", {}).get("storage", {}).get(
@@ -242,16 +314,6 @@ def save_point_result(result: SimulationResult, directory: str | Path, *,
     )
     snapshots_path = directory / "snapshots.npz"
     checkpoint_path = directory / "checkpoint.json"
-
-    # A point directory must describe exactly this execution. Remove optional
-    # payloads from an older, richer run before writing the new result so a
-    # final-only rerun cannot expose stale temporal data downstream.
-    # Invalidate any previous commit marker before mutating payloads.
-    # Interrupted replacement must never be treated as a completed point.
-    (directory / "manifest.json").unlink(missing_ok=True)
-    history_path.unlink(missing_ok=True)
-    snapshots_path.unlink(missing_ok=True)
-    checkpoint_path.unlink(missing_ok=True)
 
     backend = backend_for_dimension(result.spec.dimension)
     spatial_arrays = backend.primitive_spatial_arrays(result.model)
@@ -343,7 +405,6 @@ def save_point_result(result: SimulationResult, directory: str | Path, *,
     # Publish the checksum-bearing commit marker atomically, after payloads.
     manifest["payload_sha256"] = point_payload_checksums(directory)
     atomic_write_json(directory / "manifest.json", manifest)
-    return directory
 
 
 def load_manifest(directory: str | Path) -> dict[str, Any]:
@@ -495,7 +556,15 @@ def load_wall_clock_resume_state(
         controller = json.loads(checkpoint_path.read_text(encoding="utf-8"))
         if manifest.get("schema_version") != SCHEMA_VERSION:
             return None
+        if manifest.get("simulation_input_digest") != simulation_code_digest():
+            return None
         if execution.get("completed") or execution.get("stop_reason") != "wall_clock_limit_reached":
+            return None
+        if not isinstance(controller, dict) or execution.get("resume_checkpoint") != controller:
+            return None
+        if (controller.get("initial_state_source") != execution.get("initial_state_source")
+                or controller.get("initial_seed_provenance") != execution.get("initial_seed_provenance")
+                or controller.get("applied_operation_events") != execution.get("applied_operation_events")):
             return None
         if controller.get("version") not in {1, 2, 3}:
             return None
@@ -519,6 +588,21 @@ def load_wall_clock_resume_state(
                      for key in ("potential_reference_V", "potential_correction_V")} if controller["version"] in {2, 3} else {}
         with np.load(diagnostics_path, allow_pickle=False) as stored:
             diagnostics = {key: np.asarray(stored[key]).copy() for key in stored.files}
+        times = np.asarray(diagnostics["time_s"], dtype=float)
+        dts = np.asarray(diagnostics["accepted_dt_s"], dtype=float)
+        changes = np.asarray(diagnostics["max_gap_field_change_fraction"], dtype=float)
+        checkpoint_time = float(controller["time_s"])
+        if (times.ndim != 1 or dts.shape != times.shape or changes.shape != times.shape
+                or not len(times) or not np.all(np.isfinite(times))
+                or not np.all(np.isfinite(dts)) or not np.all(np.isfinite(changes))
+                or not np.isfinite(checkpoint_time)
+                or not np.isclose(times[-1], checkpoint_time, rtol=0.0, atol=1e-12)
+                or not np.isclose(float(execution["end_time_s"]), checkpoint_time, rtol=0.0, atol=1e-12)
+                or int(controller["accepted_steps"]) != int(execution["supersteps"])
+                or int(controller["accepted_steps"]) != int(np.count_nonzero(dts > 0.0))
+                or not np.isfinite(float(controller["next_dt_s"]))
+                or float(controller["next_dt_s"]) <= 0.0):
+            return None
         history_path = directory / "history.npz"
         potential_history = None
         stability_history = None

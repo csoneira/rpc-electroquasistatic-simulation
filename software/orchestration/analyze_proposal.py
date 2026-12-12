@@ -77,7 +77,10 @@ def main() -> None:
     charge_closure_pdf, charge_closure_csv = write_charge_closure_report(
         run_directory
     )
-    region = load_stored_region(run_directory, require_complete=True)
+    # Common summary and mesh maps use final arrays only. Campaign hooks run
+    # separately and can request temporal data through their own readers.
+    region = load_stored_region(run_directory, require_complete=True,
+                                load_history=False, load_snapshots=False)
     rows = summarize_stored_region(region)
     out = args.out or (run_directory / "analysis" / "final-state")
     out.mkdir(parents=True, exist_ok=True)

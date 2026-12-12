@@ -31,10 +31,11 @@ from .electrode_currents import terminal_groups
 from mrpc_sim.stage1_run.step_2_eqs_evolution.passive_dc import laplacian_edge_balance
 from mrpc_sim.stage1_run.step_2_eqs_evolution.terminal_reactions import TerminalReactionOperator
 from .metrics import _source_weights
+from .provenance import analysis_implementation_digest
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver, SplitVoltageState
 
 
-DERIVED_SCHEMA_VERSION = 6
+DERIVED_SCHEMA_VERSION = 7
 DERIVED_STATE_KEYS = frozenset(
     {
         "gap_effective_fields_V_m",
@@ -241,6 +242,7 @@ def derive_point_outputs(
     provenance = _check_input_provenance(
         point_directory, manifest, allow_changed_simulation_inputs
     )
+    analysis_digest = analysis_implementation_digest()
     spec = _spec_from_manifest(manifest)
     model = build_model(spec)
     backend = backend_for_dimension(spec.dimension)
@@ -358,6 +360,8 @@ def derive_point_outputs(
         raise RuntimeError("raw point changed during analysis")
     if simulation_code_digest() != provenance["analysis_simulation_input_digest"]:
         raise RuntimeError("simulation inputs changed during analysis")
+    if analysis_implementation_digest() != analysis_digest:
+        raise RuntimeError("analysis implementation changed during analysis")
     # Invalidate the prior derived commit marker before replacing any payload.
     (output / "manifest.json").unlink(missing_ok=True)
     closure_metadata = write_point_charge_closure_product(
@@ -383,9 +387,12 @@ def derive_point_outputs(
         payload_names.append("derived_history.npz")
     if sha256_file(raw_manifest_path) != source_manifest_sha256:
         raise RuntimeError("raw point changed during analysis")
+    if analysis_implementation_digest() != analysis_digest:
+        raise RuntimeError("analysis implementation changed during analysis")
     atomic_write_json(output / "manifest.json", {
                 "schema_version": DERIVED_SCHEMA_VERSION,
                 "source_manifest_sha256": source_manifest_sha256,
+                "analysis_implementation_digest": analysis_digest,
                 "derived_payload_sha256": {
                     name: sha256_file(output / name) for name in payload_names
                 },

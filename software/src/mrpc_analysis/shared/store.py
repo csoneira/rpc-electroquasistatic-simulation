@@ -24,6 +24,8 @@ from mrpc_sim.shared.storage_contracts import (
 from mrpc_sim.shared.payload_integrity import verify_point_payloads, sha256_file
 from mrpc_sim.shared.execution_identity import verify_point_parent_region
 from mrpc_sim.shared.store_paths import managed_path, region_point_ids
+from .provenance import analysis_implementation_digest
+from mrpc_sim.storage.timing_log import simulation_code_digest
 
 
 STORE_SCHEMA_VERSION = PROPOSAL_RUN_MANIFEST_SCHEMA_VERSION
@@ -160,9 +162,19 @@ def load_stored_point(
     analysis_manifest_path = analysis_directory / "manifest.json"
     valid_derived = False
     if analysis_manifest_path.is_file():
-        analysis_manifest = json.loads(analysis_manifest_path.read_text(encoding="utf-8"))
+        try:
+            analysis_manifest = json.loads(analysis_manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            analysis_manifest = None
+        if not isinstance(analysis_manifest, dict):
+            analysis_manifest = {}
+        provenance = analysis_manifest.get("input_provenance")
         valid_derived = (
-            analysis_manifest.get("source_manifest_sha256") == sha256_file(directory / "manifest.json")
+            analysis_manifest.get("schema_version") == 7
+            and analysis_manifest.get("analysis_implementation_digest") == analysis_implementation_digest()
+            and isinstance(provenance, dict)
+            and provenance.get("analysis_simulation_input_digest") == simulation_code_digest()
+            and analysis_manifest.get("source_manifest_sha256") == sha256_file(directory / "manifest.json")
         )
         # Older split-run analysis used only the rounded companion state.
         # Raw provenance alone does not make those electrical products valid.
