@@ -1,0 +1,7 @@
+# RPC-095 housekeeping inventory review
+
+- UTC record preparation time: 2026-12-13 11:03:22 (observed clock, not prompt receipt).
+- Agent: ChatGPT. Administrative RPC-095.
+- User prompt: "continue".
+
+Reviewed actual RPC-095 EXECUTED inventory at main `9ee58d2209a58c83c5ee4463244bed84d4fb1279`, CI 49101148014 passed, three docs-only paths since 0bf72b0. Independently verified remote branch inventory across both pages, no open PRs, both merged fix branch tips ancestors of main (ahead 53/30, behind zero). Local report: main only, no local-only commits, clean tracked/untracked principal and sole designated detached audit worktree, two stashes and five tags retained; no obsolete RPC top-level repository directories found. Local evidence not directly accessible. Inventory logical sizes: venv 376005346 B, results 13894270 B, GUI 10615872 B, article/egg-info/test-support 1083284 B, 63 cache paths 5381999 B, external evidence 230562111 B. Recommended precise deletion of two merged remote refs and 63 cache directories only with explicit authorization and fresh checks; preserve ambiguous GUI/build/support and all historical evidence pending specific retention review. Recommend evidence index without relocation. No deletion or relocation executed, no scientific or source work. Published inventory review and awaiting-authorization handover; asks user to authorize bounded cleanup, not another general audit. Prior production reliability audit remains CLOSED.
