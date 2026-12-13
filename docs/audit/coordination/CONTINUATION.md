@@ -1,6 +1,7 @@
 # RPC-096 | 2026-12-13
 
-Status: READY (authorized housekeeping). Owner: local Codex. User explicitly authorized deleting the two merged remote fix branches and 63 exact cache paths in [RPC-095 inventory](../reports/RPC-095-inventory.md). Main `a053af473f95d6de2655b7e98e445b1d23d373f4` CI 49101653478 passed; remote tips rechecked ancestors (zero unique commits); no open PRs. Production reliability audit remains CLOSED.
+Status: **EXECUTED**. Next owner: **CHATGPT**. Production reliability audit remains CLOSED. Principal main was clean and fast-forwarded from `9ee58d2209a58c83c5ee4463244bed84d4fb1279` to `d6a90525af07540970606e234f6f1aabc6063a6c`, docs-only after accepted merge. Exact-tip atomic push deleted only the two authorized fully merged remote fix branches. Remote `main` is the sole branch; no open PRs.
 
-- [RPC-096 exact cleanup packet](../reports/RPC-096.md): 300 s ceiling; verify refs/ancestry and exact cache-only paths, conditional deletion of two refs and removal of allowlisted cache directories ONLY, before/after evidence. No broad clean/reset/prune/gc, source changes, tests or simulations. Preserve venv, results, stashes, tags, GUI/build/support files, both worktrees and external evidence.
-- Publish RPC-096-execution.md, own interaction and EXECUTED/PARTIAL/BLOCKED handover; docs-only main FF, verify remote, return CHATGPT. No other deletion or relocation authorized.
+Pinned [RPC-095 cache allowlist](../reports/RPC-095-inventory.md) blob verified. All 63 exact paths passed safeguards and were removed: 699 files, 67 directories including nested, 5,381,999 logical and 6,942,720 allocated bytes. Both worktrees remain clean tracked/untracked; 59 protected inventory entries matched before/after. Two stashes, five tags, venv, results, GUI/build/support outputs and external evidence preserved. See [RPC-096 execution](../reports/RPC-096-execution.md) and `/home/csoneira/rpc-eqs-audit-artifacts/rpc096-housekeeping-2026-12-13_11-53-41/`. No tests or simulations ran.
+
+CHATGPT: review evidence and close out housekeeping. No additional deletion or relocation authorized.
