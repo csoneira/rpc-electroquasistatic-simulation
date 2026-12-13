@@ -1,0 +1,7 @@
+# RPC-096 authorized housekeeping closeout
+
+- UTC record preparation time: 2026-12-13 12:12:46 (observed clock, not prompt receipt).
+- Agent: ChatGPT. Administrative RPC-096.
+- User prompt: "continue".
+
+Reviewed actual RPC-096 EXECUTED report at main `c3c90f2897c6e7c045e16dbbc9439b2e95f88de3`, CI 49106616007 passed, three docs-only paths since d6a9052. Independently verified remote branch search across both pages returns main only, open PR search empty. Codex reports successful exact-tip atomic deletion of two fully merged branches, local main only, no local-only branch commits. All 63 allowlisted cache paths removed, 699 files, 67 directories including nested, 5,381,999 logical/6,942,720 allocated bytes; audit worktree zero ignored entries, both worktrees clean tracked/untracked. Protected 59-entry inventory matched counts and sizes, not full bytewise verification; venv/results/evidence/GUI/build/support and two stashes/five tags preserved. Local evidence from report only; report lacks explicit checksum-verification exit status and aggregate elapsed time. Published scoped closeout and CLOSED handover, no pending Codex tasks. No additional deletion/relocation or scientific work authorized; remaining ambiguous generated material retained, not certified necessary. Caches can regenerate, latest documentation may need ordinary clean fast-forward. Production reliability audit remains CLOSED.
