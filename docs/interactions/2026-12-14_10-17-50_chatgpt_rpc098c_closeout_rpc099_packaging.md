@@ -1,0 +1,9 @@
+# RPC-098C closeout and RPC-099 packaging correction
+
+- UTC record preparation time: 2026-12-14 10:17:50 (observed clock).
+- Agent: ChatGPT.
+- User prompt: supplies final Codex report: both mains d314290, zero divergence, clean principal, only local main, preserved stashes/tags/results/two worktrees, obsolete branch removed, unrelated refactor branch remains; failed text-match handover patch prevented report and interaction publication; usage near limit.
+
+Independently verified remote d314290 CI 49260540565 success and PR #39 open (correcting local claim of zero PRs). Accepted authorized housekeeping with local-report limitations, wrote RPC-098C-acceptance.md, replaced stale READY handover, published four deferred ChatGPT interaction records plus this one. Did not fabricate missing Codex reports or rerun local checks. Docs-only closeout advances main from the last locally synchronized commit; use one normal fast-forward when convenient, no Codex effort needed.
+
+RPC-099 candidate 4d719ac: strict Documentation passed; regression and distribution failed at setuptools cmdclass import before tests. Actual logs show ModuleNotFoundError: No module named 'software'. Corrected candidate b57093883d5341f3fe710a81367af75335c276a9 to explicit in-tree PEP 517 backend in software/packaging with standard setuptools hook re-exports and original custom build_py behavior, sdist manifest includes backend. Synthetic offline direct wheel/editable install/sdist rebuild through real pip PEP 517 subprocess successful on Python 3.13.5 setuptools 82.0.1; example config bytes verified. Real project/minimum-version CI not yet accepted. No merge, branch deletion or runtime/scientific changes. Keep PR open; no Codex execution needed.
