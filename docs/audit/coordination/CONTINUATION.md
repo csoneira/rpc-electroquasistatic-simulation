@@ -1,7 +1,7 @@
-# RPC-098A | 2026-12-14
+# RPC-098B | 2026-12-14
 
-Status: **READY — authorized reconciliation and exact branch cleanup**. Owner: local Codex. User explicitly authorized both the documentation-only reconciliation merge and removal of docs/prototype-user-manual. [Execution packet](../reports/RPC-098A.md) supersedes previous blocked proposal. 300 s aggregate, 60 s command limits.
+Status: **READY — updated authorized reconciliation and exact branch cleanup**. Owner: local Codex. Supersedes RPC-098 and RPC-098A. Latest Codex reports prior rebase changed local 580323a to f56455d; original record reportedly intact, no deletion. Main parent of READY commit e9574bd23c5f8c6b3f082b7800015b1158307606, CI 49257941117 passed.
 
-- Local 580323a reportedly adds one interaction file; verify own-parent diff, exact blob and clean checkout. Build exact union with merge-tree and commit-tree (remote first parent, original local second), FF locally and push normally. No reset/rebase/force main. Preserve both histories. Remote parent of READY commit 18c36a38bf7d6abfc4e5c214661e67685f024311, CI 49257442390 passed.
-- Then verify local/remote refs and remove only docs/prototype-user-manual at fced585f49ee10ba1213df9566c80102c3a616f7 using exact lease, identical nonchecked-out local counterpart via -d, identical stale tracking ref if necessary. Preserve all else. No tests/simulations or new artifact directory.
-- Publish RPC-098A-execution.md, distinct interaction records and EXECUTED/PARTIAL/BLOCKED handover, return CHATGPT. If blocked before reconciliation do not create divergent archive commits. Prior audits/Pages closed.
+- [RPC-098B packet](../reports/RPC-098B.md): fetch and read instructions from origin/main BEFORE synchronization. Verify rebased tip and original object, own-parent diffs and identical blob; exact union via merge-tree, one commit-tree with remote, rebased local and original parents; FF and normal push. Same authorized documentation reconciliation, preserving both local identities. No further rebase/reset/force main. Stop if invariant fails.
+- Delete only fully merged docs/prototype-user-manual at fced585f49ee10ba1213df9566c80102c3a616f7 and verified identical counterparts. 300 s aggregate, 60 s commands. Preserve other refs, tags, stashes, worktrees/results. No tests/simulations or new artifact directory.
+- Publish RPC-098B-execution.md, distinct interaction records and handover, return CHATGPT. Remote-first protocol clarified to prevent stale instructions.

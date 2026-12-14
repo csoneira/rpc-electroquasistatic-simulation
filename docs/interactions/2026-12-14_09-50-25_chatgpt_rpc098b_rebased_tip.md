@@ -1,0 +1,7 @@
+# RPC-098B | Reported rebased local tip
+
+- UTC record preparation time: 2026-12-14 09:50:25 (observed clock).
+- Agent: ChatGPT.
+- User prompt: provides Codex output reporting local main f56455d, following a previous rebase of original 580323a, blocked by exact old precondition; no branches deleted.
+
+Verified remote main e9574bd23c5f8c6b3f082b7800015b1158307606, CI 49257941117 success, READY RPC-098A, no open PRs and documentation branch still listed. Codex's rebase was outside authorized RPC-098A; local object identities and contents not independently verified. Same user-authorized reconciliation now adapted to verify both commits' own-parent diff and identical record blob, then create exact documentation union with remote, rebased local and original parents; preserve both identities and content, normal FF/push. Original parent dfe006c, reported rebased parent 2374cbf (must verify locally). No mutation if original unavailable or any gate fails. Exact merged branch deletion authorization unchanged. Published superseding RPC-098B packet, remote-first protocol clarification, current handover and deferred prior interaction. No local reconciliation, deletion, numerical or source work performed by ChatGPT. Provide exact restart instruction to Codex; do not rely on stale local checkout.
