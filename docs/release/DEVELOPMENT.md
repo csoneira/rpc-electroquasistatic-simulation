@@ -42,7 +42,7 @@ While major is zero, the project is in initial development; SemVer does not prom
 
 - `pyproject.toml` [project].version is the package-version authority. Use immutable annotated Git tags `vX.Y.Z` for official releases. Optional prerelease Git tag `vX.Y.Z-rc.N` maps to the Python package spelling `X.Y.ZrcN`; keep prerelease/release identity explicit. Never move or reuse a released tag.
 - Each release note records version, date, exact Git revision/tag, changes, compatibility/migration implications, verification, limitations and reference provenance. A version number does not replace Git revision, simulation-input digest, resolved physical fingerprint or payload hashes.
-- The current package version is 0.1.0; the existing v0.1.0-preproduction baseline is retained. The next suggested release is 0.2.0 (Example 01 and compatible improvements), subject to explicit approval and final release verification. This policy adoption is not a new release.
+- Read the current package version from pyproject.toml on the relevant branch, and the official released version from the immutable tag on main. Preserve v0.1.0-preproduction as historical baseline. The first release under this policy is prepared as 0.2.0; it becomes official only after final acceptance, integration and tagging. See [changelog](../../CHANGELOG.md).
 - The simulation-input digest currently includes pyproject.toml. A version-only edit therefore changes it. Generate a genuine compatible reference under the final package metadata and review numerical comparisons before release. Never relabel old manifests, bypass strict provenance, or pretend a version-only change proves changed physics.
 
 ## Code and documentation
