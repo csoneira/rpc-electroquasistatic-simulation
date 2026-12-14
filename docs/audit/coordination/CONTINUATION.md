@@ -1,3 +1,3 @@
 # RPC-113 | 2026-12-14
 
-Status: **PROMOTION_PENDING_CI**; owner **ChatGPT**. RPC-112 reference accepted; exact arrays, four NPZ hashes and CI passed. User flagged sparse public SVG; main had 10 vertices, develop 514. Candidate `f131417b84f01977c8c1c159efd16f27c51ca604` adds 514 small markers, retains ten snapshots. PR #44 → test. [Review](../reports/RPC-113-promotion.md). Verify exact CI, squash to test, verify test, merge to main, verify CI/Pages and tag v0.3.0. No new simulation.
+Status: **TEST_PROMOTION_CI_PENDING**; owner **ChatGPT**. PR #44 squash merged after all develop gates passed. Test `59bfb66f8262d95c40fbce757d4e6f3bd71dfcdf` tree identical to reviewed develop. PR #45 → main open. [Promotion evidence](../reports/RPC-113-test-promotion.md). Verify exact test push/PR CI; merge preserving history only when green; verify integrated main and Pages, then tag v0.3.0 and reconcile branches. No further simulation.
