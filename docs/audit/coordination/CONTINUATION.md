@@ -1,3 +1,4 @@
 # RPC-106R | 2026-12-14
 
-Status: READY; owner LOCAL CODEX. Candidate `cfcd6d23997910a31d7fa7b90601d269a8504721`. Prior local pytest collection blocked by incompatible pytest_asyncio; no GUI run. CI 3.11: 702 passed, sole expected stale-reference digest failure. [Execute isolated focused tests and GUI reproduction](../reports/RPC-106R-execution-packet.md). Disable plugin autoload only for focused tests. Same scientific gates and automatic publication. No merge or provenance bypass.
+Status: **GUI_REPRODUCED_REFERENCE_REFRESHED**; owner **ChatGPT**. Candidate `b40f402f35dd1d4b9a70a24f95b239b269a848cc`, PR #40. [Execution report](../reports/RPC-106R-execution.md).
+Execution exit 0, archive 0, elapsed 32 s. Review exact evidence and CI before acceptance.
