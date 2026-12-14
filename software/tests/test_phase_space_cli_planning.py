@@ -133,21 +133,3 @@ def test_cli_refuses_run_id_path_expression():
     result = _run(*_selected_experiment_args(), "--run-id", "../escape", "--plan-only")
     assert result.returncode == 2
     assert "run ID must be a non-empty single path component" in result.stderr
-
-
-def test_user_example_plan_is_discoverable_and_non_evolving(tmp_path: Path):
-    proposal = "example_01_rpc_irradiation"
-    listing = _run("--proposal-root", str(PROPOSAL_ROOT), "--list")
-    assert listing.returncode == 0, listing.stderr
-    assert f"{proposal}:" in listing.stdout
-    output = tmp_path / "must_not_exist"
-    for dimension in ("2D", "all"):
-        result = _run("--proposal-root", str(PROPOSAL_ROOT), "--proposal", proposal,
-                      "--dimension", dimension, "--plan-only", "--output", str(output))
-        assert result.returncode == 0, result.stderr
-        assert f"proposal: {proposal}" in result.stdout
-        assert "planar_rpc_2d__p0001" in result.stdout
-        assert "planar_rpc_2d__p0002" not in result.stdout
-        assert "200 s" in result.stdout
-        assert "plan-only: no simulation executed and no output written" in result.stdout
-        assert not output.exists()

@@ -164,20 +164,13 @@ def build_point_charge_closure_product(
         if table is not None
         else ()
     )
-    # The supported interval is the intersection of the contributing curves,
-    # not the union of their field knots. Match the runtime LUT contract.
-    table_low = table_high = None
+    selected_table_fields = np.asarray([])
     if table is not None:
-        bounds = []
-        for gap in selected_gaps:
-            for pressure in selected_pressures:
-                mask = (table["gap_mm"] == gap) & (table["pressure_mbar"] == pressure)
-                fields = table["field_kV_cm"][mask]
-                if not fields.size:
-                    raise ValueError("missing contributing charge-closure table curve")
-                bounds.append((float(np.min(fields)), float(np.max(fields))))
-        table_low = max(low for low, _ in bounds)
-        table_high = min(high for _, high in bounds)
+        selected_coordinates = (
+            np.isin(table["gap_mm"], selected_gaps)
+            & np.isin(table["pressure_mbar"], selected_pressures)
+        )
+        selected_table_fields = np.unique(table["field_kV_cm"][selected_coordinates])
 
     observed_min = np.inf
     observed_max = 0.0
@@ -189,6 +182,12 @@ def build_point_charge_closure_product(
     plotted_time: list[np.ndarray] = []
     sample_indices = set(
         np.linspace(0, len(states) - 1, min(8, len(states)), dtype=int).tolist()
+    )
+    table_low = (
+        float(np.min(selected_table_fields)) if selected_table_fields.size else None
+    )
+    table_high = (
+        float(np.max(selected_table_fields)) if selected_table_fields.size else None
     )
 
     for index, potential in enumerate(states):
@@ -221,11 +220,7 @@ def build_point_charge_closure_product(
         voltage_per_gap_V / gap_mm / 100.0,
         1.0,
     )
-    # Synthetic plotting samples must not manufacture upper-domain violations.
-    # Actual accepted-state samples above support are still evaluated using the
-    # configured warning/error policy and counted in the coverage metadata.
-    plot_high = table_high if table_high is not None else 1.05 * field_max
-    runtime_field = np.linspace(0.0, plot_high, 600)
+    runtime_field = np.linspace(0.0, 1.05 * field_max, 600)
     runtime_q_C, _ = evaluate_charge_closure(
         runtime_field * 1.0e5 / nominal_field_V_m, cfg
     )
@@ -381,8 +376,7 @@ def _draw_closure_page(pdf, *, point_id: str, metadata: dict, arrays: dict):
     if metadata.get("table_field_support_kV_cm"):
         low, high = metadata["table_field_support_kV_cm"]
         ax.axvspan(0.0, low, color="tab:orange", alpha=0.08)
-        xmax = max(float(arrays["runtime_field_kV_cm"][-1]),
-                   float(np.max(observed_field)) if len(observed_field) else 0.0)
+        xmax = float(arrays["runtime_field_kV_cm"][-1])
         if high < xmax:
             ax.axvspan(high, xmax, color="tab:red", alpha=0.07)
         ax.axvline(low, color="tab:orange", linewidth=0.8, linestyle=":")
