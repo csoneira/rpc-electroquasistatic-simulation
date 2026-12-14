@@ -1,0 +1,15 @@
+# RPC-110 — v0.2.0 development acceptance and promotion
+
+## Independent review (2026-12-14)
+
+Development candidate `3af88a148ec3ac0b9390134714dcf5d8ccfe980c`, producing revision `cfef78443fc88b5c2722639543b9f2b0adc63289`. RPC-109 [execution report](RPC-109-execution.md) confirms 38 s active execution, nine focused tests passed, GUI preview/plan/200 s run/timeline/analysis completed, exact numerical arrays and unchanged four NPZ hashes. The 20 s faulthandler traceback was a diagnostic stack dump during analysis, not a failed process; final exit 0. No physics or solver changes. The refreshed commit changes only two genuine manifests; both record digest `1638004ed4c4ddc601e3a30b3cc75be4ca6672ebd69b5eaea870d7afaf77eabb` and region completed one point. Six changed files versus test: changelog, version metadata, release policy/index, two manifests. No raw NPZ changes.
+
+Opened development → test PR #41, exact head above, test base `a3818f3686340cb6dadf18e8473afbd1317bf8fe`. User authorized v0.2.0 and required promotions/tag. No merge until development and PR gates pass. Then squash promotion, verify exact test product tree and its CI; test → main merge preserving history, verify main product and CI before annotated tag. Reconcile all three permanent branches without rewriting history. Tag via bounded local Git packet because connector has no tag action. Preserve all scientific limitations.
+
+## CI snapshot
+
+- EQS regression suite (pull_request, 49294965759): in_progress
+- Distribution checks (pull_request, 49294965771): completed / success
+- EQS regression suite (push, 49294758013): in_progress
+
+No new local simulations or tests necessary for this promotion unless evidence demands them.

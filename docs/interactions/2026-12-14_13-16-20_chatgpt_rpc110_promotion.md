@@ -1,0 +1,5 @@
+# RPC-110 promotion continuation
+
+UTC publication time 2026-12-14T13:16:20.473Z. User: continue.
+
+Verified main e625c88c44875e6aef47c6dbfe382dbb3dc187be, development 3af88a148ec3ac0b9390134714dcf5d8ccfe980c, test a3818f3686340cb6dadf18e8473afbd1317bf8fe. Actual RPC-109 report: exit 0, 38 s, nine focused tests passed, GUI complete, exact numerical comparison, identical four NPZ hashes, clean worktree, automatic reference and handover publication. Independently verified two genuine manifest changes and matching new digest; six release files differ versus test. Opened PR #41 development → test; CI snapshot [{"id":49294965759,"name":"EQS regression suite","event":"pull_request","status":"in_progress","conclusion":null},{"id":49294965771,"name":"Distribution checks","event":"pull_request","status":"completed","conclusion":"success"},{"id":49294758013,"name":"EQS regression suite","event":"push","status":"in_progress","conclusion":null}]. Await exact checks before authorized squash promotion; no new local execution or tag yet. Recorded next owner ChatGPT, no manual report transfer. No scientific scope changes.
