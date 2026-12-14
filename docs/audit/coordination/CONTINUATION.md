@@ -1,3 +1,3 @@
-# RPC-113 | 2026-12-14
+# RPC-114 | 2026-12-15
 
-Status: **MAIN_INTEGRATED_CI_PENDING**; owner **ChatGPT**. PR #45 merged after all test gates passed. Integrated revision `85a2669ce63b2cec3d049bc326dda15b017ae2d7`, product tree identical to test; only administrative differences. [Integration evidence](../reports/RPC-113-main-integration.md). Verify exact post-merge EQS/distribution/documentation and Pages deployment, then prepare immutable v0.3.0 tag (local Codex if necessary) and branch reconciliation. No further simulation.
+Status: READY; owner LOCAL CODEX. Integrated `85a2669ce63b2cec3d049bc326dda15b017ae2d7` passed all post-merge CI and Pages deployment. [Acceptance](../reports/RPC-114-release-acceptance.md). [Execution packet](../reports/RPC-114-execution-packet.md): verify exact public SVG, create annotated v0.3.0 at verified integration, preserve historical tags, reconcile test/develop without rewriting history. No simulation or source changes. ChatGPT verifies final remote evidence.
