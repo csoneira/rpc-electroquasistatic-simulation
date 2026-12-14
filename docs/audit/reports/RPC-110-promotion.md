@@ -17,3 +17,14 @@ No new local simulations or tests necessary for this promotion unless evidence d
 ## Documentation refinement before promotion
 
 User requested separate complete GUI and CLI workflows and explicit time plots for irradiation and applied HV alongside gas-field response. Development `5a845cc6056c0e933ebad1da62ebb31997eb50ac` changes only manual, SVG and changelog. GUI controls checked against actual source; CLI instructions retained from verified workflow. Figure uses all ten actual central snapshot voltages from RPC-109, converted via E = |ΔV|/g with g=0.3 mm; kV/cm = V/30. Nominal 100 kV/cm, calculated irradiation plateau approximately 92.33 kV/cm. Three aligned axes display constant 3 kV, 0/600/0 Hz/cm² step program at actual applied events 20/120 s, and sampled central gap-averaged normal field; field connecting lines are guides only. No raw-data or simulation digest changes. PR #41 now points to new exact candidate; previous CI acceptance cannot substitute for new checks. CI at review: [{"id":49295538440,"name":"EQS regression suite","event":"pull_request","status":"in_progress","conclusion":null},{"id":49295538803,"name":"Documentation","event":"pull_request","status":"completed","conclusion":"success"},{"id":49295537961,"name":"Distribution checks","event":"pull_request","status":"completed","conclusion":"success"},{"id":49295529580,"name":"EQS regression suite","event":"push","status":"in_progress","conclusion":null}]. No additional simulation required for documentation-only change.
+
+## Development-to-test promotion
+
+All four exact development candidate workflows passed: documentation 49295538803, EQS PR 49295538440, distribution 49295537961 and EQS push 49295529580. PR #41 squash-merged successfully to test at `667f0ffc18aea879c1e16ddd84098b10ae8e3918`. Independently verified closed/merged PR and equality of the complete development/test tree `edd04047c38b16554a7293fde8186ee0b172e53f`. Development history and original producing revision remain preserved. Main-side differences are exclusively audit/interaction documentation. Opened PR #42 test → main; do not merge until exact test push and PR checks pass. No numerical changes, new runs or tags.
+
+Test candidate checks at handover:
+
+- Distribution checks (pull_request, 49297049882): in_progress
+- EQS regression suite (pull_request, 49297047684): in_progress
+- Documentation (pull_request, 49297047866): completed / success
+- EQS regression suite (push, 49296989286): in_progress
