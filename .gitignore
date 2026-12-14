@@ -57,3 +57,9 @@ chat_summary.md
 /docs/debrief/*.out
 /docs/debrief/*.snm
 /docs/debrief/*.toc
+
+# Only the accepted, curated Example 01 reference run may be versioned.
+!/results/example_01_rpc_irradiation/
+/results/example_01_rpc_irradiation/*
+!/results/example_01_rpc_irradiation/reference/
+/results/example_01_rpc_irradiation/reference/analysis/
