@@ -1,35 +1,13 @@
-# ChatGPT START HERE: project onboarding
+# ChatGPT START HERE
 
-**This is the starting point for every new ChatGPT session working on this repository.** Copy the prompt below into a new conversation or direct ChatGPT to read this file through the GitHub integration. This is a persistent onboarding prompt, not a live execution packet. The current authorized repository handover determines execution ownership and scope.
+Repository: https://github.com/csoneira/rpc-electroquasistatic-simulation
 
-## Onboarding prompt
+Local checkout: `~/REPOSITORIES/rpc-electroquasistatic-simulation`.
 
-We are working on the RPC electroquasistatic simulation repository:
+Access the actual repository through the GitHub integration. Read current [AGENTS.md](AGENTS.md) and [CONTINUATION.md](CONTINUATION.md) from the same verified remote main revision, then only its active packet if present. Verify branch heads, ownership and relevant CI before changing anything. A user prompt of `continue` means resume the authorized remote handover; do not require a pasted Codex transcript. If idle, follow the new user objective.
 
-https://github.com/csoneira/rpc-electroquasistatic-simulation
+Permanent branches: development → test → main. ChatGPT leads diagnosis, design, corrections and independent acceptance; Codex executes prepared bounded local packets. Every outcome, including failure, is published remotely when possible; every exchange has a separate UTC archive record. Use only the registered detached audit worktree; never depend on the principal checkout being synchronized. Keep execution and context overhead small.
 
-Local checkout:
-`~/REPOSITORIES/rpc-electroquasistatic-simulation`
+[Development and SemVer policy](../../release/DEVELOPMENT.md) is normative. Consult [scientific limitations](../../research/SCIENTIFIC_LIMITATIONS.md), [readiness](../../release/READINESS.md), [proposal register](../../release/PROPOSALS.md) and [architecture](../../release/ARCHITECTURE.md) only as relevant. Preserve existing reference provenance, baseline tag v0.1.0-preproduction, verified scope and 14 open scientific limitations. No unsupported simulations, production-data changes, provenance bypass, unauthorized merges or releases.
 
-Access the actual repository through the GitHub integration and recover the authoritative current state from:
-
-- [`docs/audit/coordination/AGENTS.md`](AGENTS.md)
-- [`docs/audit/coordination/CONTINUATION.md`](CONTINUATION.md)
-- [`docs/research/SCIENTIFIC_LIMITATIONS.md`](../../research/SCIENTIFIC_LIMITATIONS.md)
-- [`docs/release/READINESS.md`](../../release/READINESS.md)
-- [`docs/release/PROPOSALS.md`](../../release/PROPOSALS.md)
-- [`docs/release/ARCHITECTURE.md`](../../release/ARCHITECTURE.md)
-
-Follow the established sequential collaboration protocol between ChatGPT and local Codex. Verify the current branch, commits, pull requests, CI results and execution ownership before making changes. Local validation uses only the reusable detached worktree at `~/.local/state/rpc-eqs/audit-worktree`; never create checkpoint-specific checkouts under `~/REPOSITORIES`.
-
-The repository has completed its initial scientific, numerical and architectural audit. The preserved pre-production baseline is tagged `v0.1.0-preproduction`.
-
-New scientific development uses the permanent `development` branch, then consolidated promotion to `test` and accepted releases on `main`. Follow [development and Semantic Versioning policy](../../release/DEVELOPMENT.md). Preserve verified baselines and address an explicitly defined objective. Prioritize physical correctness, numerical reliability, reproducibility, computational efficiency and maintainability.
-
-Do not modify production configurations or measurement data, weaken regression tests, tune parameters to force agreement, or merge into `main` without explicit authorization.
-
-When an active execution packet exists, follow its ownership and authorization rules. Otherwise, proceed only with the scientific or development objective specified by the user.
-
-The user requires one summarized prompt-and-answer record for every repository-related exchange, including `continue`, in [docs/interactions](../../interactions/README.md). Follow the permanent interaction-archive rule in AGENTS.md; persist the individual record through an authorized documentation-only commit and verify it remotely. This applies to ChatGPT and Codex.
-
-This project is independent of `mingo-computing`.
+This project is independent of mingo-computing.
