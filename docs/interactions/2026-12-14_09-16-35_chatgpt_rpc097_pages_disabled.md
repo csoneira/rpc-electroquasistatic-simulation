@@ -1,0 +1,7 @@
+# RPC-097 | Pages activation remains blocked
+
+- UTC record preparation time: 2026-12-14 09:16:35 (observed clock, not prompt receipt).
+- Agent: ChatGPT.
+- User prompt: reports actions/configure-pages@v5 Get Pages site failed / HTTP 404 after previous activation instructions.
+
+Verified RPC main `4429b7353976366fdcfd7e182f362331a1ba17f8`, actual deployment workflow, and GitHub repository metadata: private=true, has_pages=false, admin permission true. Comparison MINGO Computing: private=false, has_pages=true. Exact merged implementation 266ece73cab647a1922fd69ce88a6ab806281abf post-merge regression workflow 49251889347 success; documentation workflow 49251889341 failed only in deployment after successful MkDocs build. No manual dispatch found for checked main SHA. Workflow collection fetch rejected by connector; no Pages administration mutation supported. Official GitHub documentation confirms private repository Pages requires Pro/Team/Enterprise; actual user subscription and settings screen not verified. Do not retry until activation or choose alternative hosting. Do not make RPC repository public, add privileged tokens, or expose internal data to circumvent plan restriction. User to inspect Settings > Pages and share exact message if source option unavailable. If ineligible, recommend separate public documentation-only repository (requires approval, source remains private) or local MkDocs preview. No simulator, workflow or visibility changes made; no new deploy initiated. No Codex task.
