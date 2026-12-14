@@ -627,7 +627,11 @@ class RPC3DGeometryMixin:
                             detector_length_mm) * 1e-3
         if refine_features:
             critical.extend((-0.5 * spacer_length, 0.5 * spacer_length))
-        feed = self.cfg.get("hv_feed", {})
+        # Explicit JSON null is the same absent-feed configuration as an
+        # omitted key. Preserve the existing default mesh for both forms.
+        feed = self.cfg.get("hv_feed")
+        if feed is None:
+            feed = {}
         feed_center = float(feed.get("detector_tap_y_mm", 0.0)) * 1e-3
         feed_depth = float(feed.get("depth_mm", feed.get("width_mm", 2.0))) * 1e-3
         housing_depth = float(feed.get(
