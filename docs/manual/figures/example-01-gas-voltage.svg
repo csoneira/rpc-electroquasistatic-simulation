@@ -1,42 +1,103 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" role="img" aria-labelledby="title desc">
-<title id="title">Central gas-gap voltage at saved snapshots, Example 01</title>
-<desc id="desc">The ten observed snapshot values rise from 857 V at zero time to 3000 V before irradiation, fall to 2770 V during irradiation from 20 to 120 seconds, and recover to 3000 V at 200 seconds. Lines guide the eye only.</desc>
-<rect width="760" height="420" fill="white"/>
-<text x="86" y="25" font-family="sans-serif" font-size="17" font-weight="bold" fill="#19242e">Example 01: central gas-gap voltage</text>
-<rect x="148" y="58" width="310" height="290" fill="#eaf0f3"/>
-<text x="303" y="48" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#374b59">600 Hz/cm² irradiation</text>
-<path d="M86 348 H706" stroke="#dce2e6" fill="none"/><text x="77" y="352" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">0</text>
-<path d="M86 302.6875 H706" stroke="#dce2e6" fill="none"/><text x="77" y="306.6875" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">500</text>
-<path d="M86 257.375 H706" stroke="#dce2e6" fill="none"/><text x="77" y="261.375" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">1000</text>
-<path d="M86 212.0625 H706" stroke="#dce2e6" fill="none"/><text x="77" y="216.0625" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">1500</text>
-<path d="M86 166.75 H706" stroke="#dce2e6" fill="none"/><text x="77" y="170.75" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">2000</text>
-<path d="M86 121.4375 H706" stroke="#dce2e6" fill="none"/><text x="77" y="125.4375" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">2500</text>
-<path d="M86 76.125 H706" stroke="#dce2e6" fill="none"/><text x="77" y="80.125" text-anchor="end" font-family="sans-serif" font-size="12" fill="#263645">3000</text>
-<path d="M86 348 v5" stroke="#263645"/><text x="86" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">0</text>
-<path d="M148 348 v5" stroke="#263645"/><text x="148" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">20</text>
-<path d="M210 348 v5" stroke="#263645"/><text x="210" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">40</text>
-<path d="M272 348 v5" stroke="#263645"/><text x="272" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">60</text>
-<path d="M334 348 v5" stroke="#263645"/><text x="334" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">80</text>
-<path d="M396 348 v5" stroke="#263645"/><text x="396" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">100</text>
-<path d="M458 348 v5" stroke="#263645"/><text x="458" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">120</text>
-<path d="M520 348 v5" stroke="#263645"/><text x="520" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">140</text>
-<path d="M582 348 v5" stroke="#263645"/><text x="582" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">160</text>
-<path d="M644 348 v5" stroke="#263645"/><text x="644" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">180</text>
-<path d="M706 348 v5" stroke="#263645"/><text x="706" y="368" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#263645">200</text>
-<path d="M86 58 V348 H706" stroke="#263645" fill="none" stroke-width="1.2"/>
-<path d="M86 76.125 H706" stroke="#737e86" stroke-dasharray="5 4" fill="none"/>
-<polyline points="86,270.32179522604895 144.9,76.1298440021942 148,76.12781804850852 151.10000000000002,91.684109422436 179,96.9683272776748 454.90000000000003,96.969903228416 458,96.9699032284164 461.1,87.29786584934851 520,76.12614015419302 706,76.12500000199424" fill="none" stroke="#176b85" stroke-width="1.8"/>
-<circle cx="86" cy="270.32179522604895" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="144.9" cy="76.1298440021942" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="148" cy="76.12781804850852" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="151.10000000000002" cy="91.684109422436" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="179" cy="96.9683272776748" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="454.90000000000003" cy="96.969903228416" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="458" cy="96.9699032284164" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="461.1" cy="87.29786584934851" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="520" cy="76.12614015419302" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<circle cx="706" cy="76.12500000199424" r="3.1" fill="#176b85" stroke="white" stroke-width=".6"/>
-<text x="396" y="393" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#263645">Physical time (s)</text>
-<text transform="translate(22 202) rotate(-90)" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#263645">Central gas-gap voltage (V)</text>
-<text x="86" y="410" font-family="sans-serif" font-size="11" fill="#53616c">Markers: stored snapshots; connecting lines are guides to the eye. Dashed line: prescribed electrode voltage.</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="655" viewBox="0 0 900 655" role="img" aria-labelledby="title desc">
+<title id="title">Example 01: applied conditions and gas-field response</title>
+<desc id="desc">Three aligned time plots from 0 to 200 s. Applied HV is constant at 3 kV. Incident flux steps from zero to 600 Hz per square centimetre at 20 s and back to zero at 120 s. The central gap-averaged field increases from 28.57 to about 100 kV/cm, decreases to about 92.33 during irradiation and recovers. Ten stored field samples are marked; lines guide the eye.</desc>
+<rect width="900" height="655" fill="white"/>
+<g font-family="sans-serif" fill="#263645">
+<text x="100" y="25" font-size="19" font-weight="bold">Example 01: applied conditions and gas-field response</text>
+<text x="100" y="53" font-size="14" font-weight="bold">(a) Prescribed electrode voltage</text>
+<rect x="175.6" y="65" width="378" height="110" fill="#f1edf7"/>
+<path d="M100 175 H856" stroke="#dce2e6" fill="none"/><text x="91" y="179" text-anchor="end" font-size="12">0</text>
+<path d="M100 143.571 H856" stroke="#dce2e6" fill="none"/><text x="91" y="147.571" text-anchor="end" font-size="12">1</text>
+<path d="M100 112.143 H856" stroke="#dce2e6" fill="none"/><text x="91" y="116.143" text-anchor="end" font-size="12">2</text>
+<path d="M100 80.714 H856" stroke="#dce2e6" fill="none"/><text x="91" y="84.714" text-anchor="end" font-size="12">3</text>
+<path d="M100 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M175.6 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M251.2 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M326.8 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M402.4 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M478 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M553.6 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M629.2 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M704.8 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M780.4 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M856 65 V175" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M175.6 65 V175" stroke="#7351a1" stroke-dasharray="4 4" stroke-opacity=".65" fill="none"/>
+<path d="M553.6 65 V175" stroke="#7351a1" stroke-dasharray="4 4" stroke-opacity=".65" fill="none"/>
+<path d="M100 65 V175 H856" stroke="#263645" fill="none" stroke-width="1.2"/>
+<text transform="translate(24 120) rotate(-90)" text-anchor="middle" font-size="13">Applied HV (kV)</text>
+<text x="100" y="210" font-size="14" font-weight="bold">(b) Incident irradiation flux</text>
+<rect x="175.6" y="222" width="378" height="110" fill="#f1edf7"/>
+<path d="M100 332 H856" stroke="#dce2e6" fill="none"/><text x="91" y="336" text-anchor="end" font-size="12">0</text>
+<path d="M100 300.571 H856" stroke="#dce2e6" fill="none"/><text x="91" y="304.571" text-anchor="end" font-size="12">200</text>
+<path d="M100 269.143 H856" stroke="#dce2e6" fill="none"/><text x="91" y="273.143" text-anchor="end" font-size="12">400</text>
+<path d="M100 237.714 H856" stroke="#dce2e6" fill="none"/><text x="91" y="241.714" text-anchor="end" font-size="12">600</text>
+<path d="M100 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M175.6 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M251.2 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M326.8 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M402.4 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M478 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M553.6 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M629.2 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M704.8 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M780.4 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M856 222 V332" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M175.6 222 V332" stroke="#7351a1" stroke-dasharray="4 4" stroke-opacity=".65" fill="none"/>
+<path d="M553.6 222 V332" stroke="#7351a1" stroke-dasharray="4 4" stroke-opacity=".65" fill="none"/>
+<path d="M100 222 V332 H856" stroke="#263645" fill="none" stroke-width="1.2"/>
+<text transform="translate(24 277) rotate(-90)" text-anchor="middle" font-size="13">Flux (Hz/cm²)</text>
+<text x="100" y="367" font-size="14" font-weight="bold">(c) Calculated central gap-averaged field</text>
+<rect x="175.6" y="379" width="378" height="193" fill="#f1edf7"/>
+<path d="M100 572 H856" stroke="#dce2e6" fill="none"/><text x="91" y="576" text-anchor="end" font-size="12">0</text>
+<path d="M100 536.909 H856" stroke="#dce2e6" fill="none"/><text x="91" y="540.909" text-anchor="end" font-size="12">20</text>
+<path d="M100 501.818 H856" stroke="#dce2e6" fill="none"/><text x="91" y="505.818" text-anchor="end" font-size="12">40</text>
+<path d="M100 466.727 H856" stroke="#dce2e6" fill="none"/><text x="91" y="470.727" text-anchor="end" font-size="12">60</text>
+<path d="M100 431.636 H856" stroke="#dce2e6" fill="none"/><text x="91" y="435.636" text-anchor="end" font-size="12">80</text>
+<path d="M100 396.545 H856" stroke="#dce2e6" fill="none"/><text x="91" y="400.545" text-anchor="end" font-size="12">100</text>
+<path d="M100 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M175.6 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M251.2 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M326.8 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M402.4 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M478 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M553.6 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M629.2 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M704.8 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M780.4 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M856 379 V572" stroke="#dce2e6" stroke-dasharray="2 4" fill="none"/>
+<path d="M175.6 379 V572" stroke="#7351a1" stroke-dasharray="4 4" stroke-opacity=".65" fill="none"/>
+<path d="M553.6 379 V572" stroke="#7351a1" stroke-dasharray="4 4" stroke-opacity=".65" fill="none"/>
+<path d="M100 379 V572 H856" stroke="#263645" fill="none" stroke-width="1.2"/>
+<text transform="translate(24 475.5) rotate(-90)" text-anchor="middle" font-size="13">Gas field (kV/cm)</text>
+<path d="M100 80.714 H856" stroke="#8c4a19" stroke-width="2.5" fill="none"/>
+<text x="848" y="97.714" text-anchor="end" font-size="12" fill="#8c4a19">3 kV, constant</text>
+<path d="M100 332 H175.6 V237.714 H553.6 V332 H856" stroke="#7351a1" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+<text x="364.6" y="254.714" text-anchor="middle" font-size="12" fill="#7351a1">600 Hz/cm²</text>
+<path d="M100 396.545 H856" stroke="#737e86" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>
+<polyline points="100,521.87 171.82,396.549 175.6,396.547 179.38,406.587 213.4,409.997 549.82,409.998 553.6,409.998 557.38,403.756 629.2,396.546 856,396.545" fill="none" stroke="#176b85" stroke-width="2"/>
+<circle cx="100" cy="521.87" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="171.82" cy="396.549" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="175.6" cy="396.547" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="179.38" cy="406.587" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="213.4" cy="409.997" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="549.82" cy="409.998" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="553.6" cy="409.998" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="557.38" cy="403.756" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="629.2" cy="396.546" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<circle cx="856" cy="396.545" r="3.3" fill="#176b85" stroke="white" stroke-width=".7"/>
+<text x="848" y="388.545" text-anchor="end" font-size="12" fill="#53616c">Nominal: 100 kV/cm</text>
+<text x="372.16" y="433.003" text-anchor="middle" font-size="12" fill="#176b85">≈92.33 kV/cm under irradiation</text>
+<path d="M100 572 v5" stroke="#263645"/><text x="100" y="592" text-anchor="middle" font-size="12">0</text>
+<path d="M175.6 572 v5" stroke="#263645"/><text x="175.6" y="592" text-anchor="middle" font-size="12">20</text>
+<path d="M251.2 572 v5" stroke="#263645"/><text x="251.2" y="592" text-anchor="middle" font-size="12">40</text>
+<path d="M326.8 572 v5" stroke="#263645"/><text x="326.8" y="592" text-anchor="middle" font-size="12">60</text>
+<path d="M402.4 572 v5" stroke="#263645"/><text x="402.4" y="592" text-anchor="middle" font-size="12">80</text>
+<path d="M478 572 v5" stroke="#263645"/><text x="478" y="592" text-anchor="middle" font-size="12">100</text>
+<path d="M553.6 572 v5" stroke="#263645"/><text x="553.6" y="592" text-anchor="middle" font-size="12">120</text>
+<path d="M629.2 572 v5" stroke="#263645"/><text x="629.2" y="592" text-anchor="middle" font-size="12">140</text>
+<path d="M704.8 572 v5" stroke="#263645"/><text x="704.8" y="592" text-anchor="middle" font-size="12">160</text>
+<path d="M780.4 572 v5" stroke="#263645"/><text x="780.4" y="592" text-anchor="middle" font-size="12">180</text>
+<path d="M856 572 v5" stroke="#263645"/><text x="856" y="592" text-anchor="middle" font-size="12">200</text>
+<text x="478" y="614" text-anchor="middle" font-size="13">Physical time (s), common to all panels</text>
+<text x="100" y="637" font-size="11" fill="#53616c">Shading: irradiation interval. Field markers: saved snapshots; lines guide the eye.</text>
+</g></svg>

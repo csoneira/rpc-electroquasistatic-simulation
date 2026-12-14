@@ -9,7 +9,7 @@ First release planned under the permanent development → test → main workflow
 ### Added
 
 - Example 01, a named single-gap planar RPC irradiation/recovery experiment with independent physical and computational setups, a complete 200 s reference result, geometry inspection and GUI/CLI tutorial.
-- A dedicated Examples section in the user manual and a figure from genuine saved snapshots.
+- A dedicated Examples section in the user manual, separate GUI-only and CLI-only workflows, and a time-aligned figure of prescribed HV, irradiation flux and central gap-averaged field from genuine saved snapshots.
 - Regression tests for proposal resolution, null/absent HV feed in the auxiliary 3D geometry, GUI confirmation, reference protection and portable read-only analysis.
 - Permanent development, testing and release policy, including scientific and software verification categories and Semantic Versioning.
 
