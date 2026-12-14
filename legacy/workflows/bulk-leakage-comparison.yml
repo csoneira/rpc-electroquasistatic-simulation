@@ -48,7 +48,7 @@ jobs:
       - name: Run matched zero/finite leakage comparison
         run: |
           mkdir -p comparison
-          python legacy/compare_bulk_leakage.py \
+          python legacy/free_scripts/compare_bulk_leakage.py \
             --case "${{ matrix.case }}" \
             --layout "${{ matrix.layout }}" \
             --shape "${{ matrix.shape }}" \

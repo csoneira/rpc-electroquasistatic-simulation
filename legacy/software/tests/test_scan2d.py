@@ -373,7 +373,7 @@ def test_confirmation_flag_prints_both_variable_sets_and_aborts(tmp_path):
     completed = subprocess.run(
         [
             sys.executable,
-            "legacy/run_parameter_scan_2d.py",
+            "legacy/free_scripts/run_parameter_scan_2d.py",
             "minitrasgo_rpc",
             "--out-root",
             str(tmp_path),
@@ -398,7 +398,7 @@ def test_short_scan_generates_complete_point_figure_suite(tmp_path):
     subprocess.run(
         [
             sys.executable,
-            "legacy/run_parameter_scan_2d.py",
+            "legacy/free_scripts/run_parameter_scan_2d.py",
             "minitrasgo_rpc",
             "--out-root",
             str(tmp_path),
@@ -433,7 +433,7 @@ def test_charge_model_scan_generates_q_vs_e_comparison(tmp_path):
     subprocess.run(
         [
             sys.executable,
-            "legacy/run_parameter_scan_2d.py",
+            "legacy/free_scripts/run_parameter_scan_2d.py",
             "test_physics_charge_models",
             "--out-root",
             str(tmp_path),

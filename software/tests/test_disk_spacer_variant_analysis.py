@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "legacy" / "analyze_disk_spacer_variants.py"
+SCRIPT = ROOT / "legacy" / "free_scripts" / "analyze_disk_spacer_variants.py"
 
 
 def _imports(path: Path) -> set[str]:

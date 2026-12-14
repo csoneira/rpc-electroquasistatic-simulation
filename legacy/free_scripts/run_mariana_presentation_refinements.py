@@ -27,7 +27,7 @@ from matplotlib.patches import Circle, Rectangle
 import numpy as np
 import pandas as pd
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "software" / "src"))
 
 from mrpc_sim.config import load_config

@@ -15,7 +15,7 @@ from scipy.interpolate import RegularGridInterpolator
 from scipy.sparse import lil_matrix
 from scipy.sparse.linalg import cg
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
@@ -284,7 +284,7 @@ def main() -> None:
         if not path.exists():
             raise FileNotFoundError(
                 f"Missing temporal equilibrium: {path}. "
-                "Run scripts/run_corners_2d.py first."
+                "Run legacy/free_scripts/run_corners_2d.py first."
             )
         with np.load(path, allow_pickle=False) as source:
             global_eq = {

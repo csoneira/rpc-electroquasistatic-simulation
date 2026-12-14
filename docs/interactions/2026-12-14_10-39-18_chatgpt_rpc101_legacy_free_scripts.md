@@ -1,0 +1,7 @@
+# RPC-101 | Legacy free scripts
+
+- UTC record preparation time: 2026-12-14 10:39:18 (observed clock).
+- Agent: ChatGPT.
+- User prompt: move all loose scripts from legacy root into a subdirectory named free_scripts or similar.
+
+Inspected full legacy tree and all 28 loose Python files, searched for script references, inspected historical launchers and affected active tests. Moved all 28 into legacy/free_scripts/, with only location-dependent root/sibling path and launcher-hint changes. Preserve existing legacy subdirectories, non-script documents and Makefile entry point; update Make recipes, archived workflow/test paths and legacy plotting error hints, active test_microgap_local.py and test_disk_spacer_variant_analysis.py paths only. Add directory inventory/index, update legacy README, report and handover. Direct administrative FF to main under prior instruction to integrate organization changes into main. No source physics/config/data/results or scientific algorithm changes, no local execution or historical workflow validation. Existing superseded imports/config paths are not certified runnable. Historical records retain old paths. Prior RPC-100 CI passed. Standard new commit CI to be checked separately. No branch deletion; user can fast-forward locally without Codex.

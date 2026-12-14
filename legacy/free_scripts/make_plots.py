@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import sys
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "software" / "src"))
 
 from mrpc_sim.config import load_config
@@ -192,7 +192,7 @@ def validate_snapshot_stationarity(path, cfg):
     if problems:
         raise ValueError(
             "Results are not validated equilibrium states; rerun "
-            "scripts/run_corners.py. " + "; ".join(problems)
+            "legacy/free_scripts/run_corners.py. " + "; ".join(problems)
         )
 
 
@@ -281,8 +281,8 @@ def main():
         p.error(
             "missing simulation result file(s):\n  "
             + missing_text
-            + "\nGenerate standard results with: python3 scripts/run_corners.py"
-            + "\nGenerate mesh-validation results with: python3 scripts/benchmark_mesh.py"
+            + "\nGenerate standard results with: python3 legacy/free_scripts/run_corners.py"
+            + "\nGenerate mesh-validation results with: python3 legacy/free_scripts/benchmark_mesh.py"
         )
 
     if equilibrium_figures & selected:

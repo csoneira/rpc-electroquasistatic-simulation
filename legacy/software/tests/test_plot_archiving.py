@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 def load_make_plots_module():
-    script = Path(__file__).parents[2] / "legacy" / "make_plots.py"
+    script = Path(__file__).resolve().parents[2] / "free_scripts" / "make_plots.py"
     spec = importlib.util.spec_from_file_location("make_plots", script)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -70,7 +70,7 @@ def _validate_equilibrium_times(df, cfg):
     if problems:
         raise ValueError(
             "Equilibrium results do not match the configured end times; rerun "
-            "scripts/run_corners.py. " + "; ".join(problems)
+            "legacy/free_scripts/run_corners.py. " + "; ".join(problems)
         )
 
 
@@ -986,7 +986,7 @@ def plot_time_history(
         if missing:
             raise ValueError(
                 "time_history.csv predates field-statistics output; rerun "
-                "scripts/run_corners.py (missing: " + ", ".join(sorted(missing)) + ")"
+                "legacy/free_scripts/run_corners.py (missing: " + ", ".join(sorted(missing)) + ")"
             )
         fig, axes = plt.subplots(
             nrows,

@@ -30,7 +30,7 @@ Examples retained here include:
 
 The files were moved out of the top-level `scripts/` directory on **2026-10-16** so that the repository's normal user surface exposes one unambiguous execution path.
 
-Where practical, old commands remain runnable with `legacy/<script>.py`. Some archived documents intentionally retain historical paths as provenance; `docs/README.md` explains that historical notes can mention superseded commands.
+The standalone historical scripts are grouped under [`free_scripts/`](free_scripts/README.md). Invoke them, where practical, from the repository root as `python legacy/free_scripts/<script>.py`. Some archived documents intentionally retain historical paths as provenance; `docs/README.md` explains that historical notes can mention superseded commands.
 
 If one of these workflows becomes active research again, migrate its physical parameterization into the canonical phase-space/configuration layer and its reductions into `mrpc_analysis` or an analysis-only study script rather than extending the legacy runner.
 

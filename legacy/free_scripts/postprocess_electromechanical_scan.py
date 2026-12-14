@@ -17,8 +17,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-POINT_POSTPROCESSOR = REPO_ROOT / "scripts" / "postprocess_electromechanics.py"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+POINT_POSTPROCESSOR = Path(__file__).resolve().with_name("postprocess_electromechanics.py")
 
 
 def _arguments() -> argparse.Namespace:

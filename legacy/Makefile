@@ -15,19 +15,19 @@ help:
 	@echo "Pass SCAN_FLAGS and SCAN_DEFINITIONS as needed for historical scans."
 
 reference-1d-corners:
-	$(PYTHON) legacy/run_corners.py --config configs/global/defaults/default.json
+	$(PYTHON) legacy/free_scripts/run_corners.py --config configs/global/defaults/default.json
 
 compatibility-2d-corners:
-	$(PYTHON) legacy/run_corners_2d.py --config configs/global/defaults/default.json --out results/temporal2d
+	$(PYTHON) legacy/free_scripts/run_corners_2d.py --config configs/global/defaults/default.json --out results/temporal2d
 
 electromechanics-test:
-	$(PYTHON) legacy/run_parameter_scan_2d.py test_electromechanical_two_lines --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
-	$(PYTHON) legacy/postprocess_electromechanics.py
+	$(PYTHON) legacy/free_scripts/run_parameter_scan_2d.py test_electromechanical_two_lines --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) legacy/free_scripts/postprocess_electromechanics.py
 
 electromechanics-250um-scan:
-	$(PYTHON) legacy/run_parameter_scan_2d.py electromechanical_250um_distance_scan --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
-	$(PYTHON) legacy/postprocess_electromechanical_scan.py
+	$(PYTHON) legacy/free_scripts/run_parameter_scan_2d.py electromechanical_250um_distance_scan --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) legacy/free_scripts/postprocess_electromechanical_scan.py
 
 flux-saturation-test:
-	$(PYTHON) legacy/run_parameter_scan_2d.py timing_rpc_flux_saturation --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
-	$(PYTHON) legacy/make_flux_saturation_figure.py
+	$(PYTHON) legacy/free_scripts/run_parameter_scan_2d.py timing_rpc_flux_saturation --definitions $(SCAN_DEFINITIONS) $(SCAN_FLAGS)
+	$(PYTHON) legacy/free_scripts/make_flux_saturation_figure.py
