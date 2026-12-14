@@ -2,9 +2,9 @@
 
 All official releases follow [Semantic Versioning 2.0.0](https://semver.org/). The authoritative released revision is the immutable Git tag; scientific provenance is recorded independently in the result manifests.
 
-## 0.2.0
+## 0.3.0
 
-First release planned under the permanent development → test → main workflow. Release publication and date are determined by the verified annotated tag `v0.2.0`, not by this preparatory changelog entry.
+First release planned under the permanent develop → test → main workflow. Release publication and date are determined by the verified annotated tag `v0.3.0`, not by this preparatory changelog entry.
 
 ### Added
 
@@ -30,4 +30,4 @@ First release planned under the permanent development → test → main workflow
 
 ## Previous baseline
 
-The existing `v0.1.0-preproduction` tag is preserved as the earlier audit baseline. Historical evidence remains in the repository; this changelog does not retroactively label it an official stable release.
+The existing `v0.1.0-preproduction` tag is preserved as the earlier audit baseline. The historical annotated `v0.2.0` tag (2026-12-03, commit `322e0f6`, package metadata 0.1.0) is retained unchanged; it denotes a numerical verification milestone, not this release. Historical evidence remains in the repository; this changelog does not retroactively label it an official stable release.
