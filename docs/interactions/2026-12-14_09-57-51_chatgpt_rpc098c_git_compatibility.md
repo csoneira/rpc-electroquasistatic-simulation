@@ -1,0 +1,7 @@
+# RPC-098C | Git compatibility correction
+
+- UTC record preparation time: 2026-12-14 09:57:51 (observed clock).
+- Agent: ChatGPT.
+- User prompt: provides Codex report that merge-tree --write-tree is unsupported, exit 128; no ref changes, local f56455d and original 580323a remain, stashes/tags/worktrees unchanged.
+
+Verified main 2b49cd89b75625d4eda06fa1feaab384010bbb97, CI 49258681288 success, RPC-098B handover and branch tip fced585f49ee10ba1213df9566c80102c3a616f7. Actual local Git version/objects not directly accessible. Replaced unsupported merge-tree with older-Git-compatible temporary index: read remote tree, add verified blob with identical regular-file mode, write tree; require exact single addition, three identical record blobs and all three parent histories. Tested construction in isolated synthetic Git repository, successful tree delta and parent ancestry; not actual local repo or old Git binary. Published RPC-098C and handover under existing user authorization. No local or remote history reconciliation, branch deletion, source changes or scientific operations performed. Codex to fetch remote instructions and execute updated packet; no Git upgrade necessary for this method, subject to local checks.

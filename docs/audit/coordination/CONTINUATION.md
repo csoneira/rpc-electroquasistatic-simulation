@@ -1,7 +1,7 @@
-# RPC-098B | 2026-12-14
+# RPC-098C | 2026-12-14
 
-Status: **READY — updated authorized reconciliation and exact branch cleanup**. Owner: local Codex. Supersedes RPC-098 and RPC-098A. Latest Codex reports prior rebase changed local 580323a to f56455d; original record reportedly intact, no deletion. Main parent of READY commit e9574bd23c5f8c6b3f082b7800015b1158307606, CI 49257941117 passed.
+Status: **READY — older-Git-compatible authorized reconciliation**. Owner: local Codex. Supersedes RPC-098B. RPC-098B stopped at merge-tree --write-tree unsupported (exit 128), no ref changes. Local f56455d, original 580323a reportedly intact. Parent of READY commit 2b49cd89b75625d4eda06fa1feaab384010bbb97, CI 49258681288 passed.
 
-- [RPC-098B packet](../reports/RPC-098B.md): fetch and read instructions from origin/main BEFORE synchronization. Verify rebased tip and original object, own-parent diffs and identical blob; exact union via merge-tree, one commit-tree with remote, rebased local and original parents; FF and normal push. Same authorized documentation reconciliation, preserving both local identities. No further rebase/reset/force main. Stop if invariant fails.
-- Delete only fully merged docs/prototype-user-manual at fced585f49ee10ba1213df9566c80102c3a616f7 and verified identical counterparts. 300 s aggregate, 60 s commands. Preserve other refs, tags, stashes, worktrees/results. No tests/simulations or new artifact directory.
-- Publish RPC-098B-execution.md, distinct interaction records and handover, return CHATGPT. Remote-first protocol clarified to prevent stale instructions.
+- [RPC-098C packet](../reports/RPC-098C.md): fetch and read remote instructions FIRST. Same verified local/original commits and record; construct exact remote tree plus one blob using temporary index (read-tree, update-index, write-tree), not merge-tree. Synthetic construction test passed. Verify exact delta, mode/blob and three parents; FF and normal push. No reset/rebase/force main.
+- Then remove only merged docs/prototype-user-manual at fced585f49ee10ba1213df9566c80102c3a616f7 and verified identical counterparts. 300 s aggregate, 60 s commands. Preserve other refs, tags, stashes, worktrees/results. No tests/simulations/new persistent artifact directory.
+- Publish RPC-098C-execution.md, distinct interaction records and handover; return CHATGPT. Stop on mismatch.
