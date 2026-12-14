@@ -1,6 +1,7 @@
-# RPC-098 | 2026-12-14
+# RPC-098A | 2026-12-14
 
-Status: **BLOCKED — local documentation commit divergence; awaiting explicit reconciliation authorization**. Owner: CHATGPT. Codex reports clean local main one ahead/five behind remote 2374cbf; local-only 580323a (parent dfe006c) reportedly adds one interaction record. Remote changes since parent docs-only; CI 49256119095 passed. Local object unavailable remotely; exact parent-relative diff must be checked locally.
+Status: **READY — authorized reconciliation and exact branch cleanup**. Owner: local Codex. User explicitly authorized both the documentation-only reconciliation merge and removal of docs/prototype-user-manual. [Execution packet](../reports/RPC-098A.md) supersedes previous blocked proposal. 300 s aggregate, 60 s command limits.
 
-- [Reconciliation proposal](../reports/RPC-098-reconciliation.md): one merge commit with remote main first parent, original local commit second, exact tree union (only added interaction file vs remote), then local FF and normal remote push. No reset/rebase/force or wholesale tree replacement. NOT authorized until user approves.
-- Original local inventory incomplete. Remote docs/prototype-user-manual fully merged, exact tip fced585f; deletion requires specific authorization. Preserve stashes/tags/worktrees/results and relocated archive. Prior audits/Pages closed; no scientific work. ChatGPT handles analysis, Codex bounded commands only.
+- Local 580323a reportedly adds one interaction file; verify own-parent diff, exact blob and clean checkout. Build exact union with merge-tree and commit-tree (remote first parent, original local second), FF locally and push normally. No reset/rebase/force main. Preserve both histories. Remote parent of READY commit 18c36a38bf7d6abfc4e5c214661e67685f024311, CI 49257442390 passed.
+- Then verify local/remote refs and remove only docs/prototype-user-manual at fced585f49ee10ba1213df9566c80102c3a616f7 using exact lease, identical nonchecked-out local counterpart via -d, identical stale tracking ref if necessary. Preserve all else. No tests/simulations or new artifact directory.
+- Publish RPC-098A-execution.md, distinct interaction records and EXECUTED/PARTIAL/BLOCKED handover, return CHATGPT. If blocked before reconciliation do not create divergent archive commits. Prior audits/Pages closed.
