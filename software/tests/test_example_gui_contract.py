@@ -63,3 +63,20 @@ def test_gui_confirmation_authorizes_child_without_second_cli_prompt(monkeypatch
     assert command[command.index("--run-id") + 1] == "test-run"
     assert "--stop-after-steps" not in command
     assert callback == app._simulation_finished
+
+
+@pytest.mark.parametrize("resume", [False, True])
+@pytest.mark.parametrize("target", ["checkout", "reserved_name", "descendant"])
+def test_distributed_example_reference_cannot_be_simulated_into(tmp_path, monkeypatch, resume, target):
+    from mrpc_sim.proposal import run as runner
+
+    plan = build_proposal_plan(ROOT / "configs/specific/proposals",
+                               "example_01_rpc_irradiation")
+    shipped = ROOT / "results/example_01_rpc_irradiation/reference"
+    path = {"checkout": shipped, "reserved_name": tmp_path / "reference",
+            "descendant": shipped / "accidental-child"}[target]
+    # Fail before any filesystem or writer work, even if the protection regresses.
+    monkeypatch.setattr(runner, "validate_run_paths", Mock(side_effect=AssertionError("write preflight reached")))
+    with pytest.raises(ValueError, match="reference is read-only"):
+        runner.execute_proposal_to_store(plan, path, resume=resume)
+    runner.validate_run_paths.assert_not_called()
