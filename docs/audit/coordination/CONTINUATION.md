@@ -1,3 +1,3 @@
 # RPC-113 | 2026-12-14
 
-Status: **TEST_PROMOTION_CI_PENDING**; owner **ChatGPT**. PR #44 squash merged after all develop gates passed. Test `59bfb66f8262d95c40fbce757d4e6f3bd71dfcdf` tree identical to reviewed develop. PR #45 → main open. [Promotion evidence](../reports/RPC-113-test-promotion.md). Verify exact test push/PR CI; merge preserving history only when green; verify integrated main and Pages, then tag v0.3.0 and reconcile branches. No further simulation.
+Status: **MAIN_INTEGRATED_CI_PENDING**; owner **ChatGPT**. PR #45 merged after all test gates passed. Integrated revision `85a2669ce63b2cec3d049bc326dda15b017ae2d7`, product tree identical to test; only administrative differences. [Integration evidence](../reports/RPC-113-main-integration.md). Verify exact post-merge EQS/distribution/documentation and Pages deployment, then prepare immutable v0.3.0 tag (local Codex if necessary) and branch reconciliation. No further simulation.
