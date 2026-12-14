@@ -1,7 +1,6 @@
-# RPC-099 | 2026-12-14
+# RPC-100 | 2026-12-14
 
-Status: **MERGED — post-merge verification pending**. Owner: CHATGPT. No local READY task. User authorized PR #39 merge. Exact candidate b57093883d5341f3fe710a81367af75335c276a9 merged as ee057b7947e69dddbb2056801f010e08ddaa5017; complete tree union 1,325 entries, no unexpected or protected-path changes. [Integration report](../reports/RPC-099-integration.md).
+Status: **Documentation organization complete; no local READY task**. Owner: CHATGPT. User explicitly requested documentation cleanup and integration into main. RPC-099 merged ee057b7; exact post-merge regression 49264312696, distribution 49264312615 and Pages build/deploy 49264312595 all passed. Pages URL https://csoneira.github.io/rpc-electroquasistatic-simulation/. RPC-098C remains closed.
 
-- Root now five conventional files; MkDocs docs/website, build backend software/packaging, Make implementation software/orchestration. Candidate CI all passed: 695 tests/4 warnings on both Python versions, 234 exact resources plus source bytes in both wheel types at both setuptools versions, strict docs build.
-- Exact merge distribution CI 49264312615 passed; regression 49264312696 and documentation 49264312595 pending at inspection. ChatGPT to verify those, including Pages deployment. No local tests/simulations; no scientific validation changes. pyproject digest changes as designed.
-- refactor/root-tooling-layout fully merged but retained (no deletion authorization). User may clean FF main after closeout; preserve stashes/tags/worktrees/results. RPC-098C closed.
+- [RPC-100 organization report](../reports/RPC-100-docs-layout.md): move living register to docs/research/SCIENTIFIC_LIMITATIONS.md; all 14 IDs/status/evidence preserved, only relative links adjusted. Categorized docs index, research/debrief/release indexes, active navigation corrected. Remove only generated tracked LaTeX intermediates; preserve TeX, PDFs, figures, archived evidence and historical paths in records. No scientific/source/config/data/results changes.
+- No local tests or Codex execution required; clean FF principal main when desired. Check this documentation commit's CI separately. Fully merged refactor/root-tooling-layout retained pending explicit branch-deletion authorization. Preserve tags, stashes, worktrees and local results. No new scientific task authorized.

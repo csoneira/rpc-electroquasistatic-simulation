@@ -1,21 +1,25 @@
 # Project documentation
 
-- [User manual](manual/index.md): introductory operational guidance.
-- [Website maintenance](website/README.md): MkDocs configuration, local preview and deployment.
+This index separates scientific reference material, current research questions, user guidance, publication work, and development records. Each directory has a distinct responsibility.
 
-The maintained scientific reference is the ordered book in [`library/`](library/00_BOOK_GUIDE.md). It gathers the physical model, numerical principles, research evidence, literature, and lessons from development. It is intentionally independent of the current code layout and operational instructions.
+| Directory | Purpose |
+| --- | --- |
+| [library/](library/00_BOOK_GUIDE.md) | Maintained scientific reference book: physics, numerical methods, evidence, and bibliography. |
+| [research/](research/README.md) | Living scientific limitations and future research register, with evidence and closure criteria. |
+| [manual/](manual/index.md) | User-facing installation, proposal, run, and analysis guidance. |
+| [website/](website/README.md) | MkDocs configuration, documentation dependencies, preview and deployment. |
+| [article/](article/README.md) | Current manuscript source and retained compiled snapshot. |
+| [debrief/](debrief/README.md) | Project briefings, presentations, historical collaborator reports and corrections. |
+| [release/](release/README.md) | Operational scope, software readiness, supported proposals and architecture. |
+| [audit/](audit/README.md) | Technical review evidence, development coordination and prior handovers. |
+| [interactions/](interactions/README.md) | Chronological, append-only user-agent interaction records. |
+| [legacy/](legacy/README.md) | Superseded documentation, earlier drafts and source-migration provenance. |
 
-The current article manuscript is in [`article/`](article/README.md). The previous documentation tree and earlier article drafts are preserved in [`legacy/`](legacy/README.md). `legacy/junk/` contains material deliberately excluded from the maintained reference because it is obsolete, highly circumstantial, or a duplicate. A migration register in `legacy/book_migration/` records document disposition; it is not part of the scientific book.
+## Where to start
 
-## Scientific limitations and open research
+- Scientific study: [reference book](library/00_BOOK_GUIDE.md) and [open scientific limitations](research/SCIENTIFIC_LIMITATIONS.md).
+- Running the software: [user manual](manual/index.md) and [release scope](release/READINESS.md).
+- Development and audit: [onboarding](audit/coordination/CHATGPT_START_HERE.md), [agent protocol](audit/coordination/AGENTS.md) and [current handover](audit/coordination/CONTINUATION.md).
+- Writing or presenting: [article workspace](article/README.md) and [debrief archive](debrief/README.md).
 
-- **[Scientific limitations and research backlog](SCIENTIFIC_LIMITATIONS.md)**: prioritized open scientific/numerical questions, evidence and proposed resolution criteria.
-
-## Production and release preparation
-
-- [Production reliability review (RPC-086)](audit/reports/RPC-086.md): operational failure-safety and provenance verification.
-- [Interaction archive](interactions/README.md): one record per user-agent exchange.
-- [Release readiness and bounded validation gates](release/READINESS.md)
-- [Proposal register and scientific disposition](release/PROPOSALS.md)
-- [Production architecture and code map](release/ARCHITECTURE.md)
-- [Audit and development records](audit/README.md), including [agent protocol](audit/coordination/AGENTS.md), [current handover](audit/coordination/CONTINUATION.md), reports and historical archives.
+The living register formerly at `docs/SCIENTIFIC_LIMITATIONS.md` is now in [research/](research/SCIENTIFIC_LIMITATIONS.md). Historical records retain the paths and facts applicable to their producing revision. They are not current execution instructions. The public website publishes only the curated manual; other documentation is not included in its build.

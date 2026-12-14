@@ -8,3 +8,5 @@ This directory preserves the audit trail without exposing development-only docum
 - [Reports](reports/): numbered RPC audit records, [implementation report](reports/IMPLEMENTATION_REPORT.md) and [December 3 source-audit corrections](reports/audit_corrections_2026-12-03.md). These are historical evidence, not current execution instructions.
 - [Archive](archive/): frozen earlier handover, superseded agent notes and [historical study artifact retrieval](archive/historical_artifacts.md). Historical text may retain original paths; numbered reports now live in reports/.
 - [Release readiness](../release/READINESS.md), [proposal register](../release/PROPOSALS.md) and [architecture](../release/ARCHITECTURE.md): maintained operational scope. The [scientific reference book](../library/00_BOOK_GUIDE.md) remains the maintained physical/numerical reference.
+
+The [living scientific limitations register](../research/SCIENTIFIC_LIMITATIONS.md) is maintained separately from the software audit. Historical reports and interactions retain their original revision context.

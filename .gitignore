@@ -37,3 +37,23 @@ chat_summary.md
 /.venv-docs/
 /site/
 /docs/website/site/
+
+# Regenerable LaTeX intermediates in active document workspaces (retain PDFs)
+/docs/article/*.aux
+/docs/article/*.log
+/docs/article/*.synctex.gz
+/docs/article/*.fdb_latexmk
+/docs/article/*.fls
+/docs/article/*.nav
+/docs/article/*.out
+/docs/article/*.snm
+/docs/article/*.toc
+/docs/debrief/*.aux
+/docs/debrief/*.log
+/docs/debrief/*.synctex.gz
+/docs/debrief/*.fdb_latexmk
+/docs/debrief/*.fls
+/docs/debrief/*.nav
+/docs/debrief/*.out
+/docs/debrief/*.snm
+/docs/debrief/*.toc

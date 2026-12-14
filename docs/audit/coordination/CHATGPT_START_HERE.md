@@ -15,7 +15,7 @@ Access the actual repository through the GitHub integration and recover the auth
 
 - [`docs/audit/coordination/AGENTS.md`](AGENTS.md)
 - [`docs/audit/coordination/CONTINUATION.md`](CONTINUATION.md)
-- [`docs/SCIENTIFIC_LIMITATIONS.md`](../../SCIENTIFIC_LIMITATIONS.md)
+- [`docs/research/SCIENTIFIC_LIMITATIONS.md`](../../research/SCIENTIFIC_LIMITATIONS.md)
 - [`docs/release/READINESS.md`](../../release/READINESS.md)
 - [`docs/release/PROPOSALS.md`](../../release/PROPOSALS.md)
 - [`docs/release/ARCHITECTURE.md`](../../release/ARCHITECTURE.md)

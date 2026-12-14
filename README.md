@@ -66,7 +66,7 @@ To optimize the numerical solve, start in `stage1_run/step_2_eqs_evolution/spati
 
 See the ordered [project book](docs/library/00_BOOK_GUIDE.md) for the physical model, numerical stages, proposal workflow, evidence, bibliography, and historical-source register. The current manuscript is in `docs/article/`; previous documentation and article drafts are in `docs/legacy/`.
 
-For the open scientific research and validation backlog, see [Scientific limitations](docs/SCIENTIFIC_LIMITATIONS.md). For the current production scope, proposal classification, outstanding validation and limitations, see [release readiness](docs/release/READINESS.md), the [proposal register](docs/release/PROPOSALS.md), and the [production code map](docs/release/ARCHITECTURE.md). These are revision-specific operational documents; the scientific reference book remains separate.
+For the open scientific research and validation backlog, see [Scientific limitations](docs/research/SCIENTIFIC_LIMITATIONS.md). For the current production scope, proposal classification, outstanding validation and limitations, see [release readiness](docs/release/READINESS.md), the [proposal register](docs/release/PROPOSALS.md), and the [production code map](docs/release/ARCHITECTURE.md). These are revision-specific operational documents; the scientific reference book remains separate.
 
 Development coordination and audit records are indexed in [docs/audit/](docs/audit/README.md). Agents must explicitly read the [protocol](docs/audit/coordination/AGENTS.md) and [current handover](docs/audit/coordination/CONTINUATION.md); no root-level agent instructions are required by the simulator.
 
@@ -368,7 +368,7 @@ Use profiles, percentiles, active-column fractions and finite-region metrics rat
   workflow, physical and numerical model, tutorial, evidence limits, research
   programme, bibliography, and file-by-file source register.
 - The clean-start article source is [`docs/article/paper.tex`](docs/article/paper.tex);
-  its outstanding scientific and submission work is in `docs/article/TODO.md`.
+  article-writing guidance is in the [article workspace index](docs/article/README.md), and unresolved scientific questions are in the [research register](docs/research/SCIENTIFIC_LIMITATIONS.md).
 - Superseded documentation and article versions are preserved in
   [`docs/legacy/`](docs/legacy/README.md), with low-value circumstantial material
   identified under `docs/legacy/junk/`.

@@ -4,6 +4,8 @@ This book gathers the physical model, numerical principles, scientific evidence,
 
 Older source documents remain archived under [`../legacy/`](../legacy/README.md). An archival register records where source documents were moved; it is migration bookkeeping, not a chapter of the scientific reference.
 
+For the living, revision-specific register of unresolved scientific questions and evidence gates, see [research](../research/README.md). The reference book remains a durable scientific synthesis rather than the active work register.
+
 ## Reading order
 
 1. [Scientific scope and experiment logic](01_EXPERIMENT_LOGIC_AND_SCOPE.md) — model boundary, experiment concepts, and evidence discipline.
