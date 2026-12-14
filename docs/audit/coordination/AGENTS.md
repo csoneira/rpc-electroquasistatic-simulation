@@ -1,6 +1,6 @@
 # Agent protocol
 
-Repository: csoneira/rpc-electroquasistatic-simulation. Permanent branches: develop (product changes), test (consolidated verification), main (accepted releases and administrative records). During RPC-111 the old remote name development is retained until the authorized native rename is verified. This naming decision supersedes old branch references. Follow [release policy](../../release/DEVELOPMENT.md).
+Repository: csoneira/rpc-electroquasistatic-simulation. Permanent branches: develop (product changes), test (consolidated verification), main (accepted releases and administrative records). Native rename from development to develop verified in RPC-112; historical branch names remain historical. Follow [release policy](../../release/DEVELOPMENT.md).
 
 1. A user saying `continue` is sufficient. Fetch origin/main without pruning; read only its AGENTS, CONTINUATION and linked active packet from the same commit. Check owner, target branch, expected SHA and scope. No active packet: stop unless the user gives a new objective. No concurrent work or manual relay of reports.
 2. ChatGPT designs, reviews, commits product changes on develop, checks CI and manages authorized promotions. Codex executes the prepared bounded packet, returns measured evidence, and writes only explicitly authorized artifacts. No independent fixes on test/main or discretionary investigations.

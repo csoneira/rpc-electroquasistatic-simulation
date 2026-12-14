@@ -1,4 +1,3 @@
-# RPC-111 | 2026-12-14
+# RPC-112 | 2026-12-14
 
-Status: **PARTIAL/BLOCKED**; owner **ChatGPT**. Development candidate `da53631d4e164f04a14e241b6cc6446453663c36`, target v0.3.0; verify actual branch rename result before any further action. [Execution report](../reports/RPC-111-execution.md).
-Execution exit 1, archive 0, elapsed 7 s. Review exact evidence and CI before acceptance.
+Status: READY; owner LOCAL CODEX. Rename verified: develop, test, main only. RPC-111 stopped before simulation due to transient old/new ref visibility. Candidate `da53631d4e164f04a14e241b6cc6446453663c36`; CI 708 passed, one expected reference digest mismatch per Python version. [Execution packet](../reports/RPC-112-execution-packet.md): complete genuine v0.3.0 reference regeneration, exact comparison and publication. No rename, solver changes, merge or tag. ChatGPT reviews evidence and CI afterward.
