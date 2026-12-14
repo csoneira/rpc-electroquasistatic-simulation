@@ -162,7 +162,7 @@
     "supersteps": 511
   },
   "execution_environment": {
-    "git_revision": "078495071ed6d5a5cc718b275f7444d13443b6e6",
+    "git_revision": "cfef78443fc88b5c2722639543b9f2b0adc63289",
     "numpy": "2.2.6",
     "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
     "python": "3.10.12",
@@ -369,7 +369,7 @@
     "spacer_shape": "disk",
     "type": "WorldRPCSpec"
   },
-  "proposal_execution_identity": "77c386849a7bbebb7876593356b49c7a011171cfc46e49c5ff4919d0e0ad8f6f",
+  "proposal_execution_identity": "597b3a2ad220b67a8523a41a899961f4465d5d467a4d738004a30c02329610e8",
   "schema_version": 3,
-  "simulation_input_digest": "857a8ceadcb49389cbc0be306104f5c47d56028ac3d24cef26a54e0ef58922dc"
+  "simulation_input_digest": "1638004ed4c4ddc601e3a30b3cc75be4ca6672ebd69b5eaea870d7afaf77eabb"
 }
