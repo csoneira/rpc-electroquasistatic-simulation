@@ -1,3 +1,3 @@
-# Development policy | 2026-12-14
+# RPC-110 | 2026-12-14
 
-Status: **IDLE — THREE-BRANCH POLICY**. Owner: none; await new user objective. RPC-107/108 closed. Permanent branches development → test → main. [Development and SemVer policy](../../release/DEVELOPMENT.md). Package version 0.1.0 unchanged; proposed next release 0.2.0 requires authorization and reference refresh. No active Codex packet. Preserve scientific limitations and baseline provenance.
+Status: **MAIN_MERGED_CI_PENDING**; owner **ChatGPT**. v0.2.0 PR #42 merged at `0323872426e7ff18f1b76841f6797d6e483a144e`; all four test CI passed, integrated product verified. [Review](../reports/RPC-110-promotion.md). Verify exact merge CI before annotated v0.2.0 tag, then reconcile permanent test/development branches preserving history. User authorized release. No local simulation needed. Tag not created.
