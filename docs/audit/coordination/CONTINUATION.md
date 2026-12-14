@@ -1,7 +1,8 @@
-# RPC-096 | 2026-12-13
+# RPC-097 | 2026-12-14
 
-Status: **CLOSED** (authorized housekeeping complete). Owner: CHATGPT; no pending Codex packet. [Cleanup execution](../reports/RPC-096-execution.md), [closeout](../reports/RPC-096-acceptance.md). Evidence main `c3c90f2897c6e7c045e16dbbc9439b2e95f88de3` CI 49106616007 passed. Independently verified remote main sole branch, zero open PRs; exact two merged fix refs removed. Local main only; both worktrees clean tracked/untracked.
+Status: DOCUMENTATION CANDIDATE CREATED; awaiting build evidence, merge authorization and Pages setup. Owner: CHATGPT. Production reliability RPC-094 and housekeeping RPC-096 remain CLOSED.
 
-- All 63 cache paths removed: 699 files, 67 directories including nested, 5,381,999 logical / 6,942,720 allocated bytes. Detached audit worktree zero ignored entries at post-check. 59 protected before/after inventory entries match by counts and sizes; venv/results/GUI/build/support/evidence, two stashes/five tags preserved. Local report reviewed, no direct filesystem access.
-- Remaining protected generated material not certified necessary; ambiguous outputs/evidence duplication require separately authorized retention review. Caches may regenerate. No further deletion/relocation authorized. Latest docs-only commits may require ordinary clean FF.
-- RPC-094 production reliability audit remains CLOSED; scientific limitations unchanged. No source changes, tests, simulations or release. Further work needs a specific objective.
+User requested simple MINGO-style MkDocs user manual. Draft PR #38, docs/prototype-user-manual, `fced585f49ee10ba1213df9566c80102c3a616f7`: six pages under docs/manual, Material theme, strict build, Pages workflow, separate dependencies, generated-output ignores. No simulation source/config/data/test changes. CI documentation 49251235916 and regression 49251235519 initially in progress.
+
+- Repository private, Pages disabled at inspection. Only curated manual will be published, not existing audit/archive/manuscript or results. GitHub plan/visibility eligibility and Settings > Pages > GitHub Actions require one-time configuration; connector has no Pages settings mutation. See candidate docs/manual-maintenance.md.
+- Next: verify exact candidate build and explicit merge authorization, configure Pages, verify live deployment. No pending local Codex execution, no release, scientific work or additional cleanup authorized.
