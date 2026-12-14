@@ -1,12 +1,12 @@
 # Development, testing and releases
 
-Adopted 2026-12-14 at the user's request, following Alberto Fernández Suárez's recommendations on RPC-EQS development and maintenance. This is the current normative branch and versioning policy. Historical audit instructions referring to temporary development branches are superseded.
+Adopted 2026-12-14 at the user's request, following Alberto Fernández Suárez's recommendations on RPC-EQS development and maintenance. This is the current normative branch and versioning policy. Historical audit instructions referring to temporary development branches are superseded. On 2026-12-14 the user selected `develop` in place of `development`; historical records retain original branch names.
 
 ## Permanent branches
 
 | Branch | Role |
 | --- | --- |
-| `development` | All product implementation, exploratory work, corrections, tests, configuration and corresponding documentation. Small coherent commits. |
+| `develop` | All product implementation, exploratory work, corrections, tests, configuration and corresponding documentation. Small coherent commits. |
 | `test` | Consolidated release candidates; validation and integration evidence. No independent product fixes. |
 | `main` | Accepted, stable product snapshots; official tagged releases. Administrative coordination/interaction records are allowed separately and are not releases. |
 
@@ -14,11 +14,11 @@ Keep these three permanent branches. Do not routinely create or delete feature b
 
 ## Promotion
 
-1. Implement changes in development, including relevant unit tests, model regression tests and affected user documentation. Check the exact revision and preserve scientific provenance. Commit only coherent verified changes. Existing CI continues to run on pushes and pull requests.
-2. Open a development → test pull request when the batch is mature. Review the diff, exact source revision and CI; use a squash promotion to keep test's product history concise. Confirm the promoted product tree matches the reviewed development snapshot, allowing only known main-side coordination/archive differences. Preserve development history and producing revisions.
-3. Validate the exact test candidate: software unit/contract tests, model-reference comparisons, stored-result integrity, relevant distribution/manual checks, and targeted end-to-end execution when needed. Expensive research studies remain explicitly authorized, not automatic. A failed gate returns the task to development; fix there and promote again. Do not weaken tests or adjust reference values merely to pass.
-4. For a release, select its version, finalize package metadata, release notes and compatible reference artifacts on development *before* final promotion. Release preparation is itself a product change. Test the final versioned snapshot, not an earlier revision. With explicit user approval, merge test → main using a history-preserving merge commit, verify the integrated product tree and post-merge CI, then tag the verified main commit. Never tag an unverified or failed release.
-5. After release, reconcile the permanent branches with main: fast-forward test if possible; merge main into development when necessary (preserve development history and any authorized work). No rebase or force. Resolve conflicts explicitly and verify product identity before starting the next batch. Administrative commits on main are exceptions to product promotion; do not make test runs or handovers depend on a synchronized principal checkout.
+1. Implement changes in develop, including relevant unit tests, model regression tests and affected user documentation. Check the exact revision and preserve scientific provenance. Commit only coherent verified changes. Existing CI continues to run on pushes and pull requests.
+2. Open a develop → test pull request when the batch is mature. Review the diff, exact source revision and CI; use a squash promotion to keep test's product history concise. Confirm the promoted product tree matches the reviewed develop snapshot, allowing only known main-side coordination/archive differences. Preserve develop history and producing revisions.
+3. Validate the exact test candidate: software unit/contract tests, model-reference comparisons, stored-result integrity, relevant distribution/manual checks, and targeted end-to-end execution when needed. Expensive research studies remain explicitly authorized, not automatic. A failed gate returns the task to develop; fix there and promote again. Do not weaken tests or adjust reference values merely to pass.
+4. For a release, select its version, finalize package metadata, release notes and compatible reference artifacts on develop *before* final promotion. Release preparation is itself a product change. Test the final versioned snapshot, not an earlier revision. With explicit user approval, merge test → main using a history-preserving merge commit, verify the integrated product tree and post-merge CI, then tag the verified main commit. Never tag an unverified or failed release.
+5. After release, reconcile the permanent branches with main: fast-forward test if possible; merge main into develop when necessary (preserve develop history and any authorized work). No rebase or force. Resolve conflicts explicitly and verify product identity before starting the next batch. Administrative commits on main are exceptions to product promotion; do not make test runs or handovers depend on a synchronized principal checkout.
 
 The rules are a project policy, not a claim that server-side branch protection is enabled. Promotion gates must be independently verified by the responsible agent. Existing CI is retained; no tests are removed or weakened.
 
@@ -42,7 +42,7 @@ While major is zero, the project is in initial development; SemVer does not prom
 
 - `pyproject.toml` [project].version is the package-version authority. Use immutable annotated Git tags `vX.Y.Z` for official releases. Optional prerelease Git tag `vX.Y.Z-rc.N` maps to the Python package spelling `X.Y.ZrcN`; keep prerelease/release identity explicit. Never move or reuse a released tag.
 - Each release note records version, date, exact Git revision/tag, changes, compatibility/migration implications, verification, limitations and reference provenance. A version number does not replace Git revision, simulation-input digest, resolved physical fingerprint or payload hashes.
-- Read the current package version from pyproject.toml on the relevant branch, and the official released version from the immutable tag on main. Preserve v0.1.0-preproduction as historical baseline. The first release under this policy is prepared as 0.2.0; it becomes official only after final acceptance, integration and tagging. See [changelog](../../CHANGELOG.md).
+- Read the current package version from pyproject.toml on the relevant branch, and the official released version from the immutable tag on main. Preserve v0.1.0-preproduction as historical baseline. Preserve the historical v0.2.0 numerical milestone tag (its package metadata was 0.1.0). The first release under this policy is prepared as 0.3.0; it becomes official only after final acceptance, integration and tagging. See [changelog](../../CHANGELOG.md).
 - The simulation-input digest currently includes pyproject.toml. A version-only edit therefore changes it. Generate a genuine compatible reference under the final package metadata and review numerical comparisons before release. Never relabel old manifests, bypass strict provenance, or pretend a version-only change proves changed physics.
 
 ## Code and documentation

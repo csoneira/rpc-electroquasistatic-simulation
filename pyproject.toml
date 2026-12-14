@@ -5,7 +5,7 @@ backend-path = ["software/packaging"]
 
 [project]
 name = "mrpc-spacer-field-simulation"
-version = "0.2.0"
+version = "0.3.0"
 description = "Proposal-driven 2D/3D electroquasistatic RPC/MRPC simulation with persisted fixed-experiment results and analysis"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -110,7 +110,7 @@ The nominal gas field is the prescribed electrode voltage divided by the gas thi
 
 ![Applied high voltage, irradiation flux and central gap-averaged field on a common time axis](figures/example-01-gas-voltage.svg)
 
-**Figure.** Top: prescribed electrode HV (kV). Middle: incident flux (Hz/cm²), reconstructed as a step function from the recorded initial state and applied events at 20 and 120 s. Bottom: calculated central gap-averaged field (kV/cm) at all ten saved snapshot times; dashed line is the constant nominal field. The aligned time axes and shaded irradiation interval identify the imposed conditions and response. Connecting lines between field samples are guides to the eye, not a reconstructed continuous history.
+**Figure.** Top: prescribed electrode HV (kV). Middle: incident flux (Hz/cm²), reconstructed as a step function from the recorded initial state and applied events at 20 and 120 s. Bottom: calculated central gap-averaged field (kV/cm) evaluated at all 514 stored potential-history states; each state has a small marker and the ten saved snapshots are highlighted with larger markers. Closely spaced adaptive-time samples can overlap at this display scale. The dashed line is the constant nominal field. The aligned time axes and shaded irradiation interval identify the imposed conditions and response. The field curve connects actual stored states in chronological order, without interpolation to additional samples or a new simulation. Lines between stored states are guides to the eye; the table below retains the ten selected snapshots.
 
 | Time (s) | Central gas-gap voltage (V) | Central gap-averaged field (kV/cm) | Physical stage |
 | ---: | ---: | ---: | --- |
