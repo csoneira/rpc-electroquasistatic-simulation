@@ -1,6 +1,7 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+build-backend = "rpc_build_backend"
+backend-path = ["software/packaging"]
 
 [project]
 name = "mrpc-spacer-field-simulation"
@@ -24,7 +25,7 @@ where = ["software/src"]
 
 # The build hook is tooling, not part of either runtime package.
 [tool.setuptools.cmdclass]
-build_py = "software.packaging.build_hooks.BuildWithScientificInputs"
+build_py = "rpc_build_backend.BuildWithScientificInputs"
 
 [tool.pytest.ini_options]
 pythonpath = ["software/src"]
