@@ -36,3 +36,4 @@ chat_summary.md
 # MkDocs local preview and generated static site
 /.venv-docs/
 /site/
+/docs/website/site/

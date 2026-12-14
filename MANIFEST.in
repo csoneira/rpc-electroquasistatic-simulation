@@ -1,1 +1,2 @@
 recursive-include configs *.json *.csv *.md
+include software/packaging/rpc_build_backend.py
