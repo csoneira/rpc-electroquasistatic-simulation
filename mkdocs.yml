@@ -1,0 +1,52 @@
+site_name: RPC Electroquasistatic Simulation
+site_description: User manual for proposal-driven RPC and MRPC simulations
+site_url: https://csoneira.github.io/rpc-electroquasistatic-simulation/
+repo_name: csoneira/rpc-electroquasistatic-simulation
+repo_url: https://github.com/csoneira/rpc-electroquasistatic-simulation
+edit_uri: edit/main/docs/manual/
+
+# Only deliberately curated user-facing content is published.
+docs_dir: docs/manual
+site_dir: site
+
+nav:
+  - Home: index.md
+  - User manual:
+      - Getting started: getting-started.md
+      - Defining a study: proposals.md
+      - Running simulations: runs.md
+      - Results and analysis: analysis.md
+  - Scientific scope: scope.md
+
+theme:
+  name: material
+  font: false
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: orange
+      accent: deep orange
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: orange
+      accent: deep orange
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences

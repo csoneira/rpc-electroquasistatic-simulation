@@ -359,6 +359,8 @@ Use profiles, percentiles, active-column fractions and finite-region metrics rat
 
 ## Documentation
 
+- [Prototype user manual](docs/manual/index.md) and [documentation maintenance](docs/manual-maintenance.md). The MkDocs site uses only the curated manual content; publication requires GitHub Pages setup.
+
 - Start with [`docs/README.md`](docs/README.md), then follow the numbered
   [project book](docs/library/00_BOOK_GUIDE.md). It includes the current
   workflow, physical and numerical model, tutorial, evidence limits, research
