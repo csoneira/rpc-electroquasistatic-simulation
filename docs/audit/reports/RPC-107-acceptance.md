@@ -24,3 +24,11 @@ Local acceptance complete; final EQS CI must complete successfully before candid
 ## Maintenance
 
 Stored reference compatibility is strict: new simulation-input digests require a genuinely regenerated reference and reviewed numerical comparison, never a manually relabelled manifest. Retain the reference analysis integrity test in ordinary CI. Future scientific examples should reuse the named-proposal/tutorial/reference pattern; numerical tolerances require separate convergence or cross-platform evidence. Preserve the 14 open scientific limitations. No general production-readiness or experimental-validation certification.
+
+## Final acceptance and integration (2026-12-14)
+
+All four exact-candidate CI workflows subsequently completed successfully: distribution 49288202570, documentation 49288202413, EQS PR 49288202451 and push 49288192391. Candidate accepted. User explicitly authorized merge and closure. PR #40 was marked ready and merged using a merge commit (not squash or rebase) at `92649bcea002bf9fb2d18791841f4f66a868ce0d`, preserving both producing revisions and all coordination history. Independently verified closed/merged PR and remote main; differences from accepted candidate are coordination and interaction documentation only. Post-merge CI is separate from the successful candidate checks; its status at closure is recorded below. No new release or tag, branch deletion, production-data change or experimental validation. All 14 scientific limitations remain open as previously registered. No outstanding execution packet for this phase.
+
+- Distribution checks 49288727691: in_progress
+- EQS regression suite 49288727637: in_progress
+- Documentation 49288727385: queued
