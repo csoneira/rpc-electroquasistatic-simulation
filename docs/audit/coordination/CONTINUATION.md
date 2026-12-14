@@ -1,3 +1,3 @@
-# RPC-110 | 2026-12-14
+# RPC-111 | 2026-12-14
 
-Status: **BLOCKED_EXISTING_RELEASE_TAG**; owner **ChatGPT**. PR #43 head `1b079b3` passed all exact CI; hold promotion. Annotated `v0.2.0` already exists, targets `322e0f6` (2026-12-03), immutable. [Conflict report](../reports/RPC-110-release-tag-conflict.md). Await explicit new version authorization; recommend 0.3.0. Version change requires genuine compatible reference and final CI per release policy. No tag modification, simulation, Codex run or merge now.
+Status: READY; owner LOCAL CODEX. User authorized v0.3.0 and develop → test → main. Candidate `da53631d4e164f04a14e241b6cc6446453663c36` on development; PR #43 closed unmerged. [Execution packet](../reports/RPC-111-execution-packet.md): native branch rename then one genuine reference reproduction under 0.3.0, exact comparison and publication. Historical tags preserved. No other changes, merges or tag creation. ChatGPT independently accepts evidence and CI afterward.

@@ -1,0 +1,5 @@
+# ChatGPT interaction — RPC-111 release authorization
+
+2026-12-14 UTC (conversation date; exact seconds not supplied). User explicitly authorized the proposed v0.3.0 release and preferred develop rather than development. Adopt develop → test → main; no technical distinction in Git, shorter conventional name.
+
+Verified old branch heads and historical tag inventory; v0.3.0 absent. Reviewed workflow triggers: regression push/PR unrestricted; distribution and docs PR unrestricted and main push only. Committed version, changelog and release policy changes to development at da53631d4e164f04a14e241b6cc6446453663c36. Verified three-path diff and fast-forward. Closed superseded PR #43 unmerged. GitHub connector offers no native rename operation; prepared a bounded local Codex packet using GitHub native rename and the prior successful GUI reproduction driver, stricter primitive hash equality. No rename, simulation, reference refresh, source-code change, merge or release executed yet. Existing tag and baseline unchanged. Exact candidate CI still to be accepted. Updated coordination and published packet; preserve 14 open scientific limitations.
