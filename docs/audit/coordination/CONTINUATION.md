@@ -1,3 +1,3 @@
 # RPC-110 | 2026-12-14
 
-Status: **TEST_PROMOTED_CI_PENDING**; owner **ChatGPT**. v0.2.0 development `5a845cc6056c0e933ebad1da62ebb31997eb50ac` accepted, PR #41 squash-merged into test `667f0ffc18aea879c1e16ddd84098b10ae8e3918`; complete trees identical. All development CI passed. PR #42 test → main open. [Review](../reports/RPC-110-promotion.md). Verify exact test push/PR checks, merge to main, verify main CI, then annotated tag and branch reconciliation. Release authorized. No local simulation or Codex packet now.
+Status: **MAIN_MERGED_CI_PENDING**; owner **ChatGPT**. v0.2.0 PR #42 merged at `0323872426e7ff18f1b76841f6797d6e483a144e`; all four test CI passed, integrated product verified. [Review](../reports/RPC-110-promotion.md). Verify exact merge CI before annotated v0.2.0 tag, then reconcile permanent test/development branches preserving history. User authorized release. No local simulation needed. Tag not created.

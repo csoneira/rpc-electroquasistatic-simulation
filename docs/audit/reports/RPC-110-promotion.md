@@ -28,3 +28,9 @@ Test candidate checks at handover:
 - EQS regression suite (pull_request, 49297047684): in_progress
 - Documentation (pull_request, 49297047866): completed / success
 - EQS regression suite (push, 49296989286): in_progress
+
+## Test-to-main integration
+
+All four exact test candidate workflows completed successfully (distribution 49297049882, documentation 49297047866, EQS PR 49297047684 and EQS push 49296989286). PR #42 merged at `0323872426e7ff18f1b76841f6797d6e483a144e` using a history-preserving merge commit under user authorization. Verified closed/merged PR, no open PRs, package version 0.2.0, complete development/test tree equality, and only audit/interaction documentation differences between accepted test and integrated main. No source, configuration or primitive payload changes introduced by integration. This exact merge commit is the intended release-tag target, subject to all post-merge CI passing. Retain the previous baseline tag. Tag and final permanent-branch reconciliation pending.
+
+Post-merge CI at review: [{"id":49297675590,"name":"EQS regression suite","event":"push","status":"in_progress","conclusion":null},{"id":49297675518,"name":"Documentation","event":"push","status":"queued","conclusion":null},{"id":49297675654,"name":"Distribution checks","event":"push","status":"completed","conclusion":"success"}].

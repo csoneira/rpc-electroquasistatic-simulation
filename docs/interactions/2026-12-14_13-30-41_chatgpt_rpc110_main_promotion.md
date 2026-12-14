@@ -1,0 +1,5 @@
+# RPC-110 main promotion
+
+UTC publication time 2026-12-14T13:30:41.476Z. User: continue.
+
+Verified test candidate 667f0ffc18aea879c1e16ddd84098b10ae8e3918, all four test workflows passed, development 5a845cc6056c0e933ebad1da62ebb31997eb50ac identical full tree, main base bfd21d0, only administrative differences. Under recorded release authorization merged PR #42 using merge commit 0323872426e7ff18f1b76841f6797d6e483a144e. Verified main package version 0.2.0, closed merged PR, zero open PRs, accepted product identity. Post-merge CI snapshot [{"id":49297675590,"name":"EQS regression suite","event":"push","status":"in_progress","conclusion":null},{"id":49297675518,"name":"Documentation","event":"push","status":"queued","conclusion":null},{"id":49297675654,"name":"Distribution checks","event":"push","status":"completed","conclusion":"success"}]. No tag until exact merged revision passes CI; no new simulation. Recorded handover and individual interaction. Branch reconciliation pending; all scientific limitations retained.
