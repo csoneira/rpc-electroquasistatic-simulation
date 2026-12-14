@@ -24,7 +24,7 @@ Follow the established sequential collaboration protocol between ChatGPT and loc
 
 The repository has completed its initial scientific, numerical and architectural audit. The preserved pre-production baseline is tagged `v0.1.0-preproduction`.
 
-New scientific development must preserve the verified baseline, use a separate development branch, and address an explicitly defined objective. Prioritize physical correctness, numerical reliability, reproducibility, computational efficiency and maintainability.
+New scientific development uses the permanent `development` branch, then consolidated promotion to `test` and accepted releases on `main`. Follow [development and Semantic Versioning policy](../../release/DEVELOPMENT.md). Preserve verified baselines and address an explicitly defined objective. Prioritize physical correctness, numerical reliability, reproducibility, computational efficiency and maintainability.
 
 Do not modify production configurations or measurement data, weaken regression tests, tune parameters to force agreement, or merge into `main` without explicit authorization.
 

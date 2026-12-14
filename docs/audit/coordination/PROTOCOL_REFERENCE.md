@@ -1,4 +1,6 @@
-# Agent protocol
+# Agent protocol — detailed historical reference
+
+The current [AGENTS.md](AGENTS.md) and [development/verification/release policy](../../release/DEVELOPMENT.md) supersede earlier temporary-branch rules and obsolete publication restrictions in this retained reference. The three permanent branches are development, test and main. Consult only relevant safeguards; do not routinely load this historical document.
 
 Repository: csoneira/rpc-electroquasistatic-simulation; stable main; PRs #34, #35, #36 and #37 merged. Independent of other projects. New scientific or software work requires an explicit task and a separate branch. Administrative inventory and status-only documentation do not require a new branch or worktree.
 

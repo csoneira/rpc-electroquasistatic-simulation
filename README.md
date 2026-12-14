@@ -70,6 +70,10 @@ For the open scientific research and validation backlog, see [Scientific limitat
 
 Development coordination and audit records are indexed in [docs/audit/](docs/audit/README.md). Agents must explicitly read the [protocol](docs/audit/coordination/AGENTS.md) and [current handover](docs/audit/coordination/CONTINUATION.md); no root-level agent instructions are required by the simulator.
 
+## Development and versioning
+
+The permanent branches are `development` (implementation), `test` (consolidated verification), and `main` (accepted releases). Releases follow [Semantic Versioning 2.0.0](https://semver.org/). See the [development and release policy](docs/release/DEVELOPMENT.md) for promotion, scientific regression gates and version compatibility. The official released snapshots are identified by immutable version tags; development copies are not releases.
+
 ## Verified reference workflows
 
 The restricted release candidate has passed representative direct-electrode 2D

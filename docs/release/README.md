@@ -2,6 +2,7 @@
 
 These documents describe the supported software workflow and revision-specific verification boundaries. They do not establish new scientific validation.
 
+- [Development, testing and Semantic Versioning](DEVELOPMENT.md): permanent branch roles, promotion rules, release versioning and maintenance.
 - [Readiness and validation gates](READINESS.md): accepted scope, outstanding verification and operational restrictions.
 - [Proposal register](PROPOSALS.md): declared study catalog and scientific disposition.
 - [Architecture and code map](ARCHITECTURE.md): implementation responsibilities and interfaces.

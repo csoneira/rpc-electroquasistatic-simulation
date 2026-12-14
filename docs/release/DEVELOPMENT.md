@@ -1,0 +1,54 @@
+# Development, testing and releases
+
+Adopted 2026-12-14 at the user's request, following Alberto Fernández Suárez's recommendations on RPC-EQS development and maintenance. This is the current normative branch and versioning policy. Historical audit instructions referring to temporary development branches are superseded.
+
+## Permanent branches
+
+| Branch | Role |
+| --- | --- |
+| `development` | All product implementation, exploratory work, corrections, tests, configuration and corresponding documentation. Small coherent commits. |
+| `test` | Consolidated release candidates; validation and integration evidence. No independent product fixes. |
+| `main` | Accepted, stable product snapshots; official tagged releases. Administrative coordination/interaction records are allowed separately and are not releases. |
+
+Keep these three permanent branches. Do not routinely create or delete feature branches. Use bounded sequential ChatGPT/Codex ownership from the authoritative main handover. Never force-push, reset, rewrite published history or circumvent repository permissions.
+
+## Promotion
+
+1. Implement changes in development, including relevant unit tests, model regression tests and affected user documentation. Check the exact revision and preserve scientific provenance. Commit only coherent verified changes. Existing CI continues to run on pushes and pull requests.
+2. Open a development → test pull request when the batch is mature. Review the diff, exact source revision and CI; use a squash promotion to keep test's product history concise. Confirm the promoted product tree matches the reviewed development snapshot, allowing only known main-side coordination/archive differences. Preserve development history and producing revisions.
+3. Validate the exact test candidate: software unit/contract tests, model-reference comparisons, stored-result integrity, relevant distribution/manual checks, and targeted end-to-end execution when needed. Expensive research studies remain explicitly authorized, not automatic. A failed gate returns the task to development; fix there and promote again. Do not weaken tests or adjust reference values merely to pass.
+4. For a release, select its version, finalize package metadata, release notes and compatible reference artifacts on development *before* final promotion. Release preparation is itself a product change. Test the final versioned snapshot, not an earlier revision. With explicit user approval, merge test → main using a history-preserving merge commit, verify the integrated product tree and post-merge CI, then tag the verified main commit. Never tag an unverified or failed release.
+5. After release, reconcile the permanent branches with main: fast-forward test if possible; merge main into development when necessary (preserve development history and any authorized work). No rebase or force. Resolve conflicts explicitly and verify product identity before starting the next batch. Administrative commits on main are exceptions to product promotion; do not make test runs or handovers depend on a synchronized principal checkout.
+
+The rules are a project policy, not a claim that server-side branch protection is enabled. Promotion gates must be independently verified by the responsible agent. Existing CI is retained; no tests are removed or weakened.
+
+## Verification categories
+
+- **Software-based:** focused unit tests for functions/classes/modules, configuration validation, numerical contracts, CLI/GUI and persistence interfaces. Use the existing pytest suite; Python unittest-compatible tests are also acceptable. Prioritize important behavior rather than blanket coverage.
+- **Model-based:** compare against accepted analytical benchmarks or previous genuine numerical reference results. Use the Example 01 reference/relocated analysis test and CLI/GUI reproduction evidence as the introductory example. Declare observables, units, inputs, mesh, times, tolerances and provenance. Same-environment exact reproduction is evidence, not a universal tolerance. Changed physics requires reviewed evidence and a genuinely regenerated reference, not silent replacement.
+- **Integration:** combine planning, geometry, mesh, solver, raw store, analysis, documentation and distribution as applicable. Preserve current CI and distinguish regression verification from experimental validation, convergence and scientific certification.
+
+## Semantic Versioning 2.0.0
+
+Follow [SemVer 2.0.0](https://semver.org/). The declared user-facing compatibility surface is the documented CLI/Make commands and options, GUI workflows, accepted proposal/configuration schemas and units, persisted result and manifest formats, supported analysis entry points, and documented Python APIs. Internal implementation details are not public merely because they are importable.
+
+| Increment | Meaning | Example |
+| --- | --- | --- |
+| MAJOR | Incompatible change to the declared public contract | 1.4.2 → 2.0.0 |
+| MINOR | Backward-compatible functionality or deprecation | 1.4.2 → 1.5.0 |
+| PATCH | Backward-compatible correction | 1.4.2 → 1.4.3 |
+
+While major is zero, the project is in initial development; SemVer does not promise a stable public API. Project convention: use 0.MINOR.0 for substantial or incompatible pre-1.0 changes (document incompatibilities explicitly), and 0.MINOR.PATCH for compatible fixes. Do not declare 1.0.0 until the public contract and intended supported scope are accepted. A stable software release does not certify unresolved physics.
+
+- `pyproject.toml` [project].version is the package-version authority. Use immutable annotated Git tags `vX.Y.Z` for official releases. Optional prerelease Git tag `vX.Y.Z-rc.N` maps to the Python package spelling `X.Y.ZrcN`; keep prerelease/release identity explicit. Never move or reuse a released tag.
+- Each release note records version, date, exact Git revision/tag, changes, compatibility/migration implications, verification, limitations and reference provenance. A version number does not replace Git revision, simulation-input digest, resolved physical fingerprint or payload hashes.
+- The current package version is 0.1.0; the existing v0.1.0-preproduction baseline is retained. The next suggested release is 0.2.0 (Example 01 and compatible improvements), subject to explicit approval and final release verification. This policy adoption is not a new release.
+- The simulation-input digest currently includes pyproject.toml. A version-only edit therefore changes it. Generate a genuine compatible reference under the final package metadata and review numerical comparisons before release. Never relabel old manifests, bypass strict provenance, or pretend a version-only change proves changed physics.
+
+## Code and documentation
+
+Prefer small, single-purpose functions, clear names, explicit units and concise docstrings for purpose, invariants, assumptions, nonobvious algorithms and public interfaces. Do not require exhaustive boilerplate for trivial implementation details. Keep configuration parameters understandable, validate dependent conditions and report actionable errors. Avoid proliferating independent software copies.
+
+Maintain the user manual with each user-facing change, using executable named examples and genuine reference results. Keep installation, CLI, GUI, analysis and output-format instructions synchronized with the supported software. Avoid premature claims or obsolete instructions. The authoritative source remains this repository, with version tags identifying released snapshots.
+
+No change to the 14 open scientific limitations is implied by these organizational rules.
