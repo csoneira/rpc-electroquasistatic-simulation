@@ -1,7 +1,6 @@
 # RPC-098 | 2026-12-14
 
-Status: READY (branch verification only). Owner: local Codex. User requests checking clean main and unnecessary local/remote branches. RPC-094/096/097 remain closed.
+Status: **BLOCKED — local documentation commit divergence; awaiting explicit reconciliation authorization**. Owner: CHATGPT. Codex reports clean local main one ahead/five behind remote 2374cbf; local-only 580323a (parent dfe006c) reportedly adds one interaction record. Remote changes since parent docs-only; CI 49256119095 passed. Local object unavailable remotely; exact parent-relative diff must be checked locally.
 
-- Remote main `75cd344fd1a5f840191357c6efc8d342fc53d905`: exactly two branches; docs/prototype-user-manual at `fced585f49ee10ba1213df9566c80102c3a616f7` fully merged via PR #38, zero unique commits (main ahead 9), no open PRs. Latest CI 49255790734 initially in progress; changes after manual merge docs-only. No branch deletion performed.
-- [RPC-098 local verification](../reports/RPC-098.md): 180 s ceiling. Inspect local refs/status/worktrees/stashes/tags, fresh fetch without pruning, clean main FF only, exact branch ancestry/deletion candidates. No deletions, source changes, tests or simulations. Do not recreate old home audit-artifacts directory; concise evidence in report.
-- Publish RPC-098-inventory.md, interaction and EXECUTED/PARTIAL/BLOCKED handover, docs-only main FF; return CHATGPT. Exact branch removal requires explicit authorization.
+- [Reconciliation proposal](../reports/RPC-098-reconciliation.md): one merge commit with remote main first parent, original local commit second, exact tree union (only added interaction file vs remote), then local FF and normal remote push. No reset/rebase/force or wholesale tree replacement. NOT authorized until user approves.
+- Original local inventory incomplete. Remote docs/prototype-user-manual fully merged, exact tip fced585f; deletion requires specific authorization. Preserve stashes/tags/worktrees/results and relocated archive. Prior audits/Pages closed; no scientific work. ChatGPT handles analysis, Codex bounded commands only.
