@@ -1,6 +1,7 @@
-# RPC-097 | 2026-12-14
+# RPC-098 | 2026-12-14
 
-Status: **CLOSED — GitHub Pages deployment successful**. Owner: CHATGPT. Production/housekeeping audits remain CLOSED. PR #38 merged at `266ece73cab647a1922fd69ce88a6ab806281abf`; strict MkDocs build passed, candidate both Python CI jobs 695/4, post-merge regression 49251889347 passed.
+Status: READY (branch verification only). Owner: local Codex. User requests checking clean main and unnecessary local/remote branches. RPC-094/096/097 remain closed.
 
-- User made repository public and enabled Pages. Metadata private=false, has_pages=true. Manual Documentation run 49254572725 at `706ae57e00ee8697113f217ae884f70c099b93d3` passed build and deploy; actual job environment URL https://csoneira.github.io/rpc-electroquasistatic-simulation/. Direct web retrieval unavailable; browser rendering not independently verified.
-- Six pages in docs/manual, maintenance instructions docs/manual-maintenance.md. Future relevant main content changes automatically build/deploy. No simulation changes, no Codex packet, no release/scientific work/branch deletion authorized.
+- Remote main `75cd344fd1a5f840191357c6efc8d342fc53d905`: exactly two branches; docs/prototype-user-manual at `fced585f49ee10ba1213df9566c80102c3a616f7` fully merged via PR #38, zero unique commits (main ahead 9), no open PRs. Latest CI 49255790734 initially in progress; changes after manual merge docs-only. No branch deletion performed.
+- [RPC-098 local verification](../reports/RPC-098.md): 180 s ceiling. Inspect local refs/status/worktrees/stashes/tags, fresh fetch without pruning, clean main FF only, exact branch ancestry/deletion candidates. No deletions, source changes, tests or simulations. Do not recreate old home audit-artifacts directory; concise evidence in report.
+- Publish RPC-098-inventory.md, interaction and EXECUTED/PARTIAL/BLOCKED handover, docs-only main FF; return CHATGPT. Exact branch removal requires explicit authorization.

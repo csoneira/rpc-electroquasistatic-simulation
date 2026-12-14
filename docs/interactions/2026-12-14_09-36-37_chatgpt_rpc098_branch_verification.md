@@ -1,0 +1,7 @@
+# RPC-098 | Branch verification requested
+
+- UTC record preparation time: 2026-12-14 09:36:37 (observed clock).
+- Agent: ChatGPT.
+- User prompt summary: clean up repository, first check everything is integrated into clean main and identify unnecessary branches locally and remotely that can be removed.
+
+Read AGENTS, current CLOSED handover and latest local RPC-096 execution. Verified current main 75cd344fd1a5f840191357c6efc8d342fc53d905, full paginated remote inventory (main plus docs/prototype-user-manual), no open PRs, PR #38 merged at 266ece73cab647a1922fd69ce88a6ab806281abf. Documentation branch tip fced585f49ee10ba1213df9566c80102c3a616f7 is ancestor of main, main ahead 9/behind 0. Changes since merge are documentation only. Latest exact-main CI 49255790734 in progress. Recommended deletion of merged documentation ref; no deletion performed. Local last verified main-only clean state predates documentation branch creation; cannot certify current local state without local Codex. Published bounded read-only branch verification packet RPC-098 with ordinary clean main fast-forward permitted, no destructive actions, no new local artifact directory (user intends to relocate archive). User can tell Codex continue. Preserve stashes/tags/worktrees and any local-only work. No source or scientific changes. Previous audits and documentation deployment remain closed.
