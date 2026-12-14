@@ -1,4 +1,3 @@
-# RPC-105 | 2026-12-14
+# RPC-106 | 2026-12-14
 
-Status: **PARTIAL/BLOCKED**; owner **ChatGPT**. Candidate `26debb9e941d36afdb80dad19e389cf76db7334b`, PR #40. [Execution report](../reports/RPC-105-execution.md).
-Diagnostic exit 2, elapsed 7 s; final worktree status exit 0. No simulation or numerical reproduction. Review report before next task.
+Status: READY; owner LOCAL CODEX. Candidate `cfcd6d23997910a31d7fa7b90601d269a8504721`. RPC-105 captured null HV-feed mesh exception. Fixed null handling and GUI child confirmation; focused regressions added. [Execute one GUI reproduction and reference refresh](../reports/RPC-106-execution-packet.md). Old reference digest stale by design until genuine regeneration. Automatic publication. No merge, retries or provenance bypass. Final CI required.
