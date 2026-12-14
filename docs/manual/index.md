@@ -33,6 +33,7 @@ Define a proposal and resolve its fixed experiments
 | Understand the scientific inputs | [Defining a study](proposals.md) |
 | Execute a proposal or resume a run | [Running simulations](runs.md) |
 | Locate outputs and rerun analysis | [Results and analysis](analysis.md) |
+| Run the introductory example | [Example 01: Irradiation and recovery](example-01.md) |
 | Understand what has been verified | [Scientific scope](scope.md) |
 
 This manual does not imply validation of every available proposal. Read the scientific scope before interpreting results.

@@ -1,0 +1,77 @@
+{
+  "geometry": {
+    "n_gaps": 1,
+    "gap_mm": null,
+    "glass_thickness_mm": null,
+    "domain_mm": 30,
+    "spacer_width_mm": 0,
+    "stagger_offsets_mm": [
+      0
+    ],
+    "aligned_offset_mm": 0
+  },
+  "electrical": {
+    "epsilon_r_glass": null,
+    "epsilon_r_spacer": 1,
+    "sigma_spacer_S_m": 0,
+    "sigma_gas_S_m": null,
+    "plate_resistivity_ohm_cm": [
+      0.000001,
+      1000000000000
+    ],
+    "voltage_per_gap_V": null
+  },
+  "world": {
+    "world_id": "example_01_rpc_irradiation",
+    "x_min_mm": -5,
+    "x_max_mm": 35,
+    "z_min_mm": -1,
+    "z_max_mm": 7,
+    "detector_origin_x_mm": 0,
+    "detector_origin_z_mm": 0,
+    "fill_material_id": "dry_air_passive",
+    "exterior_dx_mm": 1,
+    "exterior_dz_mm": 0.2
+  },
+  "rate_loading": {
+    "deposited_charge_model": null,
+    "tabulated_qEg_lut": {
+      "pressure_mbar": 1013
+    }
+  },
+  "_extends": "../../../../../shared/physical/defaults/one_gap_rpc.json",
+  "_variables": {
+    "deposited_charge_model": "rate_loading.deposited_charge_model",
+    "rate_Hz_cm2": "@point.rate_Hz_cm2",
+    "epsilon_r_glass": "electrical.epsilon_r_glass",
+    "gap_mm": "geometry.gap_mm",
+    "glass_thickness_mm": "geometry.glass_thickness_mm",
+    "layout": "@point.layout",
+    "rho_ohm_cm": "@point.rho_ohm_cm",
+    "sigma_gas_S_m": "electrical.sigma_gas_S_m",
+    "spacer_shape": "@point.spacer_shape",
+    "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+  },
+  "world3d": {
+    "y_min_mm": -17,
+    "y_max_mm": 17
+  },
+  "geometry3d": {
+    "spacer_length_mm": 30
+  },
+  "hv_feed": null,
+  "physical_program": {
+    "initial_hv_scale": 1,
+    "initial_flux_scale": 0,
+    "events": [
+      {
+        "time_s": 20,
+        "flux_scale": 1
+      },
+      {
+        "time_s": 120,
+        "flux_scale": 0
+      }
+    ]
+  }
+}

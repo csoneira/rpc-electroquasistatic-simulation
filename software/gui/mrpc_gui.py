@@ -3361,6 +3361,9 @@ class MRPCGui(tk.Tk):
                 return
             cmd.extend(("--stop-after-steps", str(n)))
         if messagebox.askyesno("Simulate proposal", f"Simulate all fixed experiments in {proposal_id}? This can take a long time and writes under results/."):
+            # The GUI confirmation is the authorization; the child has no
+            # interactive input dialog. Do not ask for a second CLI confirmation.
+            cmd.append("--yes")
             self.simulation_progress_active = True
             self.simulation_progress.configure(value=0)
             self.simulation_progress_status.configure(text="Starting proposal simulation…")

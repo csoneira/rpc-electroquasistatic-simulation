@@ -1,0 +1,302 @@
+{
+  "abstract_experiments": {
+    "planar_rpc_2d": {
+      "computational_dimension": "2D",
+      "computational_setup": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/specific/proposals/example_01_rpc_irradiation/setups/computational/planar_rpc_2d.json",
+      "display_name": "Planar single-gap RPC (2D central cut)",
+      "physical_setup": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/specific/proposals/example_01_rpc_irradiation/setups/physical/planar_rpc.json",
+      "setup_inheritance": {
+        "computational": {
+          "sources": [
+            {
+              "declares_variables": false,
+              "path": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/shared/computational/defaults/default.json",
+              "sha256": "57f4dbaebc069c906454e4d6ba1f5c9a0652825b7a51d086d9e123dac542d67f"
+            },
+            {
+              "declares_variables": false,
+              "path": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/shared/computational/defaults/one_gap_rpc.json",
+              "sha256": "baab4c2efcbabbf34334ef467a9d0cb99eedfc2017ad346adf8ad54742688e21"
+            },
+            {
+              "declares_variables": true,
+              "path": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/specific/proposals/example_01_rpc_irradiation/setups/computational/planar_rpc_2d.json",
+              "sha256": "2641ec4fdf8c0449d0e0cc3af40b8bf3a26294ca7b2d9b52b08319320a52f343"
+            }
+          ],
+          "variable_targets": {}
+        },
+        "physical": {
+          "sources": [
+            {
+              "declares_variables": false,
+              "path": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/shared/physical/defaults/default.json",
+              "sha256": "747db0370083a545d530d1c5a04e17cf3b3336929acf25233ea54eef3b7f77e0"
+            },
+            {
+              "declares_variables": false,
+              "path": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/shared/physical/defaults/one_gap_rpc.json",
+              "sha256": "e982e613a9fd0a4162636cfb482d960b9c9d4c956bc80d17a5118af9bc7c6abf"
+            },
+            {
+              "declares_variables": true,
+              "path": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/specific/proposals/example_01_rpc_irradiation/setups/physical/planar_rpc.json",
+              "sha256": "1c4426ad82c43c925cca6e8e48e2b0500aba745b3abcddbe482bbd849d489ec8"
+            }
+          ],
+          "variable_targets": {
+            "deposited_charge_model": "rate_loading.deposited_charge_model",
+            "epsilon_r_glass": "electrical.epsilon_r_glass",
+            "gap_mm": "geometry.gap_mm",
+            "glass_thickness_mm": "geometry.glass_thickness_mm",
+            "layout": "@point.layout",
+            "rate_Hz_cm2": "@point.rate_Hz_cm2",
+            "rho_ohm_cm": "@point.rho_ohm_cm",
+            "sigma_gas_S_m": "electrical.sigma_gas_S_m",
+            "spacer_shape": "@point.spacer_shape",
+            "voltage_per_gap_V": "electrical.voltage_per_gap_V"
+          }
+        }
+      },
+      "setup_label": "planar_rpc_2d"
+    }
+  },
+  "created_utc": "2026-12-14T12:38:52.848448+00:00",
+  "dimension": "2D",
+  "effective_capacitance": {
+    "planar_rpc_2d__p0001": {
+      "cache_scope": "fixed_capacitance_matrix",
+      "direct_permc_spec": "MMD_AT_PLUS_A",
+      "direct_verification": {
+        "atol": 0.0,
+        "rtol": 1e-08
+      },
+      "factorization": {
+        "build": "model_construction",
+        "diagonal_scaling": false,
+        "reuse": true
+      },
+      "requested_method": "direct",
+      "residual_acceptance_factor": 1.05
+    }
+  },
+  "effective_ordinary_linear": {
+    "planar_rpc_2d__p0001": {
+      "active": {
+        "linear_solver": {
+          "assume_spd": false,
+          "atol": 0.0,
+          "fallback_to_direct": true,
+          "maxiter": 300,
+          "method": "direct",
+          "preconditioner": "jacobi",
+          "restart": 40,
+          "rtol": 1e-08
+        },
+        "preconditioner_policy": {
+          "kind": "none"
+        },
+        "strategy": "direct"
+      },
+      "direct_permc_spec": "MMD_AT_PLUS_A",
+      "passive": {
+        "atol": 0.0,
+        "cache_size": 1,
+        "diagonal_scaling": false,
+        "exact_dt_only": true,
+        "factorization": "direct_lu",
+        "rtol": 1e-08,
+        "zero_rhs_shortcut": false
+      },
+      "residual_acceptance_factor": 1.05
+    }
+  },
+  "effective_recording_policy_by_point": {
+    "planar_rpc_2d__p0001": {
+      "record_current_density_history": false,
+      "record_gap_field_history": false,
+      "record_potential_history": true,
+      "record_stationary_residual_history": false,
+      "record_terminal_reaction_history": false,
+      "snapshot_times_s": [
+        0.0,
+        19.0,
+        20.0,
+        21.0,
+        30.0,
+        119.0,
+        120.0,
+        121.0,
+        140.0,
+        200.0
+      ]
+    }
+  },
+  "effective_transient_newton": {
+    "planar_rpc_2d__p0001": {
+      "current_atol_A": 1e-12,
+      "current_roundoff_eps_multiplier": 32,
+      "current_rtol": 1e-08,
+      "line_search_shrink_factor": 0.5,
+      "max_iter": 20,
+      "max_line_search_trials": 8,
+      "potential_representation": "absolute",
+      "tol_V": 1e-07
+    }
+  },
+  "execution": {
+    "completed_point_ids": [
+      "planar_rpc_2d__p0001"
+    ],
+    "completed_points": 1,
+    "status": "completed",
+    "total_points": 1
+  },
+  "execution_environment": {
+    "git_revision": "078495071ed6d5a5cc718b275f7444d13443b6e6",
+    "numpy": "2.2.6",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "scipy": "1.14.1"
+  },
+  "fixed_experiment_parameters": {
+    "planar_rpc_2d__p0001": {
+      "deposited_charge_model": "lippmann_riegler_qEg_lut",
+      "epsilon_r_glass": 8,
+      "gap_mm": 0.3,
+      "glass_thickness_mm": 3,
+      "layout": "aligned",
+      "rate_Hz_cm2": 600,
+      "rho_ohm_cm": 1000000000000,
+      "setup_id": "planar_rpc_2d",
+      "sigma_gas_S_m": 0,
+      "spacer_shape": "disk",
+      "voltage_per_gap_V": 3000
+    }
+  },
+  "fixed_experiments": {
+    "planar_rpc_2d__p0001": {
+      "abstract_experiment_id": "planar_rpc_2d",
+      "computational_dimension": "2D",
+      "computational_setup": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/specific/proposals/example_01_rpc_irradiation/setups/computational/planar_rpc_2d.json",
+      "computational_stopping": {},
+      "computational_variables": {},
+      "fixed_experiment_id": "planar_rpc_2d__p0001",
+      "physical_program": {
+        "events": [
+          {
+            "flux_scale": 1,
+            "time_s": 20
+          },
+          {
+            "flux_scale": 0,
+            "time_s": 120
+          }
+        ],
+        "initial_flux_scale": 0,
+        "initial_hv_scale": 1
+      },
+      "physical_setup": "/home/csoneira/.local/state/rpc-eqs/audit-worktree/configs/specific/proposals/example_01_rpc_irradiation/setups/physical/planar_rpc.json",
+      "physical_variables": {
+        "deposited_charge_model": "lippmann_riegler_qEg_lut",
+        "epsilon_r_glass": 8,
+        "gap_mm": 0.3,
+        "glass_thickness_mm": 3,
+        "layout": "aligned",
+        "rate_Hz_cm2": 600,
+        "rho_ohm_cm": 1000000000000,
+        "sigma_gas_S_m": 0,
+        "spacer_shape": "disk",
+        "voltage_per_gap_V": 3000
+      },
+      "setup_label": "planar_rpc_2d"
+    }
+  },
+  "implementation_revision": "078495071ed6d5a5cc718b275f7444d13443b6e6",
+  "numerical_policy": {
+    "coupling": {
+      "mode": "implicit_newton"
+    },
+    "mesh": {
+      "x_coarse_dx_mm": 2,
+      "x_fine_dx_mm": 0.5,
+      "x_fine_halfwidth_mm": 0.5,
+      "x_medium_dx_mm": 1,
+      "x_medium_halfwidth_mm": 1.5,
+      "z_gap_dz_mm": 0.05,
+      "z_glass_dz_mm": 0.5
+    },
+    "solver": {
+      "capacitance_cg_maxiter": 2000,
+      "capacitance_cg_rtol": 1e-10,
+      "capacitance_solver": "direct",
+      "linear_maxiter": 300,
+      "linear_preconditioner": "jacobi",
+      "linear_restart": 40,
+      "linear_rtol": 1e-08,
+      "linear_solver": "direct",
+      "max_iter": 20,
+      "tol_V": 1e-07
+    },
+    "time_integration": {
+      "dt_initial_s": 0.01,
+      "dt_max_s": 100,
+      "dt_min_s": 0.002,
+      "grow_below_fraction": 0.001,
+      "growth_factor": 2,
+      "max_gap_field_change_fraction": 0.01,
+      "shrink_factor": 0.5
+    }
+  },
+  "operation_schedule": {
+    "events": [
+      {
+        "flux_scale": 1.0,
+        "hv_scale": null,
+        "time_s": 20.0
+      },
+      {
+        "flux_scale": 0.0,
+        "hv_scale": null,
+        "time_s": 120.0
+      }
+    ],
+    "initial_flux_scale": 0.0,
+    "initial_hv_scale": 1.0
+  },
+  "physical_model_scope_warnings": [],
+  "point_execution_identities": {
+    "planar_rpc_2d__p0001": "77c386849a7bbebb7876593356b49c7a011171cfc46e49c5ff4919d0e0ad8f6f"
+  },
+  "point_order": [
+    "planar_rpc_2d__p0001"
+  ],
+  "post_analysis": null,
+  "proposal_execution_id": "5f46e793b0444c83b63b2432f6dbdd08",
+  "proposal_id": "example_01_rpc_irradiation",
+  "requested_outputs": {
+    "record_current_density_history": false,
+    "record_gap_field_history": false,
+    "record_potential_history": true,
+    "record_stationary_residual_history": false,
+    "record_terminal_reaction_history": false,
+    "snapshot_times_s": [
+      0.0,
+      19.0,
+      20.0,
+      21.0,
+      30.0,
+      119.0,
+      120.0,
+      121.0,
+      140.0,
+      200.0
+    ]
+  },
+  "schema_version": 7,
+  "simulation_input_digest": "857a8ceadcb49389cbc0be306104f5c47d56028ac3d24cef26a54e0ef58922dc",
+  "stop_policy": {
+    "end_time_s": 200.0,
+    "type": "FixedTimeStop"
+  }
+}

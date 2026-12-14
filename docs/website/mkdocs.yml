@@ -16,6 +16,8 @@ nav:
       - Defining a study: proposals.md
       - Running simulations: runs.md
       - Results and analysis: analysis.md
+  - Examples:
+      - Example 01: example-01.md
   - Scientific scope: scope.md
 
 theme:

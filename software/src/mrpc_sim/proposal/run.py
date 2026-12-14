@@ -342,6 +342,14 @@ def execute_proposal_to_store(
 
     safe_component(plan.proposal_id, "proposal ID")
     root = Path(output_directory).expanduser().resolve()
+    # The shipped teaching result is an analysis input, not a writable run.
+    # Protect the reserved run ID and the checkout path even when another
+    # proposal is passed with an explicit output directory.
+    reference = (Path(__file__).resolve().parents[4] / "results"
+                 / "example_01_rpc_irradiation" / "reference").resolve()
+    if (root == reference or reference in root.parents or
+            (plan.proposal_id == "example_01_rpc_irradiation" and root.name == "reference")):
+        raise ValueError("the distributed Example 01 reference is read-only; choose a new run ID")
     validate_run_paths(root, (point.point_id for point in plan.region.points))
     _validate_declared_numerical_policy(plan)
     _effective_recording_policies(plan, recording_policy)
