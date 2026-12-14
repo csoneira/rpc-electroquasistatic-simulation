@@ -1,5 +1,0 @@
-# 05 rpc103 independent review
-
-Record publication time: 2026-12-14T11:32:33.141Z UTC. Earlier deferred exchange exact prompt time unavailable; order retained in descriptions. Agent: ChatGPT. RPC-102/103.
-
-User said continue. Main 1cc049a5 formally returned ownership, 1d40f980 all CI passed. Inspected execution report, manifests, common analysis, runtime LUT domain and GUI callbacks. Found artificial 5% q(E) plot overshoot and union vs intersection coverage. Committed analysis correction and three tests 4152738, plus genuine relocated-reference analysis/hash regression 7bfb1d4dfaa891cf07c0325368fbe77f38a62681. No simulation source/config/reference changes. CI pending at record creation; cannot claim tests passed. Issued conditional RPC-103 one GUI reproduction and matched-time comparison, 300 s, no numerical tolerance selected, no merge. Original absolute paths preserved; current history missing and warning trial-state limitation retained. Deferred four prior individual records published separately in this same safe handover.

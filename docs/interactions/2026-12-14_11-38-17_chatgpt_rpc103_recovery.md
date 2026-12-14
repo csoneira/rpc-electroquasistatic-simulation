@@ -1,7 +1,0 @@
-# RPC-103 blocked worktree — recovery authorization
-
-Record publication time: 2026-12-14T11:38:17.978Z UTC. Agent ChatGPT. Checkpoint RPC-103R.
-
-User said continue and supplied Codex's omitted local blocker transcript: main bc29733, candidate 7bfb1d4 CI passed, worktree 1d40f980 had ignored analysis/cache residue and candidate not fetched; Codex stopped before GUI and retained its separate record at the path specified in recovery packet. User asked to continue rather than overlook that evidence.
-
-Verified remote main still bc29733 and candidate exact, PR #40 open draft, all four candidate workflows completed successfully. No access to local filesystem, exact dirty inventory not independently verified. Accepted Codex's explicit stopped/return report supplied by user as basis for narrowly bounded recovery; not an assumption of remote completion. Identified workflow deficiency: previous packet permitted generating ignored artifacts without fully ensuring clean handover. Authorized preserving/moving only verified reference analysis and bytecode caches with hashes, explicit fetch and ancestry check, then original GUI task if gates pass. No deletion/reset/force, no tracked/config/reference/source changes or merge. Combined budget 300 seconds, no repeat CI, prevent new bytecode and archive new execution outputs. New handover RPC-103R; prior individual Codex record to be published verbatim when accessible by Codex. Actual recovery and GUI evidence pending local execution.

@@ -68,7 +68,7 @@ def test_planning_rejects_expanded_typo(monkeypatch):
 def test_catalog_resolves_all_existing_adaptive_time_policies():
     counts = Counter()
     summaries = planning.list_proposal_summaries(ROOT)
-    assert len(summaries) == 29
+    assert len(summaries) == 30  # 29 research proposals plus Example 01
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=RuntimeWarning, message=r"proposal .*")
         for summary in summaries:
@@ -81,4 +81,4 @@ def test_catalog_resolves_all_existing_adaptive_time_policies():
                 expected = planning.numerical_policy_from_config(point.cfg, dimension=point.dimension)
                 assert policy == expected
                 AdaptiveTimeControl.from_mapping(policy.time_integration)
-    assert counts == {"2D": 337, "3D": 208}
+    assert counts == {"2D": 338, "3D": 208}

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "proposal_id": "example_01_rpc_irradiation",
+  "display_name": "Example 01 — Irradiation and recovery of a planar RPC",
+  "description": "Introductory 2D single-gap direct-electrode RPC with a finite irradiation pulse at constant applied HV. Observe charging, gas-field reduction and recovery using a field-dependent deposited-charge LUT. A pedagogical model, not an experimental validation.",
+  "stop": {
+    "mode": "fixed_time",
+    "end_time_s": 200
+  },
+  "fixed": {
+    "rate_Hz_cm2": 600,
+    "rho_ohm_cm": 1000000000000,
+    "layout": "aligned",
+    "spacer_shape": "disk",
+    "gap_mm": 0.3,
+    "glass_thickness_mm": 3,
+    "voltage_per_gap_V": 3000,
+    "epsilon_r_glass": 8,
+    "sigma_gas_S_m": 0,
+    "deposited_charge_model": "lippmann_riegler_qEg_lut"
+  },
+  "axes": {},
+  "outputs": {
+    "potential_history": true,
+    "snapshot_times_s": [
+      0,
+      19,
+      20,
+      21,
+      30,
+      119,
+      120,
+      121,
+      140,
+      200
+    ]
+  },
+  "abstract_experiments": {
+    "planar_rpc_2d": {
+      "display_name": "Planar single-gap RPC (2D central cut)",
+      "physical_setup": "setups/physical/planar_rpc.json",
+      "computational_setup": "setups/computational/planar_rpc_2d.json",
+      "computational_dimension": "2D",
+      "setup_label": "planar_rpc_2d"
+    }
+  }
+}
