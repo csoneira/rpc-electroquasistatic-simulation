@@ -32,3 +32,7 @@ legacy/PAST_RESULTS/reference/mesh_benchmark/*
 software/gui/previews/*
 software/gui/figures/*
 chat_summary.md
+
+# MkDocs local preview and generated static site
+/.venv-docs/
+/site/
