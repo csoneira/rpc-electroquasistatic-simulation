@@ -1,0 +1,7 @@
+# RPC-099 | Authorized merge
+
+- UTC record preparation time: 2026-12-14 10:23:26 (observed clock).
+- Agent: ChatGPT.
+- User prompt: reports executing git fetch --no-prune origin && git merge --ff-only origin/main, and explicitly authorizes PR #39 merge.
+
+Verified premerge main 98786e2990203b9dcc076a160027fa0e19473ed9, exact candidate b57093883d5341f3fe710a81367af75335c276a9, three successful candidate CI workflows, nonoverlapping administrative changes and candidate tree. Marked draft ready and merged PR #39 normally as ee057b7947e69dddbb2056801f010e08ddaa5017 with expected candidate SHA; verified exact two parents, 1,325-entry union, zero unexpected differences, no protected scientific paths changed. Five root files remain; documentation/build/Make logic relocated. Candidate logs confirm 695 tests passed with 4 warnings per Python version, both setuptools distribution matrix jobs built direct and sdist-rebuilt wheels with 234 exact resources and source bytes, strict documentation build passed. Exact merge distribution CI passed; regression and Pages workflow in progress at inspection. Published integration report and handover. No branch deletion, local execution or new scientific runs. User's local synchronization is reported, not independently verified; new merge and documentation commit require normal FF when convenient. Recommend no Codex use. Candidate branch retained pending explicit cleanup authorization and postmerge verification.
