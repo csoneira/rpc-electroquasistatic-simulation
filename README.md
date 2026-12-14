@@ -225,6 +225,8 @@ Each entry under `abstract_experiments` references a physical setup and a comput
 
 ## Repository layout
 
+The root retains conventional entry points: `README.md`, `.gitignore`, `Makefile`, `pyproject.toml` and `MANIFEST.in`. The Makefile delegates to `software/orchestration/Makefile`; packaging logic is in `software/packaging/`; website tooling is in `docs/website/`. Scientific input definitions remain in `configs/`.
+
 The repository is organized so the filesystem itself mirrors the project architecture:
 
 ```text
@@ -359,7 +361,7 @@ Use profiles, percentiles, active-column fractions and finite-region metrics rat
 
 ## Documentation
 
-- [Prototype user manual](docs/manual/index.md) and [documentation maintenance](docs/manual-maintenance.md). The MkDocs site uses only the curated manual content; publication requires GitHub Pages setup.
+- [Prototype user manual](docs/manual/index.md) and [website maintenance](docs/website/README.md). The MkDocs site publishes only the curated manual.
 
 - Start with [`docs/README.md`](docs/README.md), then follow the numbered
   [project book](docs/library/00_BOOK_GUIDE.md). It includes the current

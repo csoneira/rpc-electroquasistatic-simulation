@@ -1,0 +1,49 @@
+name: Distribution checks
+
+on:
+  pull_request:
+    paths:
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
+      - 'software/packaging/**'
+      - 'software/src/**'
+      - 'configs/**'
+      - '.github/workflows/distribution-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
+      - 'software/packaging/**'
+      - 'software/src/**'
+      - 'configs/**'
+      - '.github/workflows/distribution-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        setuptools: ['setuptools==68.0.0', 'setuptools>=68']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install build tools
+        run: python -m pip install build wheel '${{ matrix.setuptools }}'
+      - name: Build wheel directly and from source distribution
+        run: |
+          python -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/rpc-direct"
+          python -m build --no-isolation --outdir "$RUNNER_TEMP/rpc-sdist"
+      - name: Verify canonical resource and package bytes
+        run: |
+          python software/packaging/verify_distribution.py "$RUNNER_TEMP"/rpc-direct/*.whl "$RUNNER_TEMP"/rpc-sdist/*.whl

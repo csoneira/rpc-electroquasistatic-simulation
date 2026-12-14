@@ -22,6 +22,10 @@ dev = ["pytest>=8.0"]
 [tool.setuptools.packages.find]
 where = ["software/src"]
 
+# The build hook is tooling, not part of either runtime package.
+[tool.setuptools.cmdclass]
+build_py = "software.packaging.build_hooks.BuildWithScientificInputs"
+
 [tool.pytest.ini_options]
 pythonpath = ["software/src"]
 testpaths = ["software/tests"]

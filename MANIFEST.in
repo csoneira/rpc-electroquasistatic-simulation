@@ -1,1 +1,2 @@
 recursive-include configs *.json *.csv *.md
+include software/packaging/build_hooks.py

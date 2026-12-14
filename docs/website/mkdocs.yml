@@ -6,7 +6,7 @@ repo_url: https://github.com/csoneira/rpc-electroquasistatic-simulation
 edit_uri: edit/main/docs/manual/
 
 # Only deliberately curated user-facing content is published.
-docs_dir: docs/manual
+docs_dir: ../manual
 site_dir: site
 
 nav:
