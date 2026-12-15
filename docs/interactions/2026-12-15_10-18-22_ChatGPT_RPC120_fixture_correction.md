@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-120 fixture correction
+
+2026-12-15 UTC (exact interaction time unavailable; previous handover timestamp 10:18:22 UTC used as lower-bound identifier). User: continue. Read exact RPC-119 handover and report, reviewed CI. Four focused test failures; native run not executed. Identified my scripted fixture error: 1000 A trial residual vs 0.128 A allowance. Independently checked two-row replacement preconditions with sparse arithmetic. Committed test-only correction 6eba1ae9f83b1731032735b4de5e9120352a568e, production solver unchanged, preserved negative tests and added explicit precondition and fresh RHS checks. Published RPC-120 packet with original native acceptance gate. No local pytest or new native simulation, no promotion or release changes.

@@ -1,3 +1,3 @@
-# RPC-119 | 2026-12-15
+# RPC-120 | 2026-12-15
 
-Status: **PARTIAL/BLOCKED**; owner **ChatGPT**. Candidate `6212890ba30102ba9a7b681d3f46fb3333e0ddb6`. [Baseline diagnostic](../reports/RPC-119-execution.md). Review native trajectory, certified trial counts, rejected attempts and exact CI. No physical changes, tolerance relaxation, retry, or further run.
+Status: READY; owner LOCAL CODEX. RPC-119 blocked at four scripted-test failures; no native run. [Review](../reports/RPC-119-review.md). Candidate `6eba1ae9f83b1731032735b4de5e9120352a568e` corrects only test fixture; solver unchanged. [Packet](../reports/RPC-120-execution-packet.md): syntax check, focused tests and one bounded native verification only if green. Same zero-active-solver-error gate, no retries or physical/tolerance changes. ChatGPT reviews evidence. v0.3.0 immutable.
