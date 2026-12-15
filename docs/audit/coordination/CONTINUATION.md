@@ -1,3 +1,3 @@
-# RPC-117 | 2026-12-15
+# RPC-118 | 2026-12-15
 
-Status: **CANDIDATE_EVIDENCE_RECORDED**; owner **ChatGPT**. Candidate `36a3ae2390052622dde5e9d7c6b9c13227524812`. [Baseline diagnostic](../reports/RPC-117-execution.md). Review actual event crossing, accepted advances, residuals and exact CI before accepting the scoped correction. No physical changes, tolerance relaxation, retry, or further run.
+Status: READY; owner LOCAL CODEX. RPC-117 crossed onset to 100.15 s, 1052 steps, but two recoverable Newton failures at 100.126 s violate zero-error gate. [Review](../reports/RPC-117-review.md). Unchanged candidate `36a3ae2390052622dde5e9d7c6b9c13227524812`. [Packet](../reports/RPC-118-execution-packet.md): replay retained active attempts, capture failed corrections and edge/assembled balance differences; no cold start, new physical run, source changes or retries. ChatGPT reviews evidence. v0.3.0 remains immutable.
