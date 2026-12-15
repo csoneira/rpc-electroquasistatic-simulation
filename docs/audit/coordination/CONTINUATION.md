@@ -1,3 +1,3 @@
-# RPC-114 | 2026-12-15
+# RPC-115 | 2026-12-15
 
-Status: **RELEASE_COMPLETE_IDLE**; owner **ChatGPT**. Annotated v0.3.0 points to `85a2669ce63b2cec3d049bc326dda15b017ae2d7`; historical tags unchanged. Public SVG verified by Codex. All release and reconciliation CI passed; three permanent branches have identical product trees, main administrative-only ahead. No open PRs. [Closure report](../reports/RPC-114-closure.md). No active packet or further release work. Await a new user objective.
+Status: READY; owner LOCAL CODEX. User starts v0.4.0 numerical correction programme, v0.5.0 K-matrix usability next. [Roadmap](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/cf7ef3433728503cfd195bae60b6c58f0f8fa2ac/docs/research/DEVELOPMENT_ROADMAP.md). Candidate `cf7ef3433728503cfd195bae60b6c58f0f8fa2ac`; [execution packet](../reports/RPC-115-execution-packet.md): one bounded native 2D finite-feed cold-start diagnostic through historical 100 s flux-on failure. No physical/tolerance/source changes or retries. ChatGPT reviews actual evidence before correction. v0.3.0 immutable.
