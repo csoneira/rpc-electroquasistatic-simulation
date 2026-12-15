@@ -88,8 +88,12 @@ def test_2d_failed_descent_requires_existing_balance_and_full_small_correction(
 
         with pytest.raises(ImplicitStepFailure, match="line search failed") as caught:
             model.implicit_step_report(initial, 0.00025)
-        assert caught.value.diagnostics["nonlinear_iterations"] == 1
-        assert caught.value.diagnostics["nonlinear_linear_iterations"] == 1
+        # A balanced large-correction case may provisionally test the full
+        # trial, but the scripted unchanged correction must still fail.
+        expected_iterations = 2 if abs(source_A) < 1. else 1
+        assert caught.value.diagnostics["nonlinear_iterations"] == expected_iterations
+        assert caught.value.diagnostics["nonlinear_linear_iterations"] == expected_iterations
+        assert caught.value.diagnostics["newton_balanced_trial_certified"] is False
         assert caught.value.diagnostics["nonlinear_linear_residual_measured"] is True
     assert len(trials) == 8
     for trial in trials:
@@ -153,3 +157,63 @@ def test_2d_line_search_resolves_weak_row_despite_stiff_row_roundoff(monkeypatch
 def test_normalized_newton_merit_rejects_invalid_input(residual, scale):
     from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import normalized_newton_merit
     assert np.isinf(normalized_newton_merit(np.array(residual), np.array(scale)))
+
+
+@pytest.mark.parametrize("fresh_delta, fresh_source, max_iter, succeeds", [
+    (1e-9, -1e-8, 2, True),
+    (1e-6, -1e-8, 2, False),
+    (1e-9, -1., 2, False),
+    (1e-9, -1e-8, 1, False),
+])
+def test_balanced_full_trial_requires_fresh_undamped_certification(
+    monkeypatch, fresh_delta, fresh_source, max_iter, succeeds,
+):
+    """Scripted solver control test: trial is provisional until freshly certified."""
+    from mrpc_sim.backends.api import ImplicitStepFailure
+    from mrpc_sim.stage1_run.step_2_eqs_evolution import spatial_model_2d_linear_solver as solver
+
+    class Model(solver.RPC2DLinearSolverMixin):
+        cfg = {}
+        local_flux_Hz_cm2 = np.array([1.])
+        free_idx = np.array([1])
+        fixed_idx = np.array([0])
+        fixed_V = np.array([9000.])
+        Cff = csc_matrix([[0.]])
+        Gff = csc_matrix([[1e9]])
+        Gfb = csc_matrix([[-1e9]])
+
+        def deposition_result(self, V):
+            # The second fresh evaluation may violate balance; never certify
+            # using the stale line-search source or the damped update.
+            source = fresh_source if len(solves) else -1e-8
+            return SimpleNamespace(current_A=np.array([-source, source]))
+
+        def deposition_residual_jacobian(self, deposition):
+            return csc_matrix([[0.]])
+
+        def source_vector(self, V):
+            trials.append(V.copy())
+            return np.array([1e-8, -1e-8]), None
+
+    solves, trials = [], []
+    def solve(*args, **kwargs):
+        correction = 1e-6 if not solves else fresh_delta
+        solves.append(correction)
+        return SimpleNamespace(solution=np.array([correction]), solve_s=0.,
+            factorization_s=0., preconditioner_setup_s=0., iterations=1,
+            fallback_used=False, relative_residual=0.)
+
+    monkeypatch.setattr(solver, "solve_sparse_system", solve)
+    initial = np.array([9000., 9000.])
+    model = Model()
+    if succeeds:
+        report = model.implicit_step_report(initial, 0.016, max_iter=max_iter)
+        np.testing.assert_array_equal(report.potential_V, trials[0])
+        assert report.diagnostics["newton_balanced_trial_certified"] is True
+        assert report.diagnostics["nonlinear_iterations"] == 2
+    else:
+        with pytest.raises(ImplicitStepFailure, match="line search failed") as caught:
+            model.implicit_step_report(initial, 0.016, max_iter=max_iter)
+        assert caught.value.diagnostics["newton_balanced_trial_certified"] is False
+    assert len(trials) == 8
+    assert len(solves) == max_iter

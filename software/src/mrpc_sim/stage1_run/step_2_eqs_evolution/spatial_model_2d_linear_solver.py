@@ -156,6 +156,8 @@ class RPC2DLinearSolverMixin:
         nonlinear_direct_fallbacks = 0
         nonlinear_residual = None
         converged_without_descent = False
+        balanced_trial_pending = False
+        balanced_trial_certified = False
         deposition_evaluation_s = 0.0
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
@@ -202,7 +204,21 @@ class RPC2DLinearSolverMixin:
                 old_merit = normalized_newton_merit(F, row_scale)
                 if not np.isfinite(old_merit):
                     raise RuntimeError("2D nonlinear EQS Newton merit is nonfinite")
+                if balanced_trial_pending:
+                    # This is a fresh solve at the provisional full trial,
+                    # not a damped step-size test or reuse of the old Jacobian.
+                    if (np.max(np.abs(delta), initial=0.0) <= tol
+                            and newton_current_balanced(base, vf, rhs_const, I[self.free_idx], F)):
+                        balanced_trial_certified = True
+                        return V
+                    raise RuntimeError(
+                        "2D nonlinear EQS Newton line search failed: "
+                        "balanced full trial failed fresh convergence certification; "
+                        f"normalized_merit={old_merit:.6e}; "
+                        f"undamped_update_inf_V={np.max(np.abs(delta)):.6e}"
+                    )
                 lam = 1.0
+                balanced_full_trial = None
 
                 phase_started = perf_counter()
                 accepted = False
@@ -224,6 +240,10 @@ class RPC2DLinearSolverMixin:
                         - It[self.free_idx]
                     )
                     trial_merit = normalized_newton_merit(Ft, row_scale)
+                    if (lam == 1.0 and old_merit <= 1.0 and trial_merit <= 1.0
+                            and not np.array_equal(trial, V)
+                            and newton_current_balanced(base, ft, rhs_const, It[self.free_idx], Ft)):
+                        balanced_full_trial = trial
                     if np.isfinite(trial_merit) and trial_merit <= old_merit:
                         V = trial
                         accepted = True
@@ -240,6 +260,13 @@ class RPC2DLinearSolverMixin:
                     and newton_current_balanced(base, vf, rhs_const, I[self.free_idx], F)
                 )
                 if not accepted and not converged_without_descent:
+                    if balanced_full_trial is not None and nonlinear_iterations < max_iter:
+                        # Permit one provisional trial only inside the existing
+                        # balance envelope. Require fresh full convergence at
+                        # that trial on the next iteration or fail the advance.
+                        V = balanced_full_trial
+                        balanced_trial_pending = True
+                        continue
                     raise RuntimeError(
                         f"2D nonlinear EQS Newton line search failed: residual_inf_A={old:.6e}; "
                         f"normalized_merit={old_merit:.6e}"
@@ -265,6 +292,8 @@ class RPC2DLinearSolverMixin:
                 "jacobian_assembly_s": jacobian_assembly_s,
                 "line_search_s": line_search_s,
                 "newton_converged_without_descent": bool(converged_without_descent),
+                "newton_balanced_trial_attempted": balanced_trial_pending,
+                "newton_balanced_trial_certified": balanced_trial_certified,
                 "linear_solver": linear_controls["method"],
                 "linear_preconditioner": linear_controls["preconditioner"],
             })
