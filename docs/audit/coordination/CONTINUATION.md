@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 29
-Status: READY
-Owner: CODEX
+Sequence: 30
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-136](../reports/RPC-136-execution-packet.md)
-Base: 656199d7837c850483f626b59c351e64c158990b
-Evidence: [review](../reports/RPC-135-review.md)
-Summary: Finer passive trajectory passed all six unchanged accuracy gates and conservation.
-Next: Test controlled nominal-flux split onset from exact retained ordinary pre-irradiation seed.
-Handoff: 2026-12-15T15:11:31+02:00 | CHATGPT -> CODEX
+Base: 97f4704dba3c14e35d5f0e6ae2f338efa6df040d
+Evidence: [result](../reports/RPC-136-execution.md)
+Summary: Controlled active split onset; see actual evidence.
+Next: Review active solver and independent current certificates.
+Handoff: 2026-12-15T15:19:45+02:00 | CODEX -> CHATGPT
