@@ -1,3 +1,3 @@
 # RPC-114 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. Integrated `85a2669ce63b2cec3d049bc326dda15b017ae2d7` passed all post-merge CI and Pages deployment. [Acceptance](../reports/RPC-114-release-acceptance.md). [Execution packet](../reports/RPC-114-execution-packet.md): verify exact public SVG, create annotated v0.3.0 at verified integration, preserve historical tags, reconcile test/develop without rewriting history. No simulation or source changes. ChatGPT verifies final remote evidence.
+Status: **RELEASE_TAGGED_BRANCHES_RECONCILED**; owner **ChatGPT**. Target `85a2669ce63b2cec3d049bc326dda15b017ae2d7`. [Execution report](../reports/RPC-114-execution.md). Verify actual remote tag, branch ancestry/tree identity and reconciliation CI; no retry or further simulation.
