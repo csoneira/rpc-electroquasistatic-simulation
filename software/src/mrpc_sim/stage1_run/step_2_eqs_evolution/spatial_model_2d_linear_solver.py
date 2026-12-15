@@ -251,7 +251,7 @@ class RPC2DLinearSolverMixin:
                 "deposition_evaluation_s": deposition_evaluation_s,
                 "jacobian_assembly_s": jacobian_assembly_s,
                 "line_search_s": line_search_s,
-                "newton_converged_without_descent": converged_without_descent,
+                "newton_converged_without_descent": bool(converged_without_descent),
                 "linear_solver": linear_controls["method"],
                 "linear_preconditioner": linear_controls["preconditioner"],
             })

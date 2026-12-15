@@ -1,6 +1,9 @@
 import csv
 import json
 
+import numpy as np
+import pytest
+
 from mrpc_sim.storage.timing_log import ExecutionTimingLog, TIMING_FIELDS
 
 
@@ -84,3 +87,41 @@ def test_timing_log_upgrades_existing_csv_schema(tmp_path):
     assert rows[0]["node_count"] == "10"
     assert rows[0]["free_unknown_count"] == ""
     assert rows[1]["event"] == "point_profile_summary"
+
+
+def test_failed_solver_attempt_preserves_numpy_diagnostics_and_exception(tmp_path):
+    path = tmp_path / "execution_timing.csv"
+    with pytest.raises(RuntimeError, match="Newton line search failed"):
+        with ExecutionTimingLog(path, {}) as log:
+            try:
+                raise RuntimeError("Newton line search failed")
+            except RuntimeError as error:
+                log.write({
+                    "event": "solver_attempt",
+                    "status": "solver_error",
+                    "elapsed_s": 0.1,
+                    "details": {
+                        "error": str(error),
+                        "nonlinear_iterations": np.int64(5),
+                        "nonlinear_linear_residual_measured": np.bool_(True),
+                        "nonlinear_linear_relative_residual": np.float32(0.125),
+                        "implicit_advances": [{
+                            "stage": "full", "status": "failed",
+                            "solver": {"newton_converged_without_descent": np.bool_(False)},
+                        }],
+                    },
+                })
+                raise
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    attempt, summary = rows
+    details = json.loads(attempt["details_json"])
+    assert attempt["status"] == "solver_error"
+    assert details["error"] == "Newton line search failed"
+    assert details["implicit_advances"][0]["solver"]["newton_converged_without_descent"] is False
+    assert details["nonlinear_linear_residual_measured"] is True
+    assert details["nonlinear_iterations"] == 5
+    assert float(summary["max_linear_relative_residual"]) == 0.125
+    assert int(summary["rejected_attempts"]) == 1
+    assert int(summary["newton_iterations"]) == 5
+    assert summary["status"] == "exception"
