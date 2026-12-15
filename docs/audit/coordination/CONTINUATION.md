@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 31
-Status: READY
-Owner: CODEX
+Sequence: 32
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-137](../reports/RPC-137-execution-packet.md)
-Base: 934e3105c4a03f3cdf3351c2e653897ea74cabbc
-Evidence: [review](../reports/RPC-136-review.md)
-Summary: All three controlled active split advances independently certified.
-Next: Execute bounded native unseeded grouped split cycle with original schedule.
-Handoff: 2026-12-15T15:22:16+02:00 | CHATGPT -> CODEX
+Base: 9522cf8c38e82c125df59a20f21f591a739645c8
+Evidence: [result](../reports/RPC-137-execution.md)
+Summary: Bounded native grouped split cold-start cycle; see actual endpoint.
+Next: Review native endpoint, attempts, operation certificates and retained pairs.
+Handoff: 2026-12-15T15:27:45+02:00 | CODEX -> CHATGPT
