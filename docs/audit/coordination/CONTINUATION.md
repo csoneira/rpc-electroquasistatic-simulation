@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 28
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-135](../reports/RPC-135-execution-packet.md)
-Base: ed08d7c7dbe0d7df5790a69acb2587af9ead9ad0
-Evidence: [result](../reports/RPC-135-execution.md)
-Summary: One finer zero-HV branch with retained matched samples; see actual evidence.
-Next: Review refined charge accuracy and conservation.
-Handoff: 2026-12-15T15:02:20+02:00 | CODEX -> CHATGPT
+Sequence: 29
+Status: READY
+Owner: CODEX
+Packet: [RPC-136](../reports/RPC-136-execution-packet.md)
+Base: 656199d7837c850483f626b59c351e64c158990b
+Evidence: [review](../reports/RPC-135-review.md)
+Summary: Finer passive trajectory passed all six unchanged accuracy gates and conservation.
+Next: Test controlled nominal-flux split onset from exact retained ordinary pre-irradiation seed.
+Handoff: 2026-12-15T15:11:31+02:00 | CHATGPT -> CODEX
