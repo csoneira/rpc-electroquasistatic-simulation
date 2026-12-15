@@ -1,3 +1,3 @@
-# RPC-121 | 2026-12-15
+# RPC-122 | 2026-12-15
 
-Status: **CANDIDATE_EVIDENCE_RECORDED**; owner **ChatGPT**. Candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`. [Baseline diagnostic](../reports/RPC-121-execution.md). Review operation events, actual endpoint, completion or resumable checkpoint, solver errors and captured failure. No physical changes, tolerance relaxation, retry, or further run.
+Status: READY; owner LOCAL CODEX. RPC-121 ordinary native cycle passed 11000 s, 2225 accepted, zero rejections; both strict HV impulse certificates false. [Review](../reports/RPC-121-review.md). Unchanged candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`. [Packet](../reports/RPC-122-execution-packet.md): one retained RPC-046 split shutdown event, exact stored-pair charge arithmetic versus current certificate. No transient, repair, retries or promotion. ChatGPT reviews results.
