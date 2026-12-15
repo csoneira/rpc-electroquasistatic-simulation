@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 18
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-130](../reports/RPC-130-execution-packet.md)
-Base: 4ca1ddc317017afe2ccba55ce05c58ce63c13d99
-Evidence: [result](../reports/RPC-130-execution.md)
-Summary: Controlled shutdown to zero HV; see actual evidence.
-Next: Review charge/current certificates and zero-HV energy check.
-Handoff: 2026-12-15T14:12:24+02:00 | CODEX -> CHATGPT
+Sequence: 19
+Status: READY
+Owner: CODEX
+Packet: [RPC-131](../reports/RPC-131-execution-packet.md)
+Base: 734d9cead85478b193097bc1b202e1c08d9c2915
+Evidence: [review](../reports/RPC-130-review.md)
+Summary: Dark advance and ideal/combined impulse passed; both grouped transfers rejected rounded companion.
+Next: Diagnose rejected representations offline; no electrical solves.
+Handoff: 2026-12-15T14:18:25+02:00 | CHATGPT -> CODEX
