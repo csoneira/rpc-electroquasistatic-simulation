@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 7
-Status: READY
-Owner: CODEX
+Sequence: 8
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-125](../reports/RPC-125-execution-packet.md)
-Base: 201b0db8eab797ce99a7d7ed81d498a778db5d3d
-Evidence: [review](../reports/RPC-124-review.md)
-Summary: Verified inputs and C/G; diagnostic property call failed before event.
-Next: Execute corrected controlled split jump once; retain exact stage diagnostics.
-Handoff: 2026-12-15T13:30:09+02:00 | CHATGPT -> CODEX
+Base: b419a413fab1bb8433f10e90a62f2b176506fe2b
+Evidence: [result](../reports/RPC-125-execution.md)
+Summary: New controlled grouped seed and split event; see actual evidence.
+Next: Review exact charge at ideal, stored and rebased stages.
+Handoff: 2026-12-15T13:32:37+02:00 | CODEX -> CHATGPT
