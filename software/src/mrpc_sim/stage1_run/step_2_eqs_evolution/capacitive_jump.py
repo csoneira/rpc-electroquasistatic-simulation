@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 import numpy as np
 from scipy.sparse import triu
@@ -158,6 +159,35 @@ def _certify_realized_split_jump(model, before, after):
                             context="realized HV jump")
 
 
+def _certify_recovery_companion(terms, recovered, rounded, nodes):
+    """Allow only demonstrably nearest-residual, adjacent grouped exports.
+
+    A rounded companion is not the authoritative voltage state. At a
+    rounding midpoint, rounding the correction then adding the reference
+    can legitimately change the exported value by one adjacent float.
+    Check exact binary64 operands on exceptional nodes; the caller must
+    still certify the physical charge of the returned pair.
+    """
+    actual = recovered.rounded_potential_V()
+    if not np.all(np.isfinite(actual)):
+        raise RuntimeError("grouped HV storage recovery produced nonfinite companion")
+    changed = np.flatnonzero(actual != rounded)
+    if not len(changed):
+        return 0, 0.
+    if not np.all(np.isin(changed, nodes)):
+        raise RuntimeError("grouped HV storage recovery changed ungrouped rounded target")
+    q = lambda value: Fraction.from_float(float(value))
+    for i in changed:
+        i = int(i)
+        target = sum((q(x) for x in terms[i]), Fraction(0))
+        residual = target - q(recovered.reference_V[i])
+        if (float(target) != rounded[i]
+                or float(residual) != recovered.correction_V[i]
+                or np.nextafter(rounded[i], actual[i]) != actual[i]):
+            raise RuntimeError("grouped HV storage recovery changed rounded target beyond certified nearest residual")
+    return int(len(changed)), float(np.max(np.abs(actual[changed] - rounded[changed])))
+
+
 def _recover_grouped_jump_storage(model, state, jump, next_fixed, min_conductance_S):
     """Reconstruct from the original four terms, not a rounded failed pair.
 
@@ -186,14 +216,17 @@ def _recover_grouped_jump_storage(model, state, jump, next_fixed, min_conductanc
     if np.any(correction[fixed] != 0.):
         raise RuntimeError("grouped HV storage recovery changed fixed corrections")
     recovered = SplitVoltageState(reference, correction)
-    if not np.array_equal(recovered.rounded_potential_V(), rounded):
-        raise RuntimeError("grouped HV storage recovery changed rounded target")
+    changed_count, changed_inf = _certify_recovery_companion(
+        terms, recovered, rounded, nodes,
+    )
     # Compare the stored representation against the four original terms,
     # including loss at grouped nodes. This is a diagnostic, not a bound.
     error = max((abs(math.fsum((*t, -r, -c)))
                  for t, r, c in zip(terms, reference, correction)), default=0.)
     return recovered, {
         "split_storage_recovered": True,
+        "split_storage_rounded_changed_nodes": changed_count,
+        "split_storage_rounded_change_inf_V": changed_inf,
         "split_storage_recovery_error_inf_V": error,
         "split_reference_rebased_nodes": int(np.count_nonzero(reference != rounded)),
         "split_reference_transfer_error_inf_V": error,

@@ -253,3 +253,42 @@ def test_grouped_storage_recovery_rejects_unrepresentable_grouped_pair():
     assert exc.value.__cause__ is not None
     np.testing.assert_array_equal(model.fixed_V, [9000., 0.])
     np.testing.assert_array_equal(old.correction_V, [0., .04, 0.])
+
+
+@pytest.mark.parametrize("polarity", [-1., 1.])
+def test_grouped_recovery_allows_certified_adjacent_rounded_companion(polarity):
+    from fractions import Fraction
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.capacitive_jump import (
+        _recover_grouped_jump_storage, _certify_recovery_companion,
+    )
+    model, _ = _chain(strong=1., weak=1.)
+    model.G = laplacian(3, np.array([0, 1]), np.array([1, 2]),
+                        np.array([2., .1]))
+    model.fixed_V = polarity * np.array([1900., 0.])
+    c = polarity * 40.67426979958384
+    tiny = polarity * 2.**-49
+    old = SplitVoltageState(polarity*np.array([1900.,1900.,0.]), [0.,c,0.])
+    jump = SplitVoltageState(np.zeros(3), [0.,tiny,0.])
+    recovered, metrics = _recover_grouped_jump_storage(
+        model, old, jump, model.fixed_V, 1.)
+    q = lambda x: Fraction.from_float(float(x))
+    terms = tuple(zip(old.reference_V, old.correction_V,
+                      jump.reference_V, jump.correction_V))
+    rounded = np.array([float(sum(map(q,t))) for t in terms])
+    assert recovered.correction_V[1] == c
+    assert recovered.reference_V[1] == model.fixed_V[0]
+    assert recovered.rounded_potential_V()[1] != rounded[1]
+    assert np.nextafter(rounded[1], recovered.rounded_potential_V()[1]) == recovered.rounded_potential_V()[1]
+    assert metrics["split_storage_rounded_changed_nodes"] == 1
+    assert metrics["split_storage_rounded_change_inf_V"] == abs(np.spacing(rounded[1]))
+    # Merely being adjacent is insufficient: a non-nearest correction
+    # must be rejected, even when it yields the same rounded companion.
+    bad = recovered.correction_V.copy()
+    bad[1] = np.nextafter(bad[1], -polarity*np.inf)
+    corrupted = SplitVoltageState(recovered.reference_V, bad)
+    assert np.array_equal(corrupted.rounded_potential_V(), recovered.rounded_potential_V())
+    with pytest.raises(RuntimeError, match="beyond certified nearest residual"):
+        _certify_recovery_companion(terms, corrupted, rounded, np.array([0,1]))
+    with pytest.raises(RuntimeError, match="ungrouped rounded target"):
+        _certify_recovery_companion(terms, recovered, rounded, np.array([0]))
+    np.testing.assert_array_equal(old.correction_V, [0.,c,0.])
