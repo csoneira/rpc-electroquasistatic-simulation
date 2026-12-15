@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 4
-Status: BLOCKED
-Owner: CHATGPT
-Packet: [RPC-123](../reports/RPC-123-execution-packet.md)
-Base: c863546d17084936347e44560dff7d72924f2939
-Evidence: [result](../reports/RPC-123-execution.md)
-Summary: Bounded artifact recovery and conditional split event; see actual evidence.
-Next: Review artifact inventory and any exact stored-pair charge evidence.
-Handoff: 2026-12-15T13:23:22+02:00 | CODEX -> CHATGPT
+Sequence: 5
+Status: READY
+Owner: CODEX
+Packet: [RPC-124](../reports/RPC-124-execution-packet.md)
+Base: 37f548bfbca419ad564ba9c5568319ea8028279a
+Evidence: [review](../reports/RPC-123-review.md)
+Summary: Historical split states unavailable; C/G recovered and verified.
+Next: Execute one new controlled grouped-state jump with exact charge diagnostics.
+Handoff: 2026-12-15T13:25:28+02:00 | CHATGPT -> CODEX
