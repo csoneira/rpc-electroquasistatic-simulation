@@ -1,0 +1,9 @@
+# RPC-128 — validate compensated grouped storage recovery
+
+Owner CODEX. Exact new scientific candidate `61dcf8912661022d3d372d4b8144c78b3df0ac3d`, control develop. [RPC-127 review](RPC-127-review.md). One focused regression batch followed by one corrected event only if tests pass:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc128.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc128.sh)
+```
+
+90 s tests, 90 s driver timeout, 300 s aggregate active budget. Verify exact candidate/clean worktree/import origin; compute actual new digest and verify consistency. Verify seven retained hashes, model axes/index identity, exact C/G, fixed values, zero flux and grouping. Use RPC126 event_003_before split state, no repeated finite advance. Execute one unchanged ideal solve with corrected storage path. Record focused test summary, actual new digest, returned/failure and all stage arrays. Gate: tests pass; original ideal and failed intermediate match retained; recovery flag true; final pair equals offline RPC127 direct grouped fsum pair bitwise; fixed/flat/rounded and exact/longdouble strict certificates pass; no setpoint mutation. Report actual capacitance work and no extra solve compared to original ideal algorithm. If mismatch/failure, preserve evidence and stop. No local source repairs, discretionary retries, extra solves, full-cycle run, duplicated CI, release or tolerance changes. Publish result and verified handover to develop using shared checker and UTC footer. ChatGPT reviews before further progression.

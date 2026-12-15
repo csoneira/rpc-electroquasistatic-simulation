@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 12
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-127](../reports/RPC-127-execution-packet.md)
-Base: caaf15878878770467d8358e67edc8494b697825
-Evidence: [result](../reports/RPC-127-execution.md)
-Summary: Offline storage-precision diagnosis; see exact charge evidence.
-Next: Review which grouped representations preserve the strict charge certificate.
-Handoff: 2026-12-15T13:45:57+02:00 | CODEX -> CHATGPT
+Sequence: 13
+Status: READY
+Owner: CODEX
+Packet: [RPC-128](../reports/RPC-128-execution-packet.md)
+Base: 659c6e7d65be3efbf03cccfb3edfd3d03e854ca6
+Evidence: [review](../reports/RPC-127-review.md)
+Summary: Direct grouped compensated storage passes strict offline checks; candidate correction implemented.
+Next: Run focused regressions and one corrected retained event.
+Handoff: 2026-12-15T13:48:15+02:00 | CHATGPT -> CODEX
