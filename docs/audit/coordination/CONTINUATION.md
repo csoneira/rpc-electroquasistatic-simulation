@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 26
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-134](../reports/RPC-134-execution-packet.md)
-Base: 51c814c723acdd88bde1f5f3964a77dec6e23cf1
-Evidence: [result](../reports/RPC-134-execution.md)
-Summary: Matched zero-HV temporal refinement; see actual evidence.
-Next: Review matched-time temporal errors and conservation.
-Handoff: 2026-12-15T14:54:55+02:00 | CODEX -> CHATGPT
+Sequence: 27
+Status: READY
+Owner: CODEX
+Packet: [RPC-135](../reports/RPC-135-execution-packet.md)
+Base: aaa38f191e8ec76ece0ced0acd05b7ce5ce83351
+Evidence: [review](../reports/RPC-134-review.md)
+Summary: All conservation gates passed; early integrated charge exceeded accuracy target.
+Next: Add one finer matched branch using retained comparison samples and unchanged criteria.
+Handoff: 2026-12-15T14:57:20+02:00 | CHATGPT -> CODEX
