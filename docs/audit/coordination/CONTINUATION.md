@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 15
-Status: READY
-Owner: CODEX
+Sequence: 16
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-129](../reports/RPC-129-execution-packet.md)
-Base: d66397e9181296013eeaefa0078c33602643d20a
-Evidence: [review](../reports/RPC-128-review.md)
-Summary: 72 tests passed; corrected retained event independently certified.
-Next: Continue corrected pair through two remaining dark advances and HV decrements.
-Handoff: 2026-12-15T14:02:25+02:00 | CHATGPT -> CODEX
+Base: 04a396ff18aec0371e38dc3d08552603e0e11fb3
+Evidence: [result](../reports/RPC-129-execution.md)
+Summary: Continuation from corrected RPC128 pair; see actual evidence.
+Next: Review returned event and dark current certificates.
+Handoff: 2026-12-15T14:07:31+02:00 | CODEX -> CHATGPT
