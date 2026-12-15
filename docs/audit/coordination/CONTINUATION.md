@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 9
-Status: READY
-Owner: CODEX
+Sequence: 10
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-126](../reports/RPC-126-execution-packet.md)
-Base: 8325fd8c948cda0069c57e5224776ac844f9db02
-Evidence: [review](../reports/RPC-125-review.md)
-Summary: Controlled split event passed all three strict charge certificates.
-Next: Extend retained pair through three bounded dark advances and HV decrements.
-Handoff: 2026-12-15T13:34:37+02:00 | CHATGPT -> CODEX
+Base: 3f68daf4713c39f5cc2eab522165498f8d704473
+Evidence: [result](../reports/RPC-126-execution.md)
+Summary: Bounded split shutdown extension; see actual current and charge evidence.
+Next: Review finite-step current and switching charge at every recorded stage.
+Handoff: 2026-12-15T13:38:33+02:00 | CODEX -> CHATGPT
