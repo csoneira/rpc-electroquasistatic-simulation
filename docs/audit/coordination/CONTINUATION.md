@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 40
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-141](../reports/RPC-141-execution-packet.md)
-Base: f611bf8f2d91dac65c35cd894dac791aa1dfbb3b
-Evidence: [result](../reports/RPC-141-execution.md)
-Summary: Offline full-cycle sampled current, energy and transition certificates.
-Next: Review all phase samples and four operation transitions.
-Handoff: 2026-12-15T15:58:51+02:00 | CODEX -> CHATGPT
+Sequence: 41
+Status: READY
+Owner: CODEX
+Packet: [RPC-142](../reports/RPC-142-execution-packet.md)
+Base: 2c0bb122e67e878a3dd6b8b77e51274779059cb2
+Evidence: [review](../reports/RPC-141-review.md)
+Summary: All 30 native sampled advances and four transitions independently certified.
+Next: Acquire missing authoritative temporal baseline samples and terminal charge histories.
+Handoff: 2026-12-15T16:00:35+02:00 | CHATGPT -> CODEX
