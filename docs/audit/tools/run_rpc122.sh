@@ -66,12 +66,15 @@ RECORD="docs/interactions/${STAMP}_codex_rpc122.md"
  printf '\nEvidence hashes (primary diagnostics):\n\n```text\n'; grep -E ' (\./)?(shutdown_summary.json|shutdown.py|run.log|run-exit.txt|ideal_increment.npz|combined.npz|rebased.npz|returned.npz|final-status.txt)$' "$ART/SHA256SUMS" || true; printf '```\n'
  printf '\nDiagnostic only; no native split cycle or independent spatial verification implied.\n'
 } > "$ART/report.md"
-printf '# RPC-122 | %s\n\nStatus: **%s**; owner **ChatGPT**. Candidate `%s`. [Baseline diagnostic](../reports/RPC-122-execution.md). Review single-event returned or failed state, exact stored-pair and extended-precision charge diagnostics. No physical changes, tolerance relaxation, retry, or further run.\n' "$(date -u +%F)" "$STATE" "$CANDIDATE" > "$ART/handover.md"
+printf '# RPC-122 | %s\n\nStatus: %s; owner ChatGPT. Candidate `%s`. [Baseline diagnostic](../reports/RPC-122-execution.md). Review single-event returned or failed state, exact stored-pair and extended-precision charge diagnostics. No physical changes, tolerance relaxation, retry, or further run.\n' "$(date -u +%F)" "$STATE" "$CANDIDATE" > "$ART/handover.md"
+printf 'Prepared UTC: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$ART/handover.md"
 printf '# RPC-122 interaction\n\nUTC: %s. User prompt: continue.\n\n' "$STAMP" > "$ART/interaction.md"
 cat "$ART/outcome.txt" >> "$ART/interaction.md"
 (
  set -euo pipefail
  test "$(timeout 15s git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
+ test "$(wc -w < "$ART/handover.md")" -le 100
+ test "$(wc -c < "$ART/handover.md")" -le 2000
  export GIT_INDEX_FILE="$ART/publication.index"
  git read-tree "$BASE^{tree}"
  for p in "$REPORT" "$RECORD"; do if git cat-file -e "$BASE:$p" 2>/dev/null; then exit 2; fi; done
@@ -87,8 +90,13 @@ cat "$ART/outcome.txt" >> "$ART/interaction.md"
  timeout 20s git push origin "$NEW_MAIN:refs/heads/main"
  test "$(timeout 15s git ls-remote origin refs/heads/main | cut -f1)" = "$NEW_MAIN"
  echo "REMOTE HANDOVER VERIFIED $NEW_MAIN"
+ HANDOVER_UTC=$(TZ=UTC git show -s --format=%cd --date=format-local:'%Y-%m-%d %H:%M:%S UTC' "$NEW_MAIN")
+ printf 'NEXT: CHATGPT | Commit: %s | %s\n' "${NEW_MAIN:0:12}" "$HANDOVER_UTC"
 ) > "$ART/publication.log" 2>&1
 PUB_RC=$?
-cat "$ART/publication.log"
 echo "Artifacts: $ART"
+cat "$ART/publication.log"
+if [ "$PUB_RC" -ne 0 ]; then
+ printf 'NEXT: VERIFY REMOTE | Commit: UNVERIFIED | Observation: %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+fi
 exit "$PUB_RC"

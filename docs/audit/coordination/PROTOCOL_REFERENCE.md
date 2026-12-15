@@ -1,6 +1,8 @@
 # Agent protocol — detailed historical reference
 
-The current [AGENTS.md](AGENTS.md) and [development/verification/release policy](../../release/DEVELOPMENT.md) supersede earlier temporary-branch rules and obsolete publication restrictions in this retained reference. The three permanent branches are development, test and main. Consult only relevant safeguards; do not routinely load this historical document.
+**Current collaboration standard v1:** see [AGENTS.md](AGENTS.md) and [portable adoption kit](portable/README.md). The current concise protocol takes precedence over any historical wording below, including branch names, size limits and display requirements. Do not routinely load this file.
+
+The current [AGENTS.md](AGENTS.md) and [development/verification/release policy](../../release/DEVELOPMENT.md) supersede earlier temporary-branch rules and obsolete publication restrictions in this retained reference. The three permanent branches are develop, test and main. Consult only relevant safeguards; do not routinely load this historical document.
 
 Repository: csoneira/rpc-electroquasistatic-simulation; stable main; PRs #34, #35, #36 and #37 merged. Independent of other projects. New scientific or software work requires an explicit task and a separate branch. Administrative inventory and status-only documentation do not require a new branch or worktree.
 
@@ -9,7 +11,7 @@ Repository: csoneira/rpc-electroquasistatic-simulation; stable main; PRs #34, #3
 - Preserve WORLD → DOMAIN → mesh/materials → operators/deposition → EQS solver → time driver → primitive store → analysis. Analysis never advances physics or changes raw data. SI units; preserve finite conductivity, boundaries, deposition signs and charge/current conservation. Separate split components for electrical differences; rounded split histories are display only. Distinguish ideal HV impulses from finite-time current, assumptions from validation. Prefer verified progressive HV only; no unverified switching default.
 - Prioritize physical verification, intelligible proposals and smallest justified fixes. No speculative solvers, refactors or sweeps. Preserve resolved plans, IDs and data; compare before/after. Never tune tolerances or closure to force agreement.
 - Compile and run relevant regressions; inspect CI and numeric evidence. Verify tracked inputs, absolute PYTHONPATH, import origins, data/config roots and digest in actual process. Bound execution; retain unique durable artifacts outside Git and /tmp with hashes. No invented results, provenance bypass, test weakening or automatic retries.
-- Replace CONTINUATION.md each handover (<2,000 characters); latest changes, evidence/commit, status, next owner/task only. Long commands/criteria in linked packets; history in docs/audit/reports and archive. No cumulative log. Commit and verify remote/CI. Do not reread archives routinely.
+- Replace CONTINUATION.md each handover (max 100 words AND 2000 UTF-8 bytes); latest changes, evidence/commit, status, next owner/task only. Long commands/criteria in linked packets; history in docs/audit/reports and archive. No cumulative log. Commit and verify remote/CI. Do not reread archives routinely.
 - Scientific research backlog: [SCIENTIFIC_LIMITATIONS](../../research/SCIENTIFIC_LIMITATIONS.md). Preserve limitation IDs and evidence; update status only after independent acceptance. The register does not authorize runs.
 - Current scope: [READINESS](../../release/READINESS.md); [PROPOSALS](../../release/PROPOSALS.md); [ARCHITECTURE](../../release/ARCHITECTURE.md). Read only relevant links. No root auto-discovery; explicitly load this protocol.
 
