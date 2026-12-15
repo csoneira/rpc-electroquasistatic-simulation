@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 19
-Status: READY
-Owner: CODEX
+Sequence: 20
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-131](../reports/RPC-131-execution-packet.md)
-Base: 734d9cead85478b193097bc1b202e1c08d9c2915
-Evidence: [review](../reports/RPC-130-review.md)
-Summary: Dark advance and ideal/combined impulse passed; both grouped transfers rejected rounded companion.
-Next: Diagnose rejected representations offline; no electrical solves.
-Handoff: 2026-12-15T14:18:25+02:00 | CHATGPT -> CODEX
+Base: c1161239484d9d07e6851ed4530bca0156e63059
+Evidence: [result](../reports/RPC-131-execution.md)
+Summary: Offline rounded companion rejection diagnosis; see actual evidence.
+Next: Review charge and local storage errors of rejected grouped representations.
+Handoff: 2026-12-15T14:22:01+02:00 | CODEX -> CHATGPT
