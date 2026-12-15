@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-119 numerical recovery
+
+2026-12-15 10:05 UTC (user local time converted to UTC, minute precision). User: continue. Read exact RPC-118 handover/report, accepted exact replay, identified edge RHS alone insufficient and correction 10.76 times tolerance. Committed narrow provisional balanced trial recovery on develop 6212890ba30102ba9a7b681d3f46fb3333e0ddb6, with fresh full convergence requirement and positive/negative tests. Prepared one native bounded verification, preserved existing acceptance gates and all limitations. Acknowledged prior shell publication failure; no local tests or execution yet. No promotion or stable release changes.

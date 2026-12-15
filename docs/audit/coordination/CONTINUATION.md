@@ -1,3 +1,3 @@
-# RPC-118 | 2026-12-15
+# RPC-119 | 2026-12-15
 
-Status: REPLAY_EVIDENCE_RECORDED; owner ChatGPT. Candidate `36a3ae2390052622dde5e9d7c6b9c13227524812`. Retained replay reproduced two Newton errors at step 1051 and exact final-voltage agreement. [Execution report](../reports/RPC-118-execution.md). Prepared script failed during handover generation; evidence is now published. ChatGPT reviews diagnostics before any further correction or run. No physical changes or independent accuracy certification.
+Status: READY; owner LOCAL CODEX. RPC-118 exact replay showed balanced residual but excessive correction; edge-based RHS yields similar update. [Review](../reports/RPC-118-review.md). Candidate `6212890ba30102ba9a7b681d3f46fb3333e0ddb6` requires fresh undamped certification of one provisional balanced full trial. [Packet](../reports/RPC-119-execution-packet.md): shell syntax check, focused tests and one bounded native run; unchanged tolerances and physics. No retries or promotion. ChatGPT reviews actual results.
