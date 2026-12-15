@@ -201,3 +201,55 @@ def test_backend_reuses_grouping_policy_at_hv_events(dimension):
     assert report.diagnostics["split_reference_rebased_nodes"] == f.size
     assert report.diagnostics["realized_hv_jump_free_charge_relative_error"] < 1e-6
     assert model.apply_operations(hv_scale=1., flux_scale=0., potential_V=state) is state
+
+
+def test_grouped_storage_recovery_normalizes_ungrouped_nodes():
+    # A small jump into a large pre-existing correction loses the weak-edge
+    # impulse if the previous reference is retained. No selected G edges
+    # here; grouping is enabled, so normalization of singleton nodes is legal.
+    from fractions import Fraction
+    model, solve = _chain(strong=1., weak=1e-13)
+    model.G = laplacian(3, np.array([0, 1]), np.array([1, 2]),
+                        np.array([.1, .1]))
+    model.fixed_V = np.array([9000., 0.])
+    old = SplitVoltageState([9000., 9000., 0.], [0., .04, 0.])
+    next_fixed = np.array([9001., 0.])
+    calls = []
+    def counted(rhs):
+        calls.append(rhs.copy())
+        return solve(rhs)
+    with pytest.raises(RuntimeError, match="realized HV jump"):
+        apply_split_capacitive_jump(model, old, next_fixed, counted)
+    original_count = len(calls)
+    calls.clear()
+    result, metrics = apply_split_capacitive_jump(
+        model, old, next_fixed, counted, min_conductance_S=1.)
+    assert metrics["split_storage_recovered"] is True
+    assert len(calls) == original_count
+    assert abs(result.correction_V[1]) < 1e-10
+    q = lambda x: Fraction.from_float(float(x))
+    dv = [q(r1)-q(r0)+q(c1)-q(c0) for r1, r0, c1, c0 in
+          zip(result.reference_V, old.reference_V,
+              result.correction_V, old.correction_V)]
+    edge1 = q(1.) * (dv[1]-dv[0])
+    edge2 = q(1e-13) * (dv[1]-dv[2])
+    assert abs(edge1+edge2) <= q(1e-30)+q(1e-6)*(abs(edge1)+abs(edge2))
+    np.testing.assert_array_equal(result.reference_V[model.fixed_idx], next_fixed)
+    np.testing.assert_array_equal(model.fixed_V, [9000., 0.])
+    np.testing.assert_array_equal(old.correction_V, [0., .04, 0.])
+
+
+def test_grouped_storage_recovery_rejects_unrepresentable_grouped_pair():
+    model, solve = _chain(strong=1., weak=1e-13)
+    # Force the free node to retain the high terminal's reference.
+    # The correction's binary64 spacing is then insufficient.
+    model.G = laplacian(3, np.array([0, 1]), np.array([1, 2]),
+                        np.array([2., .1]))
+    model.fixed_V = np.array([9000., 0.])
+    old = SplitVoltageState([9000., 9000., 0.], [0., .04, 0.])
+    with pytest.raises(RuntimeError, match="realized HV jump") as exc:
+        apply_split_capacitive_jump(model, old, np.array([9001., 0.]), solve,
+                                    min_conductance_S=1.)
+    assert exc.value.__cause__ is not None
+    np.testing.assert_array_equal(model.fixed_V, [9000., 0.])
+    np.testing.assert_array_equal(old.correction_V, [0., .04, 0.])
