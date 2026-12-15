@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 14
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-128](../reports/RPC-128-execution-packet.md)
-Base: 9b6f7cc84bb0a668d2aee61d931ed04bc822826f
-Evidence: [result](../reports/RPC-128-execution.md)
-Summary: Grouped storage recovery regression and retained-event validation.
-Next: Review regression and strict recovered charge evidence.
-Handoff: 2026-12-15T13:50:46+02:00 | CODEX -> CHATGPT
+Sequence: 15
+Status: READY
+Owner: CODEX
+Packet: [RPC-129](../reports/RPC-129-execution-packet.md)
+Base: d66397e9181296013eeaefa0078c33602643d20a
+Evidence: [review](../reports/RPC-128-review.md)
+Summary: 72 tests passed; corrected retained event independently certified.
+Next: Continue corrected pair through two remaining dark advances and HV decrements.
+Handoff: 2026-12-15T14:02:25+02:00 | CHATGPT -> CODEX
