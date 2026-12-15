@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-125 property access correction
+
+Observed 2026-12-15T13:30:09+02:00. User: continue. Reviewed RPC-124, all three inputs and exact assembled matrices verified; property-access TypeError prevented event. Corrected both nominal_fixed_V accesses in new diagnostic; other scientific logic unchanged. Static source API review only; no local execution or solver edits. Preserved candidate 6eba1ae9f83b1731032735b4de5e9120352a568e, tolerances, common protocol and release refs. One event authorized, next CODEX.
