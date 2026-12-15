@@ -8,17 +8,17 @@ Adopted 2026-12-14 at the user's request, following Alberto Fernández Suárez's
 | --- | --- |
 | `develop` | All product implementation, exploratory work, corrections, tests, configuration and corresponding documentation. Small coherent commits. |
 | `test` | Consolidated release candidates; validation and integration evidence. No independent product fixes. |
-| `main` | Accepted, stable product snapshots; official tagged releases. Administrative coordination/interaction records are allowed separately and are not releases. |
+| `main` | Accepted, stable product snapshots; official tagged releases. Coordination and interaction records now live on develop. Historical administrative records remain preserved. |
 
-Keep these three permanent branches. Do not routinely create or delete feature branches. Use bounded sequential ChatGPT/Codex ownership from the authoritative main handover. Never force-push, reset, rewrite published history or circumvent repository permissions.
+Keep these three permanent branches. Do not routinely create or delete feature branches. Use bounded sequential ChatGPT/Codex ownership from the authoritative develop handover. Never force-push, reset, rewrite published history or circumvent repository permissions.
 
 ## Promotion
 
 1. Implement changes in develop, including relevant unit tests, model regression tests and affected user documentation. Check the exact revision and preserve scientific provenance. Commit only coherent verified changes. Existing CI continues to run on pushes and pull requests.
-2. Open a develop → test pull request when the batch is mature. Review the diff, exact source revision and CI; use a squash promotion to keep test's product history concise. Confirm the promoted product tree matches the reviewed develop snapshot, allowing only known main-side coordination/archive differences. Preserve develop history and producing revisions.
+2. Open a develop → test pull request when the batch is mature. Review the diff, exact source revision and CI; use a squash promotion to keep test's product history concise. Confirm the promoted product tree matches the reviewed develop snapshot, allowing only known historical coordination/archive differences. Preserve develop history and producing revisions.
 3. Validate the exact test candidate: software unit/contract tests, model-reference comparisons, stored-result integrity, relevant distribution/manual checks, and targeted end-to-end execution when needed. Expensive research studies remain explicitly authorized, not automatic. A failed gate returns the task to develop; fix there and promote again. Do not weaken tests or adjust reference values merely to pass.
 4. For a release, select its version, finalize package metadata, release notes and compatible reference artifacts on develop *before* final promotion. Release preparation is itself a product change. Test the final versioned snapshot, not an earlier revision. With explicit user approval, merge test → main using a history-preserving merge commit, verify the integrated product tree and post-merge CI, then tag the verified main commit. Never tag an unverified or failed release.
-5. After release, reconcile the permanent branches with main: fast-forward test if possible; merge main into develop when necessary (preserve develop history and any authorized work). No rebase or force. Resolve conflicts explicitly and verify product identity before starting the next batch. Administrative commits on main are exceptions to product promotion; do not make test runs or handovers depend on a synchronized principal checkout.
+5. After release, reconcile the permanent branches with main: fast-forward test if possible; merge main into develop when necessary (preserve develop history and any authorized work). No rebase or force. Resolve conflicts explicitly and verify product identity before starting the next batch. Do not make test runs or handovers depend on a synchronized principal checkout. All new coordination records live on develop.
 
 The rules are a project policy, not a claim that server-side branch protection is enabled. Promotion gates must be independently verified by the responsible agent. Existing CI is retained; no tests are removed or weakened.
 
