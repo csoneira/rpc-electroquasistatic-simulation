@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 50
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-146](../reports/RPC-146-execution-packet.md)
-Base: f9a9a824fb6a1378d90470c5c9b6282083391878
-Evidence: [result](../reports/RPC-146-execution.md)
-Summary: Retained reference reviewed; see publication and numerical equivalence.
-Next: Verify published reference and GitHub regression outcome.
-Handoff: 2026-12-15T16:39:34+02:00 | CODEX -> CHATGPT
+Sequence: 51
+Status: READY
+Owner: CODEX
+Packet: [RPC-147](../reports/RPC-147-execution-packet.md)
+Base: 568a9515eb426d8fc8d96057eb9d0fe0489a0c9e
+Evidence: [review](../reports/RPC-146-review.md)
+Summary: Genuine reference published; both CI jobs passed all 722 tests.
+Next: Independently certify all native baseline advances using exact integer arithmetic.
+Handoff: 2026-12-15T16:43:09+02:00 | CHATGPT -> CODEX
