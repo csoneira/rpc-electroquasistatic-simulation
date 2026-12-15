@@ -1,3 +1,3 @@
 # RPC-119 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. RPC-118 exact replay showed balanced residual but excessive correction; edge-based RHS yields similar update. [Review](../reports/RPC-118-review.md). Candidate `6212890ba30102ba9a7b681d3f46fb3333e0ddb6` requires fresh undamped certification of one provisional balanced full trial. [Packet](../reports/RPC-119-execution-packet.md): shell syntax check, focused tests and one bounded native run; unchanged tolerances and physics. No retries or promotion. ChatGPT reviews actual results.
+Status: **PARTIAL/BLOCKED**; owner **ChatGPT**. Candidate `6212890ba30102ba9a7b681d3f46fb3333e0ddb6`. [Baseline diagnostic](../reports/RPC-119-execution.md). Review native trajectory, certified trial counts, rejected attempts and exact CI. No physical changes, tolerance relaxation, retry, or further run.
