@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 30
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-136](../reports/RPC-136-execution-packet.md)
-Base: 97f4704dba3c14e35d5f0e6ae2f338efa6df040d
-Evidence: [result](../reports/RPC-136-execution.md)
-Summary: Controlled active split onset; see actual evidence.
-Next: Review active solver and independent current certificates.
-Handoff: 2026-12-15T15:19:45+02:00 | CODEX -> CHATGPT
+Sequence: 31
+Status: READY
+Owner: CODEX
+Packet: [RPC-137](../reports/RPC-137-execution-packet.md)
+Base: 934e3105c4a03f3cdf3351c2e653897ea74cabbc
+Evidence: [review](../reports/RPC-136-review.md)
+Summary: All three controlled active split advances independently certified.
+Next: Execute bounded native unseeded grouped split cycle with original schedule.
+Handoff: 2026-12-15T15:22:16+02:00 | CHATGPT -> CODEX
