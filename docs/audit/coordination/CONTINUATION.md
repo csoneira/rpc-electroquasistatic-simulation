@@ -1,3 +1,3 @@
 # RPC-121 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. RPC-120 accepted bounded irradiation onset: 1052 steps, nine active, zero rejections, one freshly certified recovery. [Review](../reports/RPC-120-review.md). Unchanged candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`. [Packet](../reports/RPC-121-execution-packet.md): one native 11000 s cycle with configured 180 s wall budget; report operations, endpoint, errors and checkpoint/completion. No retries, source/physics/tolerance changes or promotion. ChatGPT reviews evidence.
+Status: **CANDIDATE_EVIDENCE_RECORDED**; owner **ChatGPT**. Candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`. [Baseline diagnostic](../reports/RPC-121-execution.md). Review operation events, actual endpoint, completion or resumable checkpoint, solver errors and captured failure. No physical changes, tolerance relaxation, retry, or further run.
