@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-132 adjacent companion correction
+
+Observed 2026-12-15T14:24:06+02:00. User: continue. RPC131 both rejected grouped states pass strict charge; two adjacent exports and nearest residual verified. Authored candidate b793cf902ee1912b6d97802aad8a3cd83a859eca restricting acceptance of exceptional rounded differences to exact nearest residual at grouped nodes and adjacent floats; mandatory charge gate retained. Added midpoint regression for both polarities and rejection checks. Fixture arithmetic checked, full tests and single retained event pending. No physical tolerance, common protocol or release changes. Next CODEX.
