@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-141 native cycle certification
+
+Observed 2026-12-15T15:52:48+02:00. User: continue. RPC140 complete native cold start to11000s,414 accepted/1242 returned advances, no rejection,79s. Prepared offline exact sampled current, source/terminal work, energy and four transition certificates, timing analysis, no integration. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; growth .01 remains experimental, no source/tolerance/release changes or whole-cycle convergence claim. Publication preflight required a compatible ASCII byte-count check; no branch update occurred during failed first preflight. Next CODEX.

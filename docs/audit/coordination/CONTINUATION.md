@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 38
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-140](../reports/RPC-140-execution-packet.md)
-Base: 8ad60ff2cd2a60cd008e1612bd69d5fcaa359c36
-Evidence: [result](../reports/RPC-140-execution.md)
-Summary: Native cycle with experimental growth policy; see endpoint and checkpoint.
-Next: Review endpoint, operation certificates, work and saved checkpoint.
-Handoff: 2026-12-15T15:51:23+02:00 | CODEX -> CHATGPT
+Sequence: 39
+Status: READY
+Owner: CODEX
+Packet: [RPC-141](../reports/RPC-141-execution-packet.md)
+Base: 0076d2523d5f89fc3dc78d2d52945a11e439a6b7
+Evidence: [review](../reports/RPC-140-review.md)
+Summary: Native split cycle completed at 11000s, 414 accepted steps, no failures.
+Next: Independently certify retained phase samples and four operation transitions.
+Handoff: 2026-12-15T15:52:48+02:00 | CHATGPT -> CODEX
