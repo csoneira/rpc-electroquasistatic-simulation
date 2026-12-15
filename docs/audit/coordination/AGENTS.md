@@ -1,13 +1,21 @@
-# Agent protocol | collaboration standard v1
+# Historical branch redirect — no execution authority
 
-Repository: csoneira/rpc-electroquasistatic-simulation. Permanent branches: develop (product changes), test (consolidated verification), main (accepted releases and administrative records). Follow [release policy](../../release/DEVELOPMENT.md).
+**STOP: this file on main is not a live handover or agent protocol. Remote develop is the sole coordination authority under the shared ChatGPT–Codex protocol v2.0.0.** Main is a stable-release branch, not a task-dispatch or handover-publication branch. Do not execute historical packets, infer ownership from this branch, publish a handover to main, or repeat a completed computation.
 
-1. `continue` is sufficient. Fetch origin/main without pruning; read only its AGENTS, CONTINUATION and single linked active packet from the same commit. Check owner, candidate SHA and scope. No active packet: stop unless the user gives a new objective. Wrong owner: do not execute or edit; report the actual owner and verified handover time. Never ask the user to relay reports. One active worker only; do not overlap execution or modify its candidate/packet. A user-requested coordination pause permits documentation maintenance only when no worker is executing.
-2. ChatGPT leads scientific diagnosis, design, code/tests, CI review and authorized promotions. Codex uses the lowest-cost available model/reasoning setting adequate for reliable bounded execution; model names are not contractual. Execute prepared scripts and collect evidence only; no discretionary investigations or local source repair unless explicitly authorized. Model selection is a user/runtime setting, not a repository capability.
-3. Reuse the registered detached worktree at `$HOME/.local/state/rpc-eqs/audit-worktree`; require clean tracked/untracked/ignored state and authorized ancestry. Preserve principal checkout, existing files and stashes. No reset, force, clean, rebase or production changes.
-4. Use prepared scripts, validated interpreter/import origins and digest. Isolate focused synchronous pytest from unrelated plugins if needed. Default 300 s aggregate active budget, short-task target 3 min end-to-end. One execution batch, one publication batch where practical. No duplicate successful CI, polling, retries, provenance bypass, weakened tests or invented results. Retain hashed evidence under `$HOME/rpc-eqs-audit-artifacts`.
-5. **Always attempt remote handover, even BLOCKED/PARTIAL.** Replace CONTINUATION (max 100 words AND 2000 UTF-8 bytes; no history); one linked report or packet and separate UTC interaction record in the same docs-only fast-forward based on actual remote main. Check expected parent, intended paths and remote ref. If blocked preserve artifacts and exact publication error; do not claim remote publication or transfer. Never bypass approvals. Archive every exchange separately; defer safely during active ownership.
-6. **Last visible line of every turn:** `NEXT: CODEX|CHATGPT|IDLE|VERIFY REMOTE | Commit: <verified short SHA> | YYYY-MM-DD HH:MM:SS UTC` (choose one next value; no text after). Time and SHA are those of the latest verified remote commit changing CONTINUATION, not the clock at which an old screen is viewed. If no verified commit, explicitly mark UNPUBLISHED/UNVERIFIED and actual UTC observation time or unavailable; do not invent. If remote unchanged, repeat authoritative stamp and say no new handover. Read commit metadata after successful push. Remote ownership always overrides screen timestamps. See [portable standard](portable/README.md).
-7. ChatGPT verifies acceptance before authorized develop → test → main promotion and immutable SemVer tag. Keep all three branches. Preserve SI, scientific scope and 14 open limitations.
+For every `continue`, even in a long-lived session or a checkout on main/test, discard stale coordination context and fetch the actual remote develop ref before deciding ownership. From the existing repository (read-only with respect to the checkout):
 
-[Detailed historical reference](PROTOCOL_REFERENCE.md) is on-demand only. Prior packets and archives are evidence, not current instructions.
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop &&
+snapshot=$(git rev-parse --verify refs/remotes/origin/develop) &&
+git show "$snapshot:AGENTS.md" &&
+git show "$snapshot:DOCUMENTATION/COLLABORATION/PROJECT.md" &&
+git show "$snapshot:docs/audit/coordination/CONTINUATION.md"
+```
+
+Read the project-specific rules and single active packet identified by those files from the same snapshot. Check the shared protocol initially or on version change. If any fetch/read fails, stop and report remote verification failure; never fall back to main, test, a stale local copy or conversation memory. Follow the live Owner and Sequence fields. Preserve project constraints, local changes and production data; no checkout switch or scientific execution is authorized by this redirect. Publish only to develop under its live protocol. Use the common two-line response footer.
+
+ChatGPT via GitHub: explicitly select the remote develop revision, not the default branch. The current [bootstrap](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/AGENTS.md), [project adapter](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/DOCUMENTATION/COLLABORATION/PROJECT.md), [shared protocol](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/DOCUMENTATION/COLLABORATION/README.md) and [sole live handover](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/coordination/CONTINUATION.md) are on develop.
+
+This is a compatibility safety redirect, not a second handover or new release. No scientific source, data, tags, validation candidate or active task is changed by this file.
+
+The superseded contents remain preserved at the immutable [previous revision](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/a157c85b435fc89dd5c33c3834e3d246f2180254/docs/audit/coordination/AGENTS.md) for historical evidence only.
