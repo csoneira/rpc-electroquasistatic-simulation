@@ -1,3 +1,3 @@
 # RPC-115 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. User starts v0.4.0 numerical correction programme, v0.5.0 K-matrix usability next. [Roadmap](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/cf7ef3433728503cfd195bae60b6c58f0f8fa2ac/docs/research/DEVELOPMENT_ROADMAP.md). Candidate `cf7ef3433728503cfd195bae60b6c58f0f8fa2ac`; [execution packet](../reports/RPC-115-execution-packet.md): one bounded native 2D finite-feed cold-start diagnostic through historical 100 s flux-on failure. No physical/tolerance/source changes or retries. ChatGPT reviews actual evidence before correction. v0.3.0 immutable.
+Status: **BASELINE_DIAGNOSTIC_RECORDED**; owner **ChatGPT**. Candidate `cf7ef3433728503cfd195bae60b6c58f0f8fa2ac`. [Baseline diagnostic](../reports/RPC-115-execution.md). Review actual event crossing, failing iterate and timing before designing a minimal correction or next diagnostic. No physical changes, tolerance relaxation, retry, or further run.
