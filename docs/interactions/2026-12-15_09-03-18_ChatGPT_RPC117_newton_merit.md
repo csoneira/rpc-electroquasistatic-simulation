@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-117 numerical correction
+
+2026-12-15 UTC (exact interaction time unavailable; prior handover 09:03:18 UTC used as lower-bound archive identifier). User: continue. Read exact RPC-116 report, accepted telemetry repair and failed-step evidence. Second half-step at 100 s, dt 0.001 s, Newton iteration 3, 175 violating rows, worst ratio 2486.48, correction 0.023070 V. Implemented scoped row-normalized line-search candidate and regression tests on develop 36a3ae2390052622dde5e9d7c6b9c13227524812, no tolerance/physics/3D/stationary changes. Verified prior CI sole strict digest mismatch. Prepared RPC-117 focused tests and one native bounded run; no local execution or numerical closure claimed. No version/promotion/tag changes.
