@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-133 zero-HV continuation
+
+Observed 2026-12-15T14:48:00+02:00. User: continue. RPC132 passed 74 tests and corrected retained event, exact/longdouble charge and nearest-adjacent guard verified. Prepared remaining four decrements and five dark steps from exact returned pair, independent companion and current/charge checks, zero-HV energy check, inner trial capture. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no repeated calculations/tests, scientific source, tolerance, release or production changes. No native-cycle/equilibrium/temporal claim. Next CODEX.
