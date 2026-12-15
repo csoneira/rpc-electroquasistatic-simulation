@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-145 reference repair
+
+Observed 2026-12-15T16:32:57+02:00. User: continue; EQS regression suite complaining on GitHub. RPC144 all85 accuracy and9 order criteria passed. Inspected run49562370679, both721 passed/1 stale-reference provenance failure; latest run49563570506 in progress. Prioritized genuine Example01 reference regeneration with exact primitive reproduction and unchanged relocated regression gate; conditional six-file teaching reference/manual publication only. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no solver, test, workflow, metadata, production or release changes. Future version change requires compatible regeneration. Next CODEX.
