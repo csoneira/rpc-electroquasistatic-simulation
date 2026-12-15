@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-146 reference acceptance
+
+Observed 2026-12-15T16:37:20+02:00. User: continue. RPC145 genuine reference completed, strict regression passed, bitwise publication gate withheld due max0.655nV difference. Reviewed evidence and authorized bounded offline numerical/display equivalence check and publication of exact retained bytes. No rerun, source/test/workflow/version or release changes. CI pending actual reference replacement. Next CODEX.
