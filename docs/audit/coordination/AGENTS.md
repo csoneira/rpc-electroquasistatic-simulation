@@ -1,4 +1,4 @@
-# Agent protocol | collaboration standard v2.0.0
+# Agent protocol | collaboration standard v2.0.1
 
 Repository: csoneira/rpc-electroquasistatic-simulation. Permanent branches: develop (product changes), test (consolidated verification), main (accepted releases). Follow [release policy](../../release/DEVELOPMENT.md).
 
@@ -7,9 +7,11 @@ Repository: csoneira/rpc-electroquasistatic-simulation. Permanent branches: deve
 3. Reuse the registered detached worktree at `$HOME/.local/state/rpc-eqs/audit-worktree`; require clean tracked/untracked/ignored state and authorized ancestry. Preserve principal checkout, existing files and stashes. No reset, force, clean, rebase or production changes.
 4. Use prepared scripts, validated interpreter/import origins and digest. Isolate focused synchronous pytest from unrelated plugins if needed. Default 300 s aggregate active budget, short-task target 3 min end-to-end. One execution batch, one publication batch where practical. No duplicate successful CI, polling, retries, provenance bypass, weakened tests or invented results. Retain hashed evidence under `$HOME/rpc-eqs-audit-artifacts`.
 5. **Always attempt remote handover, even BLOCKED/PARTIAL.** Replace CONTINUATION (exact common nine fields, max 100 words AND 2000 UTF-8 bytes; increment Sequence, validate with shared checker; no history); one linked report or packet and separate Europe/Bucharest interaction record in the same docs-only fast-forward based on actual remote develop. Check expected parent, intended paths and remote ref. If blocked preserve artifacts and exact publication error; do not claim remote publication or transfer. Never bypass approvals. Archive every exchange separately; defer safely during active ownership.
-6. **Final visible response:** use the identical two-line footer from [shared protocol](../../../DOCUMENTATION/COLLABORATION/README.md), with verified SHA, sequence, packet/status, next actor, and actual Europe/Bucharest completion time on the last line. No new handoff for a no-op; mark failed publication explicitly.
+6. **Final visible response:** use the identical two-line footer from [shared protocol](../../../DOCUMENTATION/COLLABORATION/README.md), with verified SHA, sequence, packet/status, next actor, and actual UTC completion time on the last line. No new handoff for a no-op; mark failed publication explicitly.
 7. ChatGPT verifies acceptance before authorized develop → test → main promotion and immutable SemVer tag. Keep all three branches. Preserve SI, scientific scope and 14 open limitations.
 
 [Detailed historical reference](PROTOCOL_REFERENCE.md) is on-demand only. Prior packets and archives are evidence, not current instructions.
 
 Normative common kit: [project adapter](../../../DOCUMENTATION/COLLABORATION/PROJECT.md) and [protocol](../../../DOCUMENTATION/COLLABORATION/README.md). Historical main handovers and their scripts are superseded as execution authority; read only fetched develop. RPC-122's exact numerical candidate remains pinned separately from the coordination head.
+
+The last line of every ChatGPT and Codex response is exclusively the actual response-completion timestamp in UTC, exactly `YYYY-MM-DD HH:MM:SS UTC` (24-hour clock, seconds, no prefix, bullets, code fences, bold, local time or trailing text). Obtain it after remote verification; Codex uses `date -u '+%Y-%m-%d %H:%M:%S UTC'`; ChatGPT uses an actual clock and converts to UTC. If unavailable, use `Completion time unavailable` alone. This is a display rule: retain existing offset-aware Handoff fields and archive timestamp conventions; do not rewrite history.

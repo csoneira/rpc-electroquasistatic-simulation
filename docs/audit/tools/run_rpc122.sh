@@ -110,5 +110,5 @@ cat "$ART/publication.log"
 if [ "$PUB_RC" -ne 0 ]; then
  printf 'Next actor: Verify remote | RPC Electroquasistatic Simulation | RPC-122 | Handoff NOT published\n'
 fi
-TZ=Europe/Bucharest date '+%Y-%m-%d %H:%M:%S (Europe/Bucharest, UTC%:z)'
+date -u '+%Y-%m-%d %H:%M:%S UTC'
 exit "$PUB_RC"
