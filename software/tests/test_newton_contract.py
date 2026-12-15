@@ -95,3 +95,61 @@ def test_2d_failed_descent_requires_existing_balance_and_full_small_correction(
     for trial in trials:
         residual = model.Gff @ trial[1:] - rhs - source_A
         assert np.max(np.abs(residual)) > abs(source_A)
+
+
+def test_2d_line_search_resolves_weak_row_despite_stiff_row_roundoff(monkeypatch):
+    """Scripted linear corrections isolate the merit, not physical accuracy."""
+    from mrpc_sim.stage1_run.step_2_eqs_evolution import spatial_model_2d_linear_solver as solver
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
+        newton_current_balanced, newton_current_tolerance, normalized_newton_merit,
+    )
+
+    class Model(solver.RPC2DLinearSolverMixin):
+        cfg = {}
+        local_flux_Hz_cm2 = np.array([1.])
+        free_idx = np.array([1, 2])
+        fixed_idx = np.array([0])
+        fixed_V = np.array([9000.])
+        Cff = csc_matrix((2, 2))
+        Gff = csc_matrix(np.diag([1e9, 1.]))
+        Gfb = csc_matrix([[-1e9], [0.]])
+
+        def deposition_result(self, V):
+            return SimpleNamespace(current_A=np.array([-1e-6, 0., 1e-6]))
+
+        def deposition_residual_jacobian(self, deposition):
+            return csc_matrix((2, 2))
+
+        def source_vector(self, V):
+            trials.append(V.copy())
+            return self.deposition_result(V).current_A, None
+
+    model = Model()
+    initial = np.array([9000., 9000., 0.])
+    trials = []
+    corrections = iter([np.array([np.spacing(9000.), 1e-6]), np.zeros(2)])
+    monkeypatch.setattr(solver, "solve_sparse_system", lambda *args, **kwargs:
+        SimpleNamespace(solution=next(corrections), solve_s=0.,
+            factorization_s=0., preconditioner_setup_s=0., iterations=1,
+            fallback_used=False, relative_residual=0.))
+    rhs = -(model.Gfb @ model.fixed_V)
+    current = model.deposition_result(initial).current_A[model.free_idx]
+    F = model.Gff @ initial[1:] - rhs - current
+    report = model.implicit_step_report(initial, 0.001)
+    assert len(trials) == 2
+    Ft = model.Gff @ trials[0][1:] - rhs - current
+    scale = newton_current_tolerance(model.Gff, initial[1:], rhs, current)
+    assert np.max(np.abs(Ft)) > np.max(np.abs(F))
+    assert normalized_newton_merit(Ft, scale) < normalized_newton_merit(F, scale)
+    assert not newton_current_balanced(model.Gff, initial[1:], rhs, current, F)
+    assert newton_current_balanced(model.Gff, report.potential_V[1:], rhs, current, Ft)
+    assert report.potential_V[2] == 1e-6
+    assert report.diagnostics["nonlinear_iterations"] == 2
+
+
+@pytest.mark.parametrize("residual, scale", [
+    ([float("nan")], [1.]), ([1.], [float("inf")]), ([1.], [0.]),
+])
+def test_normalized_newton_merit_rejects_invalid_input(residual, scale):
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import normalized_newton_merit
+    assert np.isinf(normalized_newton_merit(np.array(residual), np.array(scale)))

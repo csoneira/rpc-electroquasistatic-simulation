@@ -9,6 +9,8 @@ from scipy.sparse.linalg import splu
 
 from mrpc_sim.stage1_run.step_2_eqs_evolution.eqs_solver import (
     newton_current_balanced,
+    newton_current_tolerance,
+    normalized_newton_merit,
     transient_newton_settings,
     TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS,
     TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR,
@@ -193,6 +195,13 @@ class RPC2DLinearSolverMixin:
                 old = float(
                     np.max(np.abs(F))
                 )
+                # Freeze the existing balance allowance at this iterate.
+                # Large cancellation-sensitive feed rows must not obscure
+                # descent in the weak-current detector rows.
+                row_scale = newton_current_tolerance(base, vf, rhs_const, I[self.free_idx])
+                old_merit = normalized_newton_merit(F, row_scale)
+                if not np.isfinite(old_merit):
+                    raise RuntimeError("2D nonlinear EQS Newton merit is nonfinite")
                 lam = 1.0
 
                 phase_started = perf_counter()
@@ -214,7 +223,8 @@ class RPC2DLinearSolverMixin:
                         - rhs_const
                         - It[self.free_idx]
                     )
-                    if np.max(np.abs(Ft)) <= old:
+                    trial_merit = normalized_newton_merit(Ft, row_scale)
+                    if np.isfinite(trial_merit) and trial_merit <= old_merit:
                         V = trial
                         accepted = True
                         break
@@ -223,14 +233,17 @@ class RPC2DLinearSolverMixin:
 
                 # The undamped Newton correction and the existing balance
                 # criterion can already certify numerical convergence even
-                # when no trial reduces the raw, cancellation-sensitive norm.
+                # when no trial reduces the fixed-scale residual norm.
                 # Retain the current iterate in that case, not a rejected trial.
                 converged_without_descent = (
                     not accepted and np.max(np.abs(delta)) <= tol
                     and newton_current_balanced(base, vf, rhs_const, I[self.free_idx], F)
                 )
                 if not accepted and not converged_without_descent:
-                    raise RuntimeError(f"2D nonlinear EQS Newton line search failed: residual_inf_A={old:.6e}")
+                    raise RuntimeError(
+                        f"2D nonlinear EQS Newton line search failed: residual_inf_A={old:.6e}; "
+                        f"normalized_merit={old_merit:.6e}"
+                    )
                 if converged_without_descent or (
                     np.max(np.abs(lam * delta)) <= tol and newton_current_balanced(
                         base, ft, rhs_const, It[self.free_idx], Ft

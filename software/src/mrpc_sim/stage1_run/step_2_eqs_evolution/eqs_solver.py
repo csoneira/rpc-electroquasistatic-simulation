@@ -37,13 +37,26 @@ TRANSIENT_NEWTON_MAX_LINE_SEARCH_TRIALS = 8
 TRANSIENT_NEWTON_LINE_SEARCH_SHRINK_FACTOR = 0.5
 
 
-def newton_current_balanced(matrix, voltage, rhs, current, residual):
-    """Check nodal current balance with a local floating-point allowance."""
+def newton_current_tolerance(matrix, voltage, rhs, current):
+    """Existing row-wise current-balance allowance [A], not a new tolerance."""
     roundoff = NEWTON_CURRENT_ROUNDOFF_EPS_MULTIPLIER * np.finfo(float).eps * (
         abs(matrix) @ np.abs(voltage) + np.abs(rhs) + np.abs(current)
     )
-    tolerance = NEWTON_CURRENT_ATOL_A + NEWTON_CURRENT_RTOL * np.abs(current) + roundoff
+    return NEWTON_CURRENT_ATOL_A + NEWTON_CURRENT_RTOL * np.abs(current) + roundoff
+
+
+def newton_current_balanced(matrix, voltage, rhs, current, residual):
+    """Check nodal current balance with a local floating-point allowance."""
+    tolerance = newton_current_tolerance(matrix, voltage, rhs, current)
     return bool(np.all(np.isfinite(residual) & (np.abs(residual) <= tolerance)))
+
+
+def normalized_newton_merit(residual, tolerance):
+    """Infinity norm with fixed positive row scales for one line search."""
+    if (not np.all(np.isfinite(tolerance)) or np.any(tolerance <= 0.0)
+            or not np.all(np.isfinite(residual))):
+        return float("inf")
+    return float(np.max(np.abs(residual) / tolerance, initial=0.0))
 
 
 def transient_newton_settings(cfg, temporal_key, tol, max_iter):
