@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 27
-Status: READY
-Owner: CODEX
+Sequence: 28
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-135](../reports/RPC-135-execution-packet.md)
-Base: aaa38f191e8ec76ece0ced0acd05b7ce5ce83351
-Evidence: [review](../reports/RPC-134-review.md)
-Summary: All conservation gates passed; early integrated charge exceeded accuracy target.
-Next: Add one finer matched branch using retained comparison samples and unchanged criteria.
-Handoff: 2026-12-15T14:57:20+02:00 | CHATGPT -> CODEX
+Base: ed08d7c7dbe0d7df5790a69acb2587af9ead9ad0
+Evidence: [result](../reports/RPC-135-execution.md)
+Summary: One finer zero-HV branch with retained matched samples; see actual evidence.
+Next: Review refined charge accuracy and conservation.
+Handoff: 2026-12-15T15:02:20+02:00 | CODEX -> CHATGPT
