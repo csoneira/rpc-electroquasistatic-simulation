@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 1
-Status: READY
-Owner: CODEX
+Sequence: 2
+Status: BLOCKED
+Owner: CHATGPT
 Packet: [RPC-122](../reports/RPC-122-execution-packet.md)
-Base: 6eba1ae9f83b1731032735b4de5e9120352a568e
-Evidence: [migration](../../interactions/2026-12-15_13-01-56_chatgpt_shared_protocol_v2_adoption.md)
-Summary: RPC-122 retained split shutdown diagnostic preserved; coordination moved from main.
-Next: Execute RPC-122 once at its pinned scientific candidate.
-Handoff: 2026-12-15T13:01:56+02:00 | CHATGPT -> CODEX
+Base: e8e4606553867791cee1f9b64e6467e360ba03fc
+Evidence: [result](../reports/RPC-122-execution.md)
+Summary: Retained split shutdown diagnostic; see actual evidence.
+Next: Review exact stored-pair charge diagnostics.
+Handoff: 2026-12-15T13:19:31+02:00 | CODEX -> CHATGPT
