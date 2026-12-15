@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-126 bounded shutdown extension
+
+Observed 2026-12-15T13:34:37+02:00. User: continue. Reviewed RPC125 successful controlled split jump, all stages strict exact and extended precision pass, no failed free rows. Historical shutdown failure not reproduced; no correction justified by this one event. Prepared continuation from exact retained pair, three dark fixed steps and events, independent exact current and impulse diagnostics. New controlled sequence, not historical replay, native cycle or temporal convergence. Candidate, scientific source, tolerances, common protocol and release refs unchanged. No local execution. Next CODEX.

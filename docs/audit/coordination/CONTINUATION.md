@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 8
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-125](../reports/RPC-125-execution-packet.md)
-Base: b419a413fab1bb8433f10e90a62f2b176506fe2b
-Evidence: [result](../reports/RPC-125-execution.md)
-Summary: New controlled grouped seed and split event; see actual evidence.
-Next: Review exact charge at ideal, stored and rebased stages.
-Handoff: 2026-12-15T13:32:37+02:00 | CODEX -> CHATGPT
+Sequence: 9
+Status: READY
+Owner: CODEX
+Packet: [RPC-126](../reports/RPC-126-execution-packet.md)
+Base: 8325fd8c948cda0069c57e5224776ac844f9db02
+Evidence: [review](../reports/RPC-125-review.md)
+Summary: Controlled split event passed all three strict charge certificates.
+Next: Extend retained pair through three bounded dark advances and HV decrements.
+Handoff: 2026-12-15T13:34:37+02:00 | CHATGPT -> CODEX
