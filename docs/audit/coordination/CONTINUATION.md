@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 42
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-142](../reports/RPC-142-execution-packet.md)
-Base: d7ca42567e7d1c3ab0e068db22a8749fb86ce242
-Evidence: [result](../reports/RPC-142-execution.md)
-Summary: Instrumented native baseline acquisition; see exact reproduction gate.
-Next: Review matched samples, charge histories and exact baseline reproduction.
-Handoff: 2026-12-15T16:03:58+02:00 | CODEX -> CHATGPT
+Sequence: 43
+Status: READY
+Owner: CODEX
+Packet: [RPC-143](../reports/RPC-143-execution-packet.md)
+Base: 62a5b0d04d40c3efdd8dc3fc766d3c6ceb2578e3
+Evidence: [review](../reports/RPC-142-review.md)
+Summary: Exact baseline reproduced; all raw advances and 17 matched samples retained.
+Next: Subdivide accepted grid by two and compare whole-cycle field, energy and charges.
+Handoff: 2026-12-15T16:11:54+02:00 | CHATGPT -> CODEX
