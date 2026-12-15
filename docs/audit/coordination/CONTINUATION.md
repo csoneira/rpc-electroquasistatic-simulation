@@ -1,3 +1,3 @@
 # RPC-116 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. RPC-115 reproduced native Newton failure at 100 s; serialization masked inner diagnostics. Candidate `0290db7d4582f8d6007b449ea90e90306fa8b89a` fixes diagnostic serialization, adds regression test; numerical equations unchanged. [Packet](../reports/RPC-116-execution-packet.md): focused tests, one bounded new-candidate capture with chained exceptions and row metrics. Roadmap on develop. No solver repair, retries or physical changes. ChatGPT reviews evidence; v0.3.0 immutable.
+Status: **DIAGNOSTIC_RECORDED**; owner **ChatGPT**. Candidate `0290db7d4582f8d6007b449ea90e90306fa8b89a`. [Baseline diagnostic](../reports/RPC-116-execution.md). Review actual event crossing, failing iterate and timing before designing a minimal correction or next diagnostic. No physical changes, tolerance relaxation, retry, or further run.
