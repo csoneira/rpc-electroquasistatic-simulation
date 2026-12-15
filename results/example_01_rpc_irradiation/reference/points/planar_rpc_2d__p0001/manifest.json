@@ -162,17 +162,17 @@
     "supersteps": 511
   },
   "execution_environment": {
-    "git_revision": "da53631d4e164f04a14e241b6cc6446453663c36",
+    "git_revision": "b793cf902ee1912b6d97802aad8a3cd83a859eca",
     "numpy": "2.2.6",
     "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
     "python": "3.10.12",
     "scipy": "1.14.1"
   },
   "payload_sha256": {
-    "diagnostics.npz": "4eca384840858503ffa7c22eced422a38762b163ddfcebb50e6b566874902350",
-    "final_state.npz": "0f881df6c792905b8f8e036a7af0fcd80e71caf6e94473507a7cce9948c73aba",
-    "history.npz": "0b93721a8aecfc83d9c9725c09206be8d450d313adc5d32afcfcb081494f78d5",
-    "snapshots.npz": "c22b46d8a024f4de01958a0944fe5274b774367c2943e194ef07b1deacb15249"
+    "diagnostics.npz": "e39f44667bcb4a099470959a12fe0f0ba810ad972523b72c8e256b940d048eda",
+    "final_state.npz": "fabd77adbaf81e1dacfd449cb47a84081eb7345b6076480ec02b642ca5b97cbb",
+    "history.npz": "3b9f7a5346689e7f9b79d62b6bdc2689ac5d7519e5d5a3683ccb63d075a1613d",
+    "snapshots.npz": "c85138fbc7102981b244bdd571019b172d39f13e3981597e502e037f1b181149"
   },
   "point": {
     "cfg": {
@@ -369,7 +369,7 @@
     "spacer_shape": "disk",
     "type": "WorldRPCSpec"
   },
-  "proposal_execution_identity": "cedf67165d5c2f6b22081c395aecc59ed8e86a4ba9a997f74e4ecc81050fa6c4",
+  "proposal_execution_identity": "ddc484aeaa367d1176e870c04242ce21ede21fe6eccc0e60960dfc65730cc610",
   "schema_version": 3,
-  "simulation_input_digest": "cfe25b93480f754e4d74b5552a5f0d109edb19a4893a0a7543b5af46f0b09849"
+  "simulation_input_digest": "bf0cd3e0eedbfadd71a67c5f5f93f80a39a234f6b72237e80445cee9c6fe3f58"
 }
