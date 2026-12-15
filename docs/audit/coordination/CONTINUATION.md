@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 16
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-129](../reports/RPC-129-execution-packet.md)
-Base: 04a396ff18aec0371e38dc3d08552603e0e11fb3
-Evidence: [result](../reports/RPC-129-execution.md)
-Summary: Continuation from corrected RPC128 pair; see actual evidence.
-Next: Review returned event and dark current certificates.
-Handoff: 2026-12-15T14:07:31+02:00 | CODEX -> CHATGPT
+Sequence: 17
+Status: READY
+Owner: CODEX
+Packet: [RPC-130](../reports/RPC-130-execution-packet.md)
+Base: af4d9ba59ce3c108776e9da3bf11156e60cdfa87
+Evidence: [review](../reports/RPC-129-review.md)
+Summary: Remaining two bounded shutdown events and dark current certificates passed.
+Next: Extend retained pair to zero HV with five decrements and final dark step.
+Handoff: 2026-12-15T14:09:50+02:00 | CHATGPT -> CODEX
