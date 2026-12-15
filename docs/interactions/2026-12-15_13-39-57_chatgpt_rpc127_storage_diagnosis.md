@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-127 storage precision diagnosis
+
+Observed 2026-12-15T13:39:57+02:00. User: continue. Reviewed RPC126: one 0.1 s dark advance independently certified, next event ideal pass and combined exact/longdouble failure at node103. No rebase or later steps. Prepared offline exact retained-array comparison of five storage alternatives, including direct grouped compensated accumulation; no numerical solve or change of product source, tolerances, common protocol or release refs. Candidate 6eba1ae9f83b1731032735b4de5e9120352a568e. Next CODEX.
