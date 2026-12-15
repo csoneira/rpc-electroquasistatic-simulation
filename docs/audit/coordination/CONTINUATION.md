@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 51
-Status: READY
-Owner: CODEX
+Sequence: 52
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-147](../reports/RPC-147-execution-packet.md)
-Base: 568a9515eb426d8fc8d96057eb9d0fe0489a0c9e
-Evidence: [review](../reports/RPC-146-review.md)
-Summary: Genuine reference published; both CI jobs passed all 722 tests.
-Next: Independently certify all native baseline advances using exact integer arithmetic.
-Handoff: 2026-12-15T16:43:09+02:00 | CHATGPT -> CODEX
+Base: dad6787fcff556938dec7c9e51bdac27ca2d471a
+Evidence: [result](../reports/RPC-147-execution.md)
+Summary: Exact integer native trajectory certificates; see actual coverage.
+Next: Review all native advance certificates and retained evidence.
+Handoff: 2026-12-15T17:24:02+02:00 | CODEX -> CHATGPT
