@@ -1,3 +1,3 @@
 # RPC-117 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. RPC-116 captured unconverged second half-step at 100 s (175 violating rows, worst ratio 2486.48). Candidate `36a3ae2390052622dde5e9d7c6b9c13227524812` uses fixed row-scaled 2D transient Newton merit, unchanged final tolerances. [Packet](../reports/RPC-117-execution-packet.md): focused tests and one bounded native cold-start run through onset. No physical changes, retries or promotion. ChatGPT reviews actual evidence. Shutdown and independent conservation remain open.
+Status: **CANDIDATE_EVIDENCE_RECORDED**; owner **ChatGPT**. Candidate `36a3ae2390052622dde5e9d7c6b9c13227524812`. [Baseline diagnostic](../reports/RPC-117-execution.md). Review actual event crossing, accepted advances, residuals and exact CI before accepting the scoped correction. No physical changes, tolerance relaxation, retry, or further run.
