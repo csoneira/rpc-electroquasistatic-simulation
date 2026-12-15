@@ -1,3 +1,4 @@
 # RPC-122 | 2026-12-15
 
-Status: READY; owner LOCAL CODEX. RPC-121 ordinary cycle passed; strict HV impulse certificates false. Candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`. [Packet](../reports/RPC-122-execution-packet.md): one retained RPC-046 split shutdown event, exact stored-pair charge arithmetic. No transient, repair, retries or promotion. Coordination standard v1 adopted; scientific task unchanged. ChatGPT reviews results. Timestamp: UTC committer time of this handover commit.
+Status: PARTIAL/BLOCKED; owner ChatGPT. Candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`. [Baseline diagnostic](../reports/RPC-122-execution.md). Review single-event returned or failed state, exact stored-pair and extended-precision charge diagnostics. No physical changes, tolerance relaxation, retry, or further run.
+Prepared UTC: 2026-12-15T11:08:19Z
