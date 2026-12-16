@@ -303,10 +303,23 @@ class SplitEQSSolver:
     nearly equipotential high-conductivity regions already constant.
     Keep the returned split state between steps. Fixed HV is required;
     ideal HV jumps and adaptive driver/persistence are not supported here.
+
+    experimental_local_action opts this solver instance into native matched
+    zero-spread F–A evaluation for Newton iterations and line searches.
+    Structural kernels and the independent stationary residual diagnostic
+    retain the historical evaluator. No persisted configuration is changed.
     """
 
-    def __init__(self, model):
+    def __init__(self, model, *, experimental_local_action=False):
+        if not isinstance(experimental_local_action, bool):
+            raise ValueError("experimental_local_action must be boolean")
         self.model = model
+        self._local_action = None
+        if experimental_local_action:
+            from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
+                LocalEQSOutputBinding,
+            )
+            self._local_action = LocalEQSOutputBinding(model)
         self.g = _EdgeGraph(model.G)
         self.c = _EdgeGraph(model.C)
         self.fixed = np.asarray(model.fixed_idx, dtype=int)
@@ -432,8 +445,12 @@ class SplitEQSSolver:
         else:
             base = base + model.Cff / dt
 
-        def evaluate(state):
-            dep = self._deposition(state)
+        def evaluate(state, *, with_jacobian):
+            if self._local_action is None:
+                dep = self._deposition(state)
+            else:
+                self._validate(state)
+                dep = self._local_action.evaluate_action(state, with_jacobian=with_jacobian)
             cond, scale = self.g.balance(self.g.drops(state))
             disp = np.zeros_like(cond)
             if dt is not None:
@@ -464,8 +481,9 @@ class SplitEQSSolver:
         linear_fallbacks = 0
         max_linear_residual = None
         for iteration in range(1, max_iter + 1):
-            dep, cond, disp, residual, error = evaluate(state)
-            jac = model.deposition_residual_jacobian(dep)
+            dep, cond, disp, residual, error = evaluate(state, with_jacobian=True)
+            jac = (model.deposition_residual_jacobian(dep) if self._local_action is None
+                   else dep.residual_jacobian_S)
             _check_local_stationary_modes(membership, jac, residual[free], iteration)
             rhs = -np.asarray(residual[free], dtype=float)
             matrix = base + jac
@@ -496,7 +514,7 @@ class SplitEQSSolver:
                 correction = state.correction_V.copy()
                 correction[free] += (0.5**k) * delta
                 trial = SplitVoltageState(state.reference_V, correction)
-                trial_eval = evaluate(trial)
+                trial_eval = evaluate(trial, with_jacobian=False)
                 trial_merit = np.max(np.abs(trial_eval[3][free]), initial=0.0)
                 if (trial_merit <= merit
                         and np.max(np.abs(charge_error(trial)), initial=0.0)
