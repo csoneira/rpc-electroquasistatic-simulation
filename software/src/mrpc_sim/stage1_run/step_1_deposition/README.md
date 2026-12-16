@@ -258,7 +258,7 @@ RPC-198 keeps the three-path diagram and all physics unchanged. Structured now u
 
 [RPC-199 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-199-execution.md): 8 matched cases, 640 timed calls, 80 numerical checks, 16 species comparisons, all passed. Structured median of case medians (ms) current 11.069 → 2.893, pair 12.220 → 3.322; paired median speedups 3.708 and 3.571. New median full/structured, structured/direct, full/direct ratios 24.626 / 5.510 / 116.317 current and 22.268 / 4.170 / 89.482 pair. Median traced structured allocation peaks ~69.3 → 36.7 kB, not RSS. Same host/software/thread settings, different available memory; comparison paths show timing variability. No complete solver speed claim.
 
-RPC-200 connects all three paths experimentally to the split-potential Newton solver on the verified matched planar 3D scope. Existing default and local opt-in remain unchanged. Actual split state is passed at each trial; paired requests at Newton iterates, current-only at line search. Native structural connectivity and independent current diagnostics remain. Explicit caller-supplied physical time (end of step or stationary evaluation time) and unique trial IDs; automatic continuation not yet supported for this new opt-in. Ten tests prepared, verification pending.
+RPC-200 connects all three paths experimentally to the split-potential Newton solver on the verified matched planar 3D scope. Existing default and local opt-in remain unchanged. Actual split state is passed at each trial; paired requests at Newton iterates, current-only at line search. Native structural connectivity and independent current diagnostics remain. Explicit caller-supplied physical time (end of step or stationary evaluation time) and unique trial IDs; automatic continuation not yet supported for this new opt-in. RPC-200 verified 78/78 focused tests, including all ten new trajectory tests.
 
 ```python
 solver = SplitEQSSolver(model, experimental_delta_mode="delta_structured")
@@ -267,3 +267,12 @@ stationary = solver.solve_stationary(result.state, deposition_time_s=t_end_s)
 ```
 
 The same interface accepts `full` and `delta_direct`. No persistent config, driver or default change. Broader geometry and trajectory/performance acceptance remain separate gates.
+
+## 12. Ordinary stationary three-path coupling (RPC-201)
+
+[RPC-200 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-200-execution.md) accepted split transient and stationary three-mode equivalence within the tested matched planar 3D scope. RPC-201 connects the same modes to the ordinary stationary solver with explicit physical time and unique trial identities. Native structural connectivity, passive and collective constraints, residual certification and default behavior remain unchanged. Fifteen additional tests prepared; local verification pending. No new persistent configuration or ordinary transient change.
+
+```python
+result = solve_stationary_eqs(model, initial_potential_V,
+    experimental_delta_mode="delta_structured", deposition_time_s=t_s)
+```

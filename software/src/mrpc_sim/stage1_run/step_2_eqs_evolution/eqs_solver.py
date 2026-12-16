@@ -9,6 +9,7 @@ Step-1 physics contract.
 """
 
 from dataclasses import dataclass
+from uuid import uuid4
 
 import numpy as np
 
@@ -392,6 +393,8 @@ def solve_stationary_eqs(
     max_iter: int | None = None,
     max_line_search_steps: int | None = None,
     experimental_local_action: bool = False,
+    experimental_delta_mode: str | None = None,
+    deposition_time_s: float | None = None,
 ) -> StationaryEQSResult:
     """Solve the stationary production EQS problem with canonical Newton logic.
 
@@ -408,11 +411,32 @@ def solve_stationary_eqs(
     binding for numerical evaluations only. Native structural kernels,
     passive charge constraints and the independent residual diagnostic
     are retained. The default supports the historical numerical interface.
+    Alternatively experimental_delta_mode selects a verified matched planar
+    3D delta path. This opt-in requires explicit physical deposition_time_s
+    and assigns unique identities to numerical trial evaluations.
     """
 
     if not isinstance(experimental_local_action, bool):
         raise ValueError("experimental_local_action must be boolean")
+    if experimental_local_action and experimental_delta_mode is not None:
+        raise ValueError("choose either local action or delta execution mode")
     action = None
+    delta = None
+    if experimental_delta_mode is not None:
+        from mrpc_sim.stage1_run.step_1_deposition.delta_execution import (
+            DeltaExecution, MODES,
+        )
+        if experimental_delta_mode not in MODES:
+            raise ValueError("unknown experimental delta mode")
+        if (deposition_time_s is None or isinstance(deposition_time_s,(bool,np.bool_))
+                or not np.isscalar(deposition_time_s)):
+            raise ValueError("delta execution requires explicit deposition_time_s")
+        deposition_time_s = float(deposition_time_s)
+        if not np.isfinite(deposition_time_s) or deposition_time_s<0:
+            raise ValueError("deposition_time_s must be finite and nonnegative")
+        delta = DeltaExecution(model)
+        trial_prefix = uuid4().hex
+        evaluations = 0
     if experimental_local_action:
         from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
             LocalEQSOutputBinding,
@@ -420,6 +444,13 @@ def solve_stationary_eqs(
         action = LocalEQSOutputBinding(model)
 
     def evaluate(voltage, *, with_jacobian):
+        nonlocal evaluations
+        if delta is not None:
+            evaluations += 1
+            return delta.evaluate(
+                voltage, mode=experimental_delta_mode, time_s=deposition_time_s,
+                state_id=f"stationary-{trial_prefix}-{evaluations}",
+                state_kind="trial", with_jacobian=with_jacobian)
         if action is None:
             return model.deposition_result(voltage)
         return action.evaluate_action(voltage, with_jacobian=with_jacobian)
@@ -509,7 +540,7 @@ def solve_stationary_eqs(
     # does not materialize K. Structural kernels still come from the
     # independent native connectivity interface, for both polarities.
     kernel = getattr(first_deposition, "kernel", None)
-    if not passive and (action is not None or kernel is not None):
+    if not passive and (action is not None or delta is not None or kernel is not None):
         constraints = _floating_charge_constraints(
             model, model.deposition_connectivity_kernels(V),
         )
@@ -533,7 +564,8 @@ def solve_stationary_eqs(
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
         source_jacobian = (model.deposition_residual_jacobian(deposition)
-                           if action is None else deposition.residual_jacobian_S)
+                           if action is None and delta is None
+                           else deposition.residual_jacobian_S)
         _check_local_stationary_modes(floating_membership, source_jacobian, F, iteration)
         J = model.Gff + source_jacobian
         matrix, rhs = J, -F
