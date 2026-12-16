@@ -51,3 +51,53 @@ def test_physical_table_zero_charge_knot_keeps_derivative():
     for a in (r.charge_C_per_event, r.dcharge_dfield_C_m_V):
         with pytest.raises(ValueError):
             a.setflags(write=True)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+@pytest.mark.parametrize("polarity", [-1., 0., 1.])
+def test_actual_deposition_and_jacobian_independent_of_nominal_voltage(dimension, polarity):
+    """Same trial potential, source law and operation, different nominal HV."""
+    from test_planar_eqs_verification import planar_spec
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
+
+    spec_a = planar_spec(dimension, 2, active=True)
+    spec_b = planar_spec(dimension, 2, active=True)
+    spec_b.cfg["electrical"]["voltage_per_gap_V"] *= 2.
+    a, b = build_model(spec_a), build_model(spec_b)
+    assert b.E0 == 2.*a.E0
+    a.apply_operations(hv_scale=1., flux_scale=.25)
+    b.apply_operations(hv_scale=.5, flux_scale=.25)
+    np.testing.assert_array_equal(a.fixed_idx, b.fixed_idx)
+    np.testing.assert_array_equal(a.fixed_V, b.fixed_V)
+    trial = polarity*np.linspace(-100., 100., a.N)
+    trial[a.fixed_idx] = a.fixed_V
+
+    def evaluate(model):
+        field = model.gap_effective_fields(trial)
+        np.testing.assert_array_equal(np.sign(field), np.full_like(field, polarity))
+        dep = model.deposition_result(trial)
+        np.testing.assert_allclose(dep.dcharge_dfield_C_m_V,
+                                   np.full_like(field, 30e-12/6e6),
+                                   rtol=1e-14, atol=0.)
+        jac = model.deposition_residual_jacobian(dep).toarray()
+        assert np.any(jac != 0.)
+        if polarity == 0.:
+            assert not np.any(dep.current_A)
+        else:
+            assert np.any(dep.current_A)
+        np.testing.assert_allclose(model.deposition_current_A(trial), dep.current_A,
+                                   rtol=1e-13, atol=1e-24)
+        if dimension == "3D":
+            terms = model._local_deposition_terms(trial)
+            np.testing.assert_allclose(model._local_source_jacobian(terms[2]).toarray(),
+                                       jac, rtol=1e-13, atol=1e-25)
+        return dep, jac
+
+    da, ja = evaluate(a)
+    db, jb = evaluate(b)
+    for name in ("current_A", "charge_C_per_event", "dcharge_dfield_C_m_V",
+                 "dcurrent_density_dfield_A_cm2_m_V", "field_sign"):
+        np.testing.assert_array_equal(getattr(da, name), getattr(db, name))
+    np.testing.assert_array_equal(da.dcurrent_dfield_A_m_V_per_source.toarray(),
+                                  db.dcurrent_dfield_A_m_V_per_source.toarray())
+    np.testing.assert_array_equal(ja, jb)

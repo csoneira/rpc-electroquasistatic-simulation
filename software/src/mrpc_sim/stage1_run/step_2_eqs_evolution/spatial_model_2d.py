@@ -348,7 +348,6 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         """Evaluate Step 1 from signed gap fields without recombining voltages."""
         result = evaluate_gap_column_deposition(
             E_V_m=fields,
-            E0_V_m=self.E0,
             local_flux_Hz_cm2=self.local_flux_Hz_cm2,
             geometry=self.deposition_geometry,
             cfg=self.cfg,
@@ -383,7 +382,6 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         return local_gap_column_residual_jacobian(
             result=deposition,
             geometry=self.deposition_geometry,
-            E0_V_m=self.E0,
             gap_m=self.gap,
             global_to_free=self.global_to_free,
         )

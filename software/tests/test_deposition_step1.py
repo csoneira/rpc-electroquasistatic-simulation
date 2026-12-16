@@ -67,7 +67,6 @@ def test_local_qe_backend_is_a_charge_conserving_k_operator():
     )
     result = evaluate_local_gap_column_deposition(
         E_V_m=np.array([[1.0e5, 1.0e5]]),
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=np.array([10.0, 20.0]),
         geometry=geometry,
         cfg=_constant_cfg(),
@@ -110,7 +109,6 @@ def test_local_k_reverses_surface_sign_when_gap_field_reverses():
     )
     result = evaluate_local_gap_column_deposition(
         E_V_m=np.array([[-1.0e5]]),
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=np.array([10.0]),
         geometry=geometry,
         cfg=_constant_cfg(1.0),
@@ -127,7 +125,6 @@ def test_gaussian_species_spread_is_nonlocal_and_exactly_charge_conserving():
     flux = np.array([0.0, 0.0, 10.0, 0.0, 0.0])
     result = evaluate_gaussian_species_spread_deposition(
         E_V_m=np.full((1, 5), 1.0e5),
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=flux,
         geometry=geometry,
         cfg=_spread_cfg(),
@@ -177,14 +174,12 @@ def test_zero_width_species_spread_recovers_zero_spread_backend_exactly():
     E = np.array([[1.0e5, -1.0e5, 1.0e5, -1.0e5, 1.0e5]])
     local = evaluate_local_gap_column_deposition(
         E_V_m=E,
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=flux,
         geometry=geometry,
         cfg=_constant_cfg(1.5),
     )
     spread = evaluate_gaussian_species_spread_deposition(
         E_V_m=E,
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=flux,
         geometry=geometry,
         cfg=_spread_cfg(
@@ -212,14 +207,12 @@ def test_spacer_interception_is_not_renormalized_onto_remaining_plate():
 
     blocked = evaluate_gaussian_species_spread_deposition(
         E_V_m=E,
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=flux,
         geometry=blocked_geometry,
         cfg=cfg,
     )
     open_result = evaluate_gaussian_species_spread_deposition(
         E_V_m=E,
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=flux,
         geometry=open_geometry,
         cfg=cfg,
@@ -263,7 +256,6 @@ def test_finite_spread_with_spacer_requires_physical_spacer_area():
     with pytest.raises(DepositionError, match="spacer_side_area_m2"):
         evaluate_gaussian_species_spread_deposition(
             E_V_m=np.full((1, 3), 1.0e5),
-            E0_V_m=1.0e5,
             local_flux_Hz_cm2=np.array([10.0, 0.0, 0.0]),
             geometry=geometry,
             cfg=_spread_cfg(),
@@ -307,7 +299,6 @@ def test_nonlocal_gaussian_jacobian_matches_finite_difference():
         E = (v[geometry.upper_nodes] - v[geometry.lower_nodes]) / gap
         return evaluate_gaussian_species_spread_deposition(
             E_V_m=E,
-            E0_V_m=E0,
             local_flux_Hz_cm2=flux,
             geometry=geometry,
             cfg=cfg,
@@ -318,7 +309,6 @@ def test_nonlocal_gaussian_jacobian_matches_finite_difference():
     J = deposition_residual_jacobian(
         result=result,
         geometry=geometry,
-        E0_V_m=E0,
         gap_m=gap,
         global_to_free=mapping,
     ).toarray()
@@ -344,7 +334,7 @@ def test_retired_monte_carlo_backend_is_rejected_without_fallback():
     cfg = {"deposition": {"backend": "local_gap_column_qE_lightweight_monte_carlo"}}
     with pytest.raises(DepositionError, match="unsupported deposition backend"):
         evaluate_gap_column_deposition(
-            E_V_m=np.full((1, 5), 1e5), E0_V_m=1e5,
+            E_V_m=np.full((1, 5), 1e5),
             local_flux_Hz_cm2=np.ones(5),
             geometry=_five_column_geometry(), cfg=cfg,
         )

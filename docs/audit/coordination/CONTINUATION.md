@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 89
+Sequence: 90
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-178](../reports/RPC-178-execution-packet.md)
-Base: 10c2a318b4c1f7724283f1e40310901fde2dee5c
-Evidence: [review](../reports/RPC-177-review.md)
-Summary: Normalized charge law retired; runtime charge response migrated to physical field.
-Next: Verify CI and remove remaining legacy Jacobian coordinate.
-Handoff: 2026-12-16T12:38:45+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-179](../reports/RPC-179-execution-packet.md)
+Base: aed48bba282f8012c97f80ca4c39c527b850e3fa
+Evidence: [review](../reports/RPC-178-review.md)
+Summary: All 126 microphysics cases passed; physical-field Jacobian coordinate implemented.
+Next: Verify revised CI and advance optional deposition profiles.
+Handoff: 2026-12-16T12:46:39+02:00 | CHATGPT -> CHATGPT

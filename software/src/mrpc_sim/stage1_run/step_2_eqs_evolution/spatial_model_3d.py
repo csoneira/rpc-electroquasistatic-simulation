@@ -556,7 +556,6 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         fields = np.asarray(fields).reshape(self.n_gaps, self.ny * self.nx)
         result = evaluate_local_gap_column_deposition(
             E_V_m=fields,
-            E0_V_m=self.E0,
             local_flux_Hz_cm2=np.full(self.ny * self.nx, self._flux_Hz_cm2),
             geometry=self._deposition_geometry,
             cfg=self.cfg,
@@ -567,8 +566,8 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             result,
             gap_current_density_A_cm2=result.gap_current_density_A_cm2.reshape(shape),
             charge_C_per_event=result.charge_C_per_event.reshape(shape),
-            dcharge_dratio_C=result.dcharge_dratio_C.reshape(shape),
-            dcurrent_density_dratio_A_cm2=result.dcurrent_density_dratio_A_cm2.reshape(shape),
+            dcharge_dfield_C_m_V=result.dcharge_dfield_C_m_V.reshape(shape),
+            dcurrent_density_dfield_A_cm2_m_V=result.dcurrent_density_dfield_A_cm2_m_V.reshape(shape),
             field_sign=result.field_sign.reshape(shape),
         )
 
@@ -587,8 +586,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             np.abs(field), self.cfg, geometry.blocked_columns
         )
         charge = np.asarray(charge, dtype=float).reshape(geometry.source_shape).copy()
-        # Retain only the existing Jacobian result's derivative coordinate.
-        derivative = np.asarray(derivative, dtype=float).reshape(geometry.source_shape) * self.E0
+        derivative = np.asarray(derivative, dtype=float).reshape(geometry.source_shape).copy()
         charge[geometry.blocked_columns] = 0.0
         field_sign = np.sign(field)
         derivative[geometry.blocked_columns | ((field_sign == 0.0) & (charge != 0.0))] = 0.0
@@ -609,14 +607,14 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         np.add.at(current_A, self._deposition_upper_nodes, -source_current)
         return current_A
 
-    def _local_source_jacobian(self, dcharge_dratio):
+    def _local_source_jacobian(self, dcharge_dfield):
         """Assemble -dI_dep/dV from independent lower/upper gap-node pairs."""
         geometry = self._deposition_geometry
         weights = (
-            np.asarray(dcharge_dratio, dtype=float)
+            np.asarray(dcharge_dfield, dtype=float)
             * (self._flux_Hz_cm2 * 1e4)
             * self._deposition_patch_area.reshape(geometry.source_shape)
-            / (self.E0 * self.gap)
+            / self.gap
         ).reshape(-1)
         lower = self._deposition_lower_free
         upper = self._deposition_upper_free
@@ -631,7 +629,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
 
     def deposition_residual_jacobian(self, deposition):
         """Assemble -dI_dep,f/dV_f (S) for supported local 3D transport."""
-        derivative = np.asarray(deposition.dcharge_dratio_C).reshape(
+        derivative = np.asarray(deposition.dcharge_dfield_C_m_V).reshape(
             self._deposition_geometry.source_shape
         ).copy()
         sign = np.asarray(deposition.field_sign).reshape(self._deposition_geometry.source_shape)

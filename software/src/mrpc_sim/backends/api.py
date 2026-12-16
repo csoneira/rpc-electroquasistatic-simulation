@@ -66,7 +66,9 @@ class EQSSpatialModel(Protocol):
 
     Nodal vectors are flat; C (F) and G (S) are the assembled sparse
     operators. Subscripts f and b refer to free and prescribed nodes.
-    Coordinates and gap/depth are in metres, E0 in V/m, and fixed_V in V.
+    Coordinates and gap/depth are in metres and fixed_V in V. E0 (V/m)
+    is retained for relative field diagnostics and time-step control only;
+    it is not an input to the deposition or charge-response calculation.
     The operators, indices and deposition geometry are borrowed scientific
     data: consumers must not mutate them. Only the backend owns construction,
     boundary updates, numerical caches and dimension-specific rasterization.

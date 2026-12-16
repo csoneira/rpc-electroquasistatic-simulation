@@ -33,7 +33,7 @@ def _operators(cfg, geometry):
     def residual(v):
         fields = (v[geometry.upper_nodes] - v[geometry.lower_nodes]) / gap
         return evaluate_gap_column_deposition(
-            E_V_m=fields, E0_V_m=E0, local_flux_Hz_cm2=flux,
+            E_V_m=fields, local_flux_Hz_cm2=flux,
             geometry=geometry, cfg=cfg,
         )
 
@@ -41,7 +41,7 @@ def _operators(cfg, geometry):
     assert not np.any(zero.current_A)
     assert not np.any(zero.field_sign)
     J = deposition_residual_jacobian(
-        result=zero, geometry=geometry, E0_V_m=E0, gap_m=gap,
+        result=zero, geometry=geometry, gap_m=gap,
         global_to_free=np.arange(n),
     ).toarray()
     h = 1e-3

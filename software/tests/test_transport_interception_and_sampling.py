@@ -16,7 +16,7 @@ def test_two_spacers_intercept_at_first_hit(source, near, far, side):
     def evaluate(first_hit):
         block["respect_blocked_segments"] = first_hit
         return evaluate_gap_column_deposition(
-            E_V_m=fields, E0_V_m=1e5, local_flux_Hz_cm2=np.ones(5),
+            E_V_m=fields, local_flux_Hz_cm2=np.ones(5),
             geometry=geometry, cfg=cfg,
         ).kernel
 

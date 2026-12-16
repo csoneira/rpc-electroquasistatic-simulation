@@ -238,7 +238,6 @@ def _local_gap_species_kernel(
 def _evaluate_qe_backend(
     *,
     E_V_m,
-    E0_V_m: float,
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
@@ -255,8 +254,6 @@ def _evaluate_qe_backend(
         raise DepositionError(
             f"E shape {E.shape} does not match local source shape {geometry.source_shape}"
         )
-    if not np.isfinite(E0_V_m) or E0_V_m <= 0.0:
-        raise DepositionError("E0_V_m must be finite and positive")
     flux_x = np.asarray(local_flux_Hz_cm2, dtype=float)
     if flux_x.shape != (geometry.source_shape[1],):
         raise DepositionError("local flux must have one value per x column")
@@ -267,10 +264,7 @@ def _evaluate_qe_backend(
         charge_C, dq_dfield = evaluate_active_charge_closure(
             np.abs(E), cfg, geometry.blocked_columns)
         charge_C = np.asarray(charge_C, dtype=float).copy()
-        # Existing deposition-result derivative coordinate only. The physical
-        # charge law never sees the nominal field. Stage 05 migration will
-        # remove this compensating scale from the old Jacobian contract.
-        dcharge_C = np.asarray(dq_dfield, dtype=float) * E0_V_m
+        dcharge_C = np.asarray(dq_dfield, dtype=float).copy()
         sign = np.sign(E)
     else:
         if structural_polarity not in (-1, 1):
@@ -315,7 +309,7 @@ def _evaluate_qe_backend(
         geometry=geometry,
         field_sign=derivative_sign,
         amplitude_C_per_event=dcharge_C,
-        backend_id=f"{backend_id}:dq_dratio",
+        backend_id=f"{backend_id}:dq_dfield",
         electron_sigma_m=electron_sigma_m,
         ion_sigma_m=ion_sigma_m,
         truncate_sigma=truncate_sigma,
@@ -329,20 +323,20 @@ def _evaluate_qe_backend(
     accounting = kernel.integrate_flux_accounting_Hz_m2(flux_Hz_m2)
     current_A = np.asarray(accounting["nodal_current_A"], dtype=float)
     receiver_current_A = np.asarray(accounting["receiver_current_A"], dtype=float)
-    dcurrent_dratio = derivative_kernel.nodal_current_operator_A_per_source(
+    dcurrent_dfield = derivative_kernel.nodal_current_operator_A_per_source(
         flux_Hz_m2
     )
 
     gap_j_A_cm2 = sign * flux_Hz_cm2 * charge_C
-    dgap_j_dratio_A_cm2 = flux_Hz_cm2 * dcharge_C
+    dgap_j_dfield_A_cm2_m_V = flux_Hz_cm2 * dcharge_C
 
     return DepositionResult(
         current_A=current_A,
         gap_current_density_A_cm2=gap_j_A_cm2,
         charge_C_per_event=charge_C,
-        dcharge_dratio_C=dcharge_C,
-        dcurrent_density_dratio_A_cm2=dgap_j_dratio_A_cm2,
-        dcurrent_dratio_A_per_source=dcurrent_dratio,
+        dcharge_dfield_C_m_V=dcharge_C,
+        dcurrent_density_dfield_A_cm2_m_V=dgap_j_dfield_A_cm2_m_V,
+        dcurrent_dfield_A_m_V_per_source=dcurrent_dfield,
         field_sign=sign,
         kernel=kernel,
         closure_id=configured_charge_closure_id(cfg),
@@ -354,7 +348,6 @@ def _evaluate_qe_backend(
 def evaluate_local_gap_column_deposition(
     *,
     E_V_m,
-    E0_V_m: float,
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
@@ -364,7 +357,6 @@ def evaluate_local_gap_column_deposition(
 
     return _evaluate_qe_backend(
         E_V_m=E_V_m,
-        E0_V_m=E0_V_m,
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,
@@ -380,7 +372,6 @@ def evaluate_local_gap_column_deposition(
 def evaluate_gaussian_species_spread_deposition(
     *,
     E_V_m,
-    E0_V_m: float,
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
@@ -399,7 +390,6 @@ def evaluate_gaussian_species_spread_deposition(
     )
     return _evaluate_qe_backend(
         E_V_m=E_V_m,
-        E0_V_m=E0_V_m,
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,
@@ -415,7 +405,6 @@ def evaluate_gaussian_species_spread_deposition(
 def evaluate_gap_column_deposition(
     *,
     E_V_m,
-    E0_V_m: float,
     local_flux_Hz_cm2,
     geometry: LocalGapColumnGeometry,
     cfg: dict,
@@ -426,7 +415,6 @@ def evaluate_gap_column_deposition(
     backend = configured_deposition_backend(cfg)
     kwargs = dict(
         E_V_m=E_V_m,
-        E0_V_m=E0_V_m,
         local_flux_Hz_cm2=local_flux_Hz_cm2,
         geometry=geometry,
         cfg=cfg,

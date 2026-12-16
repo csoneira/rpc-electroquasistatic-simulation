@@ -476,10 +476,11 @@ class LocalGapColumnGeometry:
 class DepositionResult:
     """Complete Step-1 result used by the current EQS coupling.
 
-    At nonzero field, dcurrent_dratio_A_per_source is the current derivative
-    with respect to the unsigned field ratio at fixed polarity. At zero field
+    At nonzero field, dcurrent_dfield_A_m_V_per_source is the current derivative
+    with respect to the magnitude of the physical field (A m/V per source)
+    at fixed polarity. At zero field
     with zero charge and nonzero closure slope, its column encodes the common
-    signed-ratio derivative (positive orientation), if established by the
+    signed-field derivative (positive orientation), if established by the
     transport backend. Otherwise that column is zero, a numerical
     linearization convention rather than a claim of differentiability.
     """
@@ -487,15 +488,16 @@ class DepositionResult:
     current_A: np.ndarray
     gap_current_density_A_cm2: np.ndarray
     charge_C_per_event: np.ndarray
-    dcharge_dratio_C: np.ndarray
-    dcurrent_density_dratio_A_cm2: np.ndarray
-    dcurrent_dratio_A_per_source: csc_matrix
+    dcharge_dfield_C_m_V: np.ndarray
+    dcurrent_density_dfield_A_cm2_m_V: np.ndarray
+    dcurrent_dfield_A_m_V_per_source: csc_matrix
     field_sign: np.ndarray
     kernel: SurfaceDepositionKernel
     closure_id: str
     receiver_current_A: np.ndarray
     # Retain physical derivative rows when some receivers still need EQS
-    # assembly. This is a derivative operator, not deposited charge.
+    # assembly. This is a derivative operator, not deposited charge:
+    # its coefficients are K slopes with respect to the physical field.
     derivative_kernel: SurfaceDepositionKernel | None = None
 
     @property

@@ -26,11 +26,11 @@ def _active_lead(lead):
     # Phi = 1e4 /m2, q_nominal=2e-13 C at 2000 V: slope 1e-12 S.
     def deposition(fields, structural_polarity=None):
         return evaluate_local_gap_column_deposition(
-            E_V_m=fields, E0_V_m=2000., local_flux_Hz_cm2=np.array([1.]),
+            E_V_m=fields, local_flux_Hz_cm2=np.array([1.]),
             geometry=geom, cfg=cfg, structural_polarity=structural_polarity)
     def jacobian(dep):
         return deposition_residual_jacobian(
-            result=dep, geometry=geom, E0_V_m=2000., gap_m=1.,
+            result=dep, geometry=geom, gap_m=1.,
             global_to_free=np.array([-1, 0, -1]))
     return SimpleNamespace(
         N=3, fixed_idx=fixed, free_idx=free, fixed_V=np.array([2000., 0.]),
