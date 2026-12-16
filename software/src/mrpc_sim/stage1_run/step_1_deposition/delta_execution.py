@@ -1,6 +1,6 @@
 """Three realizations of one exact matched-support delta deposition law.
 
-First comparison harness: actual unobstructed single-gap rectangular 3D.
+Actual unobstructed single-gap rectangular 3D and native 2D represented strip.
 Full executes F/E/D/C/B/A independently of the direct action.
 Structured executes F/analytic diagonal K/A; direct uses the existing
 lightweight local action. No solver advancement or default change.
@@ -22,7 +22,9 @@ from .step_02_optional_charge_response import evaluate_charge_response, _charge_
 from .step_03_optional_deposition_profiles import ZeroSpreadProfile, paired_charge_profiles
 from .step_04_optional_physical_kernel_assembly import assemble_planar_profiles
 from .step_05_mandatory_planar_eqs_output import PlanarEQSOutputBinding
-from .step_05_mandatory_local_eqs_output import LocalEQSOutputBinding, LocalEQSAction
+from .step_05_mandatory_local_eqs_output import (
+    LocalEQSOutputBinding, LocalEQSAction, _native_free_mapping,
+)
 from .step_05_mandatory_kernel_projection import _finite
 
 MODES = ("full", "delta_structured", "delta_direct")
@@ -56,11 +58,12 @@ class DeltaExecution:
     """
     def __init__(self, model):
         self._model = model
-        self._planar = PlanarEQSOutputBinding(model)
+        self._represented_strip = model.dimension=="2D"
+        self._planar = PlanarEQSOutputBinding(model,represented_strip=self._represented_strip)
         self._direct = LocalEQSOutputBinding(model)
         self._slots = self._planar._slots
         self._free = _readonly(np.asarray(model.free_idx,dtype=int))
-        self._mapping = _readonly(np.asarray(model._global_to_free,dtype=int))
+        self._mapping = _readonly(np.asarray(_native_free_mapping(model),dtype=int))
         self._gap = float(model.gap)
         self._n = model.N
         nodes = self._planar.receiver_nodes
@@ -81,7 +84,7 @@ class DeltaExecution:
             raise DepositionError("delta execution requires zero-spread backend")
         if (m.N!=self._n or m.gap!=self._gap
                 or not np.array_equal(m.free_idx,self._free)
-                or not np.array_equal(m._global_to_free,self._mapping)):
+                or not np.array_equal(_native_free_mapping(m),self._mapping)):
             raise DepositionError("native delta mapping changed; rebuild execution")
 
     def evaluate(self, voltage, *, mode, time_s, state_id, state_kind,
@@ -142,7 +145,9 @@ class DeltaExecution:
                     source=source,receiver=receiver,receiver_sides={
                         "positive_ion":ion,"electron":electron},
                     provenance="independent full delta reference",
-                    validity="matched native single-gap planar support",state_id=inp.state.state_id)
+                    validity=("matched native represented strip" if self._represented_strip
+                              else "matched native single-gap planar support"),
+                    state_id=inp.state.state_id,represented_strip=self._represented_strip)
                 return assembly.kernel
 
             return self._planar.matched_delta_kernel(charge_C_per_event=mag,

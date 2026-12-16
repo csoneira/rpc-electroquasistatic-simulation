@@ -17,7 +17,7 @@ from scipy.integrate import quad, IntegrationWarning
 from scipy.sparse import coo_matrix, csc_matrix
 
 from .deposition_contracts import DepositionError
-from .step_00_mandatory_domain_geometry import DomainGeometry3D
+from .step_00_mandatory_domain_geometry import DomainGeometry2D, DomainGeometry3D
 from .step_03_optional_deposition_profiles import (
     SourceDepositionProfiles, ZeroSpreadProfile, TabulatedOffsetProfile,
     SeparableOffsetProfile,
@@ -114,6 +114,59 @@ def planar_gap_support(domain, gap_id):
         chart(gap_id+":"+plates[0]["region_id"]+":lower", b[4]),
         chart(gap_id+":"+plates[1]["region_id"]+":upper", b[5]),
     )
+
+
+def represented_delta_gap_support(domain, gap_id):
+    """Exact zero-spread support for an unobstructed native x-z reduction.
+
+    The second chart coordinate is an integration measure of represented
+    depth, not a reconstruction of omitted 3D geometry. Only native x-z
+    embedding is accepted here; sliced/oblique sections and nonlocal
+    transport require separate contracts.
+    """
+    if (not isinstance(domain,DomainGeometry2D)
+            or domain.frame.kind!="native_2d"
+            or domain.frame.origin_xy_m!=(0.,0.)
+            or domain.frame.axis_u_xy!=(1.,0.)):
+        raise DepositionError("represented delta requires native x-z DOMAIN")
+    matches = [g for g in domain.gas_gaps if g["region_id"]==gap_id]
+    if len(matches)!=1 or not _box(matches[0]):
+        raise DepositionError("require a unique rectangular gas gap")
+    gap = matches[0]
+    b = tuple(gap["bounds_uz_m"])
+    db = tuple(domain.bounds_uz_m)
+    if not _contains(db,b) or not db[2]<b[2]<b[3]<db[3]:
+        raise DepositionError("gap and both interfaces must lie inside DOMAIN")
+    if any(_positive_overlap(b,tuple(r["bounds_uz_m"]))
+           for r in domain.regions if r is not gap):
+        raise DepositionError("obstructed gas gap is outside represented delta scope")
+    plates = []
+    for z,edge in ((b[2],3),(b[3],2)):
+        candidates = [r for r in domain.regions
+                      if r["role"]=="resistive_plate" and _box(r)
+                      and r["object_id"]==gap["object_id"]
+                      and r["bounds_uz_m"][edge]==z
+                      and _contains(tuple(r["bounds_uz_m"][:2]),b[:2])]
+        if len(candidates)!=1:
+            raise DepositionError("require one adjacent covering rectangular plate")
+        plate = candidates[0]
+        if any(r is not gap and r is not plate
+               and r["bounds_uz_m"][2]<=z<=r["bounds_uz_m"][3]
+               and _positive_overlap(b[:2],tuple(r["bounds_uz_m"][:2]))
+               for r in domain.regions):
+            raise DepositionError("ambiguous represented planar interface")
+        plates.append(plate)
+    depth = domain.represented_depth_m
+    if not np.isfinite(depth) or depth<=0:
+        raise DepositionError("invalid represented depth")
+    transverse = (-.5*depth,.5*depth)
+    def chart(sid,z):
+        return PlanarSurfaceChart(domain.geometry_id,sid+":represented-strip",
+                                  (0.,0.,z),(1.,0.,0.),(0.,1.,0.))
+    return PlanarGapSupport(domain.geometry_id,gap_id,(*b[:2],*transverse),
+        (*db[:2],*transverse),chart(gap_id+":incident",b[2]+.5*(b[3]-b[2])),
+        chart(gap_id+":"+plates[0]["region_id"]+":lower",b[2]),
+        chart(gap_id+":"+plates[1]["region_id"]+":upper",b[3]))
 
 
 def _axis_delta(a, b):
@@ -227,7 +280,8 @@ class PlanarProfileAssembly:
 
 
 def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
-                             receiver_sides, provenance, validity, state_id):
+                             receiver_sides, provenance, validity, state_id,
+                             represented_strip=False):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
@@ -237,11 +291,19 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
     Receiver patches may omit coverage; within-DOMAIN omissions are
     unassigned, outside-DOMAIN fractions escaped. No silent redistribution.
     """
-    support = planar_gap_support(domain, gap_id)
+    if not isinstance(represented_strip,bool):
+        raise DepositionError("represented_strip must be boolean")
+    support = (represented_delta_gap_support(domain,gap_id) if represented_strip
+               else planar_gap_support(domain,gap_id))
     if (not isinstance(profiles, SourceDepositionProfiles)
             or profiles.gap_ids != (gap_id,)
             or profiles.event_basis != "incident_per_gap"):
         raise DepositionError("require matching single-gap per-gap event profiles")
+    if represented_strip and any(
+            not isinstance(shape,ZeroSpreadProfile)
+            for c in profiles.components
+            for shape in (c.shapes if isinstance(c.shapes,tuple) else (c.shapes,))):
+        raise DepositionError("represented strip supports exact zero spread only")
     for layout, role in ((source, "source"), (receiver, "receiver")):
         if (not isinstance(layout, PlanarPatchLayout) or layout.role != role
                 or layout.geometry_id != support.geometry_id):

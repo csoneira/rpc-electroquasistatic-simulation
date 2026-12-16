@@ -15,7 +15,9 @@ import numpy as np
 from .deposition_contracts import DepositionError
 from .step_00_mandatory_input import MicrophysicsInputAdapter, BoundMicrophysicsInput
 from .step_01_optional_electric_field import _readonly
-from .step_04_optional_physical_kernel_assembly import planar_gap_support
+from .step_04_optional_physical_kernel_assembly import (
+    planar_gap_support, represented_delta_gap_support,
+)
 from .step_05_mandatory_physical_kernel import (
     PhysicalPlanarKernel, PlanarPatchLayout, RectangularPatch,
     planar_surface_overlap,
@@ -83,22 +85,29 @@ class PlanarEQSOutputBinding:
     reuse a state identity for different electrical conditions. Identity
     and declarations are checked, not the scientific validity of K.
     """
-    def __init__(self, model):
+    def __init__(self, model, *, represented_strip=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
-        if model.dimension!="3D" or model.n_gaps!=1:
+        if not isinstance(represented_strip,bool):
+            raise DepositionError("represented_strip must be boolean")
+        self._represented_strip = represented_strip
+        if represented_strip:
+            if model.dimension!="2D" or model.n_gaps!=1:
+                raise DepositionError("represented delta requires single-gap native 2D")
+        elif model.dimension!="3D" or model.n_gaps!=1:
             raise DepositionError("planar EQS output requires a single-gap native 3D model")
         domain = self._input.domain_geometry
         if len(domain.gas_gaps)!=1:
             raise DepositionError("require exactly one resolved gas gap")
-        support = planar_gap_support(domain,domain.gas_gaps[0]["region_id"])
+        support = (represented_delta_gap_support(domain,domain.gas_gaps[0]["region_id"])
+                   if represented_strip else planar_gap_support(domain,domain.gas_gaps[0]["region_id"]))
         self._support = support
         self._n = model.N
         self._area = _readonly(model.deposition_geometry.patch_area_m2.ravel())
         self._blocked = _readonly(model.deposition_geometry.blocked_columns.ravel())
         self._lower = _readonly(model.deposition_geometry.lower_nodes.ravel())
         self._upper = _readonly(model.deposition_geometry.upper_nodes.ravel())
-        nx,ny,nz = len(model.x),len(model.y),len(model.z)
+        nx,ny,nz = len(model.x), (1 if represented_strip else len(model.y)), len(model.z)
         if (self._n!=nx*ny*nz or model.deposition_geometry.n_eqs_nodes!=self._n
                 or any(a.shape!=(nx*ny,) for a in (
                     self._area,self._blocked,self._lower,self._upper))
@@ -114,7 +123,8 @@ class PlanarEQSOutputBinding:
                                    support.upper_chart.origin_m[2],rtol=0.,atol=1e-12)):
             raise DepositionError("native nodes do not lie on physical gap interfaces")
         x0,x1,y0,y1 = support.footprint_xy_m
-        xe,ye = _dual_edges(model.x),_dual_edges(model.y)
+        xe = _dual_edges(model.x)
+        ye = np.array([y0,y1]) if represented_strip else _dual_edges(model.y)
         bounds,indices = [],[]
         reconstructed = np.zeros(nx*ny)
         for j in range(ny):
@@ -208,6 +218,17 @@ class PlanarEQSOutputBinding:
             raise DepositionError("kernel state identity differs from actual input")
         if kernel.event_basis!="incident_per_gap":
             raise DepositionError("planar EQS output requires per-gap incident event basis")
+        if self._represented_strip:
+            # This opt-in is the internal exact-delta reference, not an
+            # arbitrary external finite-spread or independent-mesh 2D API.
+            if kernel.source is not self._source or kernel.receiver is not self._receiver:
+                raise DepositionError("represented delta requires matched native layouts")
+            n = len(self._slots)
+            for k in (kernel.K_sigma_C_m2_per_event,
+                      *(kernel.component_matrix(c) for c in kernel.component_ids)):
+                row,col = k.nonzero()
+                if np.any(row % n != col):
+                    raise DepositionError("represented strip supports exact zero spread only")
         sr = planar_surface_overlap(kernel.source,self._source)
         rr = planar_surface_overlap(kernel.receiver,self._receiver)
         flux = a.flux_Hz_m2.ravel()[self._slots]

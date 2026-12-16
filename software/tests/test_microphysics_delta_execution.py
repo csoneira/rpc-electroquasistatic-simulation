@@ -36,8 +36,9 @@ def compare(binding,v):
 
 @pytest.mark.parametrize("flux",[0.,.25,1.])
 @pytest.mark.parametrize("gap_cells",[1,2])
-def test_three_delta_paths_mixed_fields(flux,gap_cells):
-    m=planar_model("3D",gap_cells,active=True)
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_three_delta_paths_mixed_fields(flux,gap_cells,dimension):
+    m=planar_model(dimension,gap_cells,active=True)
     m.apply_operations(hv_scale=.5,flux_scale=flux)
     v=np.full(m.N,1000.)
     g=m.deposition_geometry
@@ -75,8 +76,9 @@ def test_three_delta_paths_selected_derivative(kind,monkeypatch):
     assert np.all(full.residual_jacobian_S.diagonal()[free]==0.)
 
 
-def test_three_delta_paths_split_subulp():
-    m=planar_model("3D",2,active=True)
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_three_delta_paths_split_subulp(dimension):
+    m=planar_model(dimension,2,active=True)
     ref=np.full(m.N,1000.)
     ref[m.fixed_idx]=m.fixed_V
     corr=np.zeros(m.N)
@@ -224,3 +226,50 @@ def test_lazy_structured_rejects_provider_operation_mutation():
                                       field_sign=np.ones(n),state_id=inp.state.state_id)
     with pytest.raises(DepositionError,match="changed during"):
         b.evaluate_matched_delta(v,time_s=.001,state_id="trial",state_kind="trial",provider=provider)
+
+
+@pytest.mark.parametrize("flux",[.25,1.])
+def test_represented_strip_nonuniform_native_flux(flux):
+    m=planar_model("2D",2,active=True)
+    m.cfg["irradiation"]={"profile":"gaussian","normalization":"mean",
+                         "parameters":{"center_mm":2.,"sigma_mm":1.}}
+    m.apply_operations(hv_scale=.5,flux_scale=flux)
+    v=m.initial_state()
+    binding=delta.DeltaExecution(m)
+    full,structured,direct=compare(binding,v)
+    out=full.physical_output
+    assert out.input.domain_geometry.represented_depth_m==m.depth
+    assert np.ptp(m.local_flux_Hz_cm2)>0.
+    slots=binding._slots
+    expected=m.deposition_geometry.patch_area_m2.ravel()[slots]*m.local_flux_Hz_cm2[slots]*1e4
+    np.testing.assert_allclose(out.input_event_rate_Hz,expected,rtol=1e-12,atol=0.)
+    np.testing.assert_allclose(out.source.area_m2,
+                               m.deposition_geometry.patch_area_m2.ravel()[slots],rtol=1e-12)
+    assert all(p.chart.surface_id.endswith(":represented-strip") for p in out.source.patches)
+    np.testing.assert_allclose(direct.current_A,m.deposition_result(v).current_A,
+                               rtol=1e-12,atol=1e-24)
+    assert structured.physical_output.input.domain_geometry.geometry_id==out.input.domain_geometry.geometry_id
+
+
+def test_represented_strip_rejects_nonlocal_profile_even_at_zero_charge():
+    from dataclasses import replace
+    from mrpc_sim.stage1_run.step_1_deposition.step_03_optional_deposition_profiles import (
+        TabulatedOffsetProfile,
+    )
+    m=planar_model("2D",1,active=True)
+    b=delta.DeltaExecution(m)
+    v=np.full(m.N,1000.)
+    v[m.fixed_idx]=m.fixed_V
+    out=evaluate(b,v,"full")
+    assembly=out.profile_assembly
+    profiles=assembly.profiles
+    # Deliberately use a valid non-delta descriptor, even where q=0.
+    shape=TabulatedOffsetProfile(np.array([-1e-3,1e-3]),np.array([-1e-3,1e-3]),
+                                 np.ones((1,1)))
+    profiles=replace(profiles,components=tuple(replace(c,shapes=shape)
+                                               for c in profiles.components))
+    with pytest.raises(DepositionError,match="exact zero spread"):
+        delta.assemble_planar_profiles(domain=out.physical_output.input.domain_geometry,
+            gap_id=profiles.gap_ids[0],profiles=profiles,source=b._planar.source,
+            receiver=b._planar.receiver,receiver_sides=assembly.receiver_sides,
+            provenance="rejection",validity="test",state_id="trial",represented_strip=True)

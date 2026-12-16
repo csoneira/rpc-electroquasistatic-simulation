@@ -12,8 +12,9 @@ from test_planar_eqs_verification import planar_model
 
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("flux", [0., .5, 1.])
-def test_delta_stationary_matches_native(mode, flux):
-    m = planar_model("3D",1,active=True)
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_delta_stationary_matches_native(mode, flux, dimension):
+    m = planar_model(dimension,1,active=True)
     m.apply_operations(hv_scale=1.,flux_scale=flux)
     seed = m.initial_state()
     native = solve_stationary_eqs(m,seed)
@@ -86,6 +87,7 @@ def test_delta_stationary_rejects_invalid_activation_time_and_support(mode):
                              deposition_time_s=0.)
     with pytest.raises(ValueError,match="unknown experimental"):
         solve_stationary_eqs(m,experimental_delta_mode="unknown",deposition_time_s=0.)
-    with pytest.raises(DepositionError):
-        solve_stationary_eqs(planar_model("2D",1,active=True),
-                             experimental_delta_mode=mode,deposition_time_s=0.)
+    unsupported=planar_model("2D",1,active=True)
+    unsupported.cfg["deposition"]={"backend":"local_gap_column_qE_gaussian_species_spread"}
+    with pytest.raises(DepositionError,match="zero-spread"):
+        solve_stationary_eqs(unsupported,experimental_delta_mode=mode,deposition_time_s=0.)

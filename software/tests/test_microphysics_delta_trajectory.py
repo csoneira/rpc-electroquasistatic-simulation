@@ -12,8 +12,9 @@ from test_microphysics_split_integration import compare_result
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_delta_mode_transient_stationary_trajectory(mode, monkeypatch):
-    a,b = (planar_model("3D",1,active=True) for _ in range(2))
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_delta_mode_transient_stationary_trajectory(mode, monkeypatch,dimension):
+    a,b = (planar_model(dimension,1,active=True) for _ in range(2))
     native = SplitEQSSolver(a)
     modular = SplitEQSSolver(b,experimental_delta_mode=mode)
     sa = SplitVoltageState.from_reference(a.initial_state())
@@ -87,8 +88,10 @@ def test_delta_mode_rejects_ambiguous_activation_and_unsupported_support():
         SplitEQSSolver(m,experimental_local_action=True,experimental_delta_mode="full")
     with pytest.raises(ValueError,match="unknown experimental"):
         SplitEQSSolver(m,experimental_delta_mode="unknown")
-    with pytest.raises(DepositionError):
-        SplitEQSSolver(planar_model("2D",1,active=True),experimental_delta_mode="full")
+    unsupported=planar_model("2D",1,active=True)
+    unsupported.cfg["deposition"]={"backend":"local_gap_column_qE_gaussian_species_spread"}
+    with pytest.raises(DepositionError,match="zero-spread"):
+        SplitEQSSolver(unsupported,experimental_delta_mode="full")
 
 
 @pytest.mark.parametrize("mode", MODES)
