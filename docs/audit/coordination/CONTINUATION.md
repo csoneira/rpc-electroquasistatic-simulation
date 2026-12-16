@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 98
-Status: READY
-Owner: CODEX
+Sequence: 99
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-187](../reports/RPC-187-execution-packet.md)
-Base: 85eb0acffc7c89f717e9ae480e0e853a78a81e10
-Evidence: [review](../reports/RPC-186-review.md)
-Summary: Hosted benchmark passed; routine develop CI replaced by local-first verification.
-Next: Execute one controlled local benchmark on pinned numerical source.
-Handoff: 2026-12-16T13:36:07+02:00 | CHATGPT -> CODEX
+Base: c2fb565ee03cee97d7ba8d4427a8d4f7937697e9
+Evidence: [result](../reports/RPC-187-execution.md)
+Summary: Local 16-case benchmark passed 96 equivalence checks in 48.04s.
+Next: Review host-specific timing, allocation and binding setup evidence.
+Handoff: 2026-12-16T13:45:32+02:00 | CODEX -> CHATGPT
