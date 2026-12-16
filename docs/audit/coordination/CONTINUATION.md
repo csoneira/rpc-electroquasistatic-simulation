@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 76
+Sequence: 77
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-165](../reports/RPC-165-execution-packet.md)
-Base: 1462a6de6dafa070e001314f60a7ed28e89189b4
-Evidence: [review](../reports/RPC-164-review.md)
-Summary: Physical support tests passed; first precision-safe F state contract implemented.
-Next: Verify CI and bind authoritative DOMAIN geometry.
-Handoff: 2026-12-16T11:12:51+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-166](../reports/RPC-166-execution-packet.md)
+Base: 3f6098c379bec8b283827a622eab27411592b981
+Evidence: [review](../reports/RPC-165-review.md)
+Summary: F tests passed; ordered module names and README workflow documented.
+Next: Verify rename CI and bind authoritative DOMAIN geometry.
+Handoff: 2026-12-16T11:19:27+02:00 | CHATGPT -> CHATGPT
