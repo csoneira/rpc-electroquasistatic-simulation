@@ -9,6 +9,7 @@ Step-1 physics contract.
 """
 
 from dataclasses import dataclass
+from itertools import count
 from uuid import uuid4
 
 import numpy as np
@@ -422,6 +423,10 @@ def solve_stationary_eqs(
         raise ValueError("choose either local action or delta execution mode")
     action = None
     delta = None
+    # Always bind trial metadata before constructing the evaluator. Native
+    # and legacy local-action routes never consume a trial ID.
+    trial_prefix = None
+    evaluation_ids = count(1)
     if experimental_delta_mode is not None:
         from mrpc_sim.stage1_run.step_1_deposition.delta_execution import (
             DeltaExecution, MODES,
@@ -436,7 +441,6 @@ def solve_stationary_eqs(
             raise ValueError("deposition_time_s must be finite and nonnegative")
         delta = DeltaExecution(model)
         trial_prefix = uuid4().hex
-        evaluations = 0
     if experimental_local_action:
         from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
             LocalEQSOutputBinding,
@@ -444,12 +448,10 @@ def solve_stationary_eqs(
         action = LocalEQSOutputBinding(model)
 
     def evaluate(voltage, *, with_jacobian):
-        nonlocal evaluations
         if delta is not None:
-            evaluations += 1
             return delta.evaluate(
                 voltage, mode=experimental_delta_mode, time_s=deposition_time_s,
-                state_id=f"stationary-{trial_prefix}-{evaluations}",
+                state_id=f"stationary-{trial_prefix}-{next(evaluation_ids)}",
                 state_kind="trial", with_jacobian=with_jacobian)
         if action is None:
             return model.deposition_result(voltage)

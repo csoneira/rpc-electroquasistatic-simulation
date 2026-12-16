@@ -276,3 +276,7 @@ The same interface accepts `full` and `delta_direct`. No persistent config, driv
 result = solve_stationary_eqs(model, initial_potential_V,
     experimental_delta_mode="delta_structured", deposition_time_s=t_s)
 ```
+
+## 13. Ordinary stationary verification correction (RPC-201/RPC-202)
+
+[RPC-201 report](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-201-execution.md): 63 passed, 25 failed with the same reported trial-counter NameError; ordinary stationary three-mode acceptance remains pending. The inspected remote source initializes the counter inside the same branch that uses it, so the exact reported failure is not reproduced by source inspection alone. RPC-202 replaces the conditional nonlocal integer with an unconditionally initialized trial-ID iterator. This preserves unique per-solve trial identities and all numerical equations, tests, tolerances and defaults. Verify exact local source/import/bytecode evidence, then repeat the 88 focused cases on the corrected candidate. No broader geometry work until acceptance.
