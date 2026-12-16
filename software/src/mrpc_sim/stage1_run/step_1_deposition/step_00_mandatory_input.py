@@ -1,0 +1,213 @@
+"""Bind the common microphysics input to an actual resolved EQS model.
+
+First production-model adapter: native 2D. Construct once per fixed model
+geometry and mesh, capture explicitly selected states after operations have
+been applied. This is a safe owned snapshot/export path, not yet a mandatory
+Newton callback. The caller supplies the actual time and state identity;
+this adapter cannot infer time or whether a nonlinear trial was accepted.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
+
+import numpy as np
+
+from mrpc_sim.stage0_setup.rpc_world import RPCWorldSetup
+from .deposition_contracts import DepositionError
+from .step_00_mandatory_domain_geometry import export_domain_geometry
+from .step_00_mandatory_fields import MicrophysicsFields
+from .step_00_mandatory_state import (
+    ElectricalCoordinateGrid, PotentialSnapshot, MicrophysicsState, _immutable,
+)
+
+
+def _readonly(array):
+    a = np.ascontiguousarray(array)
+    return np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape)
+
+
+@dataclass(frozen=True, eq=False)
+class GapSamplingGeometry:
+    """Numerical descriptors, not a detector geometry object.
+
+    All gap-indexed arrays use (gap, *native_lateral_shape). Lateral
+    positions use (...,2) global x,y. Nominal gap length is the existing
+    solver's effective-field denominator, not inferred from rounded mesh
+    coordinates. Patch area and blocked mask retain the actual discretized
+    source convention, including fractional patches.
+    """
+    lateral_xy_m: np.ndarray
+    lower_z_m: np.ndarray
+    upper_z_m: np.ndarray
+    gap_length_m: np.ndarray
+    patch_area_m2: np.ndarray
+    blocked: np.ndarray
+
+
+@dataclass(frozen=True, eq=False)
+class BoundMicrophysicsInput:
+    """Common public input object; no optional charge/transport calculation."""
+    fields: MicrophysicsFields
+    gap_geometry: GapSamplingGeometry
+    gap_voltage_drop_V: np.ndarray
+
+    @property
+    def state(self):
+        return self.fields.state
+
+    @property
+    def domain_geometry(self):
+        return self.fields.domain_geometry
+
+    @property
+    def time_s(self):
+        return self.fields.time_s
+
+    def HV(self, t=None):
+        return self.fields.HV(t)
+
+    def Phi(self, x, y, t=None):
+        return self.fields.Phi(x, y, t)
+
+    def V(self, x, y, z, t=None):
+        return self.fields.V(x, y, z, t)
+
+    def delta_V(self, upper_xyz, lower_xyz, t=None):
+        return self.fields.delta_V(upper_xyz, lower_xyz, t)
+
+
+def _commands_2d(model):
+    """Actual prescribed values, not nominal values or realized gas HV.
+
+    Prefer explicit circuit terminal IDs. Legacy physical electrodes and
+    finite-feed source contacts have stable surface/point IDs instead.
+    Unnamed non-supply fixed boundaries are not reported as HV supplies.
+    """
+    fixed = dict(zip(model.fixed_idx, model.fixed_V))
+    commands = {}
+
+    def add(label, nodes):
+        if not nodes or any(n not in fixed for n in nodes):
+            raise DepositionError("terminal has no matching prescribed nodes")
+        values = [float(fixed[n]) for n in nodes]
+        if (not np.all(np.isfinite(values)) or any(v != values[0] for v in values)
+                or (label in commands and commands[label] != values[0])):
+            raise DepositionError("inconsistent applied terminal commands")
+        commands[label] = values[0]
+
+    for node, label in zip(model.fixed_idx, model.fixed_terminal_ids):
+        if label is not None:
+            add(label, [node])
+    for s in model.world.surfaces:
+        bc = s.boundary_condition
+        if bc.get("type") != "dirichlet" or bc.get("terminal_id") is not None:
+            continue
+        if s.role not in ("electrode", "hv_source_terminal"):
+            continue
+        if s.orientation == "horizontal":
+            row = int(np.argmin(np.abs(model.z-s.coordinate_m)))
+            columns = np.flatnonzero((model.x >= s.span_min_m-1e-12)
+                                     & (model.x <= s.span_max_m+1e-12))
+            nodes = [model.node(row, int(i)) for i in columns]
+        else:
+            col = int(np.argmin(np.abs(model.x-s.coordinate_m)))
+            rows = np.flatnonzero((model.z >= s.span_min_m-1e-12)
+                                  & (model.z <= s.span_max_m+1e-12))
+            nodes = [model.node(int(j), col) for j in rows]
+        add(s.surface_id, nodes)
+    for q in model.world.points:
+        bc = q.boundary_condition
+        if (bc.get("type") == "dirichlet" and bc.get("terminal_id") is None
+                and q.role == "hv_source_terminal"):
+            i = int(np.argmin(np.abs(model.x-q.x_m)))
+            j = int(np.argmin(np.abs(model.z-q.z_m)))
+            add(q.point_id, [model.node(j, i)])
+    return commands
+
+
+class MicrophysicsInputAdapter:
+    """Cache fixed geometry and numerical descriptors of an existing model.
+
+    No parallel WORLD construction. The exact model.world is the resolved
+    geometry passed to EQS, including any section/DOMAIN clipping. The
+    current adapter supports RPC2DSpatialModel only; the public capture
+    signature and result are intended to be shared with the future 3D
+    adapter. Rebuild if model geometry, mesh or deposition support changes.
+    """
+    def __init__(self, model):
+        # Lazy import at the boundary, avoiding a Step 1/Step 2 import cycle.
+        from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d import RPC2DSpatialModel
+        if not isinstance(model, RPC2DSpatialModel) or model.dimension != "2D":
+            raise DepositionError("actual input adapter currently supports native 2D RPC only")
+        self._model = model
+        self._world = model.world
+        self._deposition_geometry = model.deposition_geometry
+        clipped = "simulation_domain_m" in model.world.metadata
+        setup = RPCWorldSetup(model.world, model.materials,
+                              simulation_domain=model.world if clipped else None)
+        geometry = export_domain_geometry(setup, dimension="2D",
+                                          represented_depth_m=model.depth)
+        # A separate mesh identity, including ordered native axes and shape.
+        h = sha256(b"native-2d-grid-v1")
+        for a in (model.z, model.x):
+            v = np.asarray(a, dtype="<f8")
+            h.update(np.asarray([v.size], dtype="<i8").tobytes())
+            h.update(v.tobytes())
+        self.grid = ElectricalCoordinateGrid(
+            geometry.geometry_id, "native-2d-grid-v1:"+h.hexdigest(), model.z,
+            u_m=model.x, represented_depth_m=model.depth,
+            section_id=geometry.geometry_id,
+        )
+        self.domain_geometry = geometry
+        g = model.deposition_geometry
+        shape = (model.n_gaps, *self.grid.lateral_shape)
+        self._lower = _readonly(g.lower_nodes.reshape(shape))
+        self._upper = _readonly(g.upper_nodes.reshape(shape))
+        z, nx = self.grid.z_m, model.nx
+        lower_z = z[self._lower//nx]
+        upper_z = z[self._upper//nx]
+        lateral = geometry.frame.position_xyz_m(model.x, 0.)[..., :2]
+        self.gap_geometry = GapSamplingGeometry(
+            _immutable(lateral, "lateral coordinates"),
+            _immutable(lower_z, "lower sample coordinates"),
+            _immutable(upper_z, "upper sample coordinates"),
+            _immutable(np.full(shape, model.gap), "gap length"),
+            _immutable(g.patch_area_m2.reshape(shape), "source patch area"),
+            _readonly(g.blocked_columns.reshape(shape)),
+        )
+
+    def capture(self, voltage, *, time_s, state_id, state_kind):
+        """Read actual ordinary/split voltage and current operation commands.
+
+        The model must already be at the supplied state's operation. Reject
+        stale prescribed voltages. This does not certify the interior state
+        as a converged solve or infer its time. Owned arrays are copied only
+        on explicit capture, with no full-history allocation. A trusted
+        bounded-lifetime hot path will be introduced separately.
+        """
+        from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
+        m = self._model
+        if (m.world is not self._world or m.deposition_geometry is not self._deposition_geometry
+                or not np.array_equal(m.x, self.grid.u_m)
+                or not np.array_equal(m.z, self.grid.z_m)
+                or m.depth != self.grid.represented_depth_m):
+            raise DepositionError("model geometry or mesh changed; rebuild input adapter")
+        if isinstance(voltage, SplitVoltageState):
+            ref, corr = voltage.reference_V, voltage.correction_V
+        else:
+            ref, corr = np.asarray(voltage), None
+        if ref.shape != (m.N,):
+            raise DepositionError("voltage must match native EQS vector")
+        if (not np.array_equal(ref[m.fixed_idx], m.fixed_V)
+                or (corr is not None and np.any(corr[m.fixed_idx] != 0))):
+            raise DepositionError("voltage disagrees with current prescribed operation")
+        p = PotentialSnapshot(self.grid, ref.reshape(self.grid.shape),
+                              None if corr is None else corr.reshape(self.grid.shape))
+        state = MicrophysicsState(
+            time_s, state_id, state_kind, p, _commands_2d(m),
+            np.asarray(m.local_flux_Hz_cm2)*1e4,
+        )
+        fields = MicrophysicsFields(state, self.domain_geometry)
+        drops = _readonly(p.difference_V(self._upper, self._lower))
+        return BoundMicrophysicsInput(fields, self.gap_geometry, drops)
