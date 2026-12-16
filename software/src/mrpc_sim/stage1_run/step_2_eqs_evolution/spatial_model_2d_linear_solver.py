@@ -33,6 +33,11 @@ from .capacitance_policy import (
 class RPC2DLinearSolverMixin:
     """Advance one coupled deposition/EQS superstep in x-z."""
 
+    # The experimental action is optional for every consumer of this mixin,
+    # including independent Newton contract models. Real detector instances
+    # explicitly initialize and override this default when opting in.
+    _experimental_local_action = None
+
     def _factorize_capacitance(self):
         """Factor the fixed capacitance block used by HV-boundary updates."""
 
