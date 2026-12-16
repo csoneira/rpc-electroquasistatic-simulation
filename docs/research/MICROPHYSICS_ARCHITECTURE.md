@@ -242,6 +242,10 @@ RPC-203 accepted all 88 cases. RPC-204 derives actual native x-z unobstructed si
 
 RPC-204 accepted all 127 tests, including 22 new represented-strip cases. RPC-205 adds cached ordinary 2D mode opt-in with explicit per-step physical time and unique trial identities. Passive linear path, native/legacy action and Newton controls retained. Thirteen tests prepared; verification pending. No ordinary 3D or persistent configuration changes.
 
+## Ordinary 3D transient three-mode coupling (RPC-205/RPC-206)
+
+RPC-205 accepted all 110 tests including thirteen ordinary 2D tests. RPC-206 adds cached ordinary 3D opt-in with explicit per-step physical time and unique trial identities. Historical optimized native current/Jacobian, passive zero-RHS and LU cache, direct and both GMRES strategies preserved. Twenty-two tests prepared; verification pending. No persistent settings or new geometry support.
+
 ## Sequencing
 
 Historical lightweight MC backend removed on develop RPC-158, immutable v0.4.0 retains code/tests/evidence. No reimplementation or runtime legacy dependency. Review resolved proposal inventory and preserve strict stored-result provenance. M1 mandatory input/output contracts (including public resolved DOMAIN geometry) and physical K support; M2 conservative output projection with unequal and nonmatching mesh benchmarks and exact zero-spread local operator/fast path; M3 input state adapter, electrical preprocessing and charge-response migration, active masks and derivative equivalence; M4 generic profile and physical kernel assembly with existing deterministic behavior as reference; M5 unified visualization and independent replacement entry points, runnable examples including custom full intermediate provider and custom q(E) only; M6 end-to-end equivalence/conservation, scope and performance checks, genuine compatible references, user-approved release gates. This is a staged specification, not evidence tools already exist. All fourteen limitations remain open. No time-delayed kernels, exterior WORLD microphysics, new avalanche transport or unsupported physical validation in this scope.

@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import replace
 from time import perf_counter
+from functools import partial
+from itertools import count
+from uuid import uuid4
 
 import numpy as np
 
@@ -128,6 +131,7 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         self._step_factorization = None
         self._step_factorizations = OrderedDict()
         self._step_ilu_factors = OrderedDict()
+        self._experimental_delta_binding = None
 
         phase_started = perf_counter()
         gap_bounds = self.world.object("rpc_detector_0").metadata["gap_bounds_z_m"]
@@ -296,15 +300,62 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         })
         return updated
 
-    def implicit_step(self, old, dt, tol=None, max_iter=None):
-        """Return the voltage only (legacy array-returning API)."""
-        return self._implicit_step(old, dt, tol, max_iter, {})
+    def enable_experimental_delta_mode(self, mode):
+        """Cache an experimental three-path binding on matched planar 3D.
 
-    def implicit_step_report(self, potential_V, dt, tol=None, max_iter=None):
-        return ordinary_step_report(self._implicit_step, potential_V, dt, tol, max_iter)
+        Every opted-in step requires explicit physical end time. The native
+        optimized deposition route remains the default; no config change.
+        """
+        from mrpc_sim.stage1_run.step_1_deposition.delta_execution import (
+            DeltaExecution, MODES,
+        )
+        if mode not in MODES:
+            raise ValueError("unknown experimental delta mode")
+        self._experimental_delta_binding = (mode, DeltaExecution(self))
 
-    def _implicit_step(self, old, dt, tol, max_iter, diagnostics):
+    def disable_experimental_delta_mode(self):
+        """Restore the historical optimized native ordinary 3D action."""
+        self._experimental_delta_binding = None
+
+    def implicit_step(self, old, dt, tol=None, max_iter=None, *, deposition_time_s=None):
+        """Return voltage; explicit end time required for the delta mode opt-in."""
+        if deposition_time_s is None:
+            return self._implicit_step(old, dt, tol, max_iter, {})
+        return self._implicit_step(old, dt, tol, max_iter, {},
+                                   deposition_time_s=deposition_time_s)
+
+    def implicit_step_report(self, potential_V, dt, tol=None, max_iter=None, *,
+                             deposition_time_s=None):
+        advance = self._implicit_step
+        if deposition_time_s is not None:
+            advance = partial(advance, deposition_time_s=deposition_time_s)
+        return ordinary_step_report(advance, potential_V, dt, tol, max_iter)
+
+    def _implicit_step(self, old, dt, tol, max_iter, diagnostics, *, deposition_time_s=None):
         tol, max_iter = transient_newton_settings(self.cfg, "temporal3d", tol, max_iter)
+        delta_binding = self._experimental_delta_binding
+        if delta_binding is not None:
+            if (deposition_time_s is None or isinstance(deposition_time_s,(bool,np.bool_))
+                    or not np.isscalar(deposition_time_s)):
+                raise ValueError("delta execution requires explicit deposition_time_s")
+            deposition_time_s = float(deposition_time_s)
+            if not np.isfinite(deposition_time_s) or deposition_time_s<0:
+                raise ValueError("deposition_time_s must be finite and nonnegative")
+            mode, delta_execution = delta_binding
+            # Validate geometry/operation even on a passive step; do not
+            # construct snapshots or evaluate deposition at zero flux.
+            delta_execution._check()
+            delta_execution._planar._check_mapping()
+            delta_execution._planar._input._checked_voltage_arrays(old)
+            trial_prefix = uuid4().hex
+            evaluation_ids = count(1)
+
+            def evaluate_delta(voltage, *, with_jacobian):
+                return delta_execution.evaluate(
+                    voltage, mode=mode, time_s=deposition_time_s,
+                    state_id=f"ordinary3d-{trial_prefix}-{next(evaluation_ids)}",
+                    state_kind="trial", with_jacobian=with_jacobian)
+
         key = float(dt)
         result = np.asarray(old, dtype=float).copy()
         rhs = self.Cff @ result[self.free_idx] / key - self.Gfb @ self.fixed_V
@@ -382,12 +433,19 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
             for _ in range(max_iter):
                 nonlinear_iterations += 1
                 deposition_started = perf_counter()
-                terms = self._local_deposition_terms(result)
-                current_A = self._local_deposition_current(terms)
+                if delta_binding is None:
+                    terms = self._local_deposition_terms(result)
+                    current_A = self._local_deposition_current(terms)
+                else:
+                    deposition = evaluate_delta(result, with_jacobian=True)
+                    current_A = deposition.current_A
                 deposition_evaluation_s += perf_counter() - deposition_started
                 residual = base @ result[self.free_idx] - rhs - current_A[self.free_idx]
                 jacobian_started = perf_counter()
-                jacobian = base + self._local_source_jacobian(terms[2])
+                jacobian = base + (
+                    self._local_source_jacobian(terms[2]) if delta_binding is None
+                    else deposition.residual_jacobian_S
+                )
                 jacobian_assembly_s += perf_counter() - jacobian_started
                 factorization_s = 0.0
                 factorization_rebuilt = False
@@ -492,9 +550,13 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
                     trial = result.copy()
                     trial[self.free_idx] += scale * delta
                     deposition_started = perf_counter()
-                    trial_current_A = self._local_deposition_current(
-                        self._local_deposition_terms(trial)
-                    )
+                    if delta_binding is None:
+                        trial_current_A = self._local_deposition_current(
+                            self._local_deposition_terms(trial)
+                        )
+                    else:
+                        trial_current_A = evaluate_delta(
+                            trial, with_jacobian=False).current_A
                     deposition_evaluation_s += perf_counter() - deposition_started
                     trial_residual = (
                         base @ trial[self.free_idx] - rhs - trial_current_A[self.free_idx]

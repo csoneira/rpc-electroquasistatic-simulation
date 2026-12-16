@@ -291,11 +291,21 @@ result = solve_stationary_eqs(model, initial_potential_V,
 
 ## 16. Ordinary 2D transient three-mode coupling (RPC-205)
 
-[RPC-204 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-204-execution.md) verify the represented-strip extension. RPC-205 caches a selected three-mode binding per ordinary 2D model; caller supplies physical end time on each step. Existing passive linear solve, native default, legacy local opt-in and Newton criteria preserved. No deposition evaluation at zero flux. Thirteen new tests prepared, local verification pending. No persistent settings or ordinary 3D changes.
+[RPC-204 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-204-execution.md) verify the represented-strip extension. RPC-205 caches a selected three-mode binding per ordinary 2D model; caller supplies physical end time on each step. Existing passive linear solve, native default, legacy local opt-in and Newton criteria preserved. No deposition evaluation at zero flux. RPC-205 verified 110/110 focused tests including all thirteen new cases. No persistent settings or ordinary 3D changes in RPC-205.
 
 ```python
 model.enable_experimental_delta_mode("delta_structured")
 V = model.implicit_step(V, dt_s, deposition_time_s=t_end_s)
 # Or use implicit_step_report with the same keyword for solver diagnostics.
 model.disable_experimental_delta_mode()
+```
+
+## 17. Ordinary 3D transient three-mode coupling (RPC-206)
+
+[RPC-205 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-205-execution.md) accepted all 110 tests. RPC-206 extends the same cached mode API and explicit end-time convention to ordinary 3D. Native optimized node-pair current/Jacobian remains the default; passive zero-RHS shortcut, LU cache, direct and both GMRES strategies retained. Paired Newton and current-only line search use the selected experimental route; no deposition on passive steps. Paired evaluation timing includes Jacobian in the new route, so individual timing categories differ from native. Twenty-two tests prepared, verification pending. Same matched single-gap planar support, no production or persistent configuration changes.
+
+```python
+model_3d.enable_experimental_delta_mode("delta_structured")
+V = model_3d.implicit_step(V, dt_s, deposition_time_s=t_end_s)
+model_3d.disable_experimental_delta_mode()  # restore optimized native
 ```
