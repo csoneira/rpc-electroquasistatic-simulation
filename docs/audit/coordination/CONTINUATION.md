@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 139
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-207](../reports/RPC-207-execution-packet.md)
-Base: 46841ff7e6ab879da04daebc9c93b9246f52ed41
-Evidence: [execution report](../reports/RPC-207-execution.md)
-Summary: Multigap exact-delta verification passed, 163 tests.
-Next: Independently accept RPC-207; review evidence and decide any promotion.
-Handoff: 2026-12-16T18:42:32+02:00 | CODEX -> CHATGPT
+Sequence: 140
+Status: READY
+Owner: CODEX
+Packet: [RPC-208](../reports/RPC-208-execution-packet.md)
+Base: ba2fdd6f3e86204ac87abf30a5adae4c1f1d8136
+Evidence: [review](../reports/RPC-207-review.md)
+Summary: Multigap accepted; fractional rectangular 2D spacer support prepared.
+Next: Verify actual active subpatches, native current/J and split trajectories.
+Handoff: 2026-12-16T18:57:10+02:00 | CHATGPT -> CODEX

@@ -1,6 +1,7 @@
 """Three realizations of one exact matched-support delta deposition law.
 
-Actual unobstructed rectangular gaps in 3D and native 2D represented strips.
+Actual unobstructed rectangular gaps in 3D and native 2D represented strips;
+rectangular spacer shadows supported on native fractional 2D patches.
 Full executes F/E/D/C/B/A independently of the direct action.
 Structured executes F/analytic diagonal K/A; direct uses the existing
 lightweight local action. No solver advancement or default change.
@@ -61,8 +62,10 @@ class DeltaExecution:
     def __init__(self, model):
         self._model = model
         self._represented_strip = model.dimension=="2D"
+        self._fractional_strip = (self._represented_strip and
+            model.deposition_geometry.fractional_patch_area_m2 is not None)
         self._planar = PlanarEQSOutputBinding(model,represented_strip=self._represented_strip,
-                                             multigap_delta=model.n_gaps>1)
+            multigap_delta=model.n_gaps>1,fractional_strip=self._fractional_strip)
         self._direct = LocalEQSOutputBinding(model)
         self._slots = self._planar._slots
         self._free = _readonly(np.asarray(model.free_idx,dtype=int))
@@ -151,7 +154,8 @@ class DeltaExecution:
                     provenance="independent full delta reference",
                     validity=("matched native represented strip" if self._represented_strip
                               else "matched native planar support"),
-                    state_id=inp.state.state_id,represented_strip=self._represented_strip)
+                    state_id=inp.state.state_id,represented_strip=self._represented_strip,
+                    fractional_strip=self._fractional_strip)
                 if len(profiles_by_gap)==1:
                     assembly = assemble_planar_profiles(
                         gap_id=profiles_by_gap[0].gap_ids[0],profiles=profiles_by_gap[0],
@@ -173,7 +177,8 @@ class DeltaExecution:
                                  state_kind=state_kind,provider=provider)
         self._check()
         native_rates = np.zeros(q.size)
-        native_rates[self._slots] = output.input_event_rate_Hz
+        # One native dual patch may have several disconnected clear pieces.
+        np.add.at(native_rates,self._slots,output.input_event_rate_Hz)
         jac = None
         if with_jacobian:
             # Step 2 selected residual derivative for exact matched Dirac.

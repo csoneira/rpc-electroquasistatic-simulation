@@ -16,7 +16,7 @@ from .deposition_contracts import DepositionError
 from .step_00_mandatory_input import MicrophysicsInputAdapter, BoundMicrophysicsInput
 from .step_01_optional_electric_field import _readonly
 from .step_04_optional_physical_kernel_assembly import (
-    planar_gap_support, represented_delta_gap_support,
+    planar_gap_support, represented_delta_gap_support, clear_x_intervals,
 )
 from .step_05_mandatory_physical_kernel import (
     PhysicalPlanarKernel, PlanarPatchLayout, RectangularPatch,
@@ -79,17 +79,23 @@ class PlanarEQSOutput:
 class PlanarEQSOutputBinding:
     """Authenticate actual native rectangular support once, recheck mapping.
 
-    Full plate coverage required. Multi-gap exact local support is explicit opt-in; no obstacles.
+    Complete active support required. Multigap and fractional 2D rectangular spacer support are explicit opt-ins.
     A synchronous provider receives the actual owned F snapshot. It must
     return state-labelled K for that snapshot, not mutate the model or
     reuse a state identity for different electrical conditions. Identity
     and declarations are checked, not the scientific validity of K.
     """
-    def __init__(self, model, *, represented_strip=False, multigap_delta=False):
+    def __init__(self, model, *, represented_strip=False, multigap_delta=False,
+                 fractional_strip=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
         if not isinstance(represented_strip,bool) or not isinstance(multigap_delta,bool):
             raise DepositionError("planar support options must be boolean")
+        if not isinstance(fractional_strip,bool) or (fractional_strip and not represented_strip):
+            raise DepositionError("fractional strip requires represented 2D support")
+        if fractional_strip and model.deposition_geometry.fractional_patch_area_m2 is None:
+            raise DepositionError("fractional strip requires native fractional areas")
+        self._fractional_strip = fractional_strip
         self._represented_strip = represented_strip
         self._multigap_delta = multigap_delta
         self._ngaps = model.n_gaps
@@ -101,7 +107,9 @@ class PlanarEQSOutputBinding:
         domain = self._input.domain_geometry
         if self._ngaps<1 or len(domain.gas_gaps)!=self._ngaps:
             raise DepositionError("resolved and native gap counts differ")
-        derive = represented_delta_gap_support if represented_strip else planar_gap_support
+        def derive(domain,gap_id):
+            return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip)
+                    if represented_strip else planar_gap_support(domain,gap_id))
         # Order by physical lower interface, then certify against every
         # native gap row. Never infer a gap identity from lateral position.
         key = "bounds_uz_m" if represented_strip else "bounds_xyz_m"
@@ -148,32 +156,37 @@ class PlanarEQSOutputBinding:
                               max(y0,ye[j]),min(y1,ye[j+1]))
                     if bounds[0]<bounds[1] and bounds[2]<bounds[3]:
                         slot = g*plane+j*nx+i
-                        reconstructed[slot]=(bounds[1]-bounds[0])*(bounds[3]-bounds[2])
-                        entries.append((support,slot,bounds))
-                        indices.append(slot)
+                        for lo,hi in clear_x_intervals(bounds[0],bounds[1],
+                                                       support.blocked_x_intervals_m):
+                            piece=(lo,hi,*bounds[2:])
+                            reconstructed[slot]+=(hi-lo)*(bounds[3]-bounds[2])
+                            entries.append((support,slot,piece))
+                            indices.append(slot)
             if len(indices)==first:
                 raise DepositionError("gas gap has no native receiving support")
             gap_slices.append(slice(first,len(indices)))
         if (not np.allclose(reconstructed,self._area,rtol=1e-12,atol=0.)
                 or not np.array_equal(self._blocked,reconstructed==0.)):
-            raise DepositionError("native active areas differ from unobstructed rectangular support")
+            raise DepositionError("native active areas differ from certified rectangular support")
         self._gap_slices = tuple(gap_slices)
         self._slots = _readonly(np.asarray(indices,dtype=int))
         self._source = PlanarPatchLayout(domain.geometry_id,"source",tuple(
-            RectangularPatch(f"eqs:source:{i}",support.source_chart,bounds)
-            for support,i,bounds in entries))
+            RectangularPatch(f"eqs:source:{i}:{piece}",support.source_chart,bounds)
+            for piece,(support,i,bounds) in enumerate(entries)))
         self._receiver = PlanarPatchLayout(domain.geometry_id,"receiver",tuple(
-            RectangularPatch(f"eqs:{side}:{i}",getattr(support,side+"_chart"),bounds)
+            RectangularPatch(f"eqs:{side}:{i}:{piece}",getattr(support,side+"_chart"),bounds)
             for side in ("lower","upper")
-            for support,i,bounds in entries))
+            for piece,(support,i,bounds) in enumerate(entries)))
         self._nodes = _readonly(np.r_[self._lower[self._slots],self._upper[self._slots]])
         # Independent coverage certification on every distinct gap chart.
         for layout,sides in ((self._source,("source",)),
                              (self._receiver,("lower","upper"))):
             full = PlanarPatchLayout(domain.geometry_id,layout.role,tuple(
-                RectangularPatch(f"full:{g}:{side}",getattr(support,side+"_chart"),
-                                 support.footprint_xy_m)
-                for side in sides for g,support in enumerate(supports)))
+                RectangularPatch(f"full:{g}:{side}:{piece}",getattr(support,side+"_chart"),
+                                 (lo,hi,*support.footprint_xy_m[2:]))
+                for side in sides for g,support in enumerate(supports)
+                for piece,(lo,hi) in enumerate(clear_x_intervals(
+                    *support.footprint_xy_m[:2],support.blocked_x_intervals_m))))
             planar_surface_overlap(full,layout)
         self._matched_area = _readonly(self._source.area_m2)
         if not np.array_equal(self._receiver.area_m2,np.tile(self._matched_area,2)):

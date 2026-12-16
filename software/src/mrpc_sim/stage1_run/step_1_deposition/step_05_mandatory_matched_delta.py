@@ -35,7 +35,7 @@ class MatchedDeltaKernel:
     _density: np.ndarray = field(init=False, repr=False)
     event_basis = "incident_per_gap"
     provenance = "analytic matched delta"
-    validity = "matched native single-gap planar support"
+    validity = "certified matched native planar subpatch support"
     component_ids = ("positive_ion", "electron")
 
     def __post_init__(self):

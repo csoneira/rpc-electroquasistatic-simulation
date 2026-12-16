@@ -62,6 +62,7 @@ class PlanarGapSupport:
     source_chart: PlanarSurfaceChart
     lower_chart: PlanarSurfaceChart
     upper_chart: PlanarSurfaceChart
+    blocked_x_intervals_m: tuple = ()
 
 
 def planar_gap_support(domain, gap_id):
@@ -116,7 +117,7 @@ def planar_gap_support(domain, gap_id):
     )
 
 
-def represented_delta_gap_support(domain, gap_id):
+def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
     """Exact zero-spread support for an unobstructed native x-z reduction.
 
     The second chart coordinate is an integration measure of represented
@@ -137,9 +138,19 @@ def represented_delta_gap_support(domain, gap_id):
     db = tuple(domain.bounds_uz_m)
     if not _contains(db,b) or not db[2]<b[2]<b[3]<db[3]:
         raise DepositionError("gap and both interfaces must lie inside DOMAIN")
-    if any(_positive_overlap(b,tuple(r["bounds_uz_m"]))
-           for r in domain.regions if r is not gap):
+    obstacles = tuple(r for r in domain.regions if r is not gap
+                      and _positive_overlap(b,tuple(r["bounds_uz_m"])))
+    if obstacles and not fractional_strip:
         raise DepositionError("obstructed gas gap is outside represented delta scope")
+    # First obstructed scope: actual rectangular spacers entirely inside
+    # their own gas gap. Reject every other competing material/shape.
+    if any(r["role"]!="spacer" or r["geometry"].get("type")!="box"
+           or r["object_id"]!=gap["object_id"]
+           or not _contains(b,tuple(r["bounds_uz_m"]))
+           or r["metadata"].get("gap_index")!=gap["metadata"].get("gap_index")
+           for r in obstacles):
+        raise DepositionError("fractional strip requires rectangular in-gap spacers")
+    shadows = tuple(tuple(r["bounds_uz_m"][:2]) for r in obstacles)
     plates = []
     for z,edge in ((b[2],3),(b[3],2)):
         candidates = [r for r in domain.regions
@@ -151,6 +162,7 @@ def represented_delta_gap_support(domain, gap_id):
             raise DepositionError("require one adjacent covering rectangular plate")
         plate = candidates[0]
         if any(r is not gap and r is not plate
+               and not any(r is obstacle for obstacle in obstacles)
                and r["bounds_uz_m"][2]<=z<=r["bounds_uz_m"][3]
                and _positive_overlap(b[:2],tuple(r["bounds_uz_m"][:2]))
                for r in domain.regions):
@@ -166,7 +178,26 @@ def represented_delta_gap_support(domain, gap_id):
     return PlanarGapSupport(domain.geometry_id,gap_id,(*b[:2],*transverse),
         (*db[:2],*transverse),chart(gap_id+":incident",b[2]+.5*(b[3]-b[2])),
         chart(gap_id+":"+plates[0]["region_id"]+":lower",b[2]),
-        chart(gap_id+":"+plates[1]["region_id"]+":upper",b[3]))
+        chart(gap_id+":"+plates[1]["region_id"]+":upper",b[3]),shadows)
+
+
+def clear_x_intervals(lo,hi,shadows):
+    """Complement of a union of projected rectangular shadows in [lo,hi]."""
+    if hi<=lo:
+        return ()
+    cursor=lo
+    clear=[]
+    for a,b in sorted(shadows):
+        if b<=cursor or a>=hi:
+            continue
+        if a>cursor:
+            clear.append((cursor,min(a,hi)))
+        cursor=max(cursor,min(b,hi))
+        if cursor>=hi:
+            break
+    if cursor<hi:
+        clear.append((cursor,hi))
+    return tuple(clear)
 
 
 def _axis_delta(a, b):
@@ -281,7 +312,7 @@ class PlanarProfileAssembly:
 
 def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
                              receiver_sides, provenance, validity, state_id,
-                             represented_strip=False):
+                             represented_strip=False,fractional_strip=False):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
@@ -293,8 +324,10 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
     """
     if not isinstance(represented_strip,bool):
         raise DepositionError("represented_strip must be boolean")
-    support = (represented_delta_gap_support(domain,gap_id) if represented_strip
-               else planar_gap_support(domain,gap_id))
+    if not isinstance(fractional_strip,bool) or (fractional_strip and not represented_strip):
+        raise DepositionError("fractional strip requires represented 2D support")
+    support = (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip)
+               if represented_strip else planar_gap_support(domain,gap_id))
     if (not isinstance(profiles, SourceDepositionProfiles)
             or profiles.gap_ids != (gap_id,)
             or profiles.event_basis != "incident_per_gap"):
@@ -314,6 +347,9 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             if patch.chart not in charts or not _contains(
                     support.footprint_xy_m, patch.bounds_uv_m):
                 raise DepositionError("patch outside derived physical support")
+            if any(_positive_overlap(patch.bounds_uv_m[:2],s)
+                   for s in support.blocked_x_intervals_m):
+                raise DepositionError("patch intersects projected spacer")
     xy = profiles.lateral_xy_m.reshape(-1, 2)
     if len(source.patches) != len(xy):
         raise DepositionError("source count must match profile coordinates")
@@ -397,7 +433,7 @@ class MultigapDeltaAssembly:
 
 def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
                                     gap_receiver_sides,provenance,validity,
-                                    state_id,represented_strip=False):
+                                    state_id,represented_strip=False,fractional_strip=False):
     """Assemble each actual gas gap independently, then embed its sparse K.
 
     The combined source order is gap-major; receiving order is all lower
@@ -410,7 +446,11 @@ def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
     if (len(ids)!=len(gap_profiles) or len(set(ids))!=len(ids)
             or set(ids)!={g["region_id"] for g in domain.gas_gaps}):
         raise DepositionError("multigap profile identities differ from DOMAIN")
-    derive=represented_delta_gap_support if represented_strip else planar_gap_support
+    if fractional_strip and not represented_strip:
+        raise DepositionError("fractional strip requires represented 2D support")
+    def derive(domain,gap_id):
+        return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip)
+                if represented_strip else planar_gap_support(domain,gap_id))
     n,m=len(source.patches),len(receiver.patches)
     if m!=2*n:
         raise DepositionError("multigap delta requires matched receiver blocks")
@@ -440,7 +480,7 @@ def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
         part=assemble_planar_profiles(domain=domain,gap_id=gap_id,profiles=profiles,
             source=part_source,receiver=part_receiver,receiver_sides=sides,
             provenance=provenance,validity=validity,state_id=state_id,
-            represented_strip=represented_strip)
+            represented_strip=represented_strip,fractional_strip=fractional_strip)
         pieces.append(part)
         covered.extend(cols.tolist())
         if component_entries and set(part.kernel.component_ids)!=set(component_entries):
