@@ -6,7 +6,7 @@ import pytest
 from scipy.sparse import csc_matrix
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import DepositionError
-from mrpc_sim.stage1_run.step_1_deposition.step_05_physical_kernel import (
+from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_physical_kernel import (
     PlanarSurfaceChart, RectangularPatch, PlanarPatchLayout,
     PhysicalPlanarKernel, planar_surface_overlap, project_physical_planar_kernel,
 )

@@ -4,7 +4,7 @@ import pytest
 from scipy.sparse import coo_matrix, csc_matrix
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import DepositionError
-from mrpc_sim.stage1_run.step_1_deposition.step_05_kernel_projection import (
+from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_kernel_projection import (
     ConservativeSurfaceOverlap,
     project_kernel_density,
     receiver_current_from_input_rates_A,
