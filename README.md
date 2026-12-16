@@ -72,17 +72,17 @@ Development coordination and audit records are indexed in [docs/audit/](docs/aud
 
 ## Modular microphysics workflow (v0.5.0 development)
 
-The target Step 1 architecture exposes the electrical state and resolved
-DOMAIN geometry through mandatory input Tool F, and accepts a physical
-signed surface-deposition kernel K in C/(event m²) through mandatory output
-Tool A. Every intermediate physics operation is independently replaceable.
+The mandatory input interface exposes the electrical state and resolved DOMAIN
+geometry. The mandatory output interface accepts a signed physical surface
+deposition kernel K in C/(event m²). Every intermediate physics operation is
+independently replaceable.
 
 ```text
         EQS: accepted or trial electrical state, resolved DOMAIN
                               |
                               v
      +-------------------------------------------------------+
-     | F  step_00_f_*  INPUT INTERFACE          MANDATORY     |
+     | 00  INPUT INTERFACE                       MANDATORY   |
      | HV(t), Phi(t,x,y), V(t,x,y,z), DOMAIN geometry          |
      +------------------------+------------------------------+
                               |
@@ -90,23 +90,23 @@ Tool A. Every intermediate physics operation is independently replaceable.
      .-------------------------------------------------------.
      | REPLACEABLE MICROPHYSICS (strictly inside DOMAIN)      |
      |                                                       |
-     | E  step_10_e_*  Part 0: electrical preprocessing       |
-     |    x,y,z coordinates; geometry-independent            |
+     | 01  Electrical preprocessing                          |
+     |     x,y,z coordinates; geometry-independent           |
      |                         |  E(x,y), local conditions   |
      | User fields ----------->+                             |
      |                         v                             |
-     | D  step_20_d_*  Part 1: generic response / q(E) LUT    |
-     |    x,y coordinates; geometry-independent              |
+     | 02  Charge response / q(E) LUT                        |
+     |     x,y coordinates; geometry-independent             |
      |                         |  q(x,y), profile parameters |
      | Custom q(E) or q(x,y) -->+                             |
      |                         v                             |
-     | C  step_30_c_*  Part 1: generic deposition profiles    |
-     |    f_g(delta x,delta y; x,y); geometry-independent     |
+     | 03  Deposition profiles                               |
+     |     f_g(delta x,delta y; x,y); geometry-independent    |
      |                         |  local signed profiles      |
      | User profiles/tables -->+                             |
      |                         v                             |
-     | B  step_40_b_*  Part 2: DOMAIN geometry assembly       |
-     |    distributes profiles over physical surfaces        |
+     | 04  Physical kernel assembly                          |
+     |     distributes profiles over DOMAIN surfaces         |
      |                         |                             |
      '-------------------------|-----------------------------'
                                v
@@ -114,7 +114,7 @@ Tool A. Every intermediate physics operation is independently replaceable.
      simulator or fixed K      |
                                v
      +-------------------------------------------------------+
-     | A  step_50_a_*  OUTPUT INTERFACE         MANDATORY     |
+     | 05  OUTPUT INTERFACE                      MANDATORY   |
      | Validate physical K; conservative transfer; accounting |
      | Exact zero-spread fast path; final EQS node assembly    |
      +------------------------+------------------------------+
@@ -122,41 +122,42 @@ Tool A. Every intermediate physics operation is independently replaceable.
                               v
                    deposition current -> EQS -> updated V
 
-     V  view_v_* : OPTIONAL read-only inspection of F/E/D/C/B/A
-                   and final current; not a computation stage.
+     VISUALIZATION: optional read-only inspection of all stages
+                    and final current; not a computation stage.
 ```
 
-User entry points: replace the charge law alone (custom D), provide local
-physical conditions to D, charge/profile parameters to C, arbitrary profiles
-to B, or a full geometry-resolved kernel directly to A. F and A are always
-present, including for a precomputed K and for identity mesh transfer.
+User entry points: provide local physical conditions to charge response,
+replace the charge law alone, provide charge/profile parameters to profile
+generation, arbitrary profiles to physical kernel assembly, or a full
+geometry-resolved kernel directly to the output interface. Both interfaces
+are always present, including for a precomputed K and identity mesh transfer.
 An exact zero-spread descriptor bypasses unnecessary profile discretization
-and matrix materialization; it still obeys F/A. Irradiation is separate from
-the per-event kernel; source masking never removes receiving surfaces.
+and matrix materialization; it still obeys both interfaces. Irradiation is
+separate from the per-event kernel; source masking never removes receivers.
 
 ### Ordered implementation modules
 
 All new microphysics modules live in
 [`step_1_deposition/`](software/src/mrpc_sim/stage1_run/step_1_deposition/).
-The numeric prefixes indicate the default dependency/data-flow order, not
-mandatory sequential script execution. They are valid Python identifiers;
-multiple files belonging to the same tool share the same prefix. The V
-observer uses `view_v_` rather than an execution number.
+Consecutive numeric prefixes indicate the default data flow, not mandatory
+execution of intermediate stages. Multiple helpers in one stage share its
+prefix. Visualization is not numbered because it is an optional observer.
+Names describe responsibilities; provisional letter labels are retired.
 
-| Prefix | Tool | Interface status | Implementation |
+| Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_f_` | F | Mandatory input | `step_00_f_state.py`: numerical snapshot contract; DOMAIN authority and solver adapter pending |
-| `step_10_e_` | E | Optional, replaceable | Planned electrical preprocessing |
-| `step_20_d_` | D | Optional, replaceable | Planned migration of existing charge closures |
-| `step_30_c_` | C | Optional, replaceable | Planned generic profile generation |
-| `step_40_b_` | B | Optional, replaceable | Planned physical kernel assembly |
-| `step_50_a_` | A | Mandatory output | `step_50_a_physical_kernel.py` and `step_50_a_kernel_projection.py`: physical planar K contract and transfer primitives; final geometry/solver binding pending |
-| `view_v_` | V | Optional, read-only | Planned unified inspection |
+| `step_00_` | Input interface | Mandatory | `step_00_state.py`: numerical snapshot contract; DOMAIN authority and solver adapter pending |
+| `step_01_` | Electrical preprocessing | Optional, replaceable | Planned |
+| `step_02_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
+| `step_03_` | Deposition profiles | Optional, replaceable | Planned |
+| `step_04_` | Physical kernel assembly | Optional, replaceable | Planned |
+| `step_05_` | Output interface | Mandatory | `step_05_physical_kernel.py` and `step_05_kernel_projection.py`: physical planar K contract and transfer primitives; final geometry/solver binding pending |
+| `visualize_` | Visualization | Optional, read-only | Planned unified inspection |
 
-The shared physical K contract in the A group can also be constructed by B
-or an external user. Existing deposition modules remain the active runtime
-until their migration is verified; the diagram is the approved development
-architecture, not a claim that the full new pipeline is already operational.
+The shared physical K contract can also be constructed by physical kernel
+assembly or an external user. Existing deposition modules remain the active
+runtime until their migration is verified; this is the approved development
+architecture, not a claim that the full new pipeline is operational.
 See the [scientific and numerical specification](docs/research/MICROPHYSICS_ARCHITECTURE.md)
 and [development roadmap](docs/research/DEVELOPMENT_ROADMAP.md).
 
