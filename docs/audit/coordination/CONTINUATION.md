@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 59
-Status: READY
-Owner: CODEX
+Sequence: 60
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-151](../reports/RPC-151-execution-packet.md)
-Base: d88c9e9c645af9d15ae3e07012d362341ce58014
-Evidence: [review](../reports/RPC-150-review.md)
-Summary: Versioned 0.4.0 candidate and genuine reference accepted; both CI jobs green.
-Next: Verify all resolved plan inputs against test baseline before promotion PR.
-Handoff: 2026-12-16T08:01:01+02:00 | CHATGPT -> CODEX
+Base: c8aed774c45eb9c8cbceb558558e96cc0d803b1c
+Evidence: [result](../reports/RPC-151-execution.md)
+Summary: Versioned candidate preflight; see resolved inputs and reference verification.
+Next: Review preflight and open develop-to-test promotion PR.
+Handoff: 2026-12-16T08:10:52+02:00 | CODEX -> CHATGPT
