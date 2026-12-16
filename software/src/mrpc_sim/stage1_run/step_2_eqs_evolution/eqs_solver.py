@@ -422,7 +422,7 @@ def solve_stationary_eqs(
     if experimental_local_action and experimental_delta_mode is not None:
         raise ValueError("choose either local action or delta execution mode")
     action = None
-    delta = None
+    delta_execution = None
     # Always bind trial metadata before constructing the evaluator. Native
     # and legacy local-action routes never consume a trial ID.
     trial_prefix = None
@@ -439,7 +439,7 @@ def solve_stationary_eqs(
         deposition_time_s = float(deposition_time_s)
         if not np.isfinite(deposition_time_s) or deposition_time_s<0:
             raise ValueError("deposition_time_s must be finite and nonnegative")
-        delta = DeltaExecution(model)
+        delta_execution = DeltaExecution(model)
         trial_prefix = uuid4().hex
     if experimental_local_action:
         from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
@@ -448,8 +448,8 @@ def solve_stationary_eqs(
         action = LocalEQSOutputBinding(model)
 
     def evaluate(voltage, *, with_jacobian):
-        if delta is not None:
-            return delta.evaluate(
+        if delta_execution is not None:
+            return delta_execution.evaluate(
                 voltage, mode=experimental_delta_mode, time_s=deposition_time_s,
                 state_id=f"stationary-{trial_prefix}-{next(evaluation_ids)}",
                 state_kind="trial", with_jacobian=with_jacobian)
@@ -542,7 +542,7 @@ def solve_stationary_eqs(
     # does not materialize K. Structural kernels still come from the
     # independent native connectivity interface, for both polarities.
     kernel = getattr(first_deposition, "kernel", None)
-    if not passive and (action is not None or delta is not None or kernel is not None):
+    if not passive and (action is not None or delta_execution is not None or kernel is not None):
         constraints = _floating_charge_constraints(
             model, model.deposition_connectivity_kernels(V),
         )
@@ -566,7 +566,7 @@ def solve_stationary_eqs(
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
         source_jacobian = (model.deposition_residual_jacobian(deposition)
-                           if action is None and delta is None
+                           if action is None and delta_execution is None
                            else deposition.residual_jacobian_S)
         _check_local_stationary_modes(floating_membership, source_jacobian, F, iteration)
         J = model.Gff + source_jacobian
