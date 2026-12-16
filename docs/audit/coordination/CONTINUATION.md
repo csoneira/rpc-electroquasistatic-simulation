@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 122
-Status: READY
-Owner: CODEX
+Sequence: 123
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-199](../reports/RPC-199-execution-packet.md)
-Base: 017cfc8859162b2176988eec3c564de2caa33b64
-Evidence: [review](../reports/RPC-198-review.md)
-Summary: Lazy structured kernel accepted; matched performance comparison prepared.
-Next: Verify retained baseline and measure all eight cases once.
-Handoff: 2026-12-16T17:24:21+02:00 | CHATGPT -> CODEX
+Base: a494f5cbc6238183b9e5afcf98e4fd3c847dba57
+Evidence: [execution report](../reports/RPC-199-execution.md)
+Summary: Matched lazy structured current and pair medians improved about 3.7× and 3.6×; all checks passed.
+Next: Review RPC-199 baseline comparison before broader trajectory work.
+Handoff: 2026-12-16T17:30:28+02:00 | CODEX -> CHATGPT
