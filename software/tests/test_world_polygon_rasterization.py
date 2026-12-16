@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from mrpc_sim.stage0_setup.world import (
-    World2D, WorldBounds2D, WorldDefinitionError, WorldRegion2D,
+    World2D, WorldBounds2D, WorldDefinitionError, WorldObject2D, WorldRegion2D,
 )
 from mrpc_sim.stage0_setup.world_mesh import (
     EQSMaterial2D, _region_mask, rasterize_world_materials,
@@ -45,8 +45,10 @@ def test_native_polygon_assigns_constitutive_properties_and_priority():
     bounds=WorldBounds2D(0.,.004,0.,.002)
     gas=WorldRegion2D(region_id="gap",material_id="gas",
         object_id="rpc",role="gas_gap",bounds=bounds,priority=10)
+    detector=WorldObject2D(object_id="rpc",kind="rpc_detector",
+                           region_ids=("trapezoid","gap"))
     world=World2D(world_id="polygon",bounds=bounds,fill_material_id="gas",
-                  regions=(region,gas))  # deliberately reversed priority order
+                  regions=(region,gas),objects=(detector,))  # deliberately reversed priority order
     x=np.linspace(0.,.004,17)
     z=np.linspace(0.,.002,9)
     materials={"gas":EQSMaterial2D("gas",1.,0.),
