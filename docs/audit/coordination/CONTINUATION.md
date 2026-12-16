@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 73
+Sequence: 74
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-162](../reports/RPC-162-execution-packet.md)
-Base: 9be9d1bde0feae28f9bda6a470820c46a7192a3d
-Evidence: [review](../reports/RPC-161-review.md)
-Summary: Canonical zero-spread K and efficient local operator specified.
-Next: Design F/A and local K contracts; check retired backend dependencies.
-Handoff: 2026-12-16T10:53:46+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-163](../reports/RPC-163-execution-packet.md)
+Base: ef65c4537ab0b99178e800813b38ef4675c31858
+Evidence: [review](../reports/RPC-162-review.md)
+Summary: Implemented initial conservative overlap and local K primitives; 14 tests prepared.
+Next: Verify CI and establish physical support/F contracts.
+Handoff: 2026-12-16T10:59:07+02:00 | CHATGPT -> CHATGPT
