@@ -16,7 +16,7 @@ import numpy as np
 
 from .deposition_contracts import DepositionError
 from .step_00_mandatory_state import MicrophysicsState, _real, _scalar
-from .step_00_mandatory_domain_geometry import DomainGeometry2D
+from .step_00_mandatory_domain_geometry import DomainGeometry2D, DomainGeometry3D
 
 
 def _broadcast(*values):
@@ -66,12 +66,12 @@ class MicrophysicsFields:
 
     2D requires a matching exported section and only permits sampling on
     that section (including the conventional native-2D embedding). 3D
-    supports the existing numerical snapshot grid; authoritative 3D geometry
-    binding is a separate, pending adapter. No new 3D solver capability
-    follows from numerical sampling.
+    supports a numerical snapshot grid with optional resolved volume binding.
+    An unbound 3D snapshot is useful for independent numerical tests, not
+    authenticated detector geometry. No new 3D solver capability follows.
     """
     state: MicrophysicsState
-    domain_geometry: DomainGeometry2D | None = None
+    domain_geometry: DomainGeometry2D | DomainGeometry3D | None = None
 
     def __post_init__(self):
         if not isinstance(self.state, MicrophysicsState):
@@ -90,7 +90,16 @@ class MicrophysicsFields:
             if np.any(np.abs(native-bounds) > 32*np.finfo(float).eps*scale):
                 raise DepositionError("native grid does not span the resolved DOMAIN section")
         elif self.domain_geometry is not None:
-            raise DepositionError("3D DOMAIN geometry binding is not implemented")
+            g = self.domain_geometry
+            if not isinstance(g, DomainGeometry3D) or g.geometry_id != grid.geometry_id:
+                raise DepositionError("3D DOMAIN geometry identity does not match grid")
+            native = np.array([grid.x_m[0], grid.x_m[-1], grid.y_m[0],
+                               grid.y_m[-1], grid.z_m[0], grid.z_m[-1]])
+            bounds = np.asarray(g.bounds_xyz_m)
+            scale = np.maximum(np.abs(bounds), np.repeat(
+                [bounds[1]-bounds[0], bounds[3]-bounds[2], bounds[5]-bounds[4]], 2))
+            if np.any(np.abs(native-bounds) > 32*np.finfo(float).eps*scale):
+                raise DepositionError("native grid does not span the resolved DOMAIN volume")
 
     @property
     def time_s(self):

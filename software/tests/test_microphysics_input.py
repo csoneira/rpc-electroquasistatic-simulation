@@ -83,6 +83,9 @@ def test_clipped_model_uses_actual_domain_not_original_world():
         s.Phi(0., 0.)
 
 
-def test_3d_actual_geometry_adapter_explicitly_pending():
-    with pytest.raises(DepositionError, match="native 2D"):
-        MicrophysicsInputAdapter(planar_model("3D", 1))
+def test_actual_3d_model_has_same_capture_interface():
+    m = planar_model("3D", 1)
+    a = MicrophysicsInputAdapter(m)
+    s = a.capture(m.initial_state(), time_s=0., state_id="a", state_kind="accepted")
+    assert s.state.grid.dimension == "3D"
+    assert s.state.geometry_id == s.domain_geometry.geometry_id

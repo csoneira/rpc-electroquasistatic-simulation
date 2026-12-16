@@ -1,6 +1,6 @@
 """Bind the common microphysics input to an actual resolved EQS model.
 
-First production-model adapter: native 2D. Construct once per fixed model
+Shared production-model adapter: native 2D and supported 3D. Construct once per fixed model
 geometry and mesh, capture explicitly selected states after operations have
 been applied. This is a safe owned snapshot/export path, not yet a mandatory
 Newton callback. The caller supplies the actual time and state identity;
@@ -15,7 +15,7 @@ import numpy as np
 
 from mrpc_sim.stage0_setup.rpc_world import RPCWorldSetup
 from .deposition_contracts import DepositionError
-from .step_00_mandatory_domain_geometry import export_domain_geometry
+from .step_00_mandatory_domain_geometry import (export_domain_geometry, export_domain_geometry_3d)
 from .step_00_mandatory_fields import MicrophysicsFields
 from .step_00_mandatory_state import (
     ElectricalCoordinateGrid, PotentialSnapshot, MicrophysicsState, _immutable,
@@ -77,7 +77,7 @@ class BoundMicrophysicsInput:
         return self.fields.delta_V(upper_xyz, lower_xyz, t)
 
 
-def _commands_2d(model):
+def _commands(model):
     """Actual prescribed values, not nominal values or realized gas HV.
 
     Prefer explicit circuit terminal IDs. Legacy physical electrodes and
@@ -86,6 +86,11 @@ def _commands_2d(model):
     """
     fixed = dict(zip(model.fixed_idx, model.fixed_V))
     commands = {}
+    is_3d = model.dimension == "3D"
+    if is_3d:
+        from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
+        half = .5*detector_domain_y_mm(model.cfg)*1e-3
+        lateral_rows = np.flatnonzero(np.abs(model.y) <= half+1e-12)
 
     def add(label, nodes):
         if not nodes or any(n not in fixed for n in nodes):
@@ -109,12 +114,14 @@ def _commands_2d(model):
             row = int(np.argmin(np.abs(model.z-s.coordinate_m)))
             columns = np.flatnonzero((model.x >= s.span_min_m-1e-12)
                                      & (model.x <= s.span_max_m+1e-12))
-            nodes = [model.node(row, int(i)) for i in columns]
+            nodes = ([model.node(row, int(j), int(i)) for j in lateral_rows for i in columns]
+                     if is_3d else [model.node(row, int(i)) for i in columns])
         else:
             col = int(np.argmin(np.abs(model.x-s.coordinate_m)))
             rows = np.flatnonzero((model.z >= s.span_min_m-1e-12)
                                   & (model.z <= s.span_max_m+1e-12))
-            nodes = [model.node(int(j), col) for j in rows]
+            nodes = ([model.node(int(k), int(j), col) for j in lateral_rows for k in rows]
+                     if is_3d else [model.node(int(j), col) for j in rows])
         add(s.surface_id, nodes)
     for q in model.world.points:
         bc = q.boundary_condition
@@ -122,7 +129,12 @@ def _commands_2d(model):
                 and q.role == "hv_source_terminal"):
             i = int(np.argmin(np.abs(model.x-q.x_m)))
             j = int(np.argmin(np.abs(model.z-q.z_m)))
-            add(q.point_id, [model.node(j, i)])
+            if is_3d:
+                point_y = float(model.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.))*1e-3
+                iy = int(np.argmin(np.abs(model.y-point_y)))
+                add(q.point_id, [model.node(j, iy, i)])
+            else:
+                add(q.point_id, [model.node(j, i)])
     return commands
 
 
@@ -131,43 +143,53 @@ class MicrophysicsInputAdapter:
 
     No parallel WORLD construction. The exact model.world is the resolved
     geometry passed to EQS, including any section/DOMAIN clipping. The
-    current adapter supports RPC2DSpatialModel only; the public capture
-    signature and result are intended to be shared with the future 3D
-    adapter. Rebuild if model geometry, mesh or deposition support changes.
+    same capture signature and result apply to RPC2DSpatialModel and
+    supported RPC3DSpatialModel geometries. Rebuild if model geometry,
+    mesh or deposition support changes.
     """
     def __init__(self, model):
         # Lazy import at the boundary, avoiding a Step 1/Step 2 import cycle.
         from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_2d import RPC2DSpatialModel
-        if not isinstance(model, RPC2DSpatialModel) or model.dimension != "2D":
-            raise DepositionError("actual input adapter currently supports native 2D RPC only")
+        from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
+        if not isinstance(model, (RPC2DSpatialModel, RPC3DSpatialModel)):
+            raise DepositionError("actual input adapter requires a native RPC model")
         self._model = model
         self._world = model.world
         self._deposition_geometry = model.deposition_geometry
-        clipped = "simulation_domain_m" in model.world.metadata
-        setup = RPCWorldSetup(model.world, model.materials,
-                              simulation_domain=model.world if clipped else None)
-        geometry = export_domain_geometry(setup, dimension="2D",
-                                          represented_depth_m=model.depth)
-        # A separate mesh identity, including ordered native axes and shape.
-        h = sha256(b"native-2d-grid-v1")
-        for a in (model.z, model.x):
-            v = np.asarray(a, dtype="<f8")
-            h.update(np.asarray([v.size], dtype="<i8").tobytes())
-            h.update(v.tobytes())
+        if model.dimension == "2D":
+            clipped = "simulation_domain_m" in model.world.metadata
+            setup = RPCWorldSetup(model.world, model.materials,
+                                  simulation_domain=model.world if clipped else None)
+            geometry = export_domain_geometry(setup, dimension="2D",
+                                              represented_depth_m=model.depth)
+            axes = (model.z, model.x)
+            grid_kwargs = dict(u_m=model.x, represented_depth_m=model.depth,
+                               section_id=geometry.geometry_id)
+            lateral = geometry.frame.position_xyz_m(model.x, 0.)[..., :2]
+        elif model.dimension == "3D":
+            geometry = export_domain_geometry_3d(model)
+            axes = (model.z, model.y, model.x)
+            grid_kwargs = dict(x_m=model.x, y_m=model.y)
+            lateral = np.stack(np.meshgrid(model.x, model.y, indexing="xy"), axis=-1)
+        else:
+            raise DepositionError("unsupported RPC model dimension")
+        prefix = f"native-{model.dimension.lower()}-grid-v1"
+        h = sha256(prefix.encode("ascii"))
+        for a in axes:
+            value = np.asarray(a, dtype="<f8")
+            h.update(np.asarray([value.size], dtype="<i8").tobytes())
+            h.update(value.tobytes())
         self.grid = ElectricalCoordinateGrid(
-            geometry.geometry_id, "native-2d-grid-v1:"+h.hexdigest(), model.z,
-            u_m=model.x, represented_depth_m=model.depth,
-            section_id=geometry.geometry_id,
-        )
+            geometry.geometry_id, prefix+":"+h.hexdigest(), model.z, **grid_kwargs)
         self.domain_geometry = geometry
         g = model.deposition_geometry
         shape = (model.n_gaps, *self.grid.lateral_shape)
         self._lower = _readonly(g.lower_nodes.reshape(shape))
         self._upper = _readonly(g.upper_nodes.reshape(shape))
-        z, nx = self.grid.z_m, model.nx
-        lower_z = z[self._lower//nx]
-        upper_z = z[self._upper//nx]
-        lateral = geometry.frame.position_xyz_m(model.x, 0.)[..., :2]
+        z = self.grid.z_m
+        plane_size = int(np.prod(self.grid.lateral_shape))
+        lower_z = z[self._lower//plane_size]
+        upper_z = z[self._upper//plane_size]
         self.gap_geometry = GapSamplingGeometry(
             _immutable(lateral, "lateral coordinates"),
             _immutable(lower_z, "lower sample coordinates"),
@@ -188,10 +210,16 @@ class MicrophysicsInputAdapter:
         """
         from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
         m = self._model
+        lateral_changed = (
+            not np.array_equal(m.x, self.grid.u_m)
+            or m.depth != self.grid.represented_depth_m
+        ) if self.grid.dimension == "2D" else (
+            not np.array_equal(m.x, self.grid.x_m)
+            or not np.array_equal(m.y, self.grid.y_m)
+        )
         if (m.world is not self._world or m.deposition_geometry is not self._deposition_geometry
-                or not np.array_equal(m.x, self.grid.u_m)
-                or not np.array_equal(m.z, self.grid.z_m)
-                or m.depth != self.grid.represented_depth_m):
+                or m.dimension != self.grid.dimension or lateral_changed
+                or not np.array_equal(m.z, self.grid.z_m)):
             raise DepositionError("model geometry or mesh changed; rebuild input adapter")
         if isinstance(voltage, SplitVoltageState):
             ref, corr = voltage.reference_V, voltage.correction_V
@@ -204,9 +232,10 @@ class MicrophysicsInputAdapter:
             raise DepositionError("voltage disagrees with current prescribed operation")
         p = PotentialSnapshot(self.grid, ref.reshape(self.grid.shape),
                               None if corr is None else corr.reshape(self.grid.shape))
+        flux = (np.asarray(m.local_flux_Hz_cm2) if self.grid.dimension == "2D"
+                else np.broadcast_to(m.flux_Hz_cm2, self.grid.lateral_shape))
         state = MicrophysicsState(
-            time_s, state_id, state_kind, p, _commands_2d(m),
-            np.asarray(m.local_flux_Hz_cm2)*1e4,
+            time_s, state_id, state_kind, p, _commands(m), flux*1e4,
         )
         fields = MicrophysicsFields(state, self.domain_geometry)
         drops = _readonly(p.difference_V(self._upper, self._lower))

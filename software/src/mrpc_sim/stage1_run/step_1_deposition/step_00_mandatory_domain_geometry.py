@@ -201,3 +201,143 @@ def export_domain_geometry(setup, *, dimension, represented_depth_m):
         _freeze(points), _freeze(objects), _freeze(outer),
         setup.simulation_domain is not None,
     )
+
+
+@dataclass(frozen=True, eq=False)
+class DomainGeometry3D:
+    """Resolved volumetric geometry for the supported 3D model.
+
+    Regions retain the actual clipped x-z shape and finite y support or
+    true z-axis cylindrical disk shape. Ordered disk overrides follow the
+    base region priority order in the existing rasterizer. Surface records
+    describe the existing section surface with its detector y span; they
+    are not yet authenticated microscopic receiver tessellations.
+    """
+    geometry_id: str
+    bounds_xyz_m: tuple[float, float, float, float, float, float]
+    fill_material_id: str
+    regions: tuple
+    surfaces: tuple
+    points: tuple
+    objects: tuple
+    outer_boundary: Mapping
+    clipped: bool
+
+    @property
+    def gas_gaps(self):
+        return tuple(r for r in self.regions if r["role"] == "gas_gap")
+
+    @property
+    def spacers(self):
+        return tuple(r for r in self.regions if r["role"] == "spacer")
+
+
+def export_domain_geometry_3d(model):
+    """Export the existing resolved 3D construction, not a 2D extrapolation.
+
+    Reuse the model's region y-extent and disk-center helpers. Retain the
+    solver's physical region ordering and clipped DOMAIN support. Patterned
+    or finite-thickness electrode layers are deliberately rejected until
+    their separate 3D overlay representation is exported.
+    """
+    from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
+
+    if not isinstance(model, RPC3DSpatialModel) or model.dimension != "3D":
+        raise DepositionError("3D DOMAIN export requires a resolved 3D RPC model")
+    if model.electrode_cfg is not None:
+        raise DepositionError("3D electrode layer export is not implemented")
+    w = model.world
+    if w.metadata.get("cross_section") is not None:
+        raise DepositionError("3D DOMAIN cannot be exported from a sliced WORLD")
+    b = w.bounds
+    ymin, ymax = model.y_min_m, model.y_max_m
+    bounds = (b.x_min_m, b.x_max_m, ymin, ymax, b.z_min_m, b.z_max_m)
+    regions = []
+    for r in w.regions:
+        center, half = model._region_y_center(r), model._region_y_half_width(r)
+        lo, hi = max(ymin, center-half), min(ymax, center+half)
+        if hi <= lo:
+            continue
+        rb = r.bounds
+        regions.append(dict(
+            region_id=r.region_id, material_id=r.material_id,
+            object_id=r.object_id, role=r.role, priority=r.priority,
+            bounds_xyz_m=(rb.x_min_m, rb.x_max_m, lo, hi, rb.z_min_m, rb.z_max_m),
+            geometry={"type": "xz_extrusion", "cross_section": r.geometry},
+            metadata=_role_metadata(r.metadata),
+        ))
+    # The 3D rasterizer applies these cylinders after all base regions.
+    disk_ids = []
+    disk_cfg = model.cfg.get("geometry3d", {})
+    if disk_cfg.get("spacer_geometry") == "disk":
+        radius = .5*float(disk_cfg["disk_spacer_diameter_mm"])*1e-3
+        gap_bounds = w.object("rpc_detector_0").metadata["gap_bounds_z_m"]
+        priority = max((r.priority for r in w.regions), default=0)+1
+        for g, (z0, z1) in enumerate(gap_bounds):
+            for i, (cx, cy) in enumerate(model._disk_spacer_centers_m(g)):
+                nearest_x = np.clip(cx, b.x_min_m, b.x_max_m)
+                nearest_y = np.clip(cy, ymin, ymax)
+                if (cx-nearest_x)**2+(cy-nearest_y)**2 >= radius**2:
+                    continue
+                x0, x1 = max(b.x_min_m, cx-radius), min(b.x_max_m, cx+radius)
+                y0, y1 = max(ymin, cy-radius), min(ymax, cy+radius)
+                zlo, zhi = max(b.z_min_m, z0), min(b.z_max_m, z1)
+                if x1 <= x0 or y1 <= y0 or zhi <= zlo:
+                    continue
+                rid = f"rpc_3d_disk_gap_{g}_index_{i}"
+                disk_ids.append(rid)
+                regions.append(dict(
+                    region_id=rid, material_id="__runtime_rpc_spacer__",
+                    object_id="rpc_detector_0", role="spacer", priority=priority,
+                    bounds_xyz_m=(x0, x1, y0, y1, zlo, zhi),
+                    geometry={"type": "cylinder_z", "center_xy_m": (cx, cy),
+                              "radius_m": radius},
+                    metadata={"gap_index": g, "spacer_index": i},
+                ))
+    region_ids = {r["region_id"] for r in regions}
+    if len(region_ids) != len(regions):
+        raise DepositionError("duplicate resolved 3D region identity")
+    half = .5*detector_domain_y_mm(model.cfg)*1e-3
+    y0, y1 = max(ymin, -half), min(ymax, half)
+    surfaces = [dict(surface_id=s.surface_id, object_id=s.object_id,
+                     role=s.role, orientation=s.orientation,
+                     coordinate_m=s.coordinate_m, span_min_m=s.span_min_m,
+                     span_max_m=s.span_max_m, y_span_m=(y0, y1),
+                     boundary_condition=s.boundary_condition,
+                     metadata=_role_metadata(s.metadata))
+                for s in w.surfaces if y1 > y0]
+    point_y = float(model.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.))*1e-3
+    points = [dict(point_id=q.point_id, object_id=q.object_id, role=q.role,
+                   xyz_m=(q.x_m, point_y, q.z_m),
+                   boundary_condition=q.boundary_condition,
+                   metadata=_role_metadata(q.metadata))
+              for q in w.points if ymin <= point_y <= ymax]
+    surface_ids = {s["surface_id"] for s in surfaces}
+    point_ids = {q["point_id"] for q in points}
+    objects = [dict(object_id=o.object_id, kind=o.kind,
+                    region_ids=tuple(r for r in o.region_ids if r in region_ids)
+                    + (tuple(disk_ids) if o.object_id == "rpc_detector_0" else ()),
+                    surface_ids=tuple(s for s in o.surface_ids if s in surface_ids),
+                    point_ids=tuple(q for q in o.point_ids if q in point_ids))
+               for o in w.objects]
+    def physical_boundaries(items):
+        return [{**item, "boundary_condition": {
+            k: v for k, v in item["boundary_condition"].items()
+            if k in ("type", "terminal_id")
+        }} for item in items]
+    outer = _plain(w.outer_boundary)
+    payload = _plain(dict(
+        schema="domain-volume-v1", bounds_xyz_m=bounds,
+        fill_material_id=w.fill_material_id, regions=regions,
+        surfaces=physical_boundaries(surfaces), points=physical_boundaries(points),
+        objects=objects, outer_boundary_type=outer.get("type"),
+    ))
+    digest = sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                               allow_nan=False).encode("utf-8")).hexdigest()
+    return DomainGeometry3D(
+        "domain-volume-v1:"+digest, tuple(bounds), w.fill_material_id,
+        _freeze(_plain(regions)), _freeze(_plain(surfaces)),
+        _freeze(_plain(points)), _freeze(_plain(objects)), _freeze(outer),
+        model.setup.simulation_domain is not None,
+    )
