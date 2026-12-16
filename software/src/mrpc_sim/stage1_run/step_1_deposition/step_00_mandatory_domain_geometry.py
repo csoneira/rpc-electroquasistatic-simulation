@@ -232,28 +232,101 @@ class DomainGeometry3D:
         return tuple(r for r in self.regions if r["role"] == "spacer")
 
 
+def _electrode_overlay_regions(model, bounds):
+    """Export the existing overlay as physical boxes, not raster cells.
+
+    Partition the footprint at the existing physical feature edges and
+    classify each open rectangle with the existing lateral-mask helper.
+    The number of boxes depends on the pattern, not the numerical mesh.
+    Interfaces have zero volume; z endpoint precedence follows the base
+    layer before silver and then the ordered WORLD-region overrides.
+    """
+    from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
+
+    block = model.electrode_cfg
+    if block is None:
+        return []
+    if not isinstance(block, Mapping) or not block:
+        raise DepositionError("invalid resolved 3D electrode layer descriptor")
+    pattern = str(block.get("silver_pattern", "none"))
+    base = str(block.get("base_material", "")).lower()
+    materials = {"copper": "__runtime_rpc_copper_electrode__",
+                 "resistive_paint": "__runtime_rpc_paint_electrode__"}
+    if (base not in materials or pattern not in ("none", "frame", "frame_cross")
+            or materials[base] not in model.materials
+            or (pattern != "none" and "__runtime_rpc_silver_electrode__" not in model.materials)):
+        raise DepositionError("invalid resolved 3D electrode layer materials or pattern")
+    xmin, xmax, ymin, ymax, zmin, zmax = bounds
+    x_origin = float(model.cfg.get("world", {}).get("detector_origin_x_mm", 0.))*1e-3
+    x_end = x_origin + float(model.cfg["geometry"]["domain_mm"])*1e-3
+    half_y = .5*detector_domain_y_mm(model.cfg)*1e-3
+    x0, x1 = max(xmin, x_origin), min(xmax, x_end)
+    y0, y1 = max(ymin, -half_y), min(ymax, half_y)
+    if x1 <= x0 or y1 <= y0:
+        return []
+    interfaces = model._electrode_z_interfaces_m()
+    if len(interfaces) != 6 or not np.all(np.isfinite(interfaces)):
+        raise DepositionError("invalid resolved electrode interfaces")
+    bottom_outer, bottom_base, bottom, top, top_base, top_outer = interfaces
+    if not bottom_outer <= bottom_base < bottom < top < top_base <= top_outer:
+        raise DepositionError("invalid resolved electrode thickness")
+    priority = min((r.priority for r in model.world.regions), default=0)-2
+    regions = []
+
+    def add(role, side, index, xy, interval, material_id, offset):
+        lo, hi = max(zmin, interval[0]), min(zmax, interval[1])
+        if hi <= lo:
+            return
+        regions.append(dict(
+            region_id=f"rpc_3d_{role}_{side}_{index}",
+            material_id=material_id, object_id="rpc_detector_0",
+            role=role, priority=priority+offset,
+            bounds_xyz_m=(*xy, lo, hi), geometry={"type": "box"},
+            metadata={"side": side, "pattern": pattern},
+        ))
+
+    for side, interval in (("bottom", (bottom_base, bottom)),
+                           ("top", (top, top_base))):
+        add("electrode_coating", side, 0, (x0, x1, y0, y1), interval,
+            materials[base], 1)
+    if pattern != "none":
+        def edges(axis, lo, hi):
+            return sorted({lo, hi, *(float(v) for v in
+                    model._electrode_feature_edges_m(axis) if lo < v < hi)})
+        xs, ys = edges("x", x0, x1), edges("y", y0, y1)
+        for j, (ya, yb) in enumerate(zip(ys[:-1], ys[1:])):
+            for i, (xa, xb) in enumerate(zip(xs[:-1], xs[1:])):
+                if not bool(model._electrode_lateral_mask(
+                        .5*(xa+xb), .5*(ya+yb), silver_only=True)):
+                    continue
+                for side, interval in (("bottom", (bottom_outer, bottom_base)),
+                                       ("top", (top_base, top_outer))):
+                    add("electrode_trace", side, f"{j}_{i}", (xa, xb, ya, yb),
+                        interval, "__runtime_rpc_silver_electrode__", 0)
+    return regions
+
+
 def export_domain_geometry_3d(model):
     """Export the existing resolved 3D construction, not a 2D extrapolation.
 
     Reuse the model's region y-extent and disk-center helpers. Retain the
-    solver's physical region ordering and clipped DOMAIN support. Patterned
-    or finite-thickness electrode layers are deliberately rejected until
-    their separate 3D overlay representation is exported.
+    solver's physical region ordering and clipped DOMAIN support. Finite
+    electrode layers and supported silver patterns are exported as boxes
+    with lower precedence than the original WORLD regions.
     """
     from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
     from mrpc_sim.stage1_run.step_2_eqs_evolution.spatial_model_3d import RPC3DSpatialModel
 
     if not isinstance(model, RPC3DSpatialModel) or model.dimension != "3D":
         raise DepositionError("3D DOMAIN export requires a resolved 3D RPC model")
-    if model.electrode_cfg is not None:
-        raise DepositionError("3D electrode layer export is not implemented")
     w = model.world
     if w.metadata.get("cross_section") is not None:
         raise DepositionError("3D DOMAIN cannot be exported from a sliced WORLD")
     b = w.bounds
     ymin, ymax = model.y_min_m, model.y_max_m
     bounds = (b.x_min_m, b.x_max_m, ymin, ymax, b.z_min_m, b.z_max_m)
-    regions = []
+    regions = _electrode_overlay_regions(model, bounds)
+    overlay_ids = [r["region_id"] for r in regions]
     for r in w.regions:
         center, half = model._region_y_center(r), model._region_y_half_width(r)
         lo, hi = max(ymin, center-half), min(ymax, center+half)
@@ -307,7 +380,7 @@ def export_domain_geometry_3d(model):
                      boundary_condition=s.boundary_condition,
                      metadata=_role_metadata(s.metadata))
                 for s in w.surfaces if y1 > y0]
-    point_y = float(model.cfg.get("hv_feed", {}).get("detector_tap_y_mm", 0.))*1e-3
+    point_y = float((model.cfg.get("hv_feed") or {}).get("detector_tap_y_mm", 0.))*1e-3
     points = [dict(point_id=q.point_id, object_id=q.object_id, role=q.role,
                    xyz_m=(q.x_m, point_y, q.z_m),
                    boundary_condition=q.boundary_condition,
@@ -317,7 +390,7 @@ def export_domain_geometry_3d(model):
     point_ids = {q["point_id"] for q in points}
     objects = [dict(object_id=o.object_id, kind=o.kind,
                     region_ids=tuple(r for r in o.region_ids if r in region_ids)
-                    + (tuple(disk_ids) if o.object_id == "rpc_detector_0" else ()),
+                    + (tuple(overlay_ids + disk_ids) if o.object_id == "rpc_detector_0" else ()),
                     surface_ids=tuple(s for s in o.surface_ids if s in surface_ids),
                     point_ids=tuple(q for q in o.point_ids if q in point_ids))
                for o in w.objects]

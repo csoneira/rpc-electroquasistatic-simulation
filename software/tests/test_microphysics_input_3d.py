@@ -89,9 +89,9 @@ def test_clipped_3d_disk_geometry_and_actual_fractional_support():
         disks[0]["geometry"]["radius_m"]=1.
 
 
-def test_unexported_electrode_overlay_is_explicitly_rejected():
+def test_inconsistent_electrode_overlay_is_explicitly_rejected():
     m = planar_model("3D",1)
-    # Exercise the guard without constructing an unsupported export fixture.
+    # A model without the installed coating material must not claim it.
     m.electrode_cfg = {"base_material":"copper"}
     with pytest.raises(DepositionError,match="electrode layer"):
         export_domain_geometry_3d(m)
