@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 142
-Status: READY
-Owner: CODEX
+Sequence: 143
+Status: PARTIAL
+Owner: CHATGPT
 Packet: [RPC-209](../reports/RPC-209-execution-packet.md)
 Base: 56437e756dd4e24255ee127fcd3e930a081422f6
-Evidence: [review](../reports/RPC-208-review.md)
-Summary: Rectangular fractional 2D accepted; circular spacer shadow support prepared.
-Next: Verify clipped projections, multiple lines, native equivalence and split trajectories.
-Handoff: 2026-12-16T19:06:19+02:00 | CHATGPT -> CODEX
+Evidence: [partial execution report](../reports/RPC-209-execution.md)
+Summary: Circular projection checks passed; three split setups hit 2D capacitance failure.
+Next: Diagnose RPC-209 initial-state failures; review evidence and determine next action.
+Handoff: 2026-12-16T19:11:21+02:00 | CODEX -> CHATGPT
