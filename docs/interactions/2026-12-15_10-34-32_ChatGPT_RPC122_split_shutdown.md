@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-122 split shutdown diagnosis
+
+2026-12-15 UTC (exact interaction time unavailable; prior handover 10:34:32 UTC used as lower-bound identifier). User: continue. Independently reviewed RPC-121 full cycle: accepted 11000 s, 2225 steps, zero rejects, 19 certified recoveries, all operations and persistence. Strict ordinary realized impulse certificates false, so no conservation or broader limitation closure. Prepared one isolated retained RPC-046 second split decrement and exact stored-state charge calculation, no product changes or repeated native cycle. Historical G/C identity not established. No release changes.
