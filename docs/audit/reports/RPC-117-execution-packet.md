@@ -1,0 +1,11 @@
+# RPC-117 — scoped 2D Newton line-search correction
+
+Owner LOCAL CODEX; exact develop candidate `36a3ae2390052622dde5e9d7c6b9c13227524812`. RPC-116 verified the diagnostic fix (3 tests, original failure logged), and captured the second half-step at 100 s, dt=0.001 s, Newton iteration 3: raw residual 1.268003e-4 A, undamped correction 0.0230700793 V vs 1e-7 V, 175 violating rows, worst normalized 2486.48; relative linear residual 2.98e-13. See [review](RPC-116-review.md). The raw line-search objective differs from the existing row-wise acceptance predicate. Candidate uses the existing per-row tolerance as fixed scale within each 2D line search; final current-balance and voltage checks unchanged. No physical input/tolerance/3D/stationary changes. A scaled merit is a candidate correction, not proof of convergence or of the sole failure mechanism.
+
+Execute once from principal repository:
+
+```bash
+git fetch origin main && bash <(git show origin/main:docs/audit/tools/run_rpc117.sh)
+```
+
+Verify exact source and environment, focused Newton contract (including new high-contrast scripted regression and nonfinite scale cases), ordinary step report and timing tests. One cold-start native disk_spacers_direct__p0001, same physical plan, step cap 1052, outer 120 s. Inspect actual accepted steps starting at or beyond 100 s and completed full/half advances, actual endpoint, original failure if any. Predeclared bounded milestone: numerical exit 0, 1052 accepted steps, at least nine accepted active steps (1043 pre-event), no solver-error attempts within the active segment, complete persisted point and unchanged numerical controls. If any gate fails, report partial evidence, not success; no retries. This is not a full cycle, strict independent transient conservation, or proof of field convergence. Keep both prior captured and new artifacts untouched. Do not edit source/config/reference, rerun full CI or promote. Existing v0.3.0 reference digest mismatch expected on intermediate develop, independently verify CI failures; do not bypass strict provenance. 300 s aggregate active budget. Always publish report and handover.

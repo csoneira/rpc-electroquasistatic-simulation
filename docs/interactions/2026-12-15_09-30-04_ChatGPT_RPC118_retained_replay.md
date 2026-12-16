@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-118 retained-state numerical diagnosis
+
+2026-12-15 UTC (exact interaction time unavailable; previous handover timestamp 09:30:04 UTC used as lower-bound identifier). User: continue. Independently reviewed RPC-117: 22 focused tests passed; native 1052 accepted steps including 9 irradiated to 100.15 s; two solver errors at 100.126 s recovered via timestep reduction. Partial acceptance only, no SL closure. CI 713 passed and 1 provenance test failed on both Python versions. Prepared deterministic retained-state replay with exact artifact and final-state checks, residual and correction comparison; no source or tolerance changes, no rerun of cold start or release promotion.

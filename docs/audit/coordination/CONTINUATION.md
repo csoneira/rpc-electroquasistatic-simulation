@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 67
-Status: EXECUTED
+Sequence: 68
+Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-156](../reports/RPC-156-execution-packet.md)
-Base: 1edcd7a88088d914abdd1bb769bd6b0194ef6fc7
-Evidence: [result](../reports/RPC-156-execution.md)
-Summary: Annotated v0.4.0 tag verified on authorized main commit.
-Next: Independently verify tag; reconcile branches with history preserved.
-Handoff: 2026-12-16T08:50:08+02:00 | CODEX -> CHATGPT
+Packet: [RPC-157](../reports/RPC-157-execution-packet.md)
+Base: ac0dca2d40167dea00272a3a84c63e7fbbc60e2e
+Evidence: [review](../reports/RPC-157-review.md)
+Summary: v0.4.0 verified; permanent branches reconciled without product changes.
+Next: Audit current deposition K contract for v0.5.0 M1.
+Handoff: 2026-12-16T08:53:38+02:00 | CHATGPT -> CHATGPT
