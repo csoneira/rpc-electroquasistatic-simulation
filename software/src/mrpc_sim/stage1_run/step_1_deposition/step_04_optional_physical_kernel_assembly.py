@@ -8,7 +8,7 @@ correlation. Only exported 3D rectangular gas/plate supports are accepted.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import fsum
+from math import fsum, sqrt
 from types import MappingProxyType
 import warnings
 
@@ -117,8 +117,38 @@ def planar_gap_support(domain, gap_id):
     )
 
 
+def projected_spacer_shadow_2d(region):
+    """Project a resolved box or circular section, restricted to its bounds.
+
+    The interval is a trajectory shadow, not a rectangular material
+    approximation. Tangency has zero projected measure.
+    """
+    lo,hi,zlo,zhi = tuple(region["bounds_uz_m"])
+    geometry = region["geometry"]
+    if (not all(np.isfinite((lo,hi,zlo,zhi)))
+            or not lo<hi or not zlo<zhi):
+        raise DepositionError("invalid projected spacer bounds")
+    if geometry.get("type")=="box":
+        return lo,hi
+    if geometry.get("type")!="circle":
+        raise DepositionError("fractional strip requires box or circular spacers")
+    try:
+        cx,cz,radius = (float(geometry[name]) for name in
+                        ("center_x_m","center_z_m","radius_m"))
+    except (KeyError,TypeError,ValueError) as exc:
+        raise DepositionError("invalid circular spacer descriptor") from exc
+    if not all(np.isfinite((cx,cz,radius))) or radius<=0.:
+        raise DepositionError("invalid circular spacer descriptor")
+    offset=max(zlo-cz,cz-zhi,0.)
+    if offset>=radius:
+        return None
+    half=sqrt(max(0.,radius*radius-offset*offset))
+    left,right=max(lo,cx-half),min(hi,cx+half)
+    return (left,right) if left<right else None
+
+
 def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
-    """Exact zero-spread support for an unobstructed native x-z reduction.
+    """Exact zero-spread support for a native x-z reduction.
 
     The second chart coordinate is an integration measure of represented
     depth, not a reconstruction of omitted 3D geometry. Only native x-z
@@ -142,15 +172,16 @@ def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
                       and _positive_overlap(b,tuple(r["bounds_uz_m"])))
     if obstacles and not fractional_strip:
         raise DepositionError("obstructed gas gap is outside represented delta scope")
-    # First obstructed scope: actual rectangular spacers entirely inside
-    # their own gas gap. Reject every other competing material/shape.
-    if any(r["role"]!="spacer" or r["geometry"].get("type")!="box"
+    # Only resolved box/circular spacers inside their own gas gap.
+    # No polygon, arbitrary competing solid or side-closure inference.
+    if any(r["role"]!="spacer" or r["geometry"].get("type") not in ("box","circle")
            or r["object_id"]!=gap["object_id"]
            or not _contains(b,tuple(r["bounds_uz_m"]))
            or r["metadata"].get("gap_index")!=gap["metadata"].get("gap_index")
            for r in obstacles):
-        raise DepositionError("fractional strip requires rectangular in-gap spacers")
-    shadows = tuple(tuple(r["bounds_uz_m"][:2]) for r in obstacles)
+        raise DepositionError("fractional strip requires box or circular in-gap spacers")
+    shadows = tuple(s for s in (projected_spacer_shadow_2d(r) for r in obstacles)
+                    if s is not None)
     plates = []
     for z,edge in ((b[2],3),(b[3],2)):
         candidates = [r for r in domain.regions
@@ -182,7 +213,7 @@ def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
 
 
 def clear_x_intervals(lo,hi,shadows):
-    """Complement of a union of projected rectangular shadows in [lo,hi]."""
+    """Complement of a union of projected interval shadows in [lo,hi]."""
     if hi<=lo:
         return ()
     cursor=lo

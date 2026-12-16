@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 141
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-208](../reports/RPC-208-execution-packet.md)
-Base: ba2fdd6f3e86204ac87abf30a5adae4c1f1d8136
-Evidence: [execution report](../reports/RPC-208-execution.md)
-Summary: Fractional 2D spacer verification passed, 121 tests.
-Next: Independently accept RPC-208; review evidence and decide any promotion.
-Handoff: 2026-12-16T19:01:54+02:00 | CODEX -> CHATGPT
+Sequence: 142
+Status: READY
+Owner: CODEX
+Packet: [RPC-209](../reports/RPC-209-execution-packet.md)
+Base: 56437e756dd4e24255ee127fcd3e930a081422f6
+Evidence: [review](../reports/RPC-208-review.md)
+Summary: Rectangular fractional 2D accepted; circular spacer shadow support prepared.
+Next: Verify clipped projections, multiple lines, native equivalence and split trajectories.
+Handoff: 2026-12-16T19:06:19+02:00 | CHATGPT -> CODEX

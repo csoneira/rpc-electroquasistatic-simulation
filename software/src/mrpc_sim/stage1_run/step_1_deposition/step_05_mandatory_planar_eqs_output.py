@@ -79,7 +79,7 @@ class PlanarEQSOutput:
 class PlanarEQSOutputBinding:
     """Authenticate actual native rectangular support once, recheck mapping.
 
-    Complete active support required. Multigap and fractional 2D rectangular spacer support are explicit opt-ins.
+    Complete active support required. Multigap and fractional 2D box/circular spacer support are explicit opt-ins.
     A synchronous provider receives the actual owned F snapshot. It must
     return state-labelled K for that snapshot, not mutate the model or
     reuse a state identity for different electrical conditions. Identity
