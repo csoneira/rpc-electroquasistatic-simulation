@@ -1,7 +1,7 @@
 """Same-state three-mode Dirac benchmark plus historical native baseline.
 
-Bounded synthetic native planar 3D only. Compare the actual RPC-196
-implementations before introducing a lazy structured K. No solver advance,
+Bounded synthetic native planar 3D only. Same workload as RPC-197,
+now with the verified lazy structured K of RPC-198. No solver advance,
 production data, timing threshold or RSS claim.
 """
 from __future__ import annotations
@@ -124,7 +124,7 @@ def run_benchmark(*, repeats=5, calls=2):
         simulation_code_digest=simulation_code_digest(),
         scope="matched unobstructed single-gap native 3D; synthetic fixed trials; no advance",
         output_contract="same requested numerical current/pair; full and structured retain extra diagnostic objects",
-        structured_representation="explicit sparse diagonal K and general planar overlap")
+        structured_representation="lazy matched delta K and certified identity overlap")
     for spacing in (2.,1.):
         model = _model("3D",spacing)
         start = time.perf_counter_ns()
