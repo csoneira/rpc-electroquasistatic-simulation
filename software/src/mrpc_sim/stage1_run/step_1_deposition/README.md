@@ -1,0 +1,227 @@
+# Step 1 · Deposition: three equivalent zero-spread execution paths
+
+**Approved development architecture | RPC Electroquasistatic Simulation | 16 December 2026**
+
+Baseline: [`0143b2b`](https://github.com/csoneira/rpc-electroquasistatic-simulation/commit/0143b2ba9fd2293af5c2b7c0fb0014b44d406540), `develop`. User approved the double-bypass objective after RPC-195 acceptance. Implementation proceeds in bounded verified increments.
+
+## 1. Architectural objective
+
+Maintain the complete F → E → D → C → B → A deposition chain as the general reference and retain two exact zero-spread shortcuts. All three calculate the same physical deposition operator in the domain where the local Dirac specialization applies. Only the realization changes. The optimized paths are permanent supported specializations, not separate physical models.
+
+```mermaid
+flowchart TD
+    P[End of previous EQS iteration / actual trial state]
+    subgraph FULL[1 · Full reference]
+      direction TB
+      F1["F · Mandatory input"] --> E["E · Electrical preprocessing"]
+      E --> D["D · Charge response"]
+      D --> C["C · Exact Dirac profile"]
+      C --> B["B · Physical kernel assembly"]
+      B --> A1["A · Mandatory output"]
+    end
+    subgraph BYPASS[2 · Optional-stage bypass]
+      direction TB
+      F2["F · Mandatory input"] --> K["Exact local K specialization<br/>Fused E / D / C / B"]
+      K --> A2["A · Mandatory output"]
+    end
+    subgraph DIRECT[3 · Full runtime bypass]
+      direction TB
+      X["Fused native Dirac action<br/>Implicit F / E / D / C / B / A<br/>No explicit K or snapshots"]
+    end
+    P --> F1
+    P --> F2
+    P --> X
+    A1 --> Q["Same nodal deposition current and selected Jacobian"]
+    A2 --> Q
+    X --> Q
+    Q --> N[Beginning of next EQS iteration / residual evaluation]
+    classDef mandatory fill:#dbeafe,stroke:#1d4ed8,color:#172554
+    classDef optional fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef bypass fill:#dcfce7,stroke:#15803d,color:#14532d
+    classDef boundary fill:#e2e8f0,stroke:#334155,color:#0f172a
+    class F1,F2,A1,A2 mandatory
+    class E,D,C,B optional
+    class K,X bypass
+    class P,Q,N boundary
+```
+
+Plain-text fallback for Markdown viewers without Mermaid:
+
+```text
+                  END OF PREVIOUS EQS ITERATION
+                                |
+               +----------------+----------------+
+               |                |                |
+          1. FULL          2. BYPASS        3. DIRECT
+               |                |                |
+          +----v----+      +----v----+           |
+          | F input |      | F input |           |
+          +----+----+      +----+----+           |
+               |                |                |
+          +----v----+           |                |
+          | E field |           |                |
+          +----+----+           |                |
+               |                |                |
+          +----v----+      +----v----+      +----v----+
+          | D charge|      | Exact   |      | Fused   |
+          +----+----+      | delta K |      | native  |
+               |           | E/D/C/B |      | delta   |
+          +----v----+      | fused   |      | action  |
+          | C delta |      +----+----+      |         |
+          +----+----+           |           | F/E/D/  |
+               |                |           | C/B/A   |
+          +----v----+           |           | implicit|
+          | B kernel|           |           +----+----+
+          +----+----+           |                |
+               |                |                |
+          +----v----+      +----v----+           |
+          | A output|      | A output|           |
+          +----+----+      +----+----+           |
+               |                |                |
+               +----------------+----------------+
+                                |
+                      SAME I_dep AND J_dep
+                                |
+                  BEGINNING OF NEXT EQS ITERATION
+```
+
+The diagram denotes a deposition evaluation at a particular electrical state, including a Newton iterate or line-search trial. It does not imply explicit time lag: the implicit solver must evaluate at its current trial state, not reuse the previous accepted time step's current.
+
+## 2. One physical formalism
+
+Use SI throughout. For each active gap/source patch `s`, define:
+
+- `A_s`: actual represented gas-facing source area [m²].
+- `Phi_s`: incident flux [events/(s m²)], on the declared event basis.
+- `d_s`: physical effective gap-field denominator [m].
+- `e_s = (V_upper - V_lower)/d_s`: signed effective gap gradient [V/m], not the vector electric field itself.
+- `q_s = Q(abs(e_s), ...)`: nonnegative, unconditional mean charge magnitude per incident event [C/event]. Blocked sources have zero response; physical support is independent of instantaneous flux.
+- `p_s = sign(e_s)`: orientation. For positive `p_s`, ions reach the lower plate and electrons the upper plate. Negative `p_s` reverses the roles. At zero signed field the deposited signed current is zero.
+
+The exact intrinsic local profile is the two-dimensional Dirac distribution `delta(x-x_s) delta(y-y_s)`, not a narrow Gaussian. Its transport action is the identity on the lateral physical support. **The dimensional physical deposition kernel is not an identity matrix**: charge, sign, receiver area and receiving surface identity still matter.
+
+For matched positive-area source and receiver patches:
+
+$$
+K_\sigma^{(0)} = \begin{bmatrix}D\\-D\end{bmatrix},\qquad
+D=\operatorname{diag}\left(\frac{p_s q_s}{A_s}\right).
+$$
+
+Rows are lower then upper receiver patches. Blocked/zero-area native placeholders have zero kernel entries and no division by zero. Species components separately assign positive ions and negative electrons according to orientation. The physical density kernel has units C/(event m²). The identity is only the dimensionless lateral transport operator on matching support.
+
+For nonmatching physical source and receiver patches on the appropriate planar surfaces, with constant charge on each source patch and exact Dirac transport:
+
+$$
+K_{rs}^{(0)}=q_{rs}^{\mathrm{signed}}\frac{|R_r\cap S_s|}{A_r A_s}.
+$$
+
+Here the overlap is taken in common lateral coordinates for the correct receiving role; the two plate surfaces themselves are at different z. A diagonal matrix is not generally appropriate when meshes differ. Retain the analytic delta descriptor and integrate on the common refinement if flux and charge vary on different partitions. Do not recover a delta by projecting a coarse, cell-pair-constant matrix.
+
+The common output formalism is
+
+$$
+\dot{\mathbf N}=\mathbf A_s\boldsymbol\Phi,\qquad
+\mathbf I_{\mathrm{dep}}=\mathbf P\mathbf A_r\mathbf K_\sigma\mathbf A_s\boldsymbol\Phi.
+$$
+
+`A_s` and `A_r` in bold denote diagonal area matrices; `P` maps physical receivers to native EQS nodes. For matching zero-spread support define `B` with +1 at each source's lower receiving node and -1 at its upper receiving node. Then all three paths reduce to
+
+$$
+\boxed{\mathbf I_{\mathrm{dep}}=\mathbf B\,[\boldsymbol\Phi\odot\mathbf a\odot\mathbf p\odot\mathbf q]}
+$$
+
+where `a` is the vector of actual source areas. Both currents include prescribed nodes; restriction to free rows belongs to the solver. No efficiency or flux factor is applied twice. Equal and opposite pair deposition implies zero net deposited charge for this local specialization, not for arbitrary external kernels.
+
+For fixed geometry and flux, the Step 1 contribution to the residual Jacobian `d(base V - I_dep)/dV` is
+
+$$
+\boxed{\mathbf J_{\mathrm{dep}}=\mathbf B_f\operatorname{diag}\left(\frac{\Phi_s A_s}{d_s}q'_{\mathrm{selected},s}\right)\mathbf B_f^T.}
+$$
+
+`q'_selected` is the derivative with respect to the absolute physical field, using the established Newton convention: at zero signed field and nonzero charge magnitude, select zero slope (the signed law is discontinuous); at zero field with zero charge magnitude retain the established common slope where defined. Preserve negative derivatives, repeated node contributions and cancellation. The derivative is a Step 2 numerical coupling requirement, not a mandatory field in every external physical K.
+
+For split-potential states, every path must compute `(V_ref_upper - V_ref_lower) + (V_corr_upper - V_corr_lower)` before rounding the gap field. A shortcut must never reconstruct the rounded absolute potential first.
+
+## 3. The three realizations
+
+| Property | 1 · Full | 2 · Optional bypass | 3 · Direct |
+|---|---|---|---|
+| F actual electrical input | Explicit owned snapshot | Explicit F interface; lightweight representation allowed | Prevalidated native state binding, no public snapshot |
+| E and D | Separate public stages | Shared numerical cores | Same shared numerical cores |
+| C | Explicit analytic Dirac profile | Implicit exact Dirac | Implicit exact Dirac |
+| B | Independent physical assembly | Closed-form local K | No K materialization |
+| A | Explicit conservative output | Explicit local structured operator / assembly | Fused native nodal accumulation |
+| Current-only call | Available | Available | Available |
+| Jacobian | Same selected linearization, independently checked | Same | Same |
+| Diagnostics | Full intermediate inspection | K reconstructible on request | Reconstruct through full/structured path on request |
+| Applicability | General supported F–A physics, including nonlocal profiles | Exact local specialization on certified support | Exact local specialization on certified native support |
+
+### Path 1 — `full`
+
+Execute all tools independently. F provides actual potential, flux, geometry, event basis and state identity. E produces signed gap fields and physical support; D evaluates the configured charge response; C constructs analytic Dirac profiles; B independently integrates these profiles onto physically authenticated receivers; A integrates flux and assembles the actual EQS nodes. Compare the result against the direct path without using the direct action as the reference current. Where B's continuous planar support is not yet implemented (e.g. obstacles, 2D represented strips, fractional patches), do not claim independent full-path verification: develop a faithful native discrete support adapter or extend B with explicit physical support and prove equivalence before enabling it. Full general transport need not use the same local sparsity.
+
+### Path 2 — `delta_structured`
+
+Keep explicit F and A boundaries. Replace separate E/D/C/B orchestration with a local kernel provider that evaluates the **same** field and charge law and returns the signed diagonal/overlap representation. An explicit structured K may represent the two diagonal blocks without allocating a general sparse matrix, with on-demand materialization for inspection. Use A's physical integration/assembly rather than a separate current law. This path is the preferred portable fast mode for external or modular callers. It bypasses optional stages as public objects, not their required physical computations. It should also support an owned snapshot for diagnostics when explicitly requested.
+
+### Path 3 — `delta_direct`
+
+Keep the optimized native shortcut. At model setup, certify and bind actual geometry/mesh, active source areas, lower/upper node indices, prescribed and free degrees of freedom, physical units, event convention and charge closure. Cache immutable structural mappings and the Jacobian stencil. At each iteration borrow actual voltage (or split pair) and operation flux synchronously, evaluate the same E and D numerical routines, accumulate signed pair currents, and optionally assemble the Jacobian. No public F snapshot, C descriptors, B matrix or A generic transfer is required per call. This is a computational specialization of the F/A contract, not permission to skip it.
+
+On every evaluation enforce the valid binding and current operation, finite native state and flux, prescribed voltages, physical support and charge law. A model change invalidates/rebuilds the binding; nonlocal transport is rejected rather than silently replaced by zero spread. Retain structural connectivity for both polarities independently of instantaneous numerical q or flux, when required by the stationary solver. Do not skip a physical source's response solely because flux is zero; preserve existing invalid-response behavior. No derivative construction on current-only trials. No mutation of model/operation or retained caller buffers.
+
+## 4. Existing code and proposed changes
+
+| Existing implementation | Relationship to design |
+|---|---|
+| `LocalEQSOutputBinding.evaluate()` | Materializes diagnostic F snapshot, local profiles and signed native K; currently shares its current/Jacobian action with the lightweight path and cross-checks the K current. Useful diagnostic, **not** an independent full E→D→C→B→A reference. |
+| `LocalEQSOutputBinding.evaluate_action()` | Already approaches Path 3: borrows native state, uses shared field/charge helpers, caches active support and COO stencil, skips explicit snapshots/K. It still performs F/A validation and returns detached numerical arrays. |
+| Native ordinary 3D `_local_deposition_terms`, `_local_deposition_current`, `_local_source_jacobian` | Existing particularly fast local specialization; retain as baseline while unifying its underlying contract. Do not replace it until demonstrated beneficial. |
+| `PlanarEQSOutputBinding` (RPC-195) | First explicit independent finite-cell provider-to-native nodal output; verified by RPC-195 (90/90 focused tests). Not yet an implicit provider, analytic delta reconstruction or general obstacle adapter. |
+| Standalone E/D/C/B/A modules | Building blocks for independent Path 1. Existing planar support is limited; the complete reference needs actual native descriptor-aware integration. |
+
+Proposed public execution-mode names above are illustrative, not implemented configuration keys. First develop an explicit in-memory switch and same-state comparison harness; persistent configuration, production defaults, storage metadata and runtime provider integration require separate review. Maintain one registry/law and one geometry authority, not three divergent implementations. Path 3 should be an optimized realization of the same operator, not a third physical model.
+
+## 5. What is known about speed
+
+Retained local measurements from RPC-188, accepted through RPC-190, on small synthetic planar models (16 cases, 49–343 nodes; 9 batches of 20 calls per method and case). Hardware: Intel Core i5-7200U; Python 3.10.12, NumPy 2.2.6, SciPy 1.14.1; single computational-library threads. These measure existing implementations, not the three proposed paths as a completed comparison.
+
+| Existing evaluation | Median of configuration medians | Interpretation |
+|---|---:|---|
+| Diagnostic current + Jacobian | 3.399 ms | Closest measured explicit diagnostic; not fully independent Path 1 |
+| Lightweight current + Jacobian | 0.713 ms | Closest measured Path 3-like modular implementation |
+| Lightweight current only | 0.428 ms | Current-only line search, not comparable to a current-plus-Jacobian measurement |
+
+The diagnostic pair median is about 4.76 times the lightweight pair median (ratio of aggregate medians, not median of paired speedups). In ordinary 3D, the optimized historical native path was still 2.11–2.72 times faster than the lightweight action for current only and 1.40–2.02 times faster for current + Jacobian. Conversely, in ordinary 2D and split paths the lightweight action improved upon the historical kernel-based approach. There is no measured timing for the proposed distinct Path 2 or the independent full Path 1, and no complete solver speedup claim. See [RPC-188 review](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/5b238a2d6e2f5a67367cb1e51ee77e8e816a535e/docs/audit/reports/RPC-188-review.md) and [RPC-190 retained evidence](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/5b238a2d6e2f5a67367cb1e51ee77e8e816a535e/docs/audit/reports/RPC-190-execution.md).
+
+Expected scaling: for n active native source slots, the exact matched local action and diagonal K have O(n) storage and arithmetic, apart from sparse canonicalization and complete native state validation. Full execution adds snapshot copying, profile/layout objects, geometry and overlap integration, K assembly and projection. These costs may dominate for small meshes; general nonlocal assembly may be much more expensive and depends on physical support and integration method. Cache certified structural quantities, but not state-dependent q, sign, flux or current. Path 2 may approach Path 3 when F/A are lightweight and the structured local K is not materialized. An actual benchmark must distinguish setup, current-only, current+Jacobian, allocations and complete solver evolution. Speed ranking is a hypothesis, not a universal guarantee.
+
+## 6. Required verification before selecting a default
+
+1. Implement independent full-chain delta reference on certified supported geometry, then structured local path. Preserve the existing direct path. Each must evaluate the same supplied trial state and flux.
+2. Compare signed species, received charge per event, receiver current, nodal current, free-node residual Jacobian (including sparse pattern and numerical values), and structural connectivity. Use contribution-scaled tolerances appropriate to floating-point summation; no automatic relaxation. Also compare independent finite differences at differentiable states.
+3. Cover 2D/3D where supported, single/multiple gaps, both polarities, exact zero field (continuous/discontinuous closures), signed negative slopes, zero/nonuniform flux, blocked and fractional source patches, nonmatching support, finite feed, split sub-ULP differences, stale operation/mapping, and unsupported geometry rejection. Track which cases each path genuinely supports; unsupported cases must not be reported as passes. Compare matched zero-spread support first; retain the distinct nonmatching delta overlap tests.
+4. Verify transient and stationary electrical trajectories, physical residual certificates, prescribed voltages, charge conservation, and floating-component constraints. Do not infer solver equivalence from an instantaneous current match alone.
+5. Benchmark the three paths on the same supported fixtures, host/interpreter/thread settings, same outputs requested, with warm-up and rotated order. Report per-case medians, allocation peaks (tracemalloc is not RSS), one-time setup and total solver time, plus nonlinear iteration counts. Use local Codex; avoid repeat hosted CI. Retain the previously verified native 3D baseline.
+6. Choose defaults only after independent numerical and performance evidence. Keep all three modes accessible. Use full as a scientific reference and diagnostic path, structured as the portable local operator, direct as the eligible optimized runtime path. General nonlocal transport continues through the full or independently validated external-provider route, not a silent local fallback.
+
+## 7. First implementation increment (RPC-196)
+
+The user approved this architecture and requested that this README be placed directly in Step 1. RPC-195 completed all 90 tests; no reported numerical failure needs repair.
+
+`delta_execution.DeltaExecution` now supplies the three explicit in-memory mode names on actual unobstructed single-gap rectangular 3D support. Full executes public E/D/C/B and explicit F/A independently of the direct current. Structured uses the same numerical field/charge cores, analytically creates the signed diagonal K, and calls the same explicit F/A. Direct delegates to the existing optimized action without explicit F/A output. The first structured mode materializes sparse diagonal blocks; lazy structured K remains a later optimization. The explicit current calculation uses the physical provider-to-native overlap operator. The two explicit Jacobians use independent incidence multiplication, not the optimized COO stencil. Native nodal q is constant on its dual rectangle; profile centroids identify that rectangle and do not resample V.
+
+First verification covers mixed fields, zero flux, selected negative/zero-field derivatives, split sub-ULP state, routing independence, independent finite differences and invalid modes/operations. Current-only calls omit Jacobian assembly. This is a comparison harness, not a production solver switch. The three-path comparison is pending local execution; nonmatching delta descriptor integration, 2D, obstacles, multi-gap, fractional support, complete trajectory and three-path benchmark evidence remain separate gates. Existing direct/default solver paths and all scientific limitations/provenance checks are unchanged.
+
+```python
+from mrpc_sim.stage1_run.step_1_deposition.delta_execution import DeltaExecution
+
+binding = DeltaExecution(model)
+for mode in ("full", "delta_structured", "delta_direct"):
+    result = binding.evaluate(voltage, mode=mode, time_s=t,
+                              state_id="trial-001", state_kind="trial",
+                              with_jacobian=True)
+    # Compare result.current_A and result.residual_jacobian_S.
+```
+
+See the [RPC-196 packet](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-196-execution-packet.md). No persistent configuration or production default is introduced here.
