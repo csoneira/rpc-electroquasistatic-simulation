@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 124
-Status: READY
-Owner: CODEX
+Sequence: 125
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-200](../reports/RPC-200-execution-packet.md)
-Base: bed747901c65369d5c3edc3512fba85088baeb9e
-Evidence: [review](../reports/RPC-199-review.md)
-Summary: Lazy structured speedup accepted; three-mode split trajectory coupling prepared.
-Next: Verify transient and stationary equivalence, metadata and structural constraints.
-Handoff: 2026-12-16T17:32:33+02:00 | CHATGPT -> CODEX
+Base: fa2941e855a05600f26ef0b3ffe838be00f37636
+Evidence: [execution report](../reports/RPC-200-execution.md)
+Summary: All 78 focused tests passed, including ten three-mode split trajectory cases.
+Next: Review RPC-200 evidence before further trajectory integration.
+Handoff: 2026-12-16T17:36:20+02:00 | CODEX -> CHATGPT
