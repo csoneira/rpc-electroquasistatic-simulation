@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 75
+Sequence: 76
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-164](../reports/RPC-164-execution-packet.md)
-Base: d5bd7a377f0f20bb3361a4a79f75352d2a9cddbc
-Evidence: [review](../reports/RPC-163-review.md)
-Summary: Projection tests passed; added physical planar kernel and geometry-matched support.
-Next: Verify CI and implement first F input contract.
-Handoff: 2026-12-16T11:04:52+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-165](../reports/RPC-165-execution-packet.md)
+Base: 1462a6de6dafa070e001314f60a7ed28e89189b4
+Evidence: [review](../reports/RPC-164-review.md)
+Summary: Physical support tests passed; first precision-safe F state contract implemented.
+Next: Verify CI and bind authoritative DOMAIN geometry.
+Handoff: 2026-12-16T11:12:51+02:00 | CHATGPT -> CHATGPT
