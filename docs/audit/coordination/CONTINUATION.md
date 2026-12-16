@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 147
-Status: PARTIAL
-Owner: CHATGPT
-Packet: [RPC-211](../reports/RPC-211-execution-packet.md)
-Base: 658fcc44e4c02f1cef040313d2c0a960ccfb97f1
-Evidence: [partial execution report](../reports/RPC-211-execution.md)
-Summary: Projection checks passed; 12 native polygon builds hit WORLD rasterizer rejection.
-Next: Diagnose convex-polygon WORLD rasterization failures and determine next action.
-Handoff: 2026-12-16T19:30:10+02:00 | CODEX -> CHATGPT
+Sequence: 148
+Status: READY
+Owner: CODEX
+Packet: [RPC-212](../reports/RPC-212-execution-packet.md)
+Base: 8ea08262031a7e26d0a9823483469d92960925a6
+Evidence: [review](../reports/RPC-211-review.md)
+Summary: Polygon projection passed; missing native WORLD rasterization branch prepared.
+Next: Verify clipped material assignment and all original polygon trajectories.
+Handoff: 2026-12-16T19:34:55+02:00 | CHATGPT -> CODEX
