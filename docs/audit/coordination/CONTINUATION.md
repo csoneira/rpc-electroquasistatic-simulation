@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 97
-Status: SUPERSEDED
-Owner: CHATGPT
-Packet: [RPC-186](../reports/RPC-186-execution-packet.md)
-Base: be8228041c401850153a6a89a2804e5a11c3537e
-Evidence: [review](../reports/RPC-185-review.md)
-Summary: All 220 microphysics cases passed; controlled runtime benchmark prepared.
-Next: Verify CI and review measured equivalence, timing and allocations.
-Handoff: 2026-12-16T13:31:45+02:00 | CHATGPT -> CHATGPT
+Sequence: 98
+Status: READY
+Owner: CODEX
+Packet: [RPC-187](../reports/RPC-187-execution-packet.md)
+Base: 85eb0acffc7c89f717e9ae480e0e853a78a81e10
+Evidence: [review](../reports/RPC-186-review.md)
+Summary: Hosted benchmark passed; routine develop CI replaced by local-first verification.
+Next: Execute one controlled local benchmark on pinned numerical source.
+Handoff: 2026-12-16T13:36:07+02:00 | CHATGPT -> CODEX
