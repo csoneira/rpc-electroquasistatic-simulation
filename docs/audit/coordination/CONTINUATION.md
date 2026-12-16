@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 92
+Sequence: 93
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-181](../reports/RPC-181-execution-packet.md)
-Base: 90ba7aed5eda92fa2bb87c3b0d41dbd512cf2bca
-Evidence: [review](../reports/RPC-180-review.md)
-Summary: All 161 microphysics cases passed; first offline planar Stage 04 assembly implemented.
-Next: Verify Stage 04 CI and advance bounded geometry/output binding.
-Handoff: 2026-12-16T12:58:10+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-182](../reports/RPC-182-execution-packet.md)
+Base: 89aa4b336dd12f9c032517f2a299343954853b07
+Evidence: [review](../reports/RPC-181-review.md)
+Summary: All 177 microphysics cases passed; descriptor-aware Stage 05 output implemented.
+Next: Verify output CI and advance actual-model binding.
+Handoff: 2026-12-16T13:02:03+02:00 | CHATGPT -> CHATGPT
