@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 86
+Sequence: 87
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-175](../reports/RPC-175-execution-packet.md)
-Base: 7f2171742676fe3fbf1d68ed034dea8823b5d940
-Evidence: [review](../reports/RPC-174-review.md)
-Summary: All 99 microphysics cases passed; finite-feed metadata and two regression cases added.
-Next: Verify finite-feed CI and advance optional electrical preprocessing.
-Handoff: 2026-12-16T12:14:25+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-176](../reports/RPC-176-execution-packet.md)
+Base: 52318344f62a17bd999d9f9d9f164e6316214b1c
+Evidence: [review](../reports/RPC-175-review.md)
+Summary: All 101 microphysics cases passed; optional electrical preprocessing implemented.
+Next: Verify Stage 01 CI and advance charge response.
+Handoff: 2026-12-16T12:21:55+02:00 | CHATGPT -> CHATGPT
