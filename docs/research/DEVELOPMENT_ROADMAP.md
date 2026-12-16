@@ -21,7 +21,7 @@ Target versions are proposals for substantial milestones, not automatic publicat
 
 ## Current milestone disposition (2026-12-16)
 
-M1–M4 for v0.4.0 are accepted for the tested finite-feed 2D configuration; [consolidated evidence](../audit/reports/RPC-149-review.md). No further integration or temporal refinement required for that bounded campaign. Prepare final versioned metadata and genuine compatible reference, verify CI and promotion gates, obtain explicit user release approval. Then proceed to v0.5.0 public deposition K contract. Broader limitations remain open; no global solver-default or physical-validation claim.
+M1–M4 for v0.4.0 are accepted for the tested finite-feed 2D configuration; [consolidated evidence](../audit/reports/RPC-149-review.md). No further integration or temporal refinement required for that bounded campaign. Final 0.4.0 metadata, genuine compatible Example 01 reference and exact-head develop CI are verified (RPC150). Complete promotion preflight and PR/test CI, then obtain explicit user release approval. Then proceed to v0.5.0 public deposition K contract. Broader limitations remain open; no global solver-default or physical-validation claim.
 
 ## Priority 1: numerical research (original plan)
 
