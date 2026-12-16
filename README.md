@@ -147,10 +147,9 @@ section transform; off-section sampling is rejected, not silently extruded.
 Native 3D uses its x,y,z grid. No redundant 3D arrays are required in 2D.
 The sampler uses piecewise multilinear reconstruction; use the precise
 difference operation and native numerical descriptors for physical coupling,
-not subtraction of rounded absolute voltages. Numerical access does not yet
-constitute live solver integration or authenticated 3D geometry export.
+not subtraction of rounded absolute voltages. Numerical access does not yet constitute automatic solver integration.
 
-For an existing resolved 2D EQS model, the development adapter
+For an existing resolved 2D or supported 3D EQS model, the development adapter
 `MicrophysicsInputAdapter(model)` caches its geometry and numerical gap
 sampling descriptors. Explicitly capture a matching ordinary or split
 voltage state with `adapter.capture(voltage, time_s=..., state_id=...,
@@ -160,7 +159,10 @@ coordinate methods, the actual incident flux and applied commands,
 `gap_geometry` descriptors. Time and state identity are supplied by the
 caller; the model must already be at the corresponding operation.
 The adapter is currently an explicit snapshot/export path, not an
-automatic solver callback. Actual 3D binding remains pending.
+automatic solver callback. The 3D exporter uses the model's actual resolved
+region extents, disk cylinders and clipped y bounds. Finite-thickness and
+patterned electrode overlays are not yet exported and are explicitly rejected.
+3D irradiation remains uniform as in the current production solver.
 
 ### Ordered implementation modules
 
@@ -173,7 +175,7 @@ Names explicitly identify mandatory interfaces and optional intermediate impleme
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler for 2D/3D snapshots; `step_00_mandatory_input.py`: explicit actual 2D model-state capture; automatic solver callback and 3D geometry binding pending |
+| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D/supported 3D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler; `step_00_mandatory_input.py`: shared actual-model state capture; 3D electrode overlays and automatic solver callback pending |
 | `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Planned |
 | `step_02_optional_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
 | `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |
