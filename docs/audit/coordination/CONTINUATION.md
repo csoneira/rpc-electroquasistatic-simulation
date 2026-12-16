@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 72
+Sequence: 73
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-161](../reports/RPC-161-execution-packet.md)
-Base: 0770b41b08bd16846ce24d25c28bdf3b4a2d14d2
-Evidence: [review](../reports/RPC-160-review.md)
-Summary: F exposes resolved DOMAIN geometry; C generates source-indexed profiles; B distributes them.
-Next: Design F/A contracts and check retired backend dependencies.
-Handoff: 2026-12-16T10:47:58+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-162](../reports/RPC-162-execution-packet.md)
+Base: 9be9d1bde0feae28f9bda6a470820c46a7192a3d
+Evidence: [review](../reports/RPC-161-review.md)
+Summary: Canonical zero-spread K and efficient local operator specified.
+Next: Design F/A and local K contracts; check retired backend dependencies.
+Handoff: 2026-12-16T10:53:46+02:00 | CHATGPT -> CHATGPT
