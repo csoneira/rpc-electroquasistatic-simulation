@@ -135,6 +135,21 @@ An exact zero-spread descriptor bypasses unnecessary profile discretization
 and matrix materialization; it still obeys both interfaces. Irradiation is
 separate from the per-event kernel; source masking never removes receivers.
 
+### Common 2D and 3D interface
+
+The same public quantities are used in both dimensions: HV(t), Phi(x,y,t)
+and V(x,y,z,t), in SI. The development accessor provides `fields.HV(t)`,
+`fields.Phi(x,y,t)`, `fields.V(x,y,z,t)` and
+`fields.delta_V(upper_xyz,lower_xyz,t)` on a bound electrical snapshot.
+Coordinates can be broadcast arrays; time must be the snapshot time.
+Native 2D section coordinates map to global coordinates through the resolved
+section transform; off-section sampling is rejected, not silently extruded.
+Native 3D uses its x,y,z grid. No redundant 3D arrays are required in 2D.
+The sampler uses piecewise multilinear reconstruction; use the precise
+difference operation and native numerical descriptors for physical coupling,
+not subtraction of rounded absolute voltages. Numerical access does not yet
+constitute live solver integration or authenticated 3D geometry export.
+
 ### Ordered implementation modules
 
 All new microphysics modules live in
@@ -146,7 +161,7 @@ Names explicitly identify mandatory interfaces and optional intermediate impleme
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D DOMAIN export; geometry binding and live solver adapter pending |
+| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler for 2D/3D snapshots; live solver binding and 3D geometry export pending |
 | `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Planned |
 | `step_02_optional_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
 | `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |
