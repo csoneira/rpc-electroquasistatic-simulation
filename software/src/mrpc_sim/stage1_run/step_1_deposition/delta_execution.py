@@ -15,6 +15,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, diags
 
 from .deposition_contracts import DepositionError
+from .step_00_mandatory_state import validate_state_identity
 from .deposition_models import ZERO_SPREAD_BACKEND, configured_deposition_backend
 from .step_01_optional_electric_field import (
     evaluate_gap_electric_field, _signed_gap_field, _readonly,
@@ -102,6 +103,8 @@ class DeltaExecution:
             raise DepositionError("with_jacobian must be boolean")
         self._check()
         if mode=="delta_direct":
+            # Implicit F boundary: validate the declaration without a snapshot.
+            validate_state_identity(time_s, state_id, state_kind)
             return DeltaEvaluation(mode,self._direct.evaluate_action(
                 voltage,with_jacobian=with_jacobian),None,None)
 

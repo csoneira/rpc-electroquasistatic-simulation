@@ -40,6 +40,17 @@ def _scalar(value, label):
     return float(a)
 
 
+def validate_state_identity(time_s, state_id, state_kind):
+    """Validate F's scalar state declaration without allocating a snapshot."""
+    time = _scalar(time_s, "time")
+    if time < 0:
+        raise DepositionError("time must be nonnegative")
+    _identifier(state_id, "state ID")
+    if not isinstance(state_kind, str) or state_kind not in ("accepted", "trial"):
+        raise DepositionError("state kind must be accepted or trial")
+    return time
+
+
 def _immutable(value, label):
     """Owned immutable numeric buffer, not a mutable array with a flag."""
     a = _real(value, label)
@@ -188,12 +199,7 @@ class MicrophysicsState:
     flux_Hz_m2: np.ndarray
 
     def __post_init__(self):
-        time = _scalar(self.time_s, "time")
-        if time < 0:
-            raise DepositionError("time must be nonnegative")
-        _identifier(self.state_id, "state ID")
-        if self.state_kind not in ("accepted", "trial"):
-            raise DepositionError("state kind must be accepted or trial")
+        time = validate_state_identity(self.time_s, self.state_id, self.state_kind)
         if not isinstance(self.potential, PotentialSnapshot):
             raise DepositionError("state requires a potential snapshot")
         if not isinstance(self.HV_V, Mapping):
