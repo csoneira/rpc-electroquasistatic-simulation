@@ -11,22 +11,23 @@ from mrpc_sim.stage1_run.step_1_deposition.step_01_optional_source_activity impo
     evaluate_source_activity,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitEQSSolver
-from test_planar_eqs_verification import planar_model
+from test_planar_eqs_verification import planar_model, planar_spec
+from mrpc_sim.stage1_run.step_2_eqs_evolution.simulation import build_model
 
 
 def _field(**overrides):
     args = dict(gap_voltage_drop_V=[[2., -4., 0.], [6., -8., 10.]],
-                gap_length_m=[.5, 2.], E0_V_m=[4., 2.],
+                gap_length_m=[.5, 2.],
                 lateral_xy_m=[[0., 0.], [1., 0.], [2., 0.]])
     return evaluate_gap_electric_field(**{**args, **overrides})
 
 
-def test_signed_fields_per_gap_reference_and_owned_outputs():
+def test_signed_fields_per_gap_length_and_owned_outputs():
     result = _field()
     np.testing.assert_array_equal(result.E_eff_V_m, [[4., -8., 0.], [3., -4., 5.]])
-    np.testing.assert_array_equal(result.E_over_E0, [[1., 2., 0.], [1.5, 2., 2.5]])
+    np.testing.assert_array_equal(result.E_abs_V_m, [[4., 8., 0.], [3., 4., 5.]])
     np.testing.assert_array_equal(result.field_sign, [[1., -1., 0.], [1., -1., 1.]])
-    for value in (result.E_eff_V_m, result.E_over_E0, result.field_sign, result.lateral_xy_m):
+    for value in (result.E_eff_V_m, result.E_abs_V_m, result.field_sign, result.lateral_xy_m):
         with pytest.raises(ValueError):
             value.setflags(write=True)
 
@@ -41,10 +42,10 @@ def test_real_split_state_field_and_masks(dimension):
     g = bound.gap_geometry
     result = evaluate_gap_electric_field(
         gap_voltage_drop_V=bound.gap_voltage_drop_V, gap_length_m=g.gap_length_m,
-        E0_V_m=model.E0, lateral_xy_m=g.lateral_xy_m)
+        lateral_xy_m=g.lateral_xy_m)
     expected = SplitEQSSolver(model).fields(native).reshape(result.E_eff_V_m.shape)
     np.testing.assert_array_equal(result.E_eff_V_m, expected)
-    np.testing.assert_array_equal(result.E_over_E0, np.abs(expected)/model.E0)
+    np.testing.assert_array_equal(result.E_abs_V_m, np.abs(expected))
     masks = evaluate_source_activity(E_eff_V_m=result.E_eff_V_m,
         flux_Hz_m2=bound.state.flux_Hz_m2, patch_area_m2=g.patch_area_m2,
         blocked=g.blocked)
@@ -52,13 +53,41 @@ def test_real_split_state_field_and_masks(dimension):
     np.testing.assert_array_equal(masks.jacobian_required, masks.current_required)
 
 
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_same_actual_trial_field_independent_of_nominal_operating_point(dimension):
+    # Two configured HV scales, identical instantaneous prescribed values
+    # and identical trial potentials. No claim about converged physics.
+    spec_a = planar_spec(dimension, 2, active=True)
+    spec_b = planar_spec(dimension, 2, active=True)
+    spec_b.cfg["electrical"]["voltage_per_gap_V"] *= 2.
+    a, b = build_model(spec_a), build_model(spec_b)
+    assert b.E0 == 2.*a.E0
+    a.apply_operations(hv_scale=1., flux_scale=.25)
+    b.apply_operations(hv_scale=.5, flux_scale=.25)
+    np.testing.assert_array_equal(a.fixed_idx, b.fixed_idx)
+    np.testing.assert_array_equal(a.fixed_V, b.fixed_V)
+    trial = np.linspace(-100., 100., a.N)
+    trial[a.fixed_idx] = a.fixed_V
+    results = []
+    for model in (a, b):
+        bound = MicrophysicsInputAdapter(model).capture(
+            trial, time_s=.001, state_id="trial", state_kind="trial")
+        g = bound.gap_geometry
+        results.append(evaluate_gap_electric_field(
+            gap_voltage_drop_V=bound.gap_voltage_drop_V,
+            gap_length_m=g.gap_length_m, lateral_xy_m=g.lateral_xy_m))
+    assert np.any(results[0].E_abs_V_m > 0)
+    for name in ("E_eff_V_m", "E_abs_V_m", "field_sign", "lateral_xy_m"):
+        np.testing.assert_array_equal(getattr(results[0], name), getattr(results[1], name))
+
+
 @pytest.mark.parametrize("override", [
     {"gap_voltage_drop_V": [1., 2.]},
     {"gap_voltage_drop_V": [[True, False, True], [False, True, False]]},
     {"gap_length_m": 0.},
     {"gap_length_m": [1., 2., 3.]},
-    {"E0_V_m": -1.},
-    {"E0_V_m": np.nan},
+    {"gap_length_m": -1.},
+    {"gap_length_m": np.nan},
     {"lateral_xy_m": [[0., 0.]]},
 ])
 def test_bad_field_inputs_rejected(override):
@@ -73,7 +102,7 @@ def test_division_before_float64_rounding():
     dv = np.longdouble(np.finfo(float).max)*2
     result = evaluate_gap_electric_field(
         gap_voltage_drop_V=np.array([[dv]], dtype=np.longdouble),
-        gap_length_m=4., E0_V_m=1., lateral_xy_m=[[0., 0.]])
+        gap_length_m=4., lateral_xy_m=[[0., 0.]])
     assert result.E_eff_V_m[0, 0] == np.finfo(float).max/2
 
 

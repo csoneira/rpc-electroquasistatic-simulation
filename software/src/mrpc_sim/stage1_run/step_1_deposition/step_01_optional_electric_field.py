@@ -40,23 +40,24 @@ class GapElectricField:
     """Immutable outputs indexed (gap, *lateral_shape), with global x,y in SI.
 
     E_eff is the historical signed gap voltage gradient, not the physical
-    Cartesian vector E=-grad(V). E_over_E0 is its normalized magnitude.
+    Cartesian vector E=-grad(V). E_abs_V_m is its physical magnitude.
     The gap axis retains the caller's ordering; no geometry is inferred.
     """
     lateral_xy_m: np.ndarray
     E_eff_V_m: np.ndarray
-    E_over_E0: np.ndarray
+    E_abs_V_m: np.ndarray
     field_sign: np.ndarray
 
 
 def evaluate_gap_electric_field(*, gap_voltage_drop_V, gap_length_m,
-                                E0_V_m, lateral_xy_m):
-    """Compute signed (V_upper - V_lower)/d and abs(E_eff)/E0.
+                                lateral_xy_m):
+    """Compute signed (V_upper - V_lower)/d and its magnitude in V/m.
 
     Supply the precision-safe voltage differences directly from the input
     boundary (or an equivalent external provider). Divide before rounding
     to the existing solver float64 field convention. Denominators must be
     finite and positive; no clipping or activity-dependent field masking.
+    No nominal operating field or voltage enters this calculation.
     Both 2D and 3D use this same numerical interface.
     """
     dv = _real(gap_voltage_drop_V, "gap voltage drop")
@@ -66,12 +67,10 @@ def evaluate_gap_electric_field(*, gap_voltage_drop_V, gap_length_m,
     if xy.shape != dv.shape[1:] + (2,):
         raise DepositionError("lateral coordinates must match lateral shape with final x,y axis")
     length = _gap_parameter(gap_length_m, dv.shape, "gap length")
-    E0 = _gap_parameter(E0_V_m, dv.shape, "reference field")
     with np.errstate(over="ignore", invalid="ignore", divide="ignore", under="ignore"):
         E = np.asarray(dv / length, dtype=float)
-        ratio = np.asarray(np.abs(E) / E0, dtype=float)
         xy = np.asarray(xy, dtype=float)
-    if not all(np.all(np.isfinite(v)) for v in (E, ratio, xy)):
+    if not all(np.all(np.isfinite(v)) for v in (E, xy)):
         raise DepositionError("electrical preprocessing output must be finite")
-    return GapElectricField(_readonly(xy), _readonly(E), _readonly(ratio),
+    return GapElectricField(_readonly(xy), _readonly(E), _readonly(np.abs(E)),
                             _readonly(np.sign(E)))

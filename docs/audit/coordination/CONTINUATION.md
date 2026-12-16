@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 87
+Sequence: 88
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-176](../reports/RPC-176-execution-packet.md)
-Base: 52318344f62a17bd999d9f9d9f164e6316214b1c
-Evidence: [review](../reports/RPC-175-review.md)
-Summary: All 101 microphysics cases passed; optional electrical preprocessing implemented.
-Next: Verify Stage 01 CI and advance charge response.
-Handoff: 2026-12-16T12:21:55+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-177](../reports/RPC-177-execution-packet.md)
+Base: d44d64c350ca648ce7ebdbcc20051d6ce67d12ac
+Evidence: [review](../reports/RPC-176-review.md)
+Summary: User removed nominal field dependence; Stage 01 now uses physical field only.
+Next: Verify revised CI and implement absolute-field charge response.
+Handoff: 2026-12-16T12:31:05+02:00 | CHATGPT -> CHATGPT
