@@ -2,6 +2,21 @@
 
 All official releases follow [Semantic Versioning 2.0.0](https://semver.org/). The authoritative released revision is the immutable Git tag; scientific provenance is recorded independently in the result manifests.
 
+## 0.4.0 (proposed, unreleased)
+
+### Fixed
+
+- Ordinary active 2D Newton convergence accepts a provisional balanced trial only with a fresh subsequent convergence certificate.
+- Precision-safe split-potential and grouped capacitive switching recovery preserve strict realized charge/current checks, including adjacent rounded companion handling at exact nearest residuals.
+- Genuine Example 01 reference provenance regenerated after numerical corrections; strict relocated read-only analysis and existing regression assertions preserved.
+
+### Numerical verification and scope
+
+- One unseeded compact finite-feed 2D electrical cycle reached 11,000 s with 414 accepted native supersteps and no rejection. Experimental grouped split and growth settings remain opt-in for the documented configuration; product defaults and acceptance tolerances unchanged.
+- Three matched temporal levels independently certified all 6,210 returned advances, both HV impulses and both flux-only transitions per level. All 170 adjacent-level accuracy gates and nine selected observed-order gates passed. See [consolidated evidence](docs/audit/reports/RPC-149-review.md).
+- This is discrete numerical verification, not independent microscopic closure, spatial convergence, equilibrium, arbitrary active 3D or experimental validation. All fourteen [scientific limitations](docs/research/SCIENTIFIC_LIMITATIONS.md) retain their broader open scope.
+- Final 0.4.0 metadata changes the simulation-input digest. The versioned candidate needs genuine compatible reference generation and exact-head CI before promotion. An official release requires explicit user authorization and verified annotated tag on main; this entry is preparatory only.
+
 ## 0.3.0
 
 First release planned under the permanent develop → test → main workflow. Release publication and date are determined by the verified annotated tag `v0.3.0`, not by this preparatory changelog entry.

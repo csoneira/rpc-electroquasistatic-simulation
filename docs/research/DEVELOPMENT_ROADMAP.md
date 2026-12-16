@@ -19,7 +19,11 @@ Adopted as a development objective on 2026-12-15. Stable baseline: immutable v0.
 
 Target versions are proposals for substantial milestones, not automatic publication commitments. Compatible corrections can use patch versions. Work sequentially on develop; promote coherent release candidates through test and main only with exact CI, genuine compatible example references, independent evidence, user release approval and immutable annotated tags. Do not change package metadata early simply to label a work package: it changes the simulation-input digest. Maintain stable public interfaces unless a documented migration is approved. No version changes in the first diagnostic.
 
-## Priority 1: numerical research
+## Current milestone disposition (2026-12-16)
+
+M1–M4 for v0.4.0 are accepted for the tested finite-feed 2D configuration; [consolidated evidence](../audit/reports/RPC-149-review.md). No further integration or temporal refinement required for that bounded campaign. Prepare final versioned metadata and genuine compatible reference, verify CI and promotion gates, obtain explicit user release approval. Then proceed to v0.5.0 public deposition K contract. Broader limitations remain open; no global solver-default or physical-validation claim.
+
+## Priority 1: numerical research (original plan)
 
 SL-01/02 are demonstrated finite-feed failures, not yet proven to share a cause. SL-03/04/11 are closely related acceptance requirements; SL-08 precision-safe history is needed wherever reconstructing split-state balances requires it. Distinguish representability, algebraic conditioning, nonlinear line search, physical source model, temporal truncation error and discrete spatial error. Do not change physical supply waveforms, geometry, material values, closure, tolerance or default policy to conceal failure. Predeclare quantitative criteria before certification, retain negative results and source/step histories. A passing compact 2D cycle does not certify arbitrary 3D.
 
