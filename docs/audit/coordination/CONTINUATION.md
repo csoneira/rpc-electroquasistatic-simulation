@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 71
+Sequence: 72
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-160](../reports/RPC-160-execution-packet.md)
-Base: ec1d2dc438aa59f0e5d7dc5911b053382dc29e97
-Evidence: [review](../reports/RPC-159-review.md)
-Summary: F/A mandatory; E/D/C coordinate-aware, geometry-independent; B optional. CI only reference digest failure.
+Packet: [RPC-161](../reports/RPC-161-execution-packet.md)
+Base: 0770b41b08bd16846ce24d25c28bdf3b4a2d14d2
+Evidence: [review](../reports/RPC-160-review.md)
+Summary: F exposes resolved DOMAIN geometry; C generates source-indexed profiles; B distributes them.
 Next: Design F/A contracts and check retired backend dependencies.
-Handoff: 2026-12-16T10:38:49+02:00 | CHATGPT -> CHATGPT
+Handoff: 2026-12-16T10:47:58+02:00 | CHATGPT -> CHATGPT
