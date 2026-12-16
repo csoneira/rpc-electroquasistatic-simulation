@@ -1,0 +1,321 @@
+"""Optional Stage 04: conservative assembly for unobstructed planar gaps.
+
+Offline physical K only. No EQS nodes, flux or implicit solver integration.
+Source profiles are constant within declared source rectangles (evaluated at
+their centroids); the receiving integral retains the source-position
+correlation. Only exported 3D rectangular gas/plate supports are accepted.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import fsum
+from types import MappingProxyType
+import warnings
+
+import numpy as np
+from scipy.integrate import quad, IntegrationWarning
+from scipy.sparse import coo_matrix, csc_matrix
+
+from .deposition_contracts import DepositionError
+from .step_00_mandatory_domain_geometry import DomainGeometry3D
+from .step_03_optional_deposition_profiles import (
+    SourceDepositionProfiles, ZeroSpreadProfile, TabulatedOffsetProfile,
+    SeparableOffsetProfile,
+)
+from .step_05_mandatory_physical_kernel import (
+    PlanarSurfaceChart, RectangularPatch, PlanarPatchLayout, PhysicalPlanarKernel,
+)
+from .step_01_optional_electric_field import _readonly
+
+_TOL = 1e-10
+
+
+def _positive_overlap(a, b):
+    return all(min(a[i+1], b[i+1]) > max(a[i], b[i])
+               for i in range(0, len(a), 2))
+
+
+def _contains(outer, inner):
+    return all(outer[i] <= inner[i] < inner[i+1] <= outer[i+1]
+               for i in range(0, len(outer), 2))
+
+
+def _box(region):
+    geometry = region["geometry"]
+    return (geometry.get("type") == "box"
+            or (geometry.get("type") == "xz_extrusion"
+                and geometry.get("cross_section", {}).get("type") == "box"))
+
+
+@dataclass(frozen=True)
+class PlanarGapSupport:
+    """Derived from a resolved DOMAIN export; not a new geometry builder.
+
+    IDs name the physical gas/plate interface, independently of tessellation.
+    The input export is assumed to originate from the trusted input adapter;
+    this primitive does not cryptographically authenticate forged snapshots.
+    """
+    geometry_id: str
+    gap_id: str
+    footprint_xy_m: tuple
+    domain_xy_m: tuple
+    source_chart: PlanarSurfaceChart
+    lower_chart: PlanarSurfaceChart
+    upper_chart: PlanarSurfaceChart
+
+
+def planar_gap_support(domain, gap_id):
+    """Derive a single unobstructed rectangular gas gap and its two plates.
+
+    Conservative rejection of overlapping region bounds, including any
+    spacers/closures. Require actual adjacent, covering rectangular
+    resistive plates and a complete gas interval in the exported DOMAIN.
+    No extrapolation across clipped-away plates or inferred surfaces.
+    """
+    if not isinstance(domain, DomainGeometry3D):
+        raise DepositionError("planar assembly requires resolved 3D DOMAIN geometry")
+    matches = [g for g in domain.gas_gaps if g["region_id"] == gap_id]
+    if len(matches) != 1 or not _box(matches[0]):
+        raise DepositionError("require a unique rectangular gas gap")
+    gap = matches[0]
+    b = tuple(gap["bounds_xyz_m"])
+    db = tuple(domain.bounds_xyz_m)
+    if not _contains(db, b) or not db[4] < b[4] < b[5] < db[5]:
+        raise DepositionError("gap and both interfaces must lie inside DOMAIN")
+    if any(_positive_overlap(b, tuple(r["bounds_xyz_m"]))
+           for r in domain.regions if r is not gap):
+        raise DepositionError("obstructed gas gap is outside planar assembly scope")
+    plates = []
+    for side, z, edge in (("lower", b[4], 5), ("upper", b[5], 4)):
+        candidates = [r for r in domain.regions
+                      if r["role"] == "resistive_plate" and _box(r)
+                      and r["object_id"] == gap["object_id"]
+                      and r["bounds_xyz_m"][edge] == z
+                      and _contains(tuple(r["bounds_xyz_m"][:4]), b[:4])]
+        if len(candidates) != 1:
+            raise DepositionError("require one adjacent covering rectangular plate")
+        plate = candidates[0]
+        # Reject any competing solid at the interface, even if its volume
+        # lies wholly outside the gap. Conservative bounds, not ray tracing.
+        if any(r is not gap and r is not plate
+               and r["bounds_xyz_m"][4] <= z <= r["bounds_xyz_m"][5]
+               and _positive_overlap(b[:4], tuple(r["bounds_xyz_m"][:4]))
+               for r in domain.regions):
+            raise DepositionError("ambiguous planar interface")
+        plates.append(plate)
+
+    def chart(sid, z):
+        return PlanarSurfaceChart(domain.geometry_id, sid, (0., 0., z),
+                                  (1., 0., 0.), (0., 1., 0.))
+
+    return PlanarGapSupport(
+        domain.geometry_id, gap_id, b[:4], db[:4],
+        chart(gap_id+":incident", b[4]+.5*(b[5]-b[4])),
+        chart(gap_id+":"+plates[0]["region_id"]+":lower", b[4]),
+        chart(gap_id+":"+plates[1]["region_id"]+":upper", b[5]),
+    )
+
+
+def _axis_delta(a, b):
+    return max(0., min(a[1], b[1])-max(a[0], b[0]))/(a[1]-a[0])
+
+
+def _axis_table(a, b, edges):
+    """Exact mean destination fraction for a uniform offset cell.
+
+    Integrate overlap length of source interval and translated destination
+    over each offset interval. The integrand is piecewise linear, with
+    breakpoints at the four differences of source/receiver edges.
+    """
+    out = []
+    width = a[1]-a[0]
+    breaks = sorted({v-u for v in b for u in a})
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        points = [lo, *(v for v in breaks if lo < v < hi), hi]
+        def overlap(d):
+            return max(0., min(a[1], b[1]-d)-max(a[0], b[0]-d))/width
+        out.append(fsum(.5*(overlap(x)+overlap(y))*((y-x)/(hi-lo))
+                        for x, y in zip(points[:-1], points[1:])))
+    return np.asarray(out)
+
+
+def _axis_continuous(shape, axis, a, b):
+    scale = shape.scale_xy_m[axis]
+    norm = shape._norm[axis]
+    half = (np.inf if shape.half_width_xy_m is None
+            else shape.half_width_xy_m[axis])
+    width = a[1]-a[0]
+
+    def mass(t):
+        pos = a[0]+width*t
+        lo, hi = max(b[0]-pos, -half), min(b[1]-pos, half)
+        if lo >= hi:
+            return 0.
+        with np.errstate(over="ignore", under="ignore", divide="ignore"):
+            return shape._interval(np.float64(lo)/scale,
+                                   np.float64(hi)/scale)/norm
+
+    # Resolve boundary transitions in the dimensionless integration
+    # coordinate, including narrow distributions and intrinsic caps.
+    offsets = [0., -scale, scale, -4*scale, 4*scale, -8*scale, 8*scale]
+    if np.isfinite(half):
+        offsets.extend((-half, half))
+    points = sorted({(edge+offset-a[0])/width for edge in b for offset in offsets
+                     if a[0] < edge+offset < a[1]})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", IntegrationWarning)
+        try:
+            val, err = quad(mass, 0., 1., points=points, epsabs=1e-13,
+                            epsrel=1e-10, limit=max(100, 4*len(points)))
+        except IntegrationWarning as exc:
+            raise DepositionError("continuous source averaging did not converge") from exc
+    if not np.isfinite(val) or not np.isfinite(err) or err > _TOL:
+        raise DepositionError("continuous source averaging did not converge")
+    return val
+
+
+def averaged_profile_mass(shape, source_bounds_xy_m, receiver_bounds_xy_m):
+    """Unit-mass profile fraction averaged over a uniform source rectangle.
+
+    Exact delta and piecewise-constant table integration; continuous
+    separable quadrature. Rectangle limits are finite physical coordinates.
+    No detector clipping/renormalization or independent point sampling.
+    """
+    def bounds(v):
+        a = np.asarray(v)
+        if a.shape != (4,) or a.dtype.kind not in "iuf":
+            raise DepositionError("require finite real rectangle bounds")
+        a = tuple(map(float, a))
+        if not all(np.isfinite(a)) or not (a[0]<a[1] and a[2]<a[3]):
+            raise DepositionError("require finite ordered rectangle bounds")
+        if not all(np.isfinite(a[i+1]-a[i]) for i in (0, 2)):
+            raise DepositionError("rectangle widths must be finite")
+        return a
+    s, r = bounds(source_bounds_xy_m), bounds(receiver_bounds_xy_m)
+    if isinstance(shape, ZeroSpreadProfile):
+        val = _axis_delta(s[:2], r[:2])*_axis_delta(s[2:], r[2:])
+    elif isinstance(shape, TabulatedOffsetProfile):
+        x = _axis_table(s[:2], r[:2], shape.x_edges_m)
+        y = _axis_table(s[2:], r[2:], shape.y_edges_m)
+        val = y @ shape.cell_mass @ x
+    elif isinstance(shape, SeparableOffsetProfile):
+        val = (_axis_continuous(shape, 0, s[:2], r[:2])
+               * _axis_continuous(shape, 1, s[2:], r[2:]))
+    else:
+        raise DepositionError("unsupported intrinsic profile")
+    if not np.isfinite(val) or not -_TOL <= val <= 1.+_TOL:
+        raise DepositionError("invalid averaged profile fraction")
+    return float(val)
+
+
+@dataclass(frozen=True, eq=False)
+class ComponentChargeAccounting:
+    input_C_per_event: np.ndarray
+    received_C_per_event: np.ndarray
+    escaped_C_per_event: np.ndarray
+    unassigned_C_per_event: np.ndarray
+
+
+@dataclass(frozen=True, eq=False)
+class PlanarProfileAssembly:
+    kernel: PhysicalPlanarKernel
+    accounting: object
+    # Retain exact descriptor association for reassembly, not a claim that
+    # generic finite-cell projection preserves a delta under refinement.
+    profiles: SourceDepositionProfiles
+    receiver_sides: object
+
+
+def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
+                             receiver_sides, provenance, validity, state_id):
+    """Assemble a single-gap offline K with signed per-component accounting.
+
+    Caller explicitly maps each component/source to lower or upper receiver
+    (or 'none' for zero charge). This is not a polarity inference. Source
+    patches are in C order of the profile lateral axes; coordinates must
+    match centroids. Only per-gap incident normalization is supported here.
+    Receiver patches may omit coverage; within-DOMAIN omissions are
+    unassigned, outside-DOMAIN fractions escaped. No silent redistribution.
+    """
+    support = planar_gap_support(domain, gap_id)
+    if (not isinstance(profiles, SourceDepositionProfiles)
+            or profiles.gap_ids != (gap_id,)
+            or profiles.event_basis != "incident_per_gap"):
+        raise DepositionError("require matching single-gap per-gap event profiles")
+    for layout, role in ((source, "source"), (receiver, "receiver")):
+        if (not isinstance(layout, PlanarPatchLayout) or layout.role != role
+                or layout.geometry_id != support.geometry_id):
+            raise DepositionError("layout role or DOMAIN identity mismatch")
+        charts = ((support.source_chart,) if role == "source"
+                  else (support.lower_chart, support.upper_chart))
+        for patch in layout.patches:
+            if patch.chart not in charts or not _contains(
+                    support.footprint_xy_m, patch.bounds_uv_m):
+                raise DepositionError("patch outside derived physical support")
+    xy = profiles.lateral_xy_m.reshape(-1, 2)
+    if len(source.patches) != len(xy):
+        raise DepositionError("source count must match profile coordinates")
+    for point, patch in zip(xy, source.patches):
+        x0,x1,y0,y1 = patch.bounds_uv_m
+        centroid = np.array([x0+.5*(x1-x0), y0+.5*(y1-y0)])
+        if not np.array_equal(point, centroid):
+            raise DepositionError("profile coordinates must match ordered source centroids")
+    if set(receiver_sides) != {c.component_id for c in profiles.components}:
+        raise DepositionError("explicit receiver side required for every component")
+    n, m = len(source.patches), len(receiver.patches)
+    area = receiver.area_m2
+    mats, accounts, side_map = {}, {}, {}
+    total = csc_matrix((m,n), dtype=float)
+    for c in profiles.components:
+        q = c.charge_C_per_event.ravel()
+        sides = receiver_sides[c.component_id]
+        sides = (sides,)*n if isinstance(sides, str) else tuple(sides)
+        if len(sides)!=n or any(s not in ("lower","upper","none") for s in sides):
+            raise DepositionError("receiver side must be lower, upper or none")
+        if any(s=="none" and v!=0. for s,v in zip(sides,q)):
+            raise DepositionError("nonzero component requires explicit receiver side")
+        side_map[c.component_id] = sides
+        rows,cols,data = [],[],[]
+        received, escaped, unassigned = (np.zeros(n) for _ in range(3))
+        for j, (patch, charge, side) in enumerate(zip(source.patches,q,sides)):
+            if charge == 0.:
+                continue
+            index = np.unravel_index(j, c.charge_C_per_event.shape)
+            shape = c.profile_at(index).shape
+            b = patch.bounds_uv_m
+            chart = support.lower_chart if side=="lower" else support.upper_chart
+            mass_in = averaged_profile_mass(shape,b,support.domain_xy_m)
+            fractions = []
+            for i, target in enumerate(receiver.patches):
+                if target.chart != chart:
+                    continue
+                frac = averaged_profile_mass(shape,b,target.bounds_uv_m)
+                if frac < 0.:
+                    raise DepositionError("negative receiver fraction")
+                if frac:
+                    value = charge*frac/area[i]
+                    if not np.isfinite(value) or value==0.:
+                        raise DepositionError("receiver density not representable")
+                    rows.append(i); cols.append(j); data.append(value)
+                    fractions.append(frac)
+            assigned = fsum(fractions)
+            if not -_TOL <= assigned <= mass_in+_TOL:
+                raise DepositionError("receiver coverage exceeds in-DOMAIN fraction")
+            received[j] = charge*assigned
+            escaped[j] = charge*(1.-mass_in)
+            unassigned[j] = charge*(mass_in-assigned)
+        k = coo_matrix((data,(rows,cols)),shape=(m,n)).tocsc()
+        actual = np.asarray(area @ k).ravel()
+        if (np.any(~np.isfinite(actual))
+                or np.any(np.abs(actual-received)>_TOL*np.abs(q))
+                or np.any(np.abs(actual+escaped+unassigned-q)>_TOL*np.abs(q))):
+            raise DepositionError("species charge accounting failed")
+        mats[c.component_id] = k
+        total = total+k
+        accounts[c.component_id] = ComponentChargeAccounting(
+            *(_readonly(v) for v in (q, actual, escaped, unassigned)))
+    kernel = PhysicalPlanarKernel(total, source=source, receiver=receiver,
+        event_basis=profiles.event_basis, provenance=provenance, validity=validity,
+        state_id=state_id, components=mats)
+    return PlanarProfileAssembly(kernel,MappingProxyType(accounts),profiles,
+                                 MappingProxyType(side_map))
