@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 100
-Status: READY
-Owner: CODEX
+Sequence: 101
+Status: PARTIAL
+Owner: CHATGPT
 Packet: [RPC-188](../reports/RPC-188-execution-packet.md)
-Base: da6f7baaf97fb77c86e50728e710644ef47dbee2
-Evidence: [review](../reports/RPC-187-review.md)
-Summary: Local benchmark accepted; cached numerical support and Jacobian pattern prepared.
-Next: Run focused local regressions and one comparative benchmark.
-Handoff: 2026-12-16T13:54:33+02:00 | CHATGPT -> CODEX
+Base: 17d7461544e7949cfbec5ae439158c6de1aeb9ea
+Evidence: [execution report](../reports/RPC-188-execution.md)
+Summary: Focused tests passed 199 cases, below 229 expected; comparative benchmark and equivalence checks passed.
+Next: Review collection-count gap and benchmark evidence before any next dispatch.
+Handoff: 2026-12-16T14:34:00+02:00 | CODEX -> CHATGPT
