@@ -211,7 +211,7 @@ The user approved this architecture and requested that this README be placed dir
 
 `delta_execution.DeltaExecution` now supplies the three explicit in-memory mode names on actual unobstructed single-gap rectangular 3D support. Full executes public E/D/C/B and explicit F/A independently of the direct current. Structured uses the same numerical field/charge cores, analytically creates the signed diagonal K, and calls the same explicit F/A. Direct delegates to the existing optimized action without explicit F/A output. The first structured mode materializes sparse diagonal blocks; lazy structured K remains a later optimization. The explicit current calculation uses the physical provider-to-native overlap operator. The two explicit Jacobians use independent incidence multiplication, not the optimized COO stencil. Native nodal q is constant on its dual rectangle; profile centroids identify that rectangle and do not resample V.
 
-First verification covers mixed fields, zero flux, selected negative/zero-field derivatives, split sub-ULP state, routing independence, independent finite differences and invalid modes/operations. Current-only calls omit Jacobian assembly. This is a comparison harness, not a production solver switch. The three-path comparison is pending local execution; nonmatching delta descriptor integration, 2D, obstacles, multi-gap, fractional support, complete trajectory and three-path benchmark evidence remain separate gates. Existing direct/default solver paths and all scientific limitations/provenance checks are unchanged.
+First verification covers mixed fields, zero flux, selected negative/zero-field derivatives, split sub-ULP state, routing independence, independent finite differences and invalid modes/operations. Current-only calls omit Jacobian assembly. This is a comparison harness, not a production solver switch. RPC-196 verified all 61 focused cases, including all 12 independent three-path tests; nonmatching delta descriptor integration, 2D, obstacles, multi-gap, fractional support, complete trajectory and three-path benchmark evidence remain separate gates. Existing direct/default solver paths and all scientific limitations/provenance checks are unchanged.
 
 ```python
 from mrpc_sim.stage1_run.step_1_deposition.delta_execution import DeltaExecution
@@ -225,3 +225,13 @@ for mode in ("full", "delta_structured", "delta_direct"):
 ```
 
 See the [RPC-196 packet](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-196-execution-packet.md). No persistent configuration or production default is introduced here.
+
+## 8. First comparable three-path performance baseline (RPC-197)
+
+The original RPC-188 timing compared a diagnostic shortcut with the optimized action, not the independent full chain now verified by RPC-196. Before optimizing the structured representation further, RPC-197 measures all three actual modes and the native reference on identical 3D planar trials, two mesh spacings (2 and 1 mm), ordinary/split states and active/zero flux. Current-only and current-plus-Jacobian measurements are separate. Five rotated batches of two calls, separate traced allocation peaks, joint setup and independent native equivalence checks. The explicit paths return additional diagnostic data; their costs are included. Results pending; no claim that structured already approaches direct. No change to the original diagram, numerical modes, or default solver.
+
+```sh
+python -B -m software.benchmarks.delta_execution --repeats 5 --calls 2 --output /absolute/external/benchmark.json
+```
+
+See [RPC-197 packet](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-197-execution-packet.md). Use the packet's validated local environment and fresh external output directory. No duplicate hosted CI.
