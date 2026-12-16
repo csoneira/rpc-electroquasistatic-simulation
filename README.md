@@ -146,7 +146,7 @@ Names explicitly identify mandatory interfaces and optional intermediate impleme
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py`: numerical snapshot contract; DOMAIN authority and solver adapter pending |
+| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D DOMAIN export; geometry binding and live solver adapter pending |
 | `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Planned |
 | `step_02_optional_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
 | `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |
