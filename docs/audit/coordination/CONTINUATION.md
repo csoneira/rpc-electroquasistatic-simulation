@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 119
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-197](../reports/RPC-197-execution-packet.md)
-Base: 8a4b38909be101e50d468dcd2db92b637c612362
-Evidence: [execution report](../reports/RPC-197-execution.md)
-Summary: Eight matched three-path cases passed 80 numerical checks and 16 species-kernel comparisons.
-Next: Review the pinned baseline before structured optimization.
-Handoff: 2026-12-16T17:13:40+02:00 | CODEX -> CHATGPT
+Sequence: 120
+Status: READY
+Owner: CODEX
+Packet: [RPC-198](../reports/RPC-198-execution-packet.md)
+Base: 1d9f9e7adc86ee93c76c6d9c009c803e33a2717a
+Evidence: [review](../reports/RPC-197-review.md)
+Summary: Three-path baseline accepted; structured delta now lazy with explicit F/A.
+Next: Verify identity support, lazy kernel and complete current accounting.
+Handoff: 2026-12-16T17:16:45+02:00 | CHATGPT -> CODEX

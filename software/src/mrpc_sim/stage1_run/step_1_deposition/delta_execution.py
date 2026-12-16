@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.sparse import coo_matrix, diags, vstack
+from scipy.sparse import coo_matrix, diags
 
 from .deposition_contracts import DepositionError
 from .deposition_models import ZERO_SPREAD_BACKEND, configured_deposition_backend
@@ -21,7 +21,6 @@ from .step_01_optional_source_activity import evaluate_source_activity
 from .step_02_optional_charge_response import evaluate_charge_response, _charge_response_values
 from .step_03_optional_deposition_profiles import ZeroSpreadProfile, paired_charge_profiles
 from .step_04_optional_physical_kernel_assembly import assemble_planar_profiles
-from .step_05_mandatory_physical_kernel import PhysicalPlanarKernel
 from .step_05_mandatory_planar_eqs_output import PlanarEQSOutputBinding
 from .step_05_mandatory_local_eqs_output import LocalEQSOutputBinding, LocalEQSAction
 from .step_05_mandatory_kernel_projection import _finite
@@ -52,8 +51,8 @@ class DeltaExecution:
     Native nodal q is treated as constant over its authenticated dual
     rectangle. C/B use the rectangle centroid only to identify that
     support; do not resample the electrical field at the centroid.
-    The structured first implementation materializes diagonal blocks;
-    future lazy structured K is an optimization, not a different law.
+    Structured K stores the exact matched charge/sign/area descriptor;
+    explicit matrices are materialized only for inspection.
     """
     def __init__(self, model):
         self._model = model
@@ -146,20 +145,15 @@ class DeltaExecution:
                     validity="matched native single-gap planar support",state_id=inp.state.state_id)
                 return assembly.kernel
 
-            density = _finite(mag/source.area_m2,"structured delta density")
-            def blocks(lo,hi):
-                return vstack((diags(lo,format="csc"),diags(hi,format="csc")),format="csc")
-            ions = blocks(np.where(p>0,density,0.),np.where(p<0,density,0.))
-            electrons = blocks(np.where(p<0,-density,0.),np.where(p>0,-density,0.))
-            return PhysicalPlanarKernel(ions+electrons,source=source,receiver=receiver,
-                event_basis="incident_per_gap",provenance="analytic matched delta",
-                validity="matched native single-gap planar support",state_id=inp.state.state_id,
-                components={"positive_ion":ions,"electron":electrons})
+            return self._planar.matched_delta_kernel(charge_C_per_event=mag,
+                field_sign=p,state_id=inp.state.state_id)
 
-        # A computes the current from the independently constructed physical K.
-        # Neither path calls the direct action to calculate its reference current.
-        output = self._planar.evaluate(voltage,time_s=time_s,state_id=state_id,
-                                       state_kind=state_kind,provider=provider)
+        # Both explicit modes use Tool A to assemble independent currents.
+        # Full retains general overlap; structured uses certified identity.
+        evaluate_output = (self._planar.evaluate if mode=="full"
+                           else self._planar.evaluate_matched_delta)
+        output = evaluate_output(voltage,time_s=time_s,state_id=state_id,
+                                 state_kind=state_kind,provider=provider)
         self._check()
         native_rates = np.zeros(q.size)
         native_rates[self._slots] = output.input_event_rate_Hz

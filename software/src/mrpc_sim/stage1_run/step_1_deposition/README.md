@@ -228,10 +228,24 @@ See the [RPC-196 packet](https://github.com/csoneira/rpc-electroquasistatic-simu
 
 ## 8. First comparable three-path performance baseline (RPC-197)
 
-The original RPC-188 timing compared a diagnostic shortcut with the optimized action, not the independent full chain now verified by RPC-196. Before optimizing the structured representation further, RPC-197 measures all three actual modes and the native reference on identical 3D planar trials, two mesh spacings (2 and 1 mm), ordinary/split states and active/zero flux. Current-only and current-plus-Jacobian measurements are separate. Five rotated batches of two calls, separate traced allocation peaks, joint setup and independent native equivalence checks. The explicit paths return additional diagnostic data; their costs are included. Results pending; no claim that structured already approaches direct. No change to the original diagram, numerical modes, or default solver.
+The original RPC-188 timing compared a diagnostic shortcut with the optimized action, not the independent full chain now verified by RPC-196. Before optimizing the structured representation further, RPC-197 measures all three actual modes and the native reference on identical 3D planar trials, two mesh spacings (2 and 1 mm), ordinary/split states and active/zero flux. Current-only and current-plus-Jacobian measurements are separate. Five rotated batches of two calls, separate traced allocation peaks, joint setup and independent native equivalence checks. The explicit paths return additional diagnostic data; their costs are included. RPC-197 completed successfully; see the measured baseline below. No change to the original diagram, numerical modes, or default solver.
 
 ```sh
 python -B -m software.benchmarks.delta_execution --repeats 5 --calls 2 --output /absolute/external/benchmark.json
 ```
 
 See [RPC-197 packet](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-197-execution-packet.md). Use the packet's validated local environment and fresh external output directory. No duplicate hosted CI.
+
+## 9. Measured baseline and lazy structured optimization (RPC-197/RPC-198)
+
+[RPC-197 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-197-execution.md): 8 cases, 640 timed evaluations, 80 numerical checks and 16 exact species-kernel comparisons. Median-time ranges in ms/call:
+
+| Mode | Current | Current + Jacobian |
+|---|---:|---:|
+| Full | 22.864–137.824 | 23.992–137.783 |
+| Structured (explicit sparse K) | 9.677–12.105 | 10.517–13.909 |
+| Direct | 0.421–0.698 | 0.596–0.924 |
+
+Matched ratios: full/structured 2.36–12.52x (current), 2.28–10.98x (pair); structured/direct 17.07–25.30x and 13.61–19.03x; full/direct 54.33–309.14x and 38.68–208.96x. Ordinary optimized native remains faster than direct. Local synthetic fixed trials only; extra explicit diagnostics are included, traced allocation peaks are not RSS.
+
+RPC-198 keeps the three-path diagram and all physics unchanged. Structured now uses `MatchedDeltaKernel`, with owned charge/sign/area/diagonal density, no sparse K allocation until explicit diagnostic access. Tool A has an explicit matched action using certified identity overlap, actual native event rates, signed receiving current and total/species ledgers. F still captures and checks the actual electrical state, A still validates support/state and conservation; the full independent current and direct fused action remain distinct. Seven additional tests prepared, local verification pending. No new performance claim until a matched repeat against RPC-197. No default change.

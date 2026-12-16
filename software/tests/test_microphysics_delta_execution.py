@@ -144,3 +144,83 @@ def test_delta_mode_validation_and_stale_operation():
     for mode in delta.MODES:
         with pytest.raises(DepositionError,match="zero-spread"):
             evaluate(b,m.initial_state(),mode)
+
+
+def test_lazy_structured_avoids_general_overlap_and_matrix_materialization(monkeypatch):
+    from mrpc_sim.stage1_run.step_1_deposition import step_05_mandatory_planar_eqs_output as a
+    from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_matched_delta import MatchedDeltaKernel
+    m=planar_model("3D",1,active=True)
+    b=delta.DeltaExecution(m)
+    v=m.initial_state()
+    reference=evaluate(b,v,"full")
+    def forbidden(*args,**kwargs):
+        raise AssertionError("structured path materialized a matrix or overlap")
+    with monkeypatch.context() as patch:
+        patch.setattr(a,"planar_surface_overlap",forbidden)
+        patch.setattr(a,"receiver_current_from_input_rates_A",forbidden)
+        patch.setattr(MatchedDeltaKernel,"_matrix",forbidden)
+        patch.setattr(b._direct,"evaluate_action",forbidden)
+        out=evaluate(b,v,"delta_structured")
+        assert isinstance(out.physical_output.kernel,MatchedDeltaKernel)
+        np.testing.assert_allclose(out.current_A,reference.current_A,rtol=1e-12,atol=0.)
+    # Diagnostic materialization is available afterwards, independent of buffers.
+    k=out.physical_output.kernel
+    matrix=k.K_sigma_C_m2_per_event
+    assert matrix.nnz>0
+    matrix.data[:]=0.
+    assert np.any(k.K_sigma_C_m2_per_event.data)
+    for arr in (k.charge_C_per_event,k.field_sign,k._area_m2,k._density):
+        with pytest.raises(ValueError):
+            arr.setflags(write=True)
+
+
+@pytest.mark.parametrize("flux",[0.,.25])
+def test_lazy_structured_preserves_all_physical_accounting(flux):
+    m=planar_model("3D",2,active=True)
+    m.apply_operations(hv_scale=.5,flux_scale=flux)
+    v=np.full(m.N,1000.)
+    g=m.deposition_geometry
+    v[g.upper_nodes.ravel()]+=np.resize([-200.,0.,200.],g.upper_nodes.size)
+    v[m.fixed_idx]=m.fixed_V
+    b=delta.DeltaExecution(m)
+    a,c=(evaluate(b,v,mode).physical_output for mode in ("full","delta_structured"))
+    np.testing.assert_allclose(c.input_event_rate_Hz,a.input_event_rate_Hz,rtol=1e-12,atol=0.)
+    for ref,actual in [(a.total,c.total)]+[(a.components[n],c.components[n])
+                                         for n in a.components]:
+        for name in ("received_C_per_event","source_received_current_A",
+                     "receiver_current_A","current_A"):
+            np.testing.assert_allclose(getattr(actual,name),getattr(ref,name),
+                                       rtol=1e-12,atol=1e-30)
+    for component in (None,"positive_ion","electron"):
+        np.testing.assert_allclose(c.kernel.column_charge_C(component),
+                                    a.kernel.column_charge_C(component),rtol=1e-12,atol=1e-30)
+
+
+@pytest.mark.parametrize("problem",["foreign_support","stale_state","wrong_area"])
+def test_lazy_structured_rejects_unbound_kernel(problem):
+    from dataclasses import replace
+    m=planar_model("3D",1,active=True)
+    b=delta.DeltaExecution(m)._planar
+    foreign=delta.DeltaExecution(m)._planar
+    v=m.initial_state()
+    def provider(inp):
+        owner=foreign if problem=="foreign_support" else b
+        n=len(owner.source.patches)
+        k=owner.matched_delta_kernel(charge_C_per_event=np.full(n,1e-12),
+            field_sign=np.ones(n),state_id="stale" if problem=="stale_state" else inp.state.state_id)
+        return replace(k,_area_m2=2*k._area_m2) if problem=="wrong_area" else k
+    with pytest.raises(DepositionError,match="state identity|certified support"):
+        b.evaluate_matched_delta(v,time_s=.001,state_id="trial",state_kind="trial",provider=provider)
+
+
+def test_lazy_structured_rejects_provider_operation_mutation():
+    m=planar_model("3D",1,active=True)
+    b=delta.DeltaExecution(m)._planar
+    v=m.initial_state()
+    def provider(inp):
+        n=len(b.source.patches)
+        m.apply_operations(hv_scale=1.,flux_scale=.5)
+        return b.matched_delta_kernel(charge_C_per_event=np.full(n,1e-12),
+                                      field_sign=np.ones(n),state_id=inp.state.state_id)
+    with pytest.raises(DepositionError,match="changed during"):
+        b.evaluate_matched_delta(v,time_s=.001,state_id="trial",state_kind="trial",provider=provider)

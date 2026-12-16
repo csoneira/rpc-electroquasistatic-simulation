@@ -20,6 +20,7 @@ from .step_05_mandatory_physical_kernel import (
     PhysicalPlanarKernel, PlanarPatchLayout, RectangularPatch,
     planar_surface_overlap,
 )
+from .step_05_mandatory_matched_delta import MatchedDeltaKernel
 from .step_05_mandatory_kernel_projection import (
     _finite, receiver_current_from_input_rates_A,
 )
@@ -55,7 +56,7 @@ class ReceivedKernelCurrent:
 @dataclass(frozen=True, eq=False)
 class PlanarEQSOutput:
     input: BoundMicrophysicsInput
-    kernel: PhysicalPlanarKernel
+    kernel: PhysicalPlanarKernel | MatchedDeltaKernel
     source: PlanarPatchLayout
     receiver: PlanarPatchLayout
     receiver_nodes: np.ndarray
@@ -145,6 +146,11 @@ class PlanarEQSOutputBinding:
                 RectangularPatch("full:"+str(i),chart,support.footprint_xy_m)
                 for i,chart in enumerate(charts)))
             planar_surface_overlap(full,layout)
+        # Exact identity overlap is certified by construction: the lower
+        # and upper patches reuse the source rectangles in the same order.
+        self._matched_area = _readonly(self._source.area_m2)
+        if not np.array_equal(self._receiver.area_m2,np.tile(self._matched_area,2)):
+            raise DepositionError("matched receiving areas differ from source")
 
     @property
     def source(self):
@@ -168,13 +174,8 @@ class PlanarEQSOutputBinding:
                 or not np.array_equal(g.upper_nodes.ravel(),self._upper)):
             raise DepositionError("native planar support changed; rebuild output binding")
 
-    def evaluate(self, voltage, *, time_s, state_id, state_kind, provider):
-        """One external provider evaluation and conservative nodal assembly.
-
-        No implicit advance, solver derivative, normalization or exterior
-        transport. Provider K must use the single-gap incident event basis
-        and cover both complete physical receiving surfaces and the source.
-        """
+    def _capture_provider(self, voltage, *, time_s, state_id, state_kind, provider):
+        """Shared explicit F boundary and synchronous operation check."""
         if not callable(provider):
             raise DepositionError("external provider must be callable")
         self._check_mapping()
@@ -189,6 +190,18 @@ class PlanarEQSOutputBinding:
                 or not np.array_equal(a.potential.reference_V,b.potential.reference_V)
                 or not np.array_equal(a.potential.correction_V,b.potential.correction_V)):
             raise DepositionError("electrical input changed during external provider evaluation")
+        return inp,kernel
+
+    def evaluate(self, voltage, *, time_s, state_id, state_kind, provider):
+        """One external provider evaluation and conservative nodal assembly.
+
+        No implicit advance, solver derivative, normalization or exterior
+        transport. Provider K must use the single-gap incident event basis
+        and cover both complete physical receiving surfaces and the source.
+        """
+        inp,kernel = self._capture_provider(voltage,time_s=time_s,state_id=state_id,
+                                            state_kind=state_kind,provider=provider)
+        a = inp.state
         if not isinstance(kernel,PhysicalPlanarKernel):
             raise DepositionError("external provider must return a physical planar kernel")
         if kernel.state_id!=a.state_id:
@@ -234,6 +247,62 @@ class PlanarEQSOutputBinding:
                 summed = np.sum(values,axis=0)
                 scale = total_scale[i]+np.sum([pair[1][i] for pair in pieces.values()],axis=0)
                 _check_balance(summed,expected,scale,"component "+field)
+        return PlanarEQSOutput(inp,kernel,self._source,self._receiver,self._nodes,
+                               _readonly(flux),_readonly(rates),total,
+                               MappingProxyType(components))
+
+    def matched_delta_kernel(self, *, charge_C_per_event, field_sign, state_id):
+        """Create lazy physical K on this binding's certified identity support."""
+        return MatchedDeltaKernel(self._source,self._receiver,state_id,
+                                  charge_C_per_event,field_sign,self._matched_area)
+
+    def evaluate_matched_delta(self, voltage, *, time_s, state_id, state_kind, provider):
+        """Explicit F/A path; no overlap reconstruction or K materialization.
+
+        Accept only this binding's ordered, authenticated matched layouts.
+        Nonmatching physical K must use the general evaluate method instead.
+        All state, native support and conservation checks remain active.
+        """
+        inp,kernel = self._capture_provider(voltage,time_s=time_s,state_id=state_id,
+                                            state_kind=state_kind,provider=provider)
+        if not isinstance(kernel,MatchedDeltaKernel):
+            raise DepositionError("matched output requires structured delta kernel")
+        if (kernel.source is not self._source or kernel.receiver is not self._receiver
+                or not np.array_equal(kernel._area_m2,self._matched_area)):
+            raise DepositionError("matched delta kernel not bound to certified support")
+        if kernel.state_id!=inp.state.state_id:
+            raise DepositionError("kernel state identity differs from actual input")
+        if kernel.event_basis!="incident_per_gap":
+            raise DepositionError("planar EQS output requires per-gap incident event basis")
+        flux = inp.state.flux_Hz_m2.ravel()[self._slots]
+        rates = _finite(self._matched_area*flux,"matched source event rates")
+        total_events = _finite(self._matched_area@flux,"native event rate")
+        _check_balance(rates.sum(),total_events,total_events,"source event conservation")
+
+        def integrate(component=None):
+            lo,hi = kernel.receiving_charge_blocks_C(component)
+            q = _finite(lo+hi,"received column charge")
+            source_current = _finite(q*rates,"received source current")
+            receiver_current = _finite(np.r_[lo*rates,hi*rates],"receiver current")
+            nodal = _finite(np.bincount(self._nodes,weights=receiver_current,
+                                        minlength=self._n),"nodal current")
+            scale = _finite(np.sum(np.abs(receiver_current)),"absolute received current")
+            _check_balance(receiver_current.sum(),source_current.sum(),scale,
+                           "physical receiver current conservation")
+            _check_balance(nodal.sum(),receiver_current.sum(),scale,
+                           "nodal current conservation")
+            return ReceivedKernelCurrent(*(_readonly(v) for v in (
+                q,source_current,receiver_current,nodal)))
+
+        total = integrate()
+        components = {name:integrate(name) for name in kernel.component_ids}
+        for name in ("received_C_per_event","source_received_current_A",
+                     "receiver_current_A","current_A"):
+            expected = getattr(total,name)
+            values = [getattr(c,name) for c in components.values()]
+            scale = _finite(np.abs(expected)+np.sum(np.abs(values),axis=0),
+                            "component scale")
+            _check_balance(np.sum(values,axis=0),expected,scale,"component "+name)
         return PlanarEQSOutput(inp,kernel,self._source,self._receiver,self._nodes,
                                _readonly(flux),_readonly(rates),total,
                                MappingProxyType(components))
