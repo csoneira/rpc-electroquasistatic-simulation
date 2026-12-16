@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 64
+Sequence: 65
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-154](../reports/RPC-154-execution-packet.md)
-Base: a2a935d0d59b23fee1fe9c67fe6c250ab26728b4
-Evidence: [review](../reports/RPC-154-review.md)
-Summary: Historical merge conflicts reconciled; validated product unchanged; PR47 mergeable.
-Next: Verify reconciled test and PR47 checks before authorized main integration.
-Handoff: 2026-12-16T08:35:44+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-155](../reports/RPC-155-execution-packet.md)
+Base: 9682da997f76a4b5baeef72abada81f142cb8392
+Evidence: [review](../reports/RPC-155-review.md)
+Summary: Authorized PR47 merged; main tree exactly matches validated candidate.
+Next: Verify final main CI, then authorize bounded annotated tag publication.
+Handoff: 2026-12-16T08:38:19+02:00 | CHATGPT -> CHATGPT
