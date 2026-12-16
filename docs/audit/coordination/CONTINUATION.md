@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 104
-Status: READY
-Owner: CODEX
+Sequence: 105
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-190](../reports/RPC-190-execution-packet.md)
-Base: 70cbc7fd92e2b589ffbcb9feb3922624a6bdf161
-Evidence: [review](../reports/RPC-189-review.md)
-Summary: Literal wildcard invocation failed; explicit verification driver prepared.
-Next: Execute coverage driver once and report retained benchmark summary.
-Handoff: 2026-12-16T15:43:34+02:00 | CHATGPT -> CODEX
+Base: d3f5b683032b8b69a4ed30a9788347da653d11db
+Evidence: [execution report](../reports/RPC-190-execution.md)
+Summary: Explicit coverage matched 229 non-benchmark cases; all 31 omitted kernel tests passed.
+Next: Review coverage and retained benchmark evidence before solver integration design.
+Handoff: 2026-12-16T15:53:41+02:00 | CODEX -> CHATGPT
