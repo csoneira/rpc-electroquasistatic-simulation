@@ -150,6 +150,18 @@ difference operation and native numerical descriptors for physical coupling,
 not subtraction of rounded absolute voltages. Numerical access does not yet
 constitute live solver integration or authenticated 3D geometry export.
 
+For an existing resolved 2D EQS model, the development adapter
+`MicrophysicsInputAdapter(model)` caches its geometry and numerical gap
+sampling descriptors. Explicitly capture a matching ordinary or split
+voltage state with `adapter.capture(voltage, time_s=..., state_id=...,
+state_kind="accepted")` (or `"trial"`). The result provides the same
+coordinate methods, the actual incident flux and applied commands,
+`domain_geometry`, and precise `gap_voltage_drop_V` with numerical
+`gap_geometry` descriptors. Time and state identity are supplied by the
+caller; the model must already be at the corresponding operation.
+The adapter is currently an explicit snapshot/export path, not an
+automatic solver callback. Actual 3D binding remains pending.
+
 ### Ordered implementation modules
 
 All new microphysics modules live in
@@ -161,7 +173,7 @@ Names explicitly identify mandatory interfaces and optional intermediate impleme
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler for 2D/3D snapshots; live solver binding and 3D geometry export pending |
+| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler for 2D/3D snapshots; `step_00_mandatory_input.py`: explicit actual 2D model-state capture; automatic solver callback and 3D geometry binding pending |
 | `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Planned |
 | `step_02_optional_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
 | `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |

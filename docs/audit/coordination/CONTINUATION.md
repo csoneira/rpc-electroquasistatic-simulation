@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 81
+Sequence: 82
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-170](../reports/RPC-170-execution-packet.md)
-Base: c3d37304d3c5add76dbd0e5758a42d3ba30687b1
-Evidence: [review](../reports/RPC-169-review.md)
-Summary: Geometry tests passed; common 2D/3D coordinate field accessor implemented.
-Next: Verify CI and bind actual electrical state and geometry.
-Handoff: 2026-12-16T11:41:13+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-171](../reports/RPC-171-execution-packet.md)
+Base: 28d44e79540d95e7cd1ee66311ec3cc143d74537
+Evidence: [review](../reports/RPC-170-review.md)
+Summary: Common coordinate tests passed; actual 2D model-state input adapter implemented.
+Next: Verify CI and extend authoritative 3D input binding.
+Handoff: 2026-12-16T11:50:42+02:00 | CHATGPT -> CHATGPT
