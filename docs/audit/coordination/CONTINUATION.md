@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 70
+Sequence: 71
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-159](../reports/RPC-159-execution-packet.md)
-Base: c3376983438256ae8bf1aa3f1c1b5dadd363b135
-Evidence: [review](../reports/RPC-158-review.md)
-Summary: DOMAIN microphysics design recorded; retired embedded MC; corrected fixture roundoff.
-Next: Verify CI and dependency inventory; design physical K contract.
-Handoff: 2026-12-16T10:28:20+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-160](../reports/RPC-160-execution-packet.md)
+Base: ec1d2dc438aa59f0e5d7dc5911b053382dc29e97
+Evidence: [review](../reports/RPC-159-review.md)
+Summary: F/A mandatory; E/D/C coordinate-aware, geometry-independent; B optional. CI only reference digest failure.
+Next: Design F/A contracts and check retired backend dependencies.
+Handoff: 2026-12-16T10:38:49+02:00 | CHATGPT -> CHATGPT
