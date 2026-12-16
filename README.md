@@ -72,14 +72,13 @@ Development coordination and audit records are indexed in [docs/audit/](docs/aud
 
 ## Development and versioning
 
-The permanent branches are `development` (implementation), `test` (consolidated verification), and `main` (accepted releases). Releases follow [Semantic Versioning 2.0.0](https://semver.org/). See the [development and release policy](docs/release/DEVELOPMENT.md) for promotion, scientific regression gates and version compatibility. The official released snapshots are identified by immutable version tags; development copies are not releases.
+The permanent branches are `develop` (implementation), `test` (consolidated verification), and `main` (accepted releases). Releases follow [Semantic Versioning 2.0.0](https://semver.org/). See the [development and release policy](docs/release/DEVELOPMENT.md) for promotion, scientific regression gates and version compatibility. The official released snapshots are identified by immutable version tags; development copies are not releases.
 
 ## Verified reference workflows
 
 The restricted release candidate has passed representative direct-electrode 2D
 and passive 3D workflows (see [release readiness](docs/release/READINESS.md)).
-The full finite-feed HV cycle remains experimental; active 3D and continuum
-peak-field convergence have not been established. Proposal availability does
+On develop, one full finite-feed 2D HV cycle with experimental grouped split storage and growth policy has passed independent current, energy and temporal-convergence checks at three resolutions ([numerical evidence](docs/audit/reports/RPC-149-review.md)). This is a bounded configuration, not a new default or general certification. Active 3D and continuum peak-field convergence have not been established. Proposal availability does
 not imply numerical or experimental validation. The existing smooth HV
 program is verified for the direct-electrode reference only.
 

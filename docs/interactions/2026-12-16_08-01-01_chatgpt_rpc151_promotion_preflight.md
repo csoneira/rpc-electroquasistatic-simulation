@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-151 promotion preflight
+
+Observed 2026-12-16T08:01:01+02:00. User: continue. RPC150 genuine versioned reference exact reproduction and strict regression passed, both GitHub jobs722 passed, candidate d88c9e9c645af9d15ae3e07012d362341ce58014. Prepared bounded all-plan input and reference integrity preflight before opening develop-to-test PR, to avoid duplicate PR CI after report. Updated changelog, scope and roadmap. No simulation/test repeat, source change, release or branch promotion. Next CODEX.

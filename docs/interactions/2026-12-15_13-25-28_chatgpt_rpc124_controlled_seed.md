@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-124 controlled seed
+
+Observed 2026-12-15T13:25:28+02:00. User: continue. Reviewed RPC-123 result: missing exact historical split states, retained RPC116 matrices verified, no solver executed. Prepared new controlled seed using exact RPC116 ordinary vector scaled/grouped at prescribed dark HV, one event and exact stage diagnostics; not historical replay or stationary certification. Candidate 6eba1ae9f83b1731032735b4de5e9120352a568e, physical parameters, tolerances, shared protocol and release refs unchanged. No new local execution. Next CODEX.

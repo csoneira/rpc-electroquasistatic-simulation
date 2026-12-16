@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-128 grouped storage correction
+
+Observed 2026-12-15T13:48:15+02:00. User: continue. RPC127 exact offline analysis passed direct grouped fsum, nine old failed rows; no solves. Authored candidate 61dcf8912661022d3d372d4b8144c78b3df0ac3d with bounded compensated storage recovery and strict rejection tests. No tolerance/physics change, release or production mutation. Prepared focused tests and single retained event validation; local execution pending. Common protocol unchanged. Next CODEX.

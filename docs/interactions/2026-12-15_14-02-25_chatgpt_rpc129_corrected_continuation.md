@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-129 corrected continuation
+
+Observed 2026-12-15T14:02:25+02:00. User: continue. Reviewed RPC128: 72 focused tests pass, actual retained event corrected, exact and longdouble strict certificates pass, no additional solve. Prepared two remaining fixed dark advances and HV decrements from exact returned pair. Gate actual returned state rather than discarded intermediate; no source or tolerance changes, no repeated tests/events, no release or production mutation. Candidate 61dcf8912661022d3d372d4b8144c78b3df0ac3d. Next CODEX.

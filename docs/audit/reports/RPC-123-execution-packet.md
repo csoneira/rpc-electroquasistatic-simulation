@@ -1,0 +1,9 @@
+# RPC-123 — bounded historical artifact recovery and conditional split event
+
+Owner CODEX. Scientific candidate `6eba1ae9f83b1731032735b4de5e9120352a568e` unchanged; authoritative control develop. [RPC-122 review](RPC-122-review.md). Prior run blocked before any numerical solve because the expected historical pair was absent. One recovery attempt only:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc123.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc123.sh)
+```
+
+Search only existing $HOME/rpc-eqs-audit-artifacts, no symlink traversal, no broad home scan: max depth five, 2000 directories, 20000 entries, 100 candidates per input, 100 MiB per file, 90 s total driver timeout; 300 s aggregate active budget. Record paths and hashes in artifact_inventory.json and report all four required inputs, search truncation and actual exit. Only if exact hashes of retained pre-event pair, seed axes, C and G verified, execute one identical isolated RPC-122 event (no transient), including exact rational stored-pair versus longdouble charge evaluation at available stages. Verify fixed values, flux, mesh/grouping, source/digest, unchanged strict tolerances; no substitute state, file relocation, regeneration, scientific changes or retries. If input missing/mismatched, stop BLOCKED and publish inventory; no further investigation. If event fails, preserve actual error and captured stages, not just script exit. No duplicated tests/CI. Report exact candidate, evidence, and limitations; publish to develop via shared checker and expected-parent guard. End with common two-line footer, fresh bare UTC timestamp.

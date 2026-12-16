@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-123 artifact recovery
+
+Observed 2026-12-15T13:21:45+02:00. User: continue. Reviewed exact RPC-122 report on develop c62d8a4d3ea5b97770824ff786c6c897c1c339cc. v2.0.1 handover successful; missing historical pair stopped driver before solve. No numerical conclusions. Prepared bounded hash-based inventory and conditional one-event diagnostic; unchanged candidate 6eba1ae9f83b1731032735b4de5e9120352a568e, common kit, scientific source and tolerances. No local execution, new scientific data, release changes or historical artifact substitution. Next CODEX.

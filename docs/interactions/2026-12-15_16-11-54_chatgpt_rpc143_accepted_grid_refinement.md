@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-143 accepted-grid refinement
+
+Observed 2026-12-15T16:11:54+02:00. User: continue. RPC142 exact baseline reproduced,1242 raw advances,17 common samples,1266 manifest entries. Prepared one prescribed dyadic refinement of accepted native half steps,1656 advances, identical schedule/solver controls, mixed physical-unit floors and relative accuracy gates. No baseline repetition, adaptive comparison claim, independent all-advance certificate, source/default/release changes. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca. Next CODEX.

@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-148 intermediate conservation
+
+Observed 2026-12-15T17:27:56+02:00. User provided RPC147 execution/handover, then Codex wrong-owner no-op. Verified remote result, 1242 exact certificates,30 prior samples and4 transitions passed; latest CI both green. Prepared retained intermediate refinement exact conservation with same arithmetic and gates, no new integration. Fine trajectory separate bounded batch. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no source/tolerance/version/release changes. Next CODEX.

@@ -4,14 +4,18 @@
 
 This is the single convenient starting register for future scientific work, not a second executable proposal catalog or an authorization to run simulations. It separates a demonstrated failure, an unverified scope, and an explicit modeling assumption. A passing software test, successful solver endpoint, and numerical equivalence do not by themselves establish experimental validation. Existing results keep their producing revision and digest. Prior priorities below are proposed by ChatGPT for sequencing; no new numerical tolerance, physics parameter, or default is approved by this document.
 
+## Current numerical evidence (2026-12-16)
+
+The numerical reliability campaign for proposed v0.4.0 is accepted for the specific unseeded 2D finite-feed disk-spacer configuration, using experimental grouped split storage (1 S reference threshold) and growth threshold 0.01 with unchanged acceptance controls. [Consolidated RPC-149 review](../audit/reports/RPC-149-review.md) records the producing revision, digest, all gates and retained hashes. All 6,210 returned implicit advances across three temporal levels and all four transitions per level passed exact discrete current/energy or impulse checks; all 170 adjacent-level agreement checks and nine selected convergence-order checks passed. This does not certify every proposal, a production default, independent microscopic closure, spatial convergence, equilibrium or arbitrary 3D. The historical evidence below is retained; status is scoped, not deletion of limitation IDs.
+
 ## Priority and status
 
 | ID | Open limitation | Status | Suggested priority |
 | --- | --- | --- | --- |
-| SL-01 | Native finite-feed irradiation/startup | Demonstrated failure; bounded partial recovery | High |
-| SL-02 | Native finite-feed shutdown and complete HV cycle | Demonstrated failure | High |
-| SL-03 | Independent transient conservation certification | Incomplete retained evidence | High |
-| SL-04 | Temporal convergence and adaptive field-error control | Bounded scalar check only | High |
+| SL-01 | Native finite-feed irradiation/startup | Corrected in tested native 2D cycle; broader scope open | High |
+| SL-02 | Native finite-feed shutdown and complete HV cycle | Abrupt native cycle and controlled decrements verified; broader switching open | High |
+| SL-03 | Independent transient conservation certification | All three retained trajectories certified; general scope open | High |
+| SL-04 | Temporal convergence and adaptive field-error control | Three-level whole-cycle accuracy/order verified; general controller scope open | High |
 | SL-05 | Active 3D and finite-feed 3D operation | Unverified production scope | High |
 | SL-06 | Mesh, geometry rasterization and continuum field convergence | Bounded passive evidence only | High |
 | SL-07 | DOMAIN, spacer pitch, line ends and 2D/3D correspondence | Unresolved physical/computational equivalence | Medium–high |
@@ -27,6 +31,8 @@ This is the single convenient starting register for future scientific work, not 
 
 ### SL-01 — Native finite-feed irradiation/startup
 
+**Current scoped evidence:** RPC119 corrected ordinary active Newton convergence; RPC137–142 verified grouped split native startup and complete cold-start cycle with experimental growth 0.01. RPC147 independently certified every baseline advance. Other native configurations and default policies are not established. See [RPC-149 review](../audit/reports/RPC-149-review.md).
+
 **Evidence:** [RPC-036](../audit/reports/RPC-036.md) reproduced the ordinary-potential active solver failure at the irradiation event at 100 s. [RPC-037](../audit/reports/RPC-037.md) established one converged split implicit step at dt=0.002 s, not a full adaptive trajectory. [RPC-040](../audit/reports/RPC-040.md) and [RPC-041](../audit/reports/RPC-041.md) established bounded seeded split segments at constant HV, irradiation and flux-off recovery. These do not prove native initialization and complete startup for the finite-feed configuration.
 
 **Consequence:** do not label native ordinary or split finite-feed startup production-certified. Preserve the verified direct-electrode 2D workflow as a distinct model.
@@ -34,6 +40,8 @@ This is the single convenient starting register for future scientific work, not 
 **Proposed closure evidence:** reproduce the exact failing configuration and event; isolate physical versus representability/solver failure; validate both boundary treatment and deposition; demonstrate converged accepted adaptive steps with local and terminal current certificates through the previously failing interval, then a separately authorized complete startup. No tolerance relaxation to hide failure.
 
 ### SL-02 — Native finite-feed shutdown and complete cycle
+
+**Current scoped evidence:** RPC132–135 corrected storage recovery and verified controlled decrements and relaxation; RPC140 completed the abrupt native cycle with both strict switching certificates. RPC147–149 independently certified all three levels and exact flux-only continuity. Arbitrary progressive waveforms, wider finite-feed geometry and physical supply validation remain open. See [RPC-149 review](../audit/reports/RPC-149-review.md).
 
 **Evidence:** [RPC-046](../audit/reports/RPC-046.md): first smooth decrement and six subsequent adaptive steps accepted, second decrement (HV scale 0.998816, another 1.772 V decrease) failed ideal free-node charge conservation (3.073757e-29 C vs 1.251526e-29 C limit, node 103). [RPC-044](../audit/reports/RPC-044.md) and [RPC-045](../audit/reports/RPC-045.md) document intermediate diagnoses and bounded recovery.
 
@@ -43,11 +51,15 @@ This is the single convenient starting register for future scientific work, not 
 
 ### SL-03 — Transient conservation and independent certificates
 
+**Current scoped evidence:** RPC147–149 verified all 6,210 returned advances (414 discarded full trials, 5,796 accepted advances over three trajectories), strict free-node/terminal gates and discrete BE energy balance, plus four operation transitions per level. Retained raw evidence is audit-specific; no independent microphysics or general product-store certification. See [RPC-149 review](../audit/reports/RPC-149-review.md).
+
 **Evidence:** [RPC-040](../audit/reports/RPC-040.md) reports authoritative final free stationary residual 1.08e-14 A, rounded companion 2.41e-8 A; stationary residual is not a dynamic certificate. [RPC-041](../audit/reports/RPC-041.md) retained accepted-attempt timing but not individual half-step states/residual vectors. Existing terminal reaction and split tests are useful, not independent full-trajectory verification.
 
 **Proposed closure evidence:** define accepted-step discrete balance using actual half-step trajectories, nodal/free and terminal reactions, deposition signs and source neutrality where applicable; retain enough authoritative data to independently reconstruct the residual and event charge impulse. Test applicable conservation gates in passive and active cases; preserve SI units and 2D represented depth. Avoid confusing stationary residual with time-dependent balance.
 
 ### SL-04 — Temporal convergence and adaptive field accuracy
+
+**Current scoped evidence:** RPC143/144 compared 828/1,656/3,312 accepted advances at 17 matched states, 85 mixed agreement gates per pair and nine observed orders 0.9411–0.9979; all passed. Prescribed accepted-grid subdivision is not a universal adaptive-error guarantee. Field absolute tolerance remains unset and hard field-change enforcement disabled; growth 0.01 is experimental. See [RPC-149 review](../audit/reports/RPC-149-review.md).
 
 **Evidence:** [RPC-050](../audit/reports/RPC-050.md): one seeded 100–101 s active segment, dt cap 0.016 s versus observed previous max 0.064 s, mean voltage/current differences 0.008755%/0.11165%; prior coarse raw output unavailable and source/step history differ. No formal order or pointwise comparison. [RPC-040](../audit/reports/RPC-040.md), [RPC-041](../audit/reports/RPC-041.md): gap-field absolute tolerance unset; recorded zero normalized gap error is not proof of field accuracy; configured field-change bound not enforced in those runs.
 
@@ -73,6 +85,8 @@ This is the single convenient starting register for future scientific work, not 
 
 ### SL-08 — Split-potential history precision
 
+**Current scoped evidence:** RPC142–144 retained authoritative full split pairs in external audit artifacts, and RPC147–149 verified their accepted chains. This does not implement a general persisted product split history or certify checkpoint restoration. See [RPC-149 review](../audit/reports/RPC-149-review.md).
+
 **Evidence:** [RPC-047](../audit/reports/RPC-047.md)–[RPC-049](../audit/reports/RPC-049.md), [architecture](../release/ARCHITECTURE.md): final split reference/correction pair is authoritative; rounded historical/snapshot potential views are not reliable for quantitative spatial electrical differences or displacement-current diagnostics. Historical unsupported calculations are guarded, omitted or refused; optional/external consumers not exhaustive. Split stability correction epochs have a narrower purpose than general authoritative histories.
 
 **Proposed closure evidence:** if scientific work requires quantitative histories, preserve sufficient authoritative reference/correction information and event/reference transitions; verify differences separately, exact reconstruction checks, restart and analysis round trip; quantify storage/memory costs. Never reconstruct lost corrections from rounded arrays. Visualization remains distinct from precision diagnostics.
@@ -90,6 +104,8 @@ This is the single convenient starting register for future scientific work, not 
 **Proposed closure evidence:** retain calibration/hold-out separation, source metadata, measurement uncertainty and digitization uncertainty, geometry/material/operating support and comparable area definitions; validate actual supply/electrode boundary representation separately. Report residuals honestly, distinguish reproducing earlier model outputs from agreement with experiment, and avoid parameter tuning to force agreement.
 
 ### SL-11 — Equilibrium interpretation and stopping
+
+**Current scoped evidence:** native 11,000 s cycle stopped at its fixed-time horizon. Final maximum rounded voltage about 2.057 V and energy 1.109 nJ do not establish equilibrium. See [RPC-149 review](../audit/reports/RPC-149-review.md).
 
 **Evidence:** [RPC-040](../audit/reports/RPC-040.md), [RPC-053](../audit/reports/RPC-053.md), [proposal register](../release/PROPOSALS.md): finite-time endpoints and stationary residuals alone do not prove physical equilibrium. Some nominal stabilization comparisons use a fixed 2,000 s horizon; proposal names are not certificates.
 
@@ -109,12 +125,14 @@ This is the single convenient starting register for future scientific work, not 
 
 ### SL-14 — Campaign-wide coverage and historical provenance
 
+**Current scoped evidence:** the compact finite-feed numerical campaign and genuine Example01 reference regeneration passed scoped gates; full CI passed 722 tests on each supported Python version at RPC146. This is representative numerical verification, not validation of all resolved points. See [RPC-149 review](../audit/reports/RPC-149-review.md).
+
 **Evidence:** [RPC-084 acceptance](../audit/reports/RPC-084-acceptance.md), [READINESS](../release/READINESS.md): 29 proposals/545 resolved definitions byte-identical, 12 representative trajectories/572 arrays exactly equal, 630 regression tests. Full direct-electrode and passive 3D reference runs remain historical producing-digest evidence; short equivalence trajectories do not validate every proposal.
 
 **Proposed closure evidence:** choose risk- and research-driven representative campaigns, record exact inputs, code, environment and artifacts; distinguish planned, executed, numerically verified and experimentally validated points. Do not launch all 545 simply to claim coverage. Re-run a full native reference only under separate authorization and with correct producing provenance.
 
 ## Suggested sequencing and maintenance
 
-Resolve SL-01/02 and SL-03/04 together at the smallest failing 2D finite-feed case; then address mesh/DOMAIN questions SL-06/07 and active 3D SL-05. Closure and measurement investigations SL-09/10 may proceed as separately scoped research; SL-08 is required when quantitative split histories are scientifically necessary. SL-11/12 constrain interpretation of all studies; SL-13/14 are objective-dependent. This ordering is a recommendation, not permission to execute all studies.
+The bounded SL-01/02 and SL-03/04 numerical campaign is accepted. Consolidate the proposed v0.4.0 candidate, then prioritize the public deposition K contract (v0.5.0 roadmap). Wider mesh/DOMAIN questions SL-06/07 and active 3D SL-05 remain separately scoped. Closure and measurement investigations SL-09/10 may proceed as separately scoped research; SL-08 is required when quantitative split histories are scientifically necessary. SL-11/12 constrain interpretation of all studies; SL-13/14 are objective-dependent. This ordering is a recommendation, not permission to execute all studies.
 
 For every resolution, retain the original limitation ID, actual evidence path, producing digest, experiment configuration, predeclared acceptance criteria, numerical and measurement uncertainty, and scope of the conclusion. Change status only after independent evidence review. Keep negative results and unresolved questions; do not silently delete or rename them. Production software reliability issues are tracked separately in the [RPC-086 audit](../audit/reports/RPC-086.md).

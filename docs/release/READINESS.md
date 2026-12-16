@@ -1,5 +1,11 @@
 # Production readiness and release decision
 
+## Current development decision (2026-12-16)
+
+Proposed v0.4.0: the bounded finite-feed 2D numerical reliability campaign is accepted at scientific revision `b793cf902ee1912b6d97802aad8a3cd83a859eca`, digest `bf0cd3e0eedbfadd71a67c5f5f93f80a39a234f6b72237e80445cee9c6fe3f58`. See [RPC-149 consolidated acceptance](../audit/reports/RPC-149-review.md) and [current scientific limitations](../research/SCIENTIFIC_LIMITATIONS.md). R1/R2 and R3 have new scoped evidence: complete unseeded 11,000 s experimental grouped split cycle, controlled shutdown correction, 6,210 exact current/energy certificates, 170 matched accuracy gates and nine observed-order gates passed. Broader finite-feed/3D operation, product-store split histories, physical equilibrium and experimental validation remain restricted. No default-policy change. Versioned candidate preparation and final-version reference/CI, test promotion and explicit user-approved release integration/tagging remain required. The ledger below records historical decisions and evidence, not the current development gate dispositions.
+
+## Historical readiness ledger
+
 **2026-12-10: restricted pre-production scope approved and integrated into main.** PR #34 merged with explicit user authorization at `ee974b654b795fcda48e370164dec804eb762443`; reviewed evidence commit `d50d884c46a4424a7b8f74c09d886f2c9c3d3b52`. No release publication authorized. This ledger supersedes earlier open-gate decisions. The full previous ledger/protocol are preserved at that commit; individual audit reports retain methods, commands, limitations and artifact checksums.
 
 ## Verification gates

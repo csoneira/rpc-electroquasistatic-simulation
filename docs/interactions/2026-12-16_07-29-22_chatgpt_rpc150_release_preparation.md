@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-150 release preparation
+
+Observed 2026-12-16T07:29:22+02:00. User: continue. Verified final3312 exact certificates;6210 total; scoped numerical M1–M4 accepted. Updated all relevant status/roadmap/readiness and proposed changelog while retaining fourteen limitations and historical evidence. Prepared atomic version-only commit and genuine reference regeneration with review and strict test; no metadata pushed separately, no release authorization inferred. No solver/default/tolerance changes. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca. Next CODEX.
