@@ -199,15 +199,8 @@ class MicrophysicsInputAdapter:
             _readonly(g.blocked_columns.reshape(shape)),
         )
 
-    def capture(self, voltage, *, time_s, state_id, state_kind):
-        """Read actual ordinary/split voltage and current operation commands.
-
-        The model must already be at the supplied state's operation. Reject
-        stale prescribed voltages. This does not certify the interior state
-        as a converged solve or infer its time. Owned arrays are copied only
-        on explicit capture, with no full-history allocation. A trusted
-        bounded-lifetime hot path will be introduced separately.
-        """
+    def _checked_voltage_arrays(self, voltage):
+        """Validate geometry and prescribed operation before borrowing voltage."""
         from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState
         m = self._model
         lateral_changed = (
@@ -230,12 +223,54 @@ class MicrophysicsInputAdapter:
         if (not np.array_equal(ref[m.fixed_idx], m.fixed_V)
                 or (corr is not None and np.any(corr[m.fixed_idx] != 0))):
             raise DepositionError("voltage disagrees with current prescribed operation")
-        p = PotentialSnapshot(self.grid, ref.reshape(self.grid.shape),
-                              None if corr is None else corr.reshape(self.grid.shape))
+        return ref, corr
+
+    def _operation_flux_Hz_m2(self):
+        m = self._model
         flux = (np.asarray(m.local_flux_Hz_cm2) if self.grid.dimension == "2D"
                 else np.broadcast_to(m.flux_Hz_cm2, self.grid.lateral_shape))
+        flux = flux*1e4
+        if (flux.shape != self.grid.lateral_shape or flux.dtype.kind not in "iuf"
+                or not np.all(np.isfinite(flux)) or np.any(flux<0.)):
+            raise DepositionError("invalid native incident flux")
+        return flux
+
+    def sample_local_inputs(self, voltage):
+        """Synchronously sample native float64 trial arrays, without a snapshot.
+
+        Caller must not mutate the voltage, model or operation during this
+        call. No borrowed voltage is retained; returned drops and flux own
+        their numerical values. Full finite-value checks remain, but only
+        selected gap-node values are promoted to extended precision. Do not
+        use this interface as an archived or accepted-state identity record.
+        """
+        ref, corr = self._checked_voltage_arrays(voltage)
+        for a in (ref,) if corr is None else (ref,corr):
+            if (a.dtype != np.dtype(float) or a.shape != (self._model.N,)
+                    or not np.all(np.isfinite(a))):
+                raise DepositionError("local sampling requires finite native float64 voltage")
+        with np.errstate(over="ignore",invalid="ignore"):
+            drops = (ref[self._upper].astype(np.longdouble)
+                     -ref[self._lower].astype(np.longdouble))
+            if corr is not None:
+                drops += (corr[self._upper].astype(np.longdouble)
+                          -corr[self._lower].astype(np.longdouble))
+        if not np.all(np.isfinite(drops)):
+            raise DepositionError("potential difference is not finite")
+        return drops,self._operation_flux_Hz_m2()
+
+    def capture(self, voltage, *, time_s, state_id, state_kind):
+        """Capture an owned ordinary/split voltage and actual operation.
+
+        The model must already be at the supplied state's operation.
+        This does not certify convergence or infer the time of the state.
+        """
+        ref,corr = self._checked_voltage_arrays(voltage)
+        p = PotentialSnapshot(self.grid, ref.reshape(self.grid.shape),
+                              None if corr is None else corr.reshape(self.grid.shape))
         state = MicrophysicsState(
-            time_s, state_id, state_kind, p, _commands(m), flux*1e4,
+            time_s, state_id, state_kind, p, _commands(self._model),
+            self._operation_flux_Hz_m2(),
         )
         fields = MicrophysicsFields(state, self.domain_geometry)
         drops = _readonly(p.difference_V(self._upper, self._lower))

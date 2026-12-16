@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 95
+Sequence: 96
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-184](../reports/RPC-184-execution-packet.md)
-Base: 0de4fe08ae923034229de5be08e8862233cd151b
-Evidence: [review](../reports/RPC-183-review.md)
-Summary: Native binding CI exposed eight failures; mapping and endpoint fixture corrected.
-Next: Verify repaired native binding before lightweight integration.
-Handoff: 2026-12-16T13:14:32+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-185](../reports/RPC-185-execution-packet.md)
+Base: f502fe3437764e4343f19e72d1f1a7ddcbc3e140
+Evidence: [review](../reports/RPC-184-review.md)
+Summary: All 208 microphysics cases passed; lightweight native local action implemented.
+Next: Verify lightweight CI and prepare controlled runtime benchmark.
+Handoff: 2026-12-16T13:19:18+02:00 | CHATGPT -> CHATGPT
