@@ -13,6 +13,42 @@ def _mesh_config(cfg: dict, spacer_shape: str | None = None) -> dict:
     return effective_2d_mesh(cfg, spacer_shape)
 
 
+def _coalesce_critical_coordinates(critical_m, feature_m):
+    """Remove only roundoff-coincident mesh grading coordinates.
+
+    Distinct floating-point calculations of a nominal refinement-window
+    edge can differ by one ulp. Subdividing that interval creates a
+    spurious, extremely thin element. Keep DOMAIN endpoints and actual
+    feature coordinates exactly; do not silently merge distinct protected
+    physical coordinates. This is a relative floating-point scale, not a
+    user mesh spacing or a geometric clipping tolerance.
+    """
+    coordinates = sorted(set(float(v) for v in critical_m))
+    if (len(coordinates)<2 or not np.all(np.isfinite(coordinates))
+            or not np.all(np.isfinite(feature_m))):
+        raise ValueError("invalid critical mesh coordinates")
+    lo, hi = coordinates[0], coordinates[-1]
+    scale = max(abs(lo), abs(hi), hi-lo)
+    tolerance = 8.0 * np.finfo(float).eps * scale
+    protected = {lo, hi} | (set(float(v) for v in feature_m) & set(coordinates))
+    result = []
+    start = 0
+    while start < len(coordinates):
+        end = start+1
+        # Anchor each group at its first coordinate to prevent a chain
+        # of individually small gaps collapsing a finite interval.
+        while (end<len(coordinates)
+               and coordinates[end]-coordinates[start]<=tolerance):
+            end += 1
+        group = coordinates[start:end]
+        physical = protected.intersection(group)
+        if len(physical)>1:
+            raise ValueError("distinct protected mesh coordinates are roundoff-close")
+        result.append(next(iter(physical)) if physical else group[0])
+        start = end
+    return result
+
+
 def _subdivide_critical_intervals(
     critical_m,
     feature_m,
@@ -22,7 +58,7 @@ def _subdivide_critical_intervals(
     fine_hw_m,
     medium_hw_m,
 ):
-    critical = sorted(set(float(v) for v in critical_m))
+    critical = _coalesce_critical_coordinates(critical_m, feature_m)
     feature = np.asarray(
         sorted(set(float(v) for v in feature_m)),
         dtype=float,

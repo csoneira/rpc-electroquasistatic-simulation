@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 143
-Status: PARTIAL
-Owner: CHATGPT
-Packet: [RPC-209](../reports/RPC-209-execution-packet.md)
-Base: 56437e756dd4e24255ee127fcd3e930a081422f6
-Evidence: [partial execution report](../reports/RPC-209-execution.md)
-Summary: Circular projection checks passed; three split setups hit 2D capacitance failure.
-Next: Diagnose RPC-209 initial-state failures; review evidence and determine next action.
-Handoff: 2026-12-16T19:11:21+02:00 | CODEX -> CHATGPT
+Sequence: 144
+Status: READY
+Owner: CODEX
+Packet: [RPC-210](../reports/RPC-210-execution-packet.md)
+Base: 3b140526d665b14f3231c6c6d10d3e64a73ec0e0
+Evidence: [review](../reports/RPC-209-review.md)
+Summary: Circular operator checks passed; roundoff-scale grading mesh correction prepared.
+Next: Verify protected geometry, native capacitance and original circular trajectories.
+Handoff: 2026-12-16T19:15:02+02:00 | CHATGPT -> CODEX
