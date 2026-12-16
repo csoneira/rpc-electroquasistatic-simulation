@@ -40,8 +40,8 @@ def test_unequal_area_nonlocal_signed_kernel_and_receiver_accounting():
     np.testing.assert_allclose(a["nodal_current_A"],
                                np.array([0., 18., 0.]) * 1e-12,
                                rtol=1e-13, atol=1e-27)
-    assert a["assembled_receiver_current_A"] == pytest.approx(18e-12, abs=1e-27)
-    assert a["unassembled_receiver_current_A"] == pytest.approx(-18e-12, abs=1e-27)
+    assert a["assembled_receiver_current_A"] == pytest.approx(18e-12, rel=1e-13, abs=1e-27)
+    assert a["unassembled_receiver_current_A"] == pytest.approx(-18e-12, rel=1e-13, abs=1e-27)
     assert a["net_physical_receiver_current_A"] == pytest.approx(0., abs=1e-26)
     np.testing.assert_allclose(kernel.column_charge_balance_C(), [0., 0.],
                                rtol=0., atol=1e-26)

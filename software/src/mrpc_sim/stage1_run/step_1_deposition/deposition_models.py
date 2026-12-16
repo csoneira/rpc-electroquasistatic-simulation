@@ -14,15 +14,13 @@ from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import (
 from mrpc_sim.stage1_run.step_1_deposition.deposition_geometry import (
     _append_sparse_entry, _build_sparse,
     _extended_receiver_layout,
-    _gaussian_destination_weights, _mc_destination_weights, _plate_row,
+    _gaussian_destination_weights, _plate_row,
 )
 
 
 ZERO_SPREAD_BACKEND = "local_gap_column_qE_zero_spread"
 
 GAUSSIAN_SPECIES_SPREAD_BACKEND = "local_gap_column_qE_gaussian_species_spread"
-
-LIGHTWEIGHT_MONTE_CARLO_BACKEND = "local_gap_column_qE_lightweight_monte_carlo"
 
 def configured_deposition_backend(cfg: dict) -> str:
     block = cfg.get("deposition", {}) or {}
@@ -76,48 +74,6 @@ def _species_spread_settings(cfg: dict) -> tuple[float, float, float, bool]:
         respect_blocked_segments,
     )
 
-def _light_mc_settings(cfg: dict) -> tuple[float, float, float, bool, int, int]:
-    dep = cfg.get("deposition", {}) or {}
-    block = dep.get("lightweight_monte_carlo", {}) or {}
-    gaussian = dep.get("gaussian_species_spread", {}) or {}
-
-    electron_sigma_m = float(
-        block.get("electron_sigma_mm", gaussian.get("electron_sigma_mm", 0.20))
-    ) * 1e-3
-    ion_sigma_m = float(
-        block.get("ion_sigma_mm", gaussian.get("ion_sigma_mm", 0.05))
-    ) * 1e-3
-    truncate_sigma = float(
-        block.get("truncate_sigma", gaussian.get("truncate_sigma", 4.0))
-    )
-    respect = bool(
-        block.get(
-            "respect_blocked_segments",
-            gaussian.get("respect_blocked_segments", True),
-        )
-    )
-    samples = int(block.get("samples_per_species", 256))
-    seed = int(block.get("seed", 1729))
-
-    if electron_sigma_m < 0.0 or ion_sigma_m < 0.0:
-        raise DepositionError("Monte-Carlo species sigmas must be non-negative")
-    if not np.isfinite(electron_sigma_m) or not np.isfinite(ion_sigma_m):
-        raise DepositionError("Monte-Carlo species sigmas must be finite")
-    if not np.isfinite(truncate_sigma) or truncate_sigma <= 0.0:
-        raise DepositionError("Monte-Carlo truncate_sigma must be finite and positive")
-    if samples <= 0:
-        raise DepositionError("samples_per_species must be positive")
-    if seed < 0:
-        raise DepositionError("Monte-Carlo seed must be non-negative")
-    return (
-        electron_sigma_m,
-        ion_sigma_m,
-        truncate_sigma,
-        respect,
-        samples,
-        seed,
-    )
-
 def _local_gap_species_kernel(
     *,
     geometry: LocalGapColumnGeometry,
@@ -130,8 +86,6 @@ def _local_gap_species_kernel(
     respect_blocked_segments: bool,
     include_components: bool,
     transport: str,
-    mc_samples: int = 256,
-    mc_seed: int = 1729,
 ) -> SurfaceDepositionKernel:
     """Build a local-gap K with explicit physical surface receivers."""
 
@@ -148,9 +102,7 @@ def _local_gap_species_kernel(
 
     if geometry.fractional_patch_area_m2 is not None and transport != "zero":
         raise DepositionError("fractional patches currently support only zero-spread transport")
-    finite_transport = (
-        electron_sigma_m > 0.0 or ion_sigma_m > 0.0 or transport == "monte_carlo"
-    )
+    finite_transport = electron_sigma_m > 0.0 or ion_sigma_m > 0.0
     include_spacers = finite_transport and np.any(geometry.spacer_columns)
     (
         source_area,
@@ -185,7 +137,6 @@ def _local_gap_species_kernel(
         i: int,
         sigma: float,
         endpoint_side: str,
-        species_code: int,
     ) -> dict[int, float]:
         if transport == "zero":
             return {
@@ -206,20 +157,6 @@ def _local_gap_species_kernel(
                 respect_blocked_segments=respect_blocked_segments,
                 spacer_rows=spacer_rows,
                 endpoint_side=endpoint_side,
-            )
-        if transport == "monte_carlo":
-            return _mc_destination_weights(
-                geometry,
-                gap_index=g,
-                source_i=i,
-                sigma_m=sigma,
-                truncate_sigma=truncate_sigma,
-                respect_blocked_segments=respect_blocked_segments,
-                spacer_rows=spacer_rows,
-                endpoint_side=endpoint_side,
-                samples=mc_samples,
-                seed=mc_seed,
-                species_code=species_code,
             )
         raise DepositionError(f"unsupported transport mode {transport!r}")
 
@@ -242,14 +179,12 @@ def _local_gap_species_kernel(
                 i=i,
                 sigma=ion_sigma_m,
                 endpoint_side=ion_side,
-                species_code=1,
             )
             electron_dest = destinations(
                 g=g,
                 i=i,
                 sigma=electron_sigma_m,
                 endpoint_side=electron_side,
-                species_code=2,
             )
 
             for row, fraction in ion_dest.items():
@@ -313,8 +248,6 @@ def _evaluate_qe_backend(
     truncate_sigma: float,
     respect_blocked_segments: bool,
     transport: str,
-    mc_samples: int = 256,
-    mc_seed: int = 1729,
     structural_polarity: int | None = None,
 ) -> DepositionResult:
     E = np.asarray(E_V_m, dtype=float)
@@ -358,16 +291,12 @@ def _evaluate_qe_backend(
         respect_blocked_segments=respect_blocked_segments,
         include_components=True,
         transport=transport,
-        mc_samples=mc_samples,
-        mc_seed=mc_seed,
     )
 
     # At zero signed field, the right and left derivatives coincide when
     # q(0)=0 and the negative-polarity transport column is the negative of
-    # the positive-polarity column. This holds for local transport, both
-    # zero-width species (including MC), and equal-width deterministic
-    # Gaussian transport. Equal nonzero MC widths do not guarantee this:
-    # independent species seeds can yield different sampled destinations.
+    # the positive-polarity column. This holds for local transport and
+    # equal-width deterministic Gaussian transport.
     # Encode the common slope with positive orientation in D only.
     # Otherwise retain the zero Newton-linearization convention.
     symmetric_transport = (
@@ -390,8 +319,6 @@ def _evaluate_qe_backend(
         respect_blocked_segments=respect_blocked_segments,
         include_components=False,
         transport=transport,
-        mc_samples=mc_samples,
-        mc_seed=mc_seed,
     )
 
     flux_Hz_cm2 = np.broadcast_to(flux_x[None, :], geometry.source_shape)
@@ -482,49 +409,6 @@ def evaluate_gaussian_species_spread_deposition(
         transport="gaussian",
     )
 
-def evaluate_lightweight_monte_carlo_deposition(
-    *,
-    E_V_m,
-    E0_V_m: float,
-    local_flux_Hz_cm2,
-    geometry: LocalGapColumnGeometry,
-    cfg: dict,
-    structural_polarity: int | None = None,
-) -> DepositionResult:
-    """Evaluate q(E) using a fixed-seed extremely lightweight transport MC.
-
-    For each active source bin and carrier species, a small number of lateral
-    endpoint displacements is sampled from a truncated Gaussian. Samples that
-    encounter a spacer are assigned to the first spacer side hit. The fixed seed
-    makes the generated K deterministic across Newton evaluations, so the
-    analytic q(E) derivative remains usable.
-    """
-
-    (
-        electron_sigma_m,
-        ion_sigma_m,
-        truncate_sigma,
-        respect,
-        samples,
-        seed,
-    ) = _light_mc_settings(cfg)
-    return _evaluate_qe_backend(
-        E_V_m=E_V_m,
-        E0_V_m=E0_V_m,
-        local_flux_Hz_cm2=local_flux_Hz_cm2,
-        geometry=geometry,
-        cfg=cfg,
-        structural_polarity=structural_polarity,
-        backend_id=LIGHTWEIGHT_MONTE_CARLO_BACKEND,
-        electron_sigma_m=electron_sigma_m,
-        ion_sigma_m=ion_sigma_m,
-        truncate_sigma=truncate_sigma,
-        respect_blocked_segments=respect,
-        transport="monte_carlo",
-        mc_samples=samples,
-        mc_seed=seed,
-    )
-
 def evaluate_gap_column_deposition(
     *,
     E_V_m,
@@ -549,10 +433,7 @@ def evaluate_gap_column_deposition(
         return evaluate_local_gap_column_deposition(**kwargs)
     if backend == GAUSSIAN_SPECIES_SPREAD_BACKEND:
         return evaluate_gaussian_species_spread_deposition(**kwargs)
-    if backend == LIGHTWEIGHT_MONTE_CARLO_BACKEND:
-        return evaluate_lightweight_monte_carlo_deposition(**kwargs)
     raise DepositionError(
         f"unsupported deposition backend {backend!r}; choose "
-        f"{ZERO_SPREAD_BACKEND!r}, {GAUSSIAN_SPECIES_SPREAD_BACKEND!r}, "
-        f"or {LIGHTWEIGHT_MONTE_CARLO_BACKEND!r}"
+        f"{ZERO_SPREAD_BACKEND!r} or {GAUSSIAN_SPECIES_SPREAD_BACKEND!r}"
     )
