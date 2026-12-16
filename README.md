@@ -142,17 +142,17 @@ All new microphysics modules live in
 Consecutive numeric prefixes indicate the default data flow, not mandatory
 execution of intermediate stages. Multiple helpers in one stage share its
 prefix. Visualization is not numbered because it is an optional observer.
-Names describe responsibilities; provisional letter labels are retired.
+Names explicitly identify mandatory interfaces and optional intermediate implementations, as well as their responsibilities. Optional means replaceable or bypassable by supplying a compatible intermediate result, not that the physical output contract can be omitted. Provisional letter labels are retired.
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_` | Input interface | Mandatory | `step_00_state.py`: numerical snapshot contract; DOMAIN authority and solver adapter pending |
-| `step_01_` | Electrical preprocessing | Optional, replaceable | Planned |
-| `step_02_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
-| `step_03_` | Deposition profiles | Optional, replaceable | Planned |
-| `step_04_` | Physical kernel assembly | Optional, replaceable | Planned |
-| `step_05_` | Output interface | Mandatory | `step_05_physical_kernel.py` and `step_05_kernel_projection.py`: physical planar K contract and transfer primitives; final geometry/solver binding pending |
-| `visualize_` | Visualization | Optional, read-only | Planned unified inspection |
+| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py`: numerical snapshot contract; DOMAIN authority and solver adapter pending |
+| `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Planned |
+| `step_02_optional_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
+| `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |
+| `step_04_optional_` | Physical kernel assembly | Optional, replaceable | Planned |
+| `step_05_mandatory_` | Output interface | Mandatory | `step_05_mandatory_physical_kernel.py` and `step_05_mandatory_kernel_projection.py`: physical planar K contract and transfer primitives; final geometry/solver binding pending |
+| `visualize_optional_` | Visualization | Optional, read-only | Planned unified inspection |
 
 The shared physical K contract can also be constructed by physical kernel
 assembly or an external user. Existing deposition modules remain the active
