@@ -136,7 +136,8 @@ def _role_metadata(metadata):
     # WORLD bounds, unrelated runtime metadata or the entire source config.
     keys = ("gap_index", "plate_index", "spacer_index", "spacer_shape",
             "disk_profile", "component", "side", "electrode",
-            "source_region_id", "source_surface_id", "source_geometry")
+            "source_region_id", "source_surface_id", "source_geometry",
+            "electrical_branch", "electrical_role", "terminal")
     return {k: metadata[k] for k in keys if k in metadata}
 
 

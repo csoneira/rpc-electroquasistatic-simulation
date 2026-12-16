@@ -176,7 +176,7 @@ Names explicitly identify mandatory interfaces and optional intermediate impleme
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D/supported 3D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler; `step_00_mandatory_input.py`: shared actual-model state capture; 3D electrode overlay export implemented; frame-corner partition corrected after CI failures (verification pending); automatic solver callback pending |
+| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D/supported 3D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler; `step_00_mandatory_input.py`: shared actual-model state capture; 3D electrode overlay export verified; finite-feed metadata retained and actual-model equivalence tests prepared (CI pending); automatic solver callback pending |
 | `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Planned |
 | `step_02_optional_` | Charge response | Optional, replaceable | Planned migration of existing charge closures |
 | `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |
