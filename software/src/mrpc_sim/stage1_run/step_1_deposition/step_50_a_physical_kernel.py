@@ -17,7 +17,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, csc_matrix
 
 from .deposition_contracts import DepositionError
-from .kernel_projection import (
+from .step_50_a_kernel_projection import (
     ConservativeSurfaceOverlap, _matrix, _real_array, _finite,
     project_kernel_density,
 )
