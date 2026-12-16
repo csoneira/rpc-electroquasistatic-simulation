@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 128
-Status: READY
-Owner: CODEX
+Sequence: 129
+Status: PARTIAL
+Owner: CHATGPT
 Packet: [RPC-202](../reports/RPC-202-execution-packet.md)
-Base: 25fee8f010c7c06fabdc57e97df9615ee4f30330
-Evidence: [review](../reports/RPC-201-review.md)
-Summary: Stationary counter failure reviewed; unconditional trial iterator prepared.
-Next: Verify exact imported source and rerun 88 affected cases.
-Handoff: 2026-12-16T17:45:32+02:00 | CHATGPT -> CODEX
+Base: 1b995de7ad94d757a241333db48372e11c5c282d
+Evidence: [execution report](../reports/RPC-202-execution.md)
+Summary: Source provenance passed, but 25 tests still fail with ndarray.evaluate AttributeError; 63 passed.
+Next: Review traceback and exact loaded-source evidence before any next dispatch.
+Handoff: 2026-12-16T17:58:35+02:00 | CODEX -> CHATGPT
