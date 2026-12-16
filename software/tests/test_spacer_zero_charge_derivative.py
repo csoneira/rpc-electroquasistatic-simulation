@@ -14,7 +14,7 @@ from test_spacer_idep import _toy_geometry, _cfg
 def test_spacer_zero_field_derivative(shape, symmetric):
     geometry, x, z = _toy_geometry(spacer_shape=shape)
     cfg = _cfg(tabulated=True)
-    cfg["rate_loading"]["tabulated"]["q_pC"] = [0., 2.]
+    cfg["rate_loading"]["tabulated_absolute_field"]["q_pC"] = [0., 2.]
     if symmetric:
         cfg["deposition"]["gaussian_species_spread"]["ion_sigma_mm"] = 3.
     flux = np.array([10., 0., 0., 0., 0.])
@@ -57,8 +57,8 @@ def test_spacer_zero_field_derivative(shape, symmetric):
 def test_spacer_zero_charge_at_nonzero_field_knot_has_right_derivative(shape):
     geometry, x, z = _toy_geometry(spacer_shape=shape)
     cfg = _cfg(tabulated=True)
-    cfg["rate_loading"]["tabulated"] = {
-        "E_over_E0": [0., 0.5, 1.], "q_pC": [0., 0., 2.],
+    cfg["rate_loading"]["tabulated_absolute_field"] = {
+        "E_abs_V_m": [0., 5e4, 1e5], "q_pC": [0., 0., 2.],
     }
     flux = np.array([10., 0., 0., 0., 0.])
     E0, gap = 1e5, 1e-3

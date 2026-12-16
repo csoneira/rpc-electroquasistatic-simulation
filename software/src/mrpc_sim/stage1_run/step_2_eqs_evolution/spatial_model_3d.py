@@ -584,10 +584,11 @@ class RPC3DSpatialModel(RPC3DGeometryMixin, RPC3DNetworkMixin, RPC3DLinearSolver
         geometry = self._deposition_geometry
         field = self.gap_effective_fields(potential_V).reshape(geometry.source_shape)
         charge, derivative = evaluate_active_charge_closure(
-            np.abs(field) / self.E0, self.cfg, geometry.blocked_columns
+            np.abs(field), self.cfg, geometry.blocked_columns
         )
         charge = np.asarray(charge, dtype=float).reshape(geometry.source_shape).copy()
-        derivative = np.asarray(derivative, dtype=float).reshape(geometry.source_shape).copy()
+        # Retain only the existing Jacobian result's derivative coordinate.
+        derivative = np.asarray(derivative, dtype=float).reshape(geometry.source_shape) * self.E0
         charge[geometry.blocked_columns] = 0.0
         field_sign = np.sign(field)
         derivative[geometry.blocked_columns | ((field_sign == 0.0) & (charge != 0.0))] = 0.0

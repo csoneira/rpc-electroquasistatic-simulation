@@ -22,23 +22,23 @@ def config(mode):
 @pytest.mark.parametrize("coordinate", ["gap", "pressure", "field"])
 def test_tabulated_support_warning_and_strict_rejection(coordinate):
     cfg = config("allow")
-    ratio = np.array([0.0])
+    field = np.array([0.0])
     if coordinate == "gap":
         cfg["geometry"]["gap_mm"] = 0.5
     elif coordinate == "pressure":
         cfg["environment"]["internal_pressure_mbar"] = 1200.0
     else:
-        ratio = np.array([100.0])
-    allowed = evaluate_charge_closure(ratio, cfg)
+        field = np.array([1.8e9])
+    allowed = evaluate_charge_closure(field, cfg)
     warned = deepcopy(cfg)
     warned["rate_loading"]["tabulated_qEg_lut"]["out_of_support"] = "warn"
     with pytest.warns(ChargeClosureDomainWarning, match=coordinate):
-        result = evaluate_charge_closure(ratio, warned)
+        result = evaluate_charge_closure(field, warned)
     np.testing.assert_array_equal(result[0], allowed[0])
     np.testing.assert_array_equal(result[1], allowed[1])
     cfg["rate_loading"]["tabulated_qEg_lut"]["out_of_support"] = "error"
     with pytest.raises(ValueError, match=coordinate):
-        evaluate_charge_closure(ratio, cfg)
+        evaluate_charge_closure(field, cfg)
 
 
 def test_low_field_turnoff_is_valid_under_strict_support_policy():

@@ -282,9 +282,9 @@ def test_nonlocal_gaussian_jacobian_matches_finite_difference():
     )
     cfg = {
         "rate_loading": {
-            "deposited_charge_model": "tabulated",
-            "tabulated": {
-                "E_over_E0": [0.0, 2.0],
+            "deposited_charge_model": "tabulated_absolute_field",
+            "tabulated_absolute_field": {
+                "E_abs_V_m": [0.0, 2e5],
                 "q_pC": [1.0, 3.0],
             },
         },

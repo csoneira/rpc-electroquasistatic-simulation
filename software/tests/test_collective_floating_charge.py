@@ -22,8 +22,8 @@ def _model(flat=False):
     g = csc_matrix((4, 4))
     geometry = LocalGapColumnGeometry(np.array([[2]]), np.array([[1]]),
                                      np.array([1.]), 1., np.array([[False]]), 4)
-    cfg = {"rate_loading": {"deposited_charge_model": "tabulated",
-                            "tabulated": {"E_over_E0": [0., 0.8, 1.] if flat else [0., 1.],
+    cfg = {"rate_loading": {"deposited_charge_model": "tabulated_absolute_field",
+                            "tabulated_absolute_field": {"E_abs_V_m": [0., 8., 10.] if flat else [0., 10.],
                                           "q_pC": [0., 0., 20.] if flat else [0., 20.]}}}
     def dep(fields, structural_polarity=None):
         return evaluate_local_gap_column_deposition(

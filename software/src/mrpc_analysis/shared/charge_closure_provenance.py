@@ -89,16 +89,12 @@ def plot_table_and_runtime(
         )
 
         eval_fields = np.linspace(0.0, plot_max, 1500)
-        nominal_field = 100.0
         cfg = {
             "geometry": {"gap_mm": gap_mm},
-            "electrical": {
-                "voltage_per_gap_V": nominal_field * gap_mm * 100.0,
-            },
             "environment": {"internal_pressure_mbar": pressure_mbar},
             "rate_loading": {"deposited_charge_model": closure_id},
         }
-        charge_C, _ = evaluate_charge_closure(eval_fields / nominal_field, cfg)
+        charge_C, _ = evaluate_charge_closure(eval_fields * 1e5, cfg)
         ax.plot(
             eval_fields,
             charge_C * 1.0e12,

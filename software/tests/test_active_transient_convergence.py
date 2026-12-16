@@ -16,14 +16,14 @@ from test_planar_eqs_verification import (
 
 RATE_STEP_S = 0.09137
 OBSERVATION_TIMES = tuple(RATE_STEP_S + offset for offset in (0.002, 0.004, 0.008, 0.016, 0.032))
-FIELD_KNOTS = [0.0, 0.7, 0.8, 0.9, 1.0]
+FIELD_KNOTS = [0.0, 4.2e6, 4.8e6, 5.4e6, 6e6]
 CHARGE_PC = [0.0, 3.0, 10.0, 23.0, 50.0]
 
 
 def run_rate_step(dimension, *, atol_V, max_dt):
     spec = replace(planar_spec(dimension, 2, active=True), rate_hz_cm2=10_000.0)
-    spec.cfg["rate_loading"]["tabulated"] = {
-        "E_over_E0": FIELD_KNOTS, "q_pC": CHARGE_PC,
+    spec.cfg["rate_loading"]["tabulated_absolute_field"] = {
+        "E_abs_V_m": FIELD_KNOTS, "q_pC": CHARGE_PC,
     }
     spec.cfg[f"temporal{dimension.lower()}"]["adaptive_time"] = {
         "dt_min_s": 1e-6,
@@ -57,7 +57,7 @@ def scalar_reference():
     resistance_area = 2 * GLASS_M * RHO_OHM_CM / 100
 
     def current_A_cm2(voltage):
-        return 1e4 * np.interp(voltage / HV, FIELD_KNOTS, CHARGE_PC) * 1e-12
+        return 1e4 * np.interp(voltage / GAP_M, FIELD_KNOTS, CHARGE_PC) * 1e-12
 
     before_step = HV + (INITIAL_GAS_V - HV) * np.exp(-RATE_STEP_S / TAU_S)
     times = np.asarray(OBSERVATION_TIMES) - RATE_STEP_S

@@ -264,10 +264,13 @@ def _evaluate_qe_backend(
         raise DepositionError("local flux must be finite and non-negative")
 
     if structural_polarity is None:
-        ratio = np.abs(E) / float(E0_V_m)
-        charge_C, dcharge_C = evaluate_active_charge_closure(ratio, cfg, geometry.blocked_columns)
+        charge_C, dq_dfield = evaluate_active_charge_closure(
+            np.abs(E), cfg, geometry.blocked_columns)
         charge_C = np.asarray(charge_C, dtype=float).copy()
-        dcharge_C = np.asarray(dcharge_C, dtype=float).copy()
+        # Existing deposition-result derivative coordinate only. The physical
+        # charge law never sees the nominal field. Stage 05 migration will
+        # remove this compensating scale from the old Jacobian contract.
+        dcharge_C = np.asarray(dq_dfield, dtype=float) * E0_V_m
         sign = np.sign(E)
     else:
         if structural_polarity not in (-1, 1):

@@ -21,8 +21,8 @@ def _active_lead(lead):
     c = laplacian(3, np.array([1]), np.array([2]), np.array([1e-12]))
     geom = LocalGapColumnGeometry(np.array([[2]]), np.array([[1]]),
                                   np.array([1.0]), 1.0, np.array([[False]]), 3)
-    cfg = {"rate_loading": {"deposited_charge_model": "tabulated",
-                            "tabulated": {"E_over_E0": [0.0, 1.0], "q_pC": [0.0, 0.2]}}}
+    cfg = {"rate_loading": {"deposited_charge_model": "tabulated_absolute_field",
+                            "tabulated_absolute_field": {"E_abs_V_m": [0.0, 2000.], "q_pC": [0.0, 0.2]}}}
     # Phi = 1e4 /m2, q_nominal=2e-13 C at 2000 V: slope 1e-12 S.
     def deposition(fields, structural_polarity=None):
         return evaluate_local_gap_column_deposition(
@@ -141,8 +141,8 @@ def test_continuation_crosses_flat_source_branch_in_two_gap_rpc(dimension):
     spec.cfg["geometry"].update(n_gaps=2, stagger_offsets_mm=[0., 0.])
     spec.cfg["world"]["z_max_mm"] = 8.
     spec.cfg["electrical"]["plate_resistivity_ohm_cm"] = [RHO_OHM_CM]*3
-    spec.cfg["rate_loading"]["tabulated"] = {
-        "E_over_E0": [0., 0.8, 1.], "q_pC": [0., 0., 30.],
+    spec.cfg["rate_loading"]["tabulated_absolute_field"] = {
+        "E_abs_V_m": [0., 4.8e6, 6e6], "q_pC": [0., 0., 30.],
     }
     model = build_model(spec)
     solver = SplitEQSSolver(model)
@@ -166,8 +166,8 @@ def test_continuation_crosses_flat_source_branch_in_two_gap_rpc(dimension):
 def test_continuation_does_not_certify_underdetermined_flat_branch():
     from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import StationaryContinuationError
     model = _active_lead(0.)
-    model.cfg["rate_loading"]["tabulated"] = {
-        "E_over_E0": [0., 0.5, 1.], "q_pC": [0., 0., 0.2],
+    model.cfg["rate_loading"]["tabulated_absolute_field"] = {
+        "E_abs_V_m": [0., 1000., 2000.], "q_pC": [0., 0., 0.2],
     }
     solver = SplitEQSSolver(model)
     seed = SplitVoltageState.from_reference([2000., 0., 0.])

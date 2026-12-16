@@ -19,8 +19,8 @@ def _case(backend, electron, ion, *, q0=0.):
     else:
         raise AssertionError(f"unexpected backend {backend!r}")
     cfg["rate_loading"] = {
-        "deposited_charge_model": "tabulated",
-        "tabulated": {"E_over_E0": [0., 1.], "q_pC": [q0, q0 + 2.]},
+        "deposited_charge_model": "tabulated_absolute_field",
+        "tabulated_absolute_field": {"E_abs_V_m": [0., 1e5], "q_pC": [q0, q0 + 2.]},
     }
     return cfg
 

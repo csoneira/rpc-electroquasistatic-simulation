@@ -14,8 +14,8 @@ from mrpc_sim.stage1_run.step_1_deposition.spacer_idep import assemble_spacer_id
 def _cfg(*, tabulated=False):
     rate_loading = (
         {
-            "deposited_charge_model": "tabulated",
-            "tabulated": {"E_over_E0": [0.0, 2.0], "q_pC": [1.0, 3.0]},
+            "deposited_charge_model": "tabulated_absolute_field",
+            "tabulated_absolute_field": {"E_abs_V_m": [0.0, 2e5], "q_pC": [1.0, 3.0]},
         }
         if tabulated
         else {

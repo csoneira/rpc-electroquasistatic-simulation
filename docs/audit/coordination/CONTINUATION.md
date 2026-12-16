@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 88
+Sequence: 89
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-177](../reports/RPC-177-execution-packet.md)
-Base: d44d64c350ca648ce7ebdbcc20051d6ce67d12ac
-Evidence: [review](../reports/RPC-176-review.md)
-Summary: User removed nominal field dependence; Stage 01 now uses physical field only.
-Next: Verify revised CI and implement absolute-field charge response.
-Handoff: 2026-12-16T12:31:05+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-178](../reports/RPC-178-execution-packet.md)
+Base: 10c2a318b4c1f7724283f1e40310901fde2dee5c
+Evidence: [review](../reports/RPC-177-review.md)
+Summary: Normalized charge law retired; runtime charge response migrated to physical field.
+Next: Verify CI and remove remaining legacy Jacobian coordinate.
+Handoff: 2026-12-16T12:38:45+02:00 | CHATGPT -> CHATGPT
