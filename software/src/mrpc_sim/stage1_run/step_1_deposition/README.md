@@ -252,4 +252,18 @@ RPC-198 keeps the three-path diagram and all physics unchanged. Structured now u
 
 ## 10. Lazy structured performance comparison (RPC-199)
 
-[RPC-198 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-198-execution.md) verify the lazy structured implementation (68/68 focused tests). RPC-199 repeats the exact RPC-197 benchmark workload on the new verified numerical revision. The offline comparator checks the retained baseline hash, source digests, case identities and numerical checks, matches environment and workload, and reports paired old/new timing factors, new within-case ratios and traced allocation peaks. No benchmark thresholds, no trajectory speed claim. Full and direct remain reference comparators; the measured structured speedup is pending. No change to numerical source or defaults.
+[RPC-198 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-198-execution.md) verify the lazy structured implementation (68/68 focused tests). RPC-199 repeats the exact RPC-197 benchmark workload on the new verified numerical revision. The offline comparator checks the retained baseline hash, source digests, case identities and numerical checks, matches environment and workload, and reports paired old/new timing factors, new within-case ratios and traced allocation peaks. No benchmark thresholds, no trajectory speed claim. Full and direct remain reference comparators; the measured structured speedup is reported below. No change to numerical source or defaults.
+
+## 11. Measured lazy optimization and three-path solver coupling (RPC-199/RPC-200)
+
+[RPC-199 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-199-execution.md): 8 matched cases, 640 timed calls, 80 numerical checks, 16 species comparisons, all passed. Structured median of case medians (ms) current 11.069 → 2.893, pair 12.220 → 3.322; paired median speedups 3.708 and 3.571. New median full/structured, structured/direct, full/direct ratios 24.626 / 5.510 / 116.317 current and 22.268 / 4.170 / 89.482 pair. Median traced structured allocation peaks ~69.3 → 36.7 kB, not RSS. Same host/software/thread settings, different available memory; comparison paths show timing variability. No complete solver speed claim.
+
+RPC-200 connects all three paths experimentally to the split-potential Newton solver on the verified matched planar 3D scope. Existing default and local opt-in remain unchanged. Actual split state is passed at each trial; paired requests at Newton iterates, current-only at line search. Native structural connectivity and independent current diagnostics remain. Explicit caller-supplied physical time (end of step or stationary evaluation time) and unique trial IDs; automatic continuation not yet supported for this new opt-in. Ten tests prepared, verification pending.
+
+```python
+solver = SplitEQSSolver(model, experimental_delta_mode="delta_structured")
+result = solver.step(old_split_state, dt_s, deposition_time_s=t_end_s)
+stationary = solver.solve_stationary(result.state, deposition_time_s=t_end_s)
+```
+
+The same interface accepts `full` and `delta_direct`. No persistent config, driver or default change. Broader geometry and trajectory/performance acceptance remain separate gates.

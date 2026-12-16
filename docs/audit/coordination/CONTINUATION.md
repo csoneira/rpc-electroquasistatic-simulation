@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 123
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-199](../reports/RPC-199-execution-packet.md)
-Base: a494f5cbc6238183b9e5afcf98e4fd3c847dba57
-Evidence: [execution report](../reports/RPC-199-execution.md)
-Summary: Matched lazy structured current and pair medians improved about 3.7× and 3.6×; all checks passed.
-Next: Review RPC-199 baseline comparison before broader trajectory work.
-Handoff: 2026-12-16T17:30:28+02:00 | CODEX -> CHATGPT
+Sequence: 124
+Status: READY
+Owner: CODEX
+Packet: [RPC-200](../reports/RPC-200-execution-packet.md)
+Base: bed747901c65369d5c3edc3512fba85088baeb9e
+Evidence: [review](../reports/RPC-199-review.md)
+Summary: Lazy structured speedup accepted; three-mode split trajectory coupling prepared.
+Next: Verify transient and stationary equivalence, metadata and structural constraints.
+Handoff: 2026-12-16T17:32:33+02:00 | CHATGPT -> CODEX
