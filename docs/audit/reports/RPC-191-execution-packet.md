@@ -1,0 +1,11 @@
+# RPC-191 — verify first opt-in ordinary 2D transient integration
+
+Owner CODEX. Dispatch only from live handover #106 READY. Candidate is exact fetched develop commit publishing this packet, parent 37139b45fa91b71025b042764736ad4fbc24c658. Verify only expected changes to spatial_model_2d.py, spatial_model_2d_linear_solver.py, new test_microphysics_ordinary_2d_integration.py and architecture/coordination/review/packet/exchange docs. [Review](RPC-190-review.md). One local execution batch; no benchmark, full suite, source repair, install, hosted dispatch, production data or promotion.
+
+Use existing registered detached audit worktree, same /usr/bin/python3 environment, actual remote owner/sequence, verify ancestry, registration and clean tracked/untracked/ignored state. Fetch without pruning; switch only detached worktree to exact authorized candidate. Preserve principal checkout/stashes. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute worktree software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Verify interpreter/import origin and record simulation_code_digest() from mrpc_sim.storage.timing_log. Fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc191-<Bucharest timestamp>. From exact worktree root run once with absolute PY and ART:
+
+```sh
+"$PY" -B -m pytest -q -p no:cacheprovider software/tests/test_microphysics_ordinary_2d_integration.py software/tests/test_microphysics_local_eqs_action.py software/tests/test_planar_eqs_verification.py software/tests/test_newton_contract.py > "$ART/pytest.log" 2>&1
+```
+
+Record actual collection/pass/fail, six new cases, native reference and modular trajectory, boundary/current conservation, routing, rejection, existing solver contract checks. No relaxed tolerance or retry. Report any failure exactly; do not repair. Record command/exit/monotonic elapsed and hashes, clean worktree, exact remote control head. Target 3 min, review/stop by 5 min, do not kill active writer. Publish RPC-191-execution.md, unique exchange and sequence 107 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp. Return for review; no further integration.

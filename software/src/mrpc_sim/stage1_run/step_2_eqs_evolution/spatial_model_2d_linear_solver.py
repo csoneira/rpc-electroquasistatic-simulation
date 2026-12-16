@@ -162,14 +162,21 @@ class RPC2DLinearSolverMixin:
         jacobian_assembly_s = 0.0
         line_search_s = 0.0
         linear_controls = ordinary_2d_active_controls(self.cfg)
+        action = self._experimental_local_action
         try:
             for _ in range(max_iter):
                 nonlinear_iterations += 1
                 vf = V[self.free_idx]
                 phase_started = perf_counter()
-                deposition = self.deposition_result(V)
+                if action is None:
+                    deposition = self.deposition_result(V)
+                    I = deposition.current_A
+                else:
+                    # Combined current/Jacobian evaluation is timed here;
+                    # the separate assembly timer below only adds the base.
+                    local = action.evaluate_action(V, with_jacobian=True)
+                    I = local.current_A
                 deposition_evaluation_s += perf_counter() - phase_started
-                I = deposition.current_A
                 F = (
                     base @ vf
                     - rhs_const
@@ -178,7 +185,8 @@ class RPC2DLinearSolverMixin:
                 phase_started = perf_counter()
                 J = (
                     base
-                    + self.deposition_residual_jacobian(deposition)
+                    + (self.deposition_residual_jacobian(deposition) if action is None
+                       else local.residual_jacobian_S)
                 )
                 jacobian_assembly_s += perf_counter() - phase_started
                 solve_report = solve_sparse_system(
@@ -230,9 +238,10 @@ class RPC2DLinearSolverMixin:
                     trial[
                         self.fixed_idx
                     ] = self.fixed_V
-                    It, _ = self.source_vector(
-                        trial
-                    )
+                    if action is None:
+                        It, _ = self.source_vector(trial)
+                    else:
+                        It = action.evaluate_action(trial, with_jacobian=False).current_A
                     ft = trial[self.free_idx]
                     Ft = (
                         base @ ft
