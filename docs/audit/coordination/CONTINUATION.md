@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 116
-Status: READY
-Owner: CODEX
+Sequence: 117
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-196](../reports/RPC-196-execution-packet.md)
-Base: ad53db9dc70901beab0e8a8b6a87695ca8ea72fd
-Evidence: [review](../reports/RPC-195-review.md)
-Summary: Planar F/A accepted; approved double-bypass README and three-path comparison prepared.
-Next: Verify full, structured and direct delta equivalence independently.
-Handoff: 2026-12-16T17:00:13+02:00 | CHATGPT -> CODEX
+Base: b3bd1d5dbf3d20d26443db43d674705f2c2f95fc
+Evidence: [execution report](../reports/RPC-196-execution.md)
+Summary: All 61 focused cases passed, including 12 independent three-path delta-reference tests.
+Next: Review RPC-196 evidence before trajectory integration or performance measurement.
+Handoff: 2026-12-16T17:04:45+02:00 | CODEX -> CHATGPT
