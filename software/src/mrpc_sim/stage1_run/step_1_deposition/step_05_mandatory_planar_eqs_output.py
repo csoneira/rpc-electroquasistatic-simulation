@@ -79,85 +79,102 @@ class PlanarEQSOutput:
 class PlanarEQSOutputBinding:
     """Authenticate actual native rectangular support once, recheck mapping.
 
-    Full plate coverage required, no obstructed or multi-gap supports.
+    Full plate coverage required. Multi-gap exact local support is explicit opt-in; no obstacles.
     A synchronous provider receives the actual owned F snapshot. It must
     return state-labelled K for that snapshot, not mutate the model or
     reuse a state identity for different electrical conditions. Identity
     and declarations are checked, not the scientific validity of K.
     """
-    def __init__(self, model, *, represented_strip=False):
+    def __init__(self, model, *, represented_strip=False, multigap_delta=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
-        if not isinstance(represented_strip,bool):
-            raise DepositionError("represented_strip must be boolean")
+        if not isinstance(represented_strip,bool) or not isinstance(multigap_delta,bool):
+            raise DepositionError("planar support options must be boolean")
         self._represented_strip = represented_strip
+        self._multigap_delta = multigap_delta
+        self._ngaps = model.n_gaps
         if represented_strip:
-            if model.dimension!="2D" or model.n_gaps!=1:
-                raise DepositionError("represented delta requires single-gap native 2D")
-        elif model.dimension!="3D" or model.n_gaps!=1:
+            if model.dimension!="2D" or (self._ngaps!=1 and not multigap_delta):
+                raise DepositionError("represented delta requires single-gap native 2D unless explicitly multigap")
+        elif model.dimension!="3D" or (self._ngaps!=1 and not multigap_delta):
             raise DepositionError("planar EQS output requires a single-gap native 3D model")
         domain = self._input.domain_geometry
-        if len(domain.gas_gaps)!=1:
-            raise DepositionError("require exactly one resolved gas gap")
-        support = (represented_delta_gap_support(domain,domain.gas_gaps[0]["region_id"])
-                   if represented_strip else planar_gap_support(domain,domain.gas_gaps[0]["region_id"]))
-        self._support = support
+        if self._ngaps<1 or len(domain.gas_gaps)!=self._ngaps:
+            raise DepositionError("resolved and native gap counts differ")
+        derive = represented_delta_gap_support if represented_strip else planar_gap_support
+        # Order by physical lower interface, then certify against every
+        # native gap row. Never infer a gap identity from lateral position.
+        key = "bounds_uz_m" if represented_strip else "bounds_xyz_m"
+        gaps = sorted(domain.gas_gaps,key=lambda g:g[key][-2])
+        supports = tuple(derive(domain,g["region_id"]) for g in gaps)
+        self._supports = supports
+        self._support = supports[0]  # retained single-gap compatibility
         self._n = model.N
         self._area = _readonly(model.deposition_geometry.patch_area_m2.ravel())
         self._blocked = _readonly(model.deposition_geometry.blocked_columns.ravel())
         self._lower = _readonly(model.deposition_geometry.lower_nodes.ravel())
         self._upper = _readonly(model.deposition_geometry.upper_nodes.ravel())
         nx,ny,nz = len(model.x), (1 if represented_strip else len(model.y)), len(model.z)
-        if (self._n!=nx*ny*nz or model.deposition_geometry.n_eqs_nodes!=self._n
-                or any(a.shape!=(nx*ny,) for a in (
+        plane = nx*ny
+        self._plane_size = plane
+        count = self._ngaps*plane
+        if (self._n!=plane*nz or model.deposition_geometry.n_eqs_nodes!=self._n
+                or any(v.shape!=(count,) for v in (
                     self._area,self._blocked,self._lower,self._upper))
                 or np.any(self._lower<0) or np.any(self._upper>=self._n)
                 or np.any(self._lower>=self._upper)):
             raise DepositionError("inconsistent native gap node layout")
-        slots = np.arange(nx*ny)
-        if (not np.array_equal(self._lower%(nx*ny),slots)
-                or not np.array_equal(self._upper%(nx*ny),slots)
-                or not np.allclose(model.z[self._lower//(nx*ny)],
-                                   support.lower_chart.origin_m[2],rtol=0.,atol=1e-12)
-                or not np.allclose(model.z[self._upper//(nx*ny)],
-                                   support.upper_chart.origin_m[2],rtol=0.,atol=1e-12)):
+        slots = np.tile(np.arange(plane),self._ngaps)
+        if (not np.array_equal(self._lower%plane,slots)
+                or not np.array_equal(self._upper%plane,slots)
+                or not np.allclose(model.z[self._lower//plane],
+                    np.repeat([s.lower_chart.origin_m[2] for s in supports],plane),
+                    rtol=0.,atol=1e-12)
+                or not np.allclose(model.z[self._upper//plane],
+                    np.repeat([s.upper_chart.origin_m[2] for s in supports],plane),
+                    rtol=0.,atol=1e-12)):
             raise DepositionError("native nodes do not lie on physical gap interfaces")
-        x0,x1,y0,y1 = support.footprint_xy_m
         xe = _dual_edges(model.x)
-        ye = np.array([y0,y1]) if represented_strip else _dual_edges(model.y)
-        bounds,indices = [],[]
-        reconstructed = np.zeros(nx*ny)
-        for j in range(ny):
-            for i in range(nx):
-                b = (max(x0,xe[i]),min(x1,xe[i+1]),
-                     max(y0,ye[j]),min(y1,ye[j+1]))
-                if b[0]<b[1] and b[2]<b[3]:
-                    slot = j*nx+i
-                    reconstructed[slot]=(b[1]-b[0])*(b[3]-b[2])
-                    bounds.append(b)
-                    indices.append(slot)
-        if (not bounds or not np.allclose(reconstructed,self._area,rtol=1e-12,atol=0.)
+        entries,indices = [],[]
+        reconstructed = np.zeros(count)
+        gap_slices = []
+        for g,support in enumerate(supports):
+            x0,x1,y0,y1 = support.footprint_xy_m
+            ye = np.array([y0,y1]) if represented_strip else _dual_edges(model.y)
+            first = len(indices)
+            for j in range(ny):
+                for i in range(nx):
+                    bounds = (max(x0,xe[i]),min(x1,xe[i+1]),
+                              max(y0,ye[j]),min(y1,ye[j+1]))
+                    if bounds[0]<bounds[1] and bounds[2]<bounds[3]:
+                        slot = g*plane+j*nx+i
+                        reconstructed[slot]=(bounds[1]-bounds[0])*(bounds[3]-bounds[2])
+                        entries.append((support,slot,bounds))
+                        indices.append(slot)
+            if len(indices)==first:
+                raise DepositionError("gas gap has no native receiving support")
+            gap_slices.append(slice(first,len(indices)))
+        if (not np.allclose(reconstructed,self._area,rtol=1e-12,atol=0.)
                 or not np.array_equal(self._blocked,reconstructed==0.)):
             raise DepositionError("native active areas differ from unobstructed rectangular support")
+        self._gap_slices = tuple(gap_slices)
         self._slots = _readonly(np.asarray(indices,dtype=int))
-        self._source = PlanarPatchLayout(support.geometry_id,"source",tuple(
-            RectangularPatch(f"eqs:source:{i}",support.source_chart,b)
-            for i,b in zip(indices,bounds)))
-        self._receiver = PlanarPatchLayout(support.geometry_id,"receiver",tuple(
-            RectangularPatch(f"eqs:{side}:{i}",chart,b)
-            for side,chart in (("lower",support.lower_chart),("upper",support.upper_chart))
-            for i,b in zip(indices,bounds)))
+        self._source = PlanarPatchLayout(domain.geometry_id,"source",tuple(
+            RectangularPatch(f"eqs:source:{i}",support.source_chart,bounds)
+            for support,i,bounds in entries))
+        self._receiver = PlanarPatchLayout(domain.geometry_id,"receiver",tuple(
+            RectangularPatch(f"eqs:{side}:{i}",getattr(support,side+"_chart"),bounds)
+            for side in ("lower","upper")
+            for support,i,bounds in entries))
         self._nodes = _readonly(np.r_[self._lower[self._slots],self._upper[self._slots]])
-        # Establish complete DOMAIN coverage independently of matching area
-        # sums or the geometry labels on a provider's layouts.
-        for layout,charts in ((self._source,(support.source_chart,)),
-                              (self._receiver,(support.lower_chart,support.upper_chart))):
-            full = PlanarPatchLayout(support.geometry_id,layout.role,tuple(
-                RectangularPatch("full:"+str(i),chart,support.footprint_xy_m)
-                for i,chart in enumerate(charts)))
+        # Independent coverage certification on every distinct gap chart.
+        for layout,sides in ((self._source,("source",)),
+                             (self._receiver,("lower","upper"))):
+            full = PlanarPatchLayout(domain.geometry_id,layout.role,tuple(
+                RectangularPatch(f"full:{g}:{side}",getattr(support,side+"_chart"),
+                                 support.footprint_xy_m)
+                for side in sides for g,support in enumerate(supports)))
             planar_surface_overlap(full,layout)
-        # Exact identity overlap is certified by construction: the lower
-        # and upper patches reuse the source rectangles in the same order.
         self._matched_area = _readonly(self._source.area_m2)
         if not np.array_equal(self._receiver.area_m2,np.tile(self._matched_area,2)):
             raise DepositionError("matched receiving areas differ from source")
@@ -177,7 +194,7 @@ class PlanarEQSOutputBinding:
     def _check_mapping(self):
         m = self._model
         g = m.deposition_geometry
-        if (m.N!=self._n or m.n_gaps!=1 or g.n_eqs_nodes!=self._n
+        if (m.N!=self._n or m.n_gaps!=self._ngaps or g.n_eqs_nodes!=self._n
                 or not np.array_equal(g.patch_area_m2.ravel(),self._area)
                 or not np.array_equal(g.blocked_columns.ravel(),self._blocked)
                 or not np.array_equal(g.lower_nodes.ravel(),self._lower)
@@ -218,20 +235,20 @@ class PlanarEQSOutputBinding:
             raise DepositionError("kernel state identity differs from actual input")
         if kernel.event_basis!="incident_per_gap":
             raise DepositionError("planar EQS output requires per-gap incident event basis")
-        if self._represented_strip:
+        if self._represented_strip or self._multigap_delta:
             # This opt-in is the internal exact-delta reference, not an
             # arbitrary external finite-spread or independent-mesh 2D API.
             if kernel.source is not self._source or kernel.receiver is not self._receiver:
-                raise DepositionError("represented delta requires matched native layouts")
+                raise DepositionError("local delta requires matched native layouts")
             n = len(self._slots)
             for k in (kernel.K_sigma_C_m2_per_event,
                       *(kernel.component_matrix(c) for c in kernel.component_ids)):
                 row,col = k.nonzero()
                 if np.any(row % n != col):
-                    raise DepositionError("represented strip supports exact zero spread only")
+                    raise DepositionError("local delta supports exact zero spread only")
         sr = planar_surface_overlap(kernel.source,self._source)
         rr = planar_surface_overlap(kernel.receiver,self._receiver)
-        flux = a.flux_Hz_m2.ravel()[self._slots]
+        flux = a.flux_Hz_m2.ravel()[self._slots % self._plane_size]
         rates = sr.input_event_rates_Hz(flux)
         total_events = _finite(self._source.area_m2@flux,"native event rate")
         _check_balance(rates.sum(),total_events,total_events,"source event conservation")
@@ -295,7 +312,7 @@ class PlanarEQSOutputBinding:
             raise DepositionError("kernel state identity differs from actual input")
         if kernel.event_basis!="incident_per_gap":
             raise DepositionError("planar EQS output requires per-gap incident event basis")
-        flux = inp.state.flux_Hz_m2.ravel()[self._slots]
+        flux = inp.state.flux_Hz_m2.ravel()[self._slots % self._plane_size]
         rates = _finite(self._matched_area*flux,"matched source event rates")
         total_events = _finite(self._matched_area@flux,"native event rate")
         _check_balance(rates.sum(),total_events,total_events,"source event conservation")

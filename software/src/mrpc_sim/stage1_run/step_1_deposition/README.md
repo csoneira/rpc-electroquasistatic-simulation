@@ -302,10 +302,14 @@ model.disable_experimental_delta_mode()
 
 ## 17. Ordinary 3D transient three-mode coupling (RPC-206)
 
-[RPC-205 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-205-execution.md) accepted all 110 tests. RPC-206 extends the same cached mode API and explicit end-time convention to ordinary 3D. Native optimized node-pair current/Jacobian remains the default; passive zero-RHS shortcut, LU cache, direct and both GMRES strategies retained. Paired Newton and current-only line search use the selected experimental route; no deposition on passive steps. Paired evaluation timing includes Jacobian in the new route, so individual timing categories differ from native. Twenty-two tests prepared, verification pending. Same matched single-gap planar support, no production or persistent configuration changes.
+[RPC-205 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-205-execution.md) accepted all 110 tests. RPC-206 extends the same cached mode API and explicit end-time convention to ordinary 3D. Native optimized node-pair current/Jacobian remains the default; passive zero-RHS shortcut, LU cache, direct and both GMRES strategies retained. Paired Newton and current-only line search use the selected experimental route; no deposition on passive steps. Paired evaluation timing includes Jacobian in the new route, so individual timing categories differ from native. RPC-206 verified 121/121 focused tests including all twenty-two new cases. Same matched single-gap planar support, no production or persistent configuration changes in RPC-206.
 
 ```python
 model_3d.enable_experimental_delta_mode("delta_structured")
 V = model_3d.implicit_step(V, dt_s, deposition_time_s=t_end_s)
 model_3d.disable_experimental_delta_mode()  # restore optimized native
 ```
+
+## 18. Multigap exact-delta extension (RPC-207)
+
+[RPC-206 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-206-execution.md) accept all four solver variants on matched single-gap planar 2D/3D. RPC-207 derives independent physical source/lower/upper charts for each unobstructed rectangular gas gap. Source columns are ordered by gap then native lateral index; receiver rows contain all lower patches then all upper patches. Full B integrates each gap's profiles independently and embeds its signed component K into the combined operator; per-gap charge ledgers retained. Structured lazy K and direct fused action use the same local operator. No cross-gap transport or incident-primary interpretation. Actual native lateral flux is applied once to each gap's source area. The existing experimental solver APIs inherit the expanded scope. Twenty-two new tests prepared, local verification pending. Default external planar interface still single-gap; no blocked/fractional/spacer extension, persistent settings or production changes.

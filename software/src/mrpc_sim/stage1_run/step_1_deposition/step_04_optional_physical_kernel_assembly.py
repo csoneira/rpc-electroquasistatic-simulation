@@ -381,3 +381,81 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
         state_id=state_id, components=mats)
     return PlanarProfileAssembly(kernel,MappingProxyType(accounts),profiles,
                                  MappingProxyType(side_map))
+
+
+@dataclass(frozen=True, eq=False)
+class MultigapDeltaAssembly:
+    """One block-local physical K and independent per-gap profile ledgers.
+
+    Gap assemblies are in native increasing-z order. Each retains its
+    own emitted/received/escaped/unassigned species ledger and descriptor.
+    No primary-event or inter-gap transport model is inferred.
+    """
+    kernel: PhysicalPlanarKernel
+    gap_assemblies: tuple
+
+
+def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
+                                    gap_receiver_sides,provenance,validity,
+                                    state_id,represented_strip=False):
+    """Assemble each actual gas gap independently, then embed its sparse K.
+
+    The combined source order is gap-major; receiving order is all lower
+    patches then all upper patches. Cross-gap entries are structurally
+    absent. Require exact delta profiles and complete matched layouts.
+    """
+    if len(gap_profiles)<2 or len(gap_profiles)!=len(gap_receiver_sides):
+        raise DepositionError("multigap delta requires explicit profiles for each gap")
+    ids=tuple(p.gap_ids[0] for p in gap_profiles if len(p.gap_ids)==1)
+    if (len(ids)!=len(gap_profiles) or len(set(ids))!=len(ids)
+            or set(ids)!={g["region_id"] for g in domain.gas_gaps}):
+        raise DepositionError("multigap profile identities differ from DOMAIN")
+    derive=represented_delta_gap_support if represented_strip else planar_gap_support
+    n,m=len(source.patches),len(receiver.patches)
+    if m!=2*n:
+        raise DepositionError("multigap delta requires matched receiver blocks")
+    pieces=[]
+    covered=[]
+    component_entries={}
+    for gap_id,profiles,sides in zip(ids,gap_profiles,gap_receiver_sides):
+        if any(not isinstance(shape,ZeroSpreadProfile)
+               for c in profiles.components
+               for shape in (c.shapes if isinstance(c.shapes,tuple) else (c.shapes,))):
+            raise DepositionError("multigap assembly supports exact zero spread only")
+        support=derive(domain,gap_id)
+        cols=np.array([i for i,p in enumerate(source.patches)
+                       if p.chart==support.source_chart],dtype=int)
+        rows=np.r_[cols,cols+n]
+        if not len(cols) or any(
+                receiver.patches[i].chart!=support.lower_chart
+                or receiver.patches[i+n].chart!=support.upper_chart
+                or receiver.patches[i].bounds_uv_m!=source.patches[i].bounds_uv_m
+                or receiver.patches[i+n].bounds_uv_m!=source.patches[i].bounds_uv_m
+                for i in cols):
+            raise DepositionError("multigap delta requires ordered matched layouts")
+        part_source=PlanarPatchLayout(source.geometry_id,"source",
+                                      tuple(source.patches[i] for i in cols))
+        part_receiver=PlanarPatchLayout(receiver.geometry_id,"receiver",
+                                        tuple(receiver.patches[i] for i in rows))
+        part=assemble_planar_profiles(domain=domain,gap_id=gap_id,profiles=profiles,
+            source=part_source,receiver=part_receiver,receiver_sides=sides,
+            provenance=provenance,validity=validity,state_id=state_id,
+            represented_strip=represented_strip)
+        pieces.append(part)
+        covered.extend(cols.tolist())
+        if component_entries and set(part.kernel.component_ids)!=set(component_entries):
+            raise DepositionError("component identities differ between gas gaps")
+        for name in part.kernel.component_ids:
+            k=part.kernel.component_matrix(name).tocoo()
+            component_entries.setdefault(name,[]).append((rows[k.row],cols[k.col],k.data))
+    if covered!=list(range(n)):
+        raise DepositionError("multigap source order or coverage differs")
+    mats={}
+    for name,entries in component_entries.items():
+        row,col,data=(np.concatenate([e[i] for e in entries]) for i in range(3))
+        mats[name]=coo_matrix((data,(row,col)),shape=(m,n)).tocsc()
+    total=sum(mats.values(),csc_matrix((m,n),dtype=float))
+    kernel=PhysicalPlanarKernel(total,source=source,receiver=receiver,
+        event_basis="incident_per_gap",provenance=provenance,validity=validity,
+        state_id=state_id,components=mats)
+    return MultigapDeltaAssembly(kernel,tuple(pieces))

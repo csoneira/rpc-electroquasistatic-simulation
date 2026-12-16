@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 137
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-206](../reports/RPC-206-execution-packet.md)
-Base: ef536a645d67c7a19c881707823884b4b9c6879c
-Evidence: [execution report](../reports/RPC-206-execution.md)
-Summary: Ordinary 3D cached three-mode transient verification passed, 121 tests.
-Next: Independently accept RPC-206; review evidence and decide any promotion.
-Handoff: 2026-12-16T18:35:14+02:00 | CODEX -> CHATGPT
+Sequence: 138
+Status: READY
+Owner: CODEX
+Packet: [RPC-207](../reports/RPC-207-execution-packet.md)
+Base: 46841ff7e6ab879da04daebc9c93b9246f52ed41
+Evidence: [review](../reports/RPC-206-review.md)
+Summary: Ordinary 3D accepted; independent multigap exact-delta assembly prepared.
+Next: Verify per-gap kernels, event rates and all four electrical solvers.
+Handoff: 2026-12-16T18:38:07+02:00 | CHATGPT -> CODEX

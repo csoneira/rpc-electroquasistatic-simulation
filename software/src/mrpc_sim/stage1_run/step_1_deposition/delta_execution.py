@@ -1,6 +1,6 @@
 """Three realizations of one exact matched-support delta deposition law.
 
-Actual unobstructed single-gap rectangular 3D and native 2D represented strip.
+Actual unobstructed rectangular gaps in 3D and native 2D represented strips.
 Full executes F/E/D/C/B/A independently of the direct action.
 Structured executes F/analytic diagonal K/A; direct uses the existing
 lightweight local action. No solver advancement or default change.
@@ -20,7 +20,9 @@ from .step_01_optional_electric_field import (
 from .step_01_optional_source_activity import evaluate_source_activity
 from .step_02_optional_charge_response import evaluate_charge_response, _charge_response_values
 from .step_03_optional_deposition_profiles import ZeroSpreadProfile, paired_charge_profiles
-from .step_04_optional_physical_kernel_assembly import assemble_planar_profiles
+from .step_04_optional_physical_kernel_assembly import (
+    assemble_planar_profiles, assemble_multigap_delta_profiles,
+)
 from .step_05_mandatory_planar_eqs_output import PlanarEQSOutputBinding
 from .step_05_mandatory_local_eqs_output import (
     LocalEQSOutputBinding, LocalEQSAction, _native_free_mapping,
@@ -59,7 +61,8 @@ class DeltaExecution:
     def __init__(self, model):
         self._model = model
         self._represented_strip = model.dimension=="2D"
-        self._planar = PlanarEQSOutputBinding(model,represented_strip=self._represented_strip)
+        self._planar = PlanarEQSOutputBinding(model,represented_strip=self._represented_strip,
+                                             multigap_delta=model.n_gaps>1)
         self._direct = LocalEQSOutputBinding(model)
         self._slots = self._planar._slots
         self._free = _readonly(np.asarray(model.free_idx,dtype=int))
@@ -135,19 +138,28 @@ class DeltaExecution:
             domain = inp.domain_geometry
             if mode=="full":
                 delta = ZeroSpreadProfile()
-                profiles = paired_charge_profiles(lateral_xy_m=self._centroids,
-                    gap_ids=(domain.gas_gaps[0]["region_id"],),event_basis="incident_per_gap",
-                    charge_C_per_event=mag[None,:],ion_shape=delta,electron_shape=delta)
-                ion = tuple("lower" if s>0 else "upper" if s<0 else "none" for s in p)
-                electron = tuple("upper" if s>0 else "lower" if s<0 else "none" for s in p)
-                assembly = assemble_planar_profiles(domain=domain,
-                    gap_id=domain.gas_gaps[0]["region_id"],profiles=profiles,
-                    source=source,receiver=receiver,receiver_sides={
-                        "positive_ion":ion,"electron":electron},
+                profiles_by_gap, sides_by_gap = [],[]
+                for support,sl in zip(self._planar._supports,self._planar._gap_slices):
+                    profiles_by_gap.append(paired_charge_profiles(
+                        lateral_xy_m=self._centroids[sl],gap_ids=(support.gap_id,),
+                        event_basis="incident_per_gap",charge_C_per_event=mag[None,sl],
+                        ion_shape=delta,electron_shape=delta))
+                    ion = tuple("lower" if s>0 else "upper" if s<0 else "none" for s in p[sl])
+                    electron = tuple("upper" if s>0 else "lower" if s<0 else "none" for s in p[sl])
+                    sides_by_gap.append({"positive_ion":ion,"electron":electron})
+                common = dict(domain=domain,source=source,receiver=receiver,
                     provenance="independent full delta reference",
                     validity=("matched native represented strip" if self._represented_strip
-                              else "matched native single-gap planar support"),
+                              else "matched native planar support"),
                     state_id=inp.state.state_id,represented_strip=self._represented_strip)
+                if len(profiles_by_gap)==1:
+                    assembly = assemble_planar_profiles(
+                        gap_id=profiles_by_gap[0].gap_ids[0],profiles=profiles_by_gap[0],
+                        receiver_sides=sides_by_gap[0],**common)
+                else:
+                    assembly = assemble_multigap_delta_profiles(
+                        gap_profiles=tuple(profiles_by_gap),
+                        gap_receiver_sides=tuple(sides_by_gap),**common)
                 return assembly.kernel
 
             return self._planar.matched_delta_kernel(charge_C_per_event=mag,
