@@ -61,7 +61,7 @@
       "setup_label": "planar_rpc_2d"
     }
   },
-  "created_utc": "2026-12-15T14:35:35.039704+00:00",
+  "created_utc": "2026-12-16T05:53:31.870067+00:00",
   "dimension": "2D",
   "effective_capacitance": {
     "planar_rpc_2d__p0001": {
@@ -153,7 +153,7 @@
     "total_points": 1
   },
   "execution_environment": {
-    "git_revision": "b793cf902ee1912b6d97802aad8a3cd83a859eca",
+    "git_revision": "07e4e9077ed8804b90c6e8bf7e16039c65da8120",
     "numpy": "2.2.6",
     "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
     "python": "3.10.12",
@@ -212,7 +212,7 @@
       "setup_label": "planar_rpc_2d"
     }
   },
-  "implementation_revision": "b793cf902ee1912b6d97802aad8a3cd83a859eca",
+  "implementation_revision": "07e4e9077ed8804b90c6e8bf7e16039c65da8120",
   "numerical_policy": {
     "coupling": {
       "mode": "implicit_newton"
@@ -266,13 +266,13 @@
   },
   "physical_model_scope_warnings": [],
   "point_execution_identities": {
-    "planar_rpc_2d__p0001": "ddc484aeaa367d1176e870c04242ce21ede21fe6eccc0e60960dfc65730cc610"
+    "planar_rpc_2d__p0001": "403761c55e276b6608f0329a08b8dc7529ce4172d2d7bbf632c52b9a6aebc905"
   },
   "point_order": [
     "planar_rpc_2d__p0001"
   ],
   "post_analysis": null,
-  "proposal_execution_id": "861bf5ab20224bbe810a762cb60c9d73",
+  "proposal_execution_id": "00d4ac5fe5f34b4fa3ea892f2408b1d0",
   "proposal_id": "example_01_rpc_irradiation",
   "requested_outputs": {
     "record_current_density_history": false,
@@ -294,7 +294,7 @@
     ]
   },
   "schema_version": 7,
-  "simulation_input_digest": "bf0cd3e0eedbfadd71a67c5f5f93f80a39a234f6b72237e80445cee9c6fe3f58",
+  "simulation_input_digest": "e581e43b6fa3a5d68cc15f93b914a0bff2f506f4ce623f4c23f20cfd804e8620",
   "stop_policy": {
     "end_time_s": 200.0,
     "type": "FixedTimeStop"
