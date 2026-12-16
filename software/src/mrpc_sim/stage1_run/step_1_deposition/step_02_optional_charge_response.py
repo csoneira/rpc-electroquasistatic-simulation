@@ -25,8 +25,13 @@ def evaluate_charge_response(*, E_abs_V_m, cfg):
     Per-event quantities are not weighted by flux or area. Zero-field signed
     current/Jacobian conventions are handled by subsequent transport stages.
     """
+    q, dq = _charge_response_values(E_abs_V_m, cfg)
+    return ChargeResponse(_readonly(q), _readonly(dq))
+
+
+def _charge_response_values(E_abs_V_m, cfg):
+    """Validated numerical response, without the public owned snapshot."""
     field = _real(E_abs_V_m, "absolute electric field")
     if np.any(field < 0.):
         raise DepositionError("absolute electric field must be nonnegative")
-    q, dq = evaluate_charge_closure(field, cfg)
-    return ChargeResponse(_readonly(q), _readonly(dq))
+    return evaluate_charge_closure(field, cfg)

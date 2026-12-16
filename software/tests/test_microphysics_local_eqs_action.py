@@ -70,6 +70,7 @@ def test_current_only_avoids_snapshot_kernel_and_jacobian(dimension,monkeypatch)
     monkeypatch.setattr(local,"paired_charge_profiles",forbidden)
     monkeypatch.setattr(local,"SurfaceDepositionKernel",forbidden)
     monkeypatch.setattr(local,"diags",forbidden)
+    monkeypatch.setattr(local,"_assemble_local_jacobian",forbidden)
     a=binding.evaluate_action(v,with_jacobian=False)
     assert_action_equal(a,expected,jac=False)
     for name in ("field_sign","charge_C_per_event","dcharge_dfield_C_m_V",
@@ -101,3 +102,76 @@ def test_lightweight_rejects_stale_operation_and_nonfinite_trial(dimension):
         binding.evaluate_action(v)
     new=m.initial_state()
     assert_action_equal(binding.evaluate_action(new),evaluate(binding,new))
+
+@pytest.mark.parametrize("weights",[
+    [2.,3.,-3.,-4.],
+    [0.,0.,0.,0.],
+    [1.,2.,3.,4.],
+])
+def test_cached_jacobian_pattern_matches_incidence(weights):
+    # Repeated receiving pairs, shared nodes, a fixed node and signed
+    # derivative cancellation. Compare to independent incidence algebra.
+    lower=np.array([0,1,1,3])
+    upper=np.array([1,2,2,0])
+    mapping=np.array([-1,0,1,2])
+    w=np.array(weights)
+    stencil=local._jacobian_stencil(lower,upper,mapping)
+    B=local._incidence(lower,upper,4)[[1,2,3],:]
+    expected=(B@local.diags(w,format="csc")@B.T).tocsc()
+    expected.eliminate_zeros()
+    actual=local._assemble_local_jacobian(stencil,w,3)
+    np.testing.assert_array_equal(actual.toarray(),expected.toarray())
+    assert actual.nnz==expected.nnz
+    for a in stencil:
+        with pytest.raises(ValueError):
+            a.setflags(write=True)
+
+
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_mixed_fields_and_negative_charge_slope(dimension,monkeypatch):
+    from mrpc_sim.stage1_run.step_1_deposition.rate_loading import CHARGE_MODELS
+    m=planar_model(dimension,2,active=True)
+    name="rpc_test_negative_slope"
+    monkeypatch.setitem(CHARGE_MODELS,name,
+        lambda E,cfg:(2e-12-1e-18*E,np.full_like(E,-1e-18)))
+    monkeypatch.setitem(m.cfg["rate_loading"],"deposited_charge_model",name)
+    g=m.deposition_geometry
+    v=np.full(m.N,1000.)
+    v[g.upper_nodes.ravel()]+=np.resize([-200.,0.,200.],g.upper_nodes.size)
+    v[m.fixed_idx]=m.fixed_V
+    binding=local.LocalEQSOutputBinding(m)
+    expected=compare(m,binding,v)
+    action=binding.evaluate_action(v)
+    assert_action_equal(action,expected)
+    assert set(np.unique(action.field_sign))=={-1.,0.,1.}
+    assert np.all(action.dcharge_dfield_C_m_V<0.)
+    assert np.any(action.residual_jacobian_S.diagonal()<0.)
+    m.apply_operations(hv_scale=1.,flux_scale=0.)
+    inactive=binding.evaluate_action(v)
+    np.testing.assert_array_equal(inactive.charge_C_per_event,action.charge_C_per_event)
+    assert not np.any(inactive.current_A)
+    assert inactive.residual_jacobian_S.nnz==0
+
+
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_cached_support_rejects_mutated_native_mask(dimension):
+    m=planar_model(dimension,2,active=True)
+    binding=local.LocalEQSOutputBinding(m)
+    v=m.initial_state()
+    m.deposition_geometry.blocked_columns.flat[0]=not m.deposition_geometry.blocked_columns.flat[0]
+    with pytest.raises(DepositionError,match="support changed"):
+        binding.evaluate_action(v)
+
+
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_invalid_closure_is_not_hidden_by_zero_flux(dimension,monkeypatch):
+    from mrpc_sim.stage1_run.step_1_deposition.rate_loading import CHARGE_MODELS
+    m=planar_model(dimension,2,active=True)
+    m.apply_operations(hv_scale=1.,flux_scale=0.)
+    binding=local.LocalEQSOutputBinding(m)
+    name="rpc_test_invalid_local"
+    monkeypatch.setitem(CHARGE_MODELS,name,
+        lambda E,cfg:(np.full_like(E,np.nan),np.zeros_like(E)))
+    monkeypatch.setitem(m.cfg["rate_loading"],"deposited_charge_model",name)
+    with pytest.raises(ValueError,match="invalid charge"):
+        binding.evaluate_action(m.initial_state(),with_jacobian=False)

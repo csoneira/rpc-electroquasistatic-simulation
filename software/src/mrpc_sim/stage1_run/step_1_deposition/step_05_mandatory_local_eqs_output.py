@@ -18,9 +18,8 @@ from .deposition_contracts import (
 from .deposition_geometry import _base_plate_receiver_layout
 from .deposition_models import ZERO_SPREAD_BACKEND, configured_deposition_backend
 from .step_00_mandatory_input import MicrophysicsInputAdapter, BoundMicrophysicsInput
-from .step_01_optional_electric_field import evaluate_gap_electric_field, _readonly
-from .step_01_optional_source_activity import evaluate_source_activity
-from .step_02_optional_charge_response import evaluate_charge_response
+from .step_01_optional_electric_field import _signed_gap_field, _readonly
+from .step_02_optional_charge_response import _charge_response_values
 from .step_03_optional_deposition_profiles import (
     ZeroSpreadProfile, SourceDepositionProfiles, paired_charge_profiles,
 )
@@ -75,6 +74,26 @@ def _incidence(lower, upper, n):
     return B
 
 
+def _jacobian_stencil(lower, upper, mapping):
+    """Fixed COO pattern for B_f diag(w) B_f.T, with fixed nodes omitted."""
+    lo, hi = mapping[lower], mapping[upper]
+    row = np.concatenate((lo,lo,hi,hi))
+    col = np.concatenate((lo,hi,lo,hi))
+    source = np.tile(np.arange(len(lo)),4)
+    orientation = np.repeat([1.,-1.,-1.,1.],len(lo))
+    keep = (row>=0)&(col>=0)
+    # Duplicate contributions are intentional and are summed by COO -> CSC.
+    return tuple(_readonly(a[keep]) for a in (row,col,source,orientation))
+
+
+def _assemble_local_jacobian(stencil, weight, n_free):
+    row,col,source,orientation = stencil
+    values = orientation*weight[source]
+    matrix = coo_matrix((values,(row,col)),shape=(n_free,n_free)).tocsc()
+    matrix.eliminate_zeros()
+    return _finite(matrix,"local residual Jacobian")
+
+
 def _native_free_mapping(model):
     """Use the actual native mapping, whose name differs between backends."""
     if model.dimension == "2D":
@@ -120,7 +139,13 @@ class LocalEQSOutputBinding:
             raise DepositionError("inconsistent native free-node mapping")
         self._mapping = _readonly(expected)
         self._B = _incidence(self._lower,self._upper,self._n)
-        self._B_free = self._B[self._free,:].tocsc()
+        self._jacobian_stencil = _jacobian_stencil(
+            self._lower,self._upper,self._mapping)
+        # Exact Stage 01 support, independent of operation flux.
+        # All underlying native arrays are checked on each evaluation.
+        self._shape = self._input.gap_geometry.patch_area_m2.shape
+        self._active = _readonly((~self._blocked)&(self._area>0)).reshape(self._shape)
+        self._has_active = bool(np.any(self._active))
         _,nodes,areas,ids,kinds,metadata = _base_plate_receiver_layout(g)
         self._receiver_nodes = _readonly(np.asarray(nodes,dtype=int))
         self._receiver_area = _readonly(np.asarray(areas,dtype=float))
@@ -147,25 +172,22 @@ class LocalEQSOutputBinding:
 
     def _evaluate_action(self, drops, flux_Hz_m2, *, with_jacobian):
         """Shared numerical action for diagnostic and lightweight paths."""
-        g = self._input.gap_geometry
-        f = evaluate_gap_electric_field(
-            gap_voltage_drop_V=drops,gap_length_m=g.gap_length_m,
-            lateral_xy_m=g.lateral_xy_m)
-        shape = f.E_eff_V_m.shape
-        mask = evaluate_source_activity(
-            E_eff_V_m=f.E_eff_V_m,flux_Hz_m2=flux_Hz_m2,
-            patch_area_m2=g.patch_area_m2,blocked=g.blocked)
-        active = mask.physical_support
+        # Stage 00 validates drops and operation flux. Cached geometry,
+        # gap and physical support are validated at construction and the
+        # actual native mapping/mesh checks precede this method.
+        shape = self._shape
+        if drops.shape != shape:
+            raise DepositionError("native gap voltage drop shape changed")
+        E = _signed_gap_field(drops,self._gap)
         q, dq = np.zeros(shape),np.zeros(shape)
-        if np.any(active):
-            response = evaluate_charge_response(E_abs_V_m=f.E_abs_V_m[active],
-                                                cfg=self._model.cfg)
-            q[active] = response.charge_C_per_event
-            dq[active] = response.dcharge_dfield_C_m_V
+        if self._has_active:
+            qa,dqa = _charge_response_values(np.abs(E[self._active]),self._model.cfg)
+            q[self._active] = qa
+            dq[self._active] = dqa
         _finite(q,"local charge"); _finite(dq,"local charge slope")
         if np.any(q<0):
             raise DepositionError("local paired charge magnitude must be nonnegative")
-        sign = f.field_sign
+        sign = np.sign(E)
         flux = np.broadcast_to(flux_Hz_m2,shape).ravel()
         rates = _finite(self._area*flux,"native source event rates")
         source_current = _finite(sign.ravel()*q.ravel()*rates,"local source current")
@@ -177,9 +199,7 @@ class LocalEQSOutputBinding:
             # established zero Newton slope, not the magnitude slope.
             slope = np.where((sign==0)&(q!=0),0.,dq).ravel()
             weight = _finite(slope*rates/self._gap,"local residual slope")
-            jac = _finite((self._B_free @ diags(weight,format="csc")
-                           @ self._B_free.T).tocsc(),"local residual Jacobian")
-            jac.eliminate_zeros()
+            jac = _assemble_local_jacobian(self._jacobian_stencil,weight,len(self._free))
         action = LocalEQSAction(_readonly(sign),_readonly(q),_readonly(dq),
             _readonly(rates.reshape(shape)),_readonly(current),jac)
         return action,source_current

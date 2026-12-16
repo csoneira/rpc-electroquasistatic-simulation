@@ -35,6 +35,15 @@ def _gap_parameter(value, shape, name):
     return np.broadcast_to(a, shape)
 
 
+def _signed_gap_field(dv, length):
+    """Numerical core for already validated drops and positive denominators."""
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore", under="ignore"):
+        E = np.asarray(dv / length, dtype=float)
+    if not np.all(np.isfinite(E)):
+        raise DepositionError("electrical preprocessing output must be finite")
+    return E
+
+
 @dataclass(frozen=True, eq=False)
 class GapElectricField:
     """Immutable outputs indexed (gap, *lateral_shape), with global x,y in SI.
@@ -67,10 +76,10 @@ def evaluate_gap_electric_field(*, gap_voltage_drop_V, gap_length_m,
     if xy.shape != dv.shape[1:] + (2,):
         raise DepositionError("lateral coordinates must match lateral shape with final x,y axis")
     length = _gap_parameter(gap_length_m, dv.shape, "gap length")
-    with np.errstate(over="ignore", invalid="ignore", divide="ignore", under="ignore"):
-        E = np.asarray(dv / length, dtype=float)
+    E = _signed_gap_field(dv, length)
+    with np.errstate(over="ignore", invalid="ignore"):
         xy = np.asarray(xy, dtype=float)
-    if not all(np.all(np.isfinite(v)) for v in (E, xy)):
+    if not np.all(np.isfinite(xy)):
         raise DepositionError("electrical preprocessing output must be finite")
     return GapElectricField(_readonly(xy), _readonly(E), _readonly(np.abs(E)),
                             _readonly(np.sign(E)))
