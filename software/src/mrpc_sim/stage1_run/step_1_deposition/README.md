@@ -287,4 +287,15 @@ result = solve_stationary_eqs(model, initial_potential_V,
 
 ## 15. Native 2D represented-strip extension (RPC-203/RPC-204)
 
-[RPC-203 report](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-203-execution.md): 88/88 cases passed, all 25 previous failures recovered and 15 ordinary stationary cases accepted. RPC-204 extends all three paths to native unobstructed single-gap rectangular x-z 2D. Each interval represents area Δx times the actual model represented depth; chart transverse coordinate is a measure, not reconstructed 3D geometry. B accepts exact delta descriptors only under explicit represented-strip selection; A authenticates native source areas and nodes and retains matched-only local support. Actual nonuniform native flux is integrated once. Full independent overlap path, lazy structured and direct remain distinct. Existing split/ordinary stationary mode opt-ins inherit this scope. Twenty-two new cases prepared, verification pending. No general nonlocal 2D, oblique section, multigap or spacer support claim. Default external planar interface remains 3D. No solver or persistent config edits.
+[RPC-203 report](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-203-execution.md): 88/88 cases passed, all 25 previous failures recovered and 15 ordinary stationary cases accepted. RPC-204 extends all three paths to native unobstructed single-gap rectangular x-z 2D. Each interval represents area Δx times the actual model represented depth; chart transverse coordinate is a measure, not reconstructed 3D geometry. B accepts exact delta descriptors only under explicit represented-strip selection; A authenticates native source areas and nodes and retains matched-only local support. Actual nonuniform native flux is integrated once. Full independent overlap path, lazy structured and direct remain distinct. Existing split/ordinary stationary mode opt-ins inherit this scope. RPC-204 verified 127/127 focused tests including all twenty-two new cases. No general nonlocal 2D, oblique section, multigap or spacer support claim. Default external planar interface remains 3D. No solver or persistent config edits.
+
+## 16. Ordinary 2D transient three-mode coupling (RPC-205)
+
+[RPC-204 results](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/reports/RPC-204-execution.md) verify the represented-strip extension. RPC-205 caches a selected three-mode binding per ordinary 2D model; caller supplies physical end time on each step. Existing passive linear solve, native default, legacy local opt-in and Newton criteria preserved. No deposition evaluation at zero flux. Thirteen new tests prepared, local verification pending. No persistent settings or ordinary 3D changes.
+
+```python
+model.enable_experimental_delta_mode("delta_structured")
+V = model.implicit_step(V, dt_s, deposition_time_s=t_end_s)
+# Or use implicit_step_report with the same keyword for solver diagnostics.
+model.disable_experimental_delta_mode()
+```

@@ -167,6 +167,7 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         self._setup_fixed()
         self._build_timing["boundary_reduction_and_capacitance_s"] = perf_counter() - phase_started
         self._experimental_local_action = None
+        self._experimental_delta_binding = None
         self._step_factorization_dt = None
         self._step_factorization = None
         self._build_timing["model_constructor_total_s"] = perf_counter() - constructor_started
@@ -345,11 +346,32 @@ class RPC2DSpatialModel(RPC2DGeometryMixin, RPC2DNetworkMixin, RPC2DLinearSolver
         from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
             LocalEQSOutputBinding,
         )
+        if self._experimental_delta_binding is not None:
+            raise ValueError("disable experimental delta mode before enabling local action")
         self._experimental_local_action = LocalEQSOutputBinding(self)
 
     def disable_experimental_local_action(self):
         """Restore the native ordinary transient deposition evaluation."""
         self._experimental_local_action = None
+
+    def enable_experimental_delta_mode(self, mode):
+        """Cache one verified three-path binding for ordinary 2D steps.
+
+        Explicit in-memory opt-in; each step requires caller-supplied
+        physical end time. No persistent configuration or diagnostic change.
+        """
+        from mrpc_sim.stage1_run.step_1_deposition.delta_execution import (
+            DeltaExecution, MODES,
+        )
+        if mode not in MODES:
+            raise ValueError("unknown experimental delta mode")
+        if self._experimental_local_action is not None:
+            raise ValueError("disable experimental local action before enabling delta mode")
+        self._experimental_delta_binding = (mode, DeltaExecution(self))
+
+    def disable_experimental_delta_mode(self):
+        """Restore native ordinary transient deposition."""
+        self._experimental_delta_binding = None
 
     def deposition_current_A(self, potential_V):
         """Return the signed nodal deposition current using the configured transport."""

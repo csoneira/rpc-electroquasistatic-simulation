@@ -3,6 +3,9 @@ from __future__ import annotations
 """Nonlinear implicit EQS step for the 2D spatial model."""
 
 from time import perf_counter
+from functools import partial
+from itertools import count
+from uuid import uuid4
 
 import numpy as np
 from scipy.sparse.linalg import splu
@@ -37,6 +40,7 @@ class RPC2DLinearSolverMixin:
     # including independent Newton contract models. Real detector instances
     # explicitly initialize and override this default when opting in.
     _experimental_local_action = None
+    _experimental_delta_binding = None
 
     def _factorize_capacitance(self):
         """Factor the fixed capacitance block used by HV-boundary updates."""
@@ -101,15 +105,47 @@ class RPC2DLinearSolverMixin:
         }
         return CapacitanceSolveReport(result, diagnostics)
 
-    def implicit_step(self, Vold, dt, tol=None, max_iter=None):
-        """Return the voltage only (legacy array-returning API)."""
-        return self._implicit_step(Vold, dt, tol, max_iter, {})
+    def implicit_step(self, Vold, dt, tol=None, max_iter=None, *, deposition_time_s=None):
+        """Return voltage; explicit end time required for the delta mode opt-in."""
+        if deposition_time_s is None:
+            return self._implicit_step(Vold, dt, tol, max_iter, {})
+        return self._implicit_step(Vold, dt, tol, max_iter, {},
+                                   deposition_time_s=deposition_time_s)
 
-    def implicit_step_report(self, potential_V, dt, tol=None, max_iter=None):
-        return ordinary_step_report(self._implicit_step, potential_V, dt, tol, max_iter)
+    def implicit_step_report(self, potential_V, dt, tol=None, max_iter=None, *,
+                             deposition_time_s=None):
+        advance = self._implicit_step
+        if deposition_time_s is not None:
+            advance = partial(advance, deposition_time_s=deposition_time_s)
+        return ordinary_step_report(advance, potential_V, dt, tol, max_iter)
 
-    def _implicit_step(self, Vold, dt, tol, max_iter, diagnostics):
+    def _implicit_step(self, Vold, dt, tol, max_iter, diagnostics, *, deposition_time_s=None):
         tol, max_iter = transient_newton_settings(self.cfg, "temporal2d", tol, max_iter)
+        delta_binding = self._experimental_delta_binding
+        if delta_binding is not None:
+            if self._experimental_local_action is not None:
+                raise ValueError("choose either local action or delta execution mode")
+            if (deposition_time_s is None or isinstance(deposition_time_s,(bool,np.bool_))
+                    or not np.isscalar(deposition_time_s)):
+                raise ValueError("delta execution requires explicit deposition_time_s")
+            deposition_time_s = float(deposition_time_s)
+            if not np.isfinite(deposition_time_s) or deposition_time_s<0:
+                raise ValueError("deposition_time_s must be finite and nonnegative")
+            mode, delta_execution = delta_binding
+            # Validate the selected geometry/operation even on a passive step,
+            # without evaluating deposition or constructing trial snapshots.
+            delta_execution._check()
+            delta_execution._planar._check_mapping()
+            delta_execution._planar._input._checked_voltage_arrays(Vold)
+            trial_prefix = uuid4().hex
+            evaluation_ids = count(1)
+
+            def evaluate_delta(voltage, *, with_jacobian):
+                return delta_execution.evaluate(
+                    voltage, mode=mode, time_s=deposition_time_s,
+                    state_id=f"ordinary2d-{trial_prefix}-{next(evaluation_ids)}",
+                    state_kind="trial", with_jacobian=with_jacobian)
+
         passive = not np.any(self.local_flux_Hz_cm2)
         factorization_rebuilt = passive and self._step_factorization_dt != float(dt)
         factorization_s = 0.0
@@ -173,7 +209,10 @@ class RPC2DLinearSolverMixin:
                 nonlinear_iterations += 1
                 vf = V[self.free_idx]
                 phase_started = perf_counter()
-                if action is None:
+                if delta_binding is not None:
+                    local = evaluate_delta(V, with_jacobian=True)
+                    I = local.current_A
+                elif action is None:
                     deposition = self.deposition_result(V)
                     I = deposition.current_A
                 else:
@@ -190,7 +229,8 @@ class RPC2DLinearSolverMixin:
                 phase_started = perf_counter()
                 J = (
                     base
-                    + (self.deposition_residual_jacobian(deposition) if action is None
+                    + (self.deposition_residual_jacobian(deposition)
+                       if action is None and delta_binding is None
                        else local.residual_jacobian_S)
                 )
                 jacobian_assembly_s += perf_counter() - phase_started
@@ -243,7 +283,9 @@ class RPC2DLinearSolverMixin:
                     trial[
                         self.fixed_idx
                     ] = self.fixed_V
-                    if action is None:
+                    if delta_binding is not None:
+                        It = evaluate_delta(trial, with_jacobian=False).current_A
+                    elif action is None:
                         It, _ = self.source_vector(trial)
                     else:
                         It = action.evaluate_action(trial, with_jacobian=False).current_A
