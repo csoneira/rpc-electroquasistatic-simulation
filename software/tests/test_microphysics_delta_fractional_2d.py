@@ -80,5 +80,10 @@ def test_fractional_spacer_split_trajectory(mode):
 
 def test_obstructed_node_mask_is_not_silently_fractional():
     m=model(rule="node_mask")
-    with pytest.raises(DepositionError,match="obstructed"):
-        DeltaExecution(m)
+    b=DeltaExecution(m)
+    g=m.deposition_geometry
+    assert b._planar._node_mask_strip and not b._fractional_strip
+    assert np.any(g.blocked_columns & (g.patch_area_m2>0))
+    np.testing.assert_allclose(np.bincount(b._slots,weights=b._planar.source.area_m2,
+                               minlength=g.patch_area_m2.size),
+        np.where(g.blocked_columns,0.,g.patch_area_m2).ravel(),rtol=1e-12,atol=0.)

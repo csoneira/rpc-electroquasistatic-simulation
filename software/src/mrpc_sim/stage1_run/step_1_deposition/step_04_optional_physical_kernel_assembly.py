@@ -209,7 +209,8 @@ def projected_spacer_shadow_2d(region):
     return (left,right) if left<right else None
 
 
-def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
+def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False,
+                                  node_mask_intervals=None):
     """Exact zero-spread support for a native x-z reduction.
 
     The second chart coordinate is an integration measure of represented
@@ -232,7 +233,9 @@ def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
         raise DepositionError("gap and both interfaces must lie inside DOMAIN")
     obstacles = tuple(r for r in domain.regions if r is not gap
                       and _positive_overlap(b,tuple(r["bounds_uz_m"])))
-    if obstacles and not fractional_strip:
+    if node_mask_intervals is not None and fractional_strip:
+        raise DepositionError("node mask and fractional support are mutually exclusive")
+    if obstacles and not fractional_strip and node_mask_intervals is None:
         raise DepositionError("obstructed gas gap is outside represented delta scope")
     # Only resolved in-gap spacers and full-height box side closures.
     # Do not infer the role or geometry of arbitrary competing solids.
@@ -249,8 +252,16 @@ def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
             if (side=="left" and rb[0]==b[0] or side=="right" and rb[1]==b[1]):
                 continue
         raise DepositionError("unsupported fractional strip obstruction")
-    shadows = tuple(s for s in (projected_spacer_shadow_2d(r) for r in obstacles)
-                    if s is not None)
+    if node_mask_intervals is None:
+        shadows = tuple(s for s in (projected_spacer_shadow_2d(r) for r in obstacles)
+                        if s is not None)
+    else:
+        # Mesh-dependent blocked dual intervals supplied by the native binding;
+        # never substitute the continuous geometric obstruction projection.
+        shadows = tuple(tuple(v) for v in node_mask_intervals)
+        if any(len(v)!=2 or not np.all(np.isfinite(v)) or not _contains(b[:2],v)
+               for v in shadows):
+            raise DepositionError("invalid native node-mask intervals")
     plates = []
     for z,edge in ((b[2],3),(b[3],2)):
         candidates = [r for r in domain.regions
@@ -412,7 +423,8 @@ class PlanarProfileAssembly:
 
 def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
                              receiver_sides, provenance, validity, state_id,
-                             represented_strip=False,fractional_strip=False):
+                             represented_strip=False,fractional_strip=False,
+                             node_mask_intervals=None):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
@@ -426,7 +438,10 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
         raise DepositionError("represented_strip must be boolean")
     if not isinstance(fractional_strip,bool) or (fractional_strip and not represented_strip):
         raise DepositionError("fractional strip requires represented 2D support")
-    support = (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip)
+    if node_mask_intervals is not None and not represented_strip:
+        raise DepositionError("node mask requires represented 2D support")
+    support = (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
+                                             node_mask_intervals=node_mask_intervals)
                if represented_strip else planar_gap_support(domain,gap_id))
     if (not isinstance(profiles, SourceDepositionProfiles)
             or profiles.gap_ids != (gap_id,)
@@ -533,7 +548,8 @@ class MultigapDeltaAssembly:
 
 def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
                                     gap_receiver_sides,provenance,validity,
-                                    state_id,represented_strip=False,fractional_strip=False):
+                                    state_id,represented_strip=False,fractional_strip=False,
+                                    node_mask_by_gap=None):
     """Assemble each actual gas gap independently, then embed its sparse K.
 
     The combined source order is gap-major; receiving order is all lower
@@ -548,8 +564,11 @@ def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
         raise DepositionError("multigap profile identities differ from DOMAIN")
     if fractional_strip and not represented_strip:
         raise DepositionError("fractional strip requires represented 2D support")
+    if node_mask_by_gap is not None and (not represented_strip or set(node_mask_by_gap)!=set(ids)):
+        raise DepositionError("node-mask gap identities differ from represented DOMAIN")
     def derive(domain,gap_id):
-        return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip)
+        return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
+                    node_mask_intervals=None if node_mask_by_gap is None else node_mask_by_gap[gap_id])
                 if represented_strip else planar_gap_support(domain,gap_id))
     n,m=len(source.patches),len(receiver.patches)
     if m!=2*n:
@@ -580,7 +599,8 @@ def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
         part=assemble_planar_profiles(domain=domain,gap_id=gap_id,profiles=profiles,
             source=part_source,receiver=part_receiver,receiver_sides=sides,
             provenance=provenance,validity=validity,state_id=state_id,
-            represented_strip=represented_strip,fractional_strip=fractional_strip)
+            represented_strip=represented_strip,fractional_strip=fractional_strip,
+            node_mask_intervals=None if node_mask_by_gap is None else node_mask_by_gap[gap_id])
         pieces.append(part)
         covered.extend(cols.tolist())
         if component_entries and set(part.kernel.component_ids)!=set(component_entries):

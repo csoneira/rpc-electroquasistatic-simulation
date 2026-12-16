@@ -67,7 +67,8 @@ class DeltaExecution:
         self._fractional_strip = (self._represented_strip and
             model.deposition_geometry.fractional_patch_area_m2 is not None)
         self._planar = PlanarEQSOutputBinding(model,represented_strip=self._represented_strip,
-            multigap_delta=model.n_gaps>1,fractional_strip=self._fractional_strip)
+            multigap_delta=model.n_gaps>1,fractional_strip=self._fractional_strip,
+            node_mask_strip=self._represented_strip and not self._fractional_strip)
         self._direct = LocalEQSOutputBinding(model)
         self._slots = self._planar._slots
         self._free = _readonly(np.asarray(model.free_idx,dtype=int))
@@ -156,18 +157,22 @@ class DeltaExecution:
                     sides_by_gap.append({"positive_ion":ion,"electron":electron})
                 common = dict(domain=domain,source=source,receiver=receiver,
                     provenance="independent full delta reference",
-                    validity=("matched native represented strip" if self._represented_strip
+                    validity=("matched native node-mask represented strip" if self._planar._node_mask_strip
+                              else "matched native represented strip" if self._represented_strip
                               else "matched native planar support"),
                     state_id=inp.state.state_id,represented_strip=self._represented_strip,
                     fractional_strip=self._fractional_strip)
                 if len(profiles_by_gap)==1:
                     assembly = assemble_planar_profiles(
                         gap_id=profiles_by_gap[0].gap_ids[0],profiles=profiles_by_gap[0],
-                        receiver_sides=sides_by_gap[0],**common)
+                        receiver_sides=sides_by_gap[0],
+                        node_mask_intervals=None if self._planar._node_mask_by_gap is None else
+                            self._planar._node_mask_by_gap[profiles_by_gap[0].gap_ids[0]],**common)
                 else:
                     assembly = assemble_multigap_delta_profiles(
                         gap_profiles=tuple(profiles_by_gap),
-                        gap_receiver_sides=tuple(sides_by_gap),**common)
+                        gap_receiver_sides=tuple(sides_by_gap),
+                        node_mask_by_gap=self._planar._node_mask_by_gap,**common)
                 return assembly.kernel
 
             return self._planar.matched_delta_kernel(charge_C_per_event=mag,
@@ -183,6 +188,13 @@ class DeltaExecution:
         native_rates = np.zeros(q.size)
         # One native dual patch may have several disconnected clear pieces.
         np.add.at(native_rates,self._slots,output.input_event_rate_Hz)
+        if self._planar._node_mask_strip:
+            # Native action reports nominal incident rates even on blocked
+            # patches (q=dq=0); physical K uses active input events only.
+            g = output.input.gap_geometry
+            nominal = g.patch_area_m2*np.broadcast_to(output.input.state.flux_Hz_m2,q.shape)
+            blocked = g.blocked.ravel()
+            native_rates[blocked] = _finite(nominal.ravel()[blocked],"blocked nominal event rates")
         jac = None
         if with_jacobian:
             # Step 2 selected residual derivative for exact matched Dirac.

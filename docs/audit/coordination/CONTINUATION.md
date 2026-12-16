@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 154
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-214](../reports/RPC-214-execution-packet.md)
-Base: 0af43ca327337d9359db8fb1388d580c685284bd
-Evidence: [execution report](../reports/RPC-214-execution.md)
-Summary: Shared F state identity validation passed, 87 focused tests.
-Next: Independently accept RPC-214; review evidence before further development.
-Handoff: 2026-12-16T20:07:13+02:00 | CODEX -> CHATGPT
+Sequence: 155
+Status: READY
+Owner: CODEX
+Packet: [RPC-215](../reports/RPC-215-execution-packet.md)
+Base: 5f511b0e5d61aec49cff11a47bb72829a22c7ac1
+Evidence: [review](../reports/RPC-214-review.md)
+Summary: F validation accepted; native binary 2D mask delta extension prepared.
+Next: Verify masked support, current/Jacobian and focused trajectory regressions.
+Handoff: 2026-12-16T20:10:24+02:00 | CHATGPT -> CODEX

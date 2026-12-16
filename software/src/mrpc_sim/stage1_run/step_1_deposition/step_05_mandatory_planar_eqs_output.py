@@ -86,7 +86,7 @@ class PlanarEQSOutputBinding:
     and declarations are checked, not the scientific validity of K.
     """
     def __init__(self, model, *, represented_strip=False, multigap_delta=False,
-                 fractional_strip=False):
+                 fractional_strip=False,node_mask_strip=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
         if not isinstance(represented_strip,bool) or not isinstance(multigap_delta,bool):
@@ -95,7 +95,12 @@ class PlanarEQSOutputBinding:
             raise DepositionError("fractional strip requires represented 2D support")
         if fractional_strip and model.deposition_geometry.fractional_patch_area_m2 is None:
             raise DepositionError("fractional strip requires native fractional areas")
+        if (not isinstance(node_mask_strip,bool) or (node_mask_strip and
+                (not represented_strip or fractional_strip or
+                 model.deposition_geometry.fractional_patch_area_m2 is not None))):
+            raise DepositionError("node mask requires native binary represented 2D support")
         self._fractional_strip = fractional_strip
+        self._node_mask_strip = node_mask_strip
         self._represented_strip = represented_strip
         self._multigap_delta = multigap_delta
         self._ngaps = model.n_gaps
@@ -107,13 +112,39 @@ class PlanarEQSOutputBinding:
         domain = self._input.domain_geometry
         if self._ngaps<1 or len(domain.gas_gaps)!=self._ngaps:
             raise DepositionError("resolved and native gap counts differ")
-        def derive(domain,gap_id):
-            return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip)
-                    if represented_strip else planar_gap_support(domain,gap_id))
         # Order by physical lower interface, then certify against every
         # native gap row. Never infer a gap identity from lateral position.
         key = "bounds_uz_m" if represented_strip else "bounds_xyz_m"
         gaps = sorted(domain.gas_gaps,key=lambda g:g[key][-2])
+        self._node_mask_by_gap = None
+        if node_mask_strip:
+            # Independently reproduce the native raster-to-node mask. The
+            # dual intervals are numerical support, not physical shadows.
+            if model.cfg.get("temporal2d",{}).get("mesh",{}).get(
+                    "deposition_patch_rule","node_mask")!="node_mask":
+                raise DepositionError("node mask requires native node_mask rule")
+            xe = _dual_edges(model.x)
+            masks = []
+            for lo,hi in zip(model.lower_interface_rows,model.upper_interface_rows):
+                blocked = ((model.x < model.detector_x_min_m-1e-15) |
+                           (model.x > model.detector_x_max_m+1e-15))
+                cells = np.any(np.isin(model.world_role_elem[int(lo):int(hi),:],
+                                       ("spacer","side_closure")),axis=0)
+                blocked[:-1] |= cells
+                blocked[1:] |= cells
+                masks.append(blocked)
+            masks = np.asarray(masks)
+            if not np.array_equal(masks,model.deposition_geometry.blocked_columns):
+                raise DepositionError("native node mask differs from rasterized obstruction roles")
+            self._node_mask_by_gap = MappingProxyType({gap["region_id"]:tuple(
+                (max(gap["bounds_uz_m"][0],xe[i]),min(gap["bounds_uz_m"][1],xe[i+1]))
+                for i in np.flatnonzero(mask)
+                if max(gap["bounds_uz_m"][0],xe[i])<min(gap["bounds_uz_m"][1],xe[i+1]))
+                for gap,mask in zip(gaps,masks)})
+        def derive(domain,gap_id):
+            return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
+                        node_mask_intervals=None if self._node_mask_by_gap is None else self._node_mask_by_gap[gap_id])
+                    if represented_strip else planar_gap_support(domain,gap_id))
         supports = tuple(derive(domain,g["region_id"]) for g in gaps)
         self._supports = supports
         self._support = supports[0]  # retained single-gap compatibility
@@ -165,7 +196,8 @@ class PlanarEQSOutputBinding:
             if len(indices)==first:
                 raise DepositionError("gas gap has no native receiving support")
             gap_slices.append(slice(first,len(indices)))
-        if (not np.allclose(reconstructed,self._area,rtol=1e-12,atol=0.)
+        expected_area = np.where(self._blocked,0.,self._area) if node_mask_strip else self._area
+        if (not np.allclose(reconstructed,expected_area,rtol=1e-12,atol=0.)
                 or not np.array_equal(self._blocked,reconstructed==0.)):
             raise DepositionError("native active areas differ from certified rectangular support")
         self._gap_slices = tuple(gap_slices)
