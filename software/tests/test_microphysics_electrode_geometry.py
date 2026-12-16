@@ -73,3 +73,29 @@ def test_clipped_pattern_and_mesh_independence():
     assert a.grid.mesh_id != b.grid.mesh_id
     c = MicrophysicsInputAdapter(electrode_model("frame",clipped=True))
     assert a.domain_geometry.geometry_id != c.domain_geometry.geometry_id
+
+@pytest.mark.parametrize("pattern", ["frame", "frame_cross"])
+def test_frame_corner_interior_partition(pattern):
+    """The unfilled outer corner must not inherit its neighbour's material."""
+    from mrpc_sim.stage0_setup.geometry_dimensions import detector_domain_y_mm
+
+    m = electrode_model(pattern)
+    g = MicrophysicsInputAdapter(m).domain_geometry
+    block = m.electrode_cfg
+    inset = float(block["frame_centerline_inset_mm"])*1e-3
+    quarter_width = .25*float(block["silver_width_mm"])*1e-3
+    origin = float(m.cfg.get("world", {}).get("detector_origin_x_mm", 0.))*1e-3
+    half_y = .5*detector_domain_y_mm(m.cfg)*1e-3
+    offsets = np.array([-quarter_width, quarter_width])
+    x, y = np.meshgrid(origin+inset+offsets, -half_y+inset+offsets,
+                       indexing="xy")
+    actual = np.zeros(x.shape, dtype=bool)
+    for region in g.regions:
+        if region["role"] != "electrode_trace":
+            continue
+        x0,x1,y0,y1,_,_ = region["bounds_xyz_m"]
+        actual |= (x>=x0)&(x<=x1)&(y>=y0)&(y<=y1)
+    expected = np.array([[False, True], [True, True]])
+    np.testing.assert_array_equal(m._electrode_lateral_mask(x,y,silver_only=True),
+                                  expected)
+    np.testing.assert_array_equal(actual, expected)

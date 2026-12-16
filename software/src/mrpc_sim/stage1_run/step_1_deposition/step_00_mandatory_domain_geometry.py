@@ -290,9 +290,21 @@ def _electrode_overlay_regions(model, bounds):
         add("electrode_coating", side, 0, (x0, x1, y0, y1), interval,
             materials[base], 1)
     if pattern != "none":
+        # The mesh feature edges mark the ribbon widths, but the mask
+        # terminates each frame leg at the perpendicular centerlines.
+        # Include those physical cuts here without changing the EQS mesh.
+        inset = float(block.get("frame_centerline_inset_mm",
+                                block.get("frame_inset_mm"))) * 1e-3
+        frame_ends = {
+            "x": (x_origin + inset, x_end - inset),
+            "y": (-half_y + inset, half_y - inset),
+        }
+
         def edges(axis, lo, hi):
+            physical_edges = (*model._electrode_feature_edges_m(axis),
+                              *frame_ends[axis])
             return sorted({lo, hi, *(float(v) for v in
-                    model._electrode_feature_edges_m(axis) if lo < v < hi)})
+                                     physical_edges if lo < v < hi)})
         xs, ys = edges("x", x0, x1), edges("y", y0, y1)
         for j, (ya, yb) in enumerate(zip(ys[:-1], ys[1:])):
             for i, (xa, xb) in enumerate(zip(xs[:-1], xs[1:])):
