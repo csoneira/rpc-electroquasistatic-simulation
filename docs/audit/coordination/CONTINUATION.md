@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 74
+Sequence: 75
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-163](../reports/RPC-163-execution-packet.md)
-Base: ef65c4537ab0b99178e800813b38ef4675c31858
-Evidence: [review](../reports/RPC-162-review.md)
-Summary: Implemented initial conservative overlap and local K primitives; 14 tests prepared.
-Next: Verify CI and establish physical support/F contracts.
-Handoff: 2026-12-16T10:59:07+02:00 | CHATGPT -> CHATGPT
+Packet: [RPC-164](../reports/RPC-164-execution-packet.md)
+Base: d5bd7a377f0f20bb3361a4a79f75352d2a9cddbc
+Evidence: [review](../reports/RPC-163-review.md)
+Summary: Projection tests passed; added physical planar kernel and geometry-matched support.
+Next: Verify CI and implement first F input contract.
+Handoff: 2026-12-16T11:04:52+02:00 | CHATGPT -> CHATGPT
