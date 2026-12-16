@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 111
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-193](../reports/RPC-193-execution-packet.md)
-Base: df138c3435b71917f61b1efce07e1111940ff1e1
-Evidence: [execution report](../reports/RPC-193-execution.md)
-Summary: All 70 focused split and collective tests passed, including seven new integration cases.
-Next: Review RPC-193 evidence before further solver integration.
-Handoff: 2026-12-16T16:39:00+02:00 | CODEX -> CHATGPT
+Sequence: 112
+Status: READY
+Owner: CODEX
+Packet: [RPC-194](../reports/RPC-194-execution-packet.md)
+Base: 72e7518a365be70ea0db48db1c39da8a714d9e83
+Evidence: [review](../reports/RPC-193-review.md)
+Summary: Split 2D/3D accepted; ordinary stationary opt-in prepared.
+Next: Verify stationary equivalence, structural routing and flat-branch rejection.
+Handoff: 2026-12-16T16:41:29+02:00 | CHATGPT -> CODEX

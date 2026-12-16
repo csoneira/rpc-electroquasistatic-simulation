@@ -391,6 +391,7 @@ def solve_stationary_eqs(
     tol_V: float | None = None,
     max_iter: int | None = None,
     max_line_search_steps: int | None = None,
+    experimental_local_action: bool = False,
 ) -> StationaryEQSResult:
     """Solve the stationary production EQS problem with canonical Newton logic.
 
@@ -402,7 +403,26 @@ def solve_stationary_eqs(
     current is obtained internally from the production model. This is strictly a
     Step-2 numerical operation; no Jacobian is required by the public Step-1
     deposition contract.
+
+    The explicit experimental opt-in uses the matched zero-spread F–A
+    binding for numerical evaluations only. Native structural kernels,
+    passive charge constraints and the independent residual diagnostic
+    are retained. The default supports the historical numerical interface.
     """
+
+    if not isinstance(experimental_local_action, bool):
+        raise ValueError("experimental_local_action must be boolean")
+    action = None
+    if experimental_local_action:
+        from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
+            LocalEQSOutputBinding,
+        )
+        action = LocalEQSOutputBinding(model)
+
+    def evaluate(voltage, *, with_jacobian):
+        if action is None:
+            return model.deposition_result(voltage)
+        return action.evaluate_action(voltage, with_jacobian=with_jacobian)
 
     cfg = getattr(model, "cfg", {})
     temporal_key = f"temporal{getattr(model, 'dimension', '2D').lower()}"
@@ -484,9 +504,12 @@ def solve_stationary_eqs(
 
     constraints = None
     target_charge = None
-    first_deposition = model.deposition_result(V)
+    first_deposition = evaluate(V, with_jacobian=True)
+    # An opted-in binding certifies native local support but deliberately
+    # does not materialize K. Structural kernels still come from the
+    # independent native connectivity interface, for both polarities.
     kernel = getattr(first_deposition, "kernel", None)
-    if not passive and kernel is not None:
+    if not passive and (action is not None or kernel is not None):
         constraints = _floating_charge_constraints(
             model, model.deposition_connectivity_kernels(V),
         )
@@ -503,12 +526,14 @@ def solve_stationary_eqs(
     last_residual = float("inf")
     for iteration in range(1, max_iter + 1):
         vf = V[model.free_idx]
-        deposition = first_deposition if iteration == 1 else model.deposition_result(V)
+        deposition = (first_deposition if iteration == 1
+                      else evaluate(V, with_jacobian=True))
         I = deposition.current_A
         F = model.Gff @ vf - boundary_rhs - I[model.free_idx]
         last_residual = float(np.max(np.abs(F))) if F.size else 0.0
 
-        source_jacobian = model.deposition_residual_jacobian(deposition)
+        source_jacobian = (model.deposition_residual_jacobian(deposition)
+                           if action is None else deposition.residual_jacobian_S)
         _check_local_stationary_modes(floating_membership, source_jacobian, F, iteration)
         J = model.Gff + source_jacobian
         matrix, rhs = J, -F
@@ -560,7 +585,7 @@ def solve_stationary_eqs(
             trial = V.copy()
             trial[model.free_idx] = vf + lam * delta
             trial[model.fixed_idx] = model.fixed_V
-            trial_deposition = model.deposition_result(trial)
+            trial_deposition = evaluate(trial, with_jacobian=False)
             Ft = (
                 model.Gff @ trial[model.free_idx]
                 - boundary_rhs
