@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 65
-Status: SUPERSEDED
-Owner: CHATGPT
-Packet: [RPC-155](../reports/RPC-155-execution-packet.md)
-Base: 9682da997f76a4b5baeef72abada81f142cb8392
-Evidence: [review](../reports/RPC-155-review.md)
-Summary: Authorized PR47 merged; main tree exactly matches validated candidate.
-Next: Verify final main CI, then authorize bounded annotated tag publication.
-Handoff: 2026-12-16T08:38:19+02:00 | CHATGPT -> CHATGPT
+Sequence: 66
+Status: READY
+Owner: CODEX
+Packet: [RPC-156](../reports/RPC-156-execution-packet.md)
+Base: e659371fd3ab259a3abb55c22e085f607bb99b30
+Evidence: [review](../reports/RPC-156-review.md)
+Summary: Exact main regression, distribution, documentation and deployment passed; immutable tag authorized.
+Next: Publish and verify annotated v0.4.0; return for branch reconciliation.
+Handoff: 2026-12-16T08:44:42+02:00 | CHATGPT -> CODEX
