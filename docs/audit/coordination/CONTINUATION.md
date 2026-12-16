@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 114
-Status: READY
-Owner: CODEX
+Sequence: 115
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-195](../reports/RPC-195-execution-packet.md)
-Base: 5b238a2d6e2f5a67367cb1e51ee77e8e816a535e
-Evidence: [review](../reports/RPC-194-review.md)
-Summary: Ordinary stationary accepted; independent physical K bound to actual planar EQS.
-Next: Verify external provider coverage, flux integration and nodal assembly.
-Handoff: 2026-12-16T16:47:01+02:00 | CHATGPT -> CODEX
+Base: 0143b2ba9fd2293af5c2b7c0fb0014b44d406540
+Evidence: [execution report](../reports/RPC-195-execution.md)
+Summary: All 90 focused tests passed, including 12 new actual planar F-to-A output cases.
+Next: Review RPC-195 evidence before further provider integration.
+Handoff: 2026-12-16T16:51:30+02:00 | CODEX -> CHATGPT
