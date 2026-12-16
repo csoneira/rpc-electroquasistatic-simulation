@@ -1,0 +1,9 @@
+# RPC-137 — bounded native cold-start grouped split cycle
+
+Owner CODEX. Scientific candidate `b793cf902ee1912b6d97802aad8a3cd83a859eca`, digest `bf0cd3e0eedbfadd71a67c5f5f93f80a39a234f6b72237e80445cee9c6fe3f58`. [RPC-136 acceptance](RPC-136-review.md). Execute once:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc137.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc137.sh)
+```
+
+150s native wall budget,180s outer driver timeout,300s aggregate active budget. Verify clean pinned candidate, three hashes, C/G and axes/node identity, exact original proposal and event schedule, native controls. Only in-memory split/grouping override. No seed or resume. Use real native adaptive driver through horizon11000s if possible; preserve original recording and physical schedule. Capture all timing rows and bounded raw representative full/half steps, failed advance/operation evidence, final authoritative pair if returned. Report completed/full_cycle_completed separately from driver exit, actual endpoint, events, attempt/advance statuses, internal certificates and resolved effective settings. Full-cycle gate: native completed at11000s, four applied events, final zero HV/flux, valid split result. A partial return is not success of full-cycle gate. Do not retry, resume, repeat prior tests, change source/physics/tolerance, perform extra solves or release. No claim of independent full-cycle conservation, native persistence or equilibrium. Publish even blocked/partial via shared checker and expected parent on develop, UTC footer.

@@ -1,0 +1,9 @@
+# RPC-126 — three bounded progressive shutdown decrements
+
+Owner CODEX. Scientific candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`, control develop. [RPC-125 acceptance](RPC-125-review.md). Continue exact retained RPC125 rebased pair (not a native restart or historical reconstruction). Execute once:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc126.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc126.sh)
+```
+
+90 s driver timeout, 300 s aggregate active budget. Verify pinned digest, four artifact hashes, axes/index identity, C/G equality, fixed voltages, zero flux and grouping. Starting HV 1997.632 V; three prescribed ramp levels 1994.708,1990.656,1985.5 V, each preceded by one fixed 0.1 s dark split backward-Euler advance. Use unchanged split defaults and 1 S grouping. Independently evaluate exact rational local and terminal current certificate for each completed advance, and exact rational/extended precision charge at each ideal, combined and rebased event stage. Retain all pairs, failure and backend diagnostics. Stop first failure; report actual endpoint, counts, current/charge maxima and hashes. Complete gate: three returned advances and three returned jumps, each independently certified; driver exit alone is not success. No adaptive or full-cycle accuracy claim, no retries, extra solves, CI duplication, solver/config edits, tolerance changes or promotion. Publish even blocked/partial through shared checker and expected parent, UTC footer. ChatGPT reviews evidence.

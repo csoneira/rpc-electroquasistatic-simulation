@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-131 rounded companion diagnosis
+
+Observed 2026-12-15T14:18:25+02:00. User: continue. RPC130 stopped on first larger decrement; dark current and ideal/combined charge pass, both grouped transfers rejected rounded target before final certificate. Prepared offline reconstruction of rejected pairs with exact storage and impulse checks, no solves. Scientific candidate 61dcf8912661022d3d372d4b8144c78b3df0ac3d, tolerances, common protocol and release refs unchanged. Next CODEX.

@@ -15,6 +15,8 @@ from typing import Mapping
 
 import numpy as np
 
+from mrpc_sim.backends.serialization import jsonable
+
 
 TIMING_FIELDS = (
     "timestamp_utc",
@@ -104,7 +106,7 @@ class ExecutionTimingLog:
         row = {key: self.context.get(key, "") for key in TIMING_FIELDS}
         row.update({key: event[key] for key in TIMING_FIELDS if key in event})
         row["timestamp_utc"] = datetime.now(timezone.utc).isoformat()
-        details = event.get("details", {})
+        details = jsonable(event.get("details", {}))
         if event.get("node_count") not in (None, ""):
             self._node_count = int(event["node_count"])
         elif isinstance(details, Mapping) and details.get("unknowns") is not None:

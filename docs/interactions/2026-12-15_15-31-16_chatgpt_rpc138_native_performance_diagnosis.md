@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-138 native performance diagnosis
+
+Observed 2026-12-15T15:31:16+02:00. User: continue. RPC137 reached12.758s,610 accepted/1830 returned advances, no errors, HV-on recovery passed. Native cycle incomplete due wall budget. Prepared offline exact sample current/energy/impulse checks and timing growth analysis, no new solves. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no source/tolerance/release changes. Next CODEX.

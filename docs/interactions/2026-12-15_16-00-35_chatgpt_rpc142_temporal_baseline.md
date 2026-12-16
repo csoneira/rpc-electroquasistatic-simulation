@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-142 temporal baseline
+
+Observed 2026-12-15T16:00:35+02:00. User: continue. RPC141 all30 sampled advances and four transitions independently pass; native sampled conservation accepted. Prepared instrumented exact reproduction of RPC140 to acquire missing split samples, raw advances and integrated terminal charge, not discretionary repeat. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; unchanged controls, no new refinement, source/release changes or equilibrium claim. Next CODEX.

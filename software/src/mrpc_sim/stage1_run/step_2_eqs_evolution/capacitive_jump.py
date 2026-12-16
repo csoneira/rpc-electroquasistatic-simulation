@@ -1,12 +1,16 @@
 """Independent physical charge certificate for instantaneous capacitive jumps."""
 from __future__ import annotations
 
+import math
+from fractions import Fraction
+
 import numpy as np
 from scipy.sparse import triu
 
 
 from .split_eqs import (
     SplitVoltageState, equipotential_reference_state, rebase_split_reference,
+    _equipotential_reference_coordinates,
 )
 
 
@@ -146,6 +150,89 @@ def _refine_split_capacitance(model, ref, corr, solve_free, max_refinements,
     raise AssertionError("unreachable split jump refinement")
 
 
+def _certify_realized_split_jump(model, before, after):
+    """Certify the actual stored components against the pre-event pair."""
+    ref_delta = after.reference_V.astype(np.longdouble) - before.reference_V
+    corr_delta = after.correction_V.astype(np.longdouble) - before.correction_V
+    balance, scale = _jump_edge_balance(model, ref_delta, corr_delta)
+    return _certify_balance(model, balance, scale, 1e-6, 1e-30,
+                            context="realized HV jump")
+
+
+def _certify_recovery_companion(terms, recovered, rounded, nodes):
+    """Allow only demonstrably nearest-residual, adjacent grouped exports.
+
+    A rounded companion is not the authoritative voltage state. At a
+    rounding midpoint, rounding the correction then adding the reference
+    can legitimately change the exported value by one adjacent float.
+    Check exact binary64 operands on exceptional nodes; the caller must
+    still certify the physical charge of the returned pair.
+    """
+    actual = recovered.rounded_potential_V()
+    if not np.all(np.isfinite(actual)):
+        raise RuntimeError("grouped HV storage recovery produced nonfinite companion")
+    changed = np.flatnonzero(actual != rounded)
+    if not len(changed):
+        return 0, 0.
+    if not np.all(np.isin(changed, nodes)):
+        raise RuntimeError("grouped HV storage recovery changed ungrouped rounded target")
+    q = lambda value: Fraction.from_float(float(value))
+    for i in changed:
+        i = int(i)
+        target = sum((q(x) for x in terms[i]), Fraction(0))
+        residual = target - q(recovered.reference_V[i])
+        if (float(target) != rounded[i]
+                or float(residual) != recovered.correction_V[i]
+                or np.nextafter(rounded[i], actual[i]) != actual[i]):
+            raise RuntimeError("grouped HV storage recovery changed rounded target beyond certified nearest residual")
+    return int(len(changed)), float(np.max(np.abs(actual[changed] - rounded[changed])))
+
+
+def _recover_grouped_jump_storage(model, state, jump, next_fixed, min_conductance_S):
+    """Reconstruct from the original four terms, not a rounded failed pair.
+
+    Select normalized reference coordinates outside the conductive groups;
+    inside them retain the same flat-coordinate policy as ordinary rebasing.
+    Compensated summation preserves small terms through coordinate selection
+    and residual formation. This is a bounded storage alternative, not a
+    charge correction, another capacitance solve or a tolerance relaxation.
+    A two-component representation is not guaranteed to suffice.
+    """
+    terms = tuple(zip(state.reference_V, state.correction_V,
+                      jump.reference_V, jump.correction_V))
+    rounded = np.fromiter((math.fsum(t) for t in terms), dtype=float, count=model.N)
+    fixed = model.fixed_idx
+    if not np.array_equal(rounded[fixed], next_fixed):
+        raise RuntimeError("grouped HV storage recovery changed prescribed voltages")
+    flat, nodes = _equipotential_reference_coordinates(
+        model, rounded, min_conductance_S, fixed_V=next_fixed,
+    )
+    reference = rounded.copy()
+    reference[nodes] = flat[nodes]
+    correction = np.fromiter(
+        (math.fsum((*t, -r)) for t, r in zip(terms, reference)),
+        dtype=float, count=model.N,
+    )
+    if np.any(correction[fixed] != 0.):
+        raise RuntimeError("grouped HV storage recovery changed fixed corrections")
+    recovered = SplitVoltageState(reference, correction)
+    changed_count, changed_inf = _certify_recovery_companion(
+        terms, recovered, rounded, nodes,
+    )
+    # Compare the stored representation against the four original terms,
+    # including loss at grouped nodes. This is a diagnostic, not a bound.
+    error = max((abs(math.fsum((*t, -r, -c)))
+                 for t, r, c in zip(terms, reference, correction)), default=0.)
+    return recovered, {
+        "split_storage_recovered": True,
+        "split_storage_rounded_changed_nodes": changed_count,
+        "split_storage_rounded_change_inf_V": changed_inf,
+        "split_storage_recovery_error_inf_V": error,
+        "split_reference_rebased_nodes": int(np.count_nonzero(reference != rounded)),
+        "split_reference_transfer_error_inf_V": error,
+    }
+
+
 def apply_split_capacitive_jump(model, state, next_fixed, solve_free, *,
                                 min_conductance_S=None):
     """Apply a certified split jump without rounding the absolute state.
@@ -175,34 +262,42 @@ def apply_split_capacitive_jump(model, state, next_fixed, solve_free, *,
     reference[fixed] = next_fixed
     correction[fixed] = 0.
     updated = SplitVoltageState(reference, correction)
-    # Use exact two-part temporal differences of each stored component.
-    # Combine the large components only after computing spatial drops.
-    ref_delta = updated.reference_V.astype(np.longdouble) - state.reference_V
-    corr_delta = updated.correction_V.astype(np.longdouble) - state.correction_V
-    certificate = certify_capacitive_jump(model, ref_delta, corr_delta)
-    if min_conductance_S is not None:
-        # A nonuniform capacitive jump breaks the flat metallic reference.
-        # Restore coordinates, not physical voltages or material properties.
-        transferred = rebase_split_reference(
-            model, updated, float(min_conductance_S), fixed_V=next_fixed,
-        )
-        transfer_delta = (
-            transferred.reference_V.astype(np.longdouble) - updated.reference_V
-            + (transferred.correction_V.astype(np.longdouble) - updated.correction_V)
-        )
-        # Certify the realized transition against the original pre-event
-        # pair, including any finite-precision coordinate-transfer error.
-        ref_delta = transferred.reference_V.astype(np.longdouble) - state.reference_V
-        corr_delta = transferred.correction_V.astype(np.longdouble) - state.correction_V
-        certificate = certify_capacitive_jump(model, ref_delta, corr_delta)
-        metrics = {
-            **metrics,
-            "split_reference_rebased_nodes": int(np.count_nonzero(
-                transferred.reference_V != updated.reference_V)),
-            "split_reference_transfer_error_inf_V": float(np.max(
-                np.abs(transfer_delta), initial=0.)),
-        }
-        updated = transferred
+    # Retain the previous successful path. Only a failed realized storage
+    # certificate can authorize an alternative grouped coordinate choice.
+    # The ideal increment has already passed its unchanged strict gate.
+    try:
+        certificate = _certify_realized_split_jump(model, state, updated)
+        if min_conductance_S is not None:
+            transferred = rebase_split_reference(
+                model, updated, float(min_conductance_S), fixed_V=next_fixed,
+            )
+            transfer_delta = (
+                transferred.reference_V.astype(np.longdouble) - updated.reference_V
+                + (transferred.correction_V.astype(np.longdouble) - updated.correction_V)
+            )
+            certificate = _certify_realized_split_jump(model, state, transferred)
+            metrics = {
+                **metrics,
+                "split_reference_rebased_nodes": int(np.count_nonzero(
+                    transferred.reference_V != updated.reference_V)),
+                "split_reference_transfer_error_inf_V": float(np.max(
+                    np.abs(transfer_delta), initial=0.)),
+            }
+            updated = transferred
+    except RuntimeError as storage_error:
+        if min_conductance_S is None:
+            raise
+        # Recover from the untouched old state and certified ideal increment,
+        # not from a failed intermediate pair. No additional solve is allowed.
+        try:
+            recovered, recovery_metrics = _recover_grouped_jump_storage(
+                model, state, jump, next_fixed, float(min_conductance_S),
+            )
+            certificate = _certify_realized_split_jump(model, state, recovered)
+        except RuntimeError as recovery_error:
+            raise recovery_error from storage_error
+        updated = recovered
+        metrics = {**metrics, **recovery_metrics}
     return updated, {**metrics, **{f"realized_{k}": v for k, v in certificate.items()}}
 
 

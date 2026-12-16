@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-135 finer temporal branch
+
+Observed 2026-12-15T14:57:20+02:00. User: continue. RPC134 all 14 current/energy certificates pass, five of six accuracy gates pass; early charge2.846% exceeds2%. Prepared only one finer 16-step branch, reuse four verified samples and unchanged gates. Reviewed CI both versions721 passed/1 stale-reference provenance failure; no open PRs. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no solver/tolerance changes, repeated old trajectories/tests, production or release changes. Next CODEX.

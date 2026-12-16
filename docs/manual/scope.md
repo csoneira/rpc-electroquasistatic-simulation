@@ -14,7 +14,7 @@ Representative direct-electrode 2D and bounded passive 2D/3D reference workflows
 
 ## Important limitations
 
-- Full native finite-feed HV startup and shutdown cycles remain experimental.
+- One compact native finite-feed 2D cycle has passed independent discrete conservation and matched three-level temporal verification using experimental grouped split storage and growth settings. General finite-feed operation, other switching waveforms and default-policy accuracy remain experimental.
 - Active 3D operation has not been established by the passive 3D verification.
 - Mesh and domain convergence, particularly contact peak fields and line-end effects, require further study.
 - Charge-closure calibration and extrapolation have a restricted validity domain.

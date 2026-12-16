@@ -1,0 +1,9 @@
+# RPC-125 — newly constructed grouped-state capacitive jump
+
+Owner CODEX. Scientific candidate `6eba1ae9f83b1731032735b4de5e9120352a568e`, control develop. [RPC-124 review](RPC-124-review.md). RPC-124 stopped before the event on a diagnostic property-access error, not a solver failure. Correct both accesses to the array property `nominal_fixed_V`; preserve all other scientific diagnostic logic. This is the first authorized event invocation, not a repetition of an executed solve. Run once:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc125.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc125.sh)
+```
+
+90 s driver timeout, 300 s aggregate active budget. Verify exact source/digest, three RPC116 artifacts at recorded SHA-256 values, C/G equality and fixed/free node indices. Construct new boundary-compatible dark state by scaling the captured ordinary pre-irradiation voltage by 0.999702 and grouping at 1 S. Not a reconstructed historical pair, stationary solution or restart. Retain newly constructed pair and provenance. Execute one unchanged split jump to 0.998816, no transient. Trace the existing function to retain ideal, combined and rebased stages; capture original error and failed ideal refinement if available. Evaluate strict charge with exact binary64 rational arithmetic versus current longdouble, worst row and node103; report each stage, backend diagnostics, event returned or failed, actual exit and hashes. No success claim merely from driver exit. If missing/mismatched input, report BLOCKED. No retries, solver/source/config edits, tolerance changes, extra simulations or duplicated CI. Publish to develop with checker, expected parent and common UTC footer. ChatGPT reviews results.

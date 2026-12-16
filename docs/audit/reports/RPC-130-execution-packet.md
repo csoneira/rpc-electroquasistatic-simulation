@@ -1,0 +1,9 @@
+# RPC-130 — controlled shutdown to zero HV
+
+Owner CODEX. Scientific candidate `61dcf8912661022d3d372d4b8144c78b3df0ac3d`, digest `107c3aa53766fdb0fe7d6b4ea88f87b59d646f79985287de7439b14e2e12d12e`. [RPC-129 acceptance](RPC-129-review.md). Use exact retained final split pair, not native restart or historical replay. Execute once:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc130.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc130.sh)
+```
+
+90 s driver timeout, 300 s aggregate active budget. Verify pinned source, four input hashes, axes/index identity, C/G equality, fixed voltages, zero flux and grouping. Starting HV 1985.5 V, new levels 1900,1600,1000,400,0 V, each preceded by one fixed 0.1 s dark split backward-Euler advance; one final 0.1 s dark step at zero HV. Unchanged strict split defaults and 1 S grouping. Independently reconstruct exact local and terminal current certificates and strict ideal/returned charge certificates; preserve all intermediate trials, actual returned pairs and failure evidence. Discarded intermediate may fail if validated recovery succeeds. Final zero-HV step requires exact current pass and nonincreasing exact discrete capacitor energy; report energy and remaining max absolute rounded voltage. Gate completed=true, five certified returned jumps, six certified steps, zero fixed potentials, post_off energy nonincrease; driver exit alone not success. Stop first failure. No adaptive or equilibrium claim, no repeated tests or prior calculations, extra solves, local repair, tolerance/physics changes or release. Publish even blocked/partial via shared checker and expected parent on develop, UTC footer.

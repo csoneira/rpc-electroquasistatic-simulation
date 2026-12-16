@@ -1,0 +1,9 @@
+# RPC-129 — finish bounded corrected shutdown sequence
+
+Owner CODEX. Scientific candidate `61dcf8912661022d3d372d4b8144c78b3df0ac3d`, digest `107c3aa53766fdb0fe7d6b4ea88f87b59d646f79985287de7439b14e2e12d12e`. [RPC-128 acceptance](RPC-128-review.md). Continue exact retained corrected pair, not native restart or historical replay. Execute once:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc129.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc129.sh)
+```
+
+90 s driver timeout, 300 s aggregate active budget. Verify source, four input hashes, axes/index identity, C/G equality, fixed values, zero flux and grouping. Starting HV 1994.708 V, two remaining levels 1990.656 and 1985.5 V, each preceded by one fixed 0.1 s dark split backward-Euler advance. Unchanged split defaults and 1 S grouping. Independently reconstruct exact current and terminal balance for both steps, and strict ideal and returned impulse certificates for each event. Preserve intermediate trials (including any rejected pair), actual returned pairs, recovery flag, work counts and first failure. Only ideal and actual returned pair must pass; discarded intermediate may fail if validated recovery succeeds. Require both steps and both events returned and independently certified; report actual endpoint/counts/metrics/hashes, not merely exit status. Stop first failure; no previous event/step/test repetition, additional runs, local repairs, tolerances or release changes. Publish result and verified handover to develop via shared checker and UTC footer.

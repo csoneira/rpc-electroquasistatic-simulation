@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-147 full native certification
+
+Observed 2026-12-15T16:43:09+02:00. User: continue. RPC146 genuine reference publication verified and CI run49565640316 both722 passed. Prepared exact integer native full/half trajectory conservation, cross-check prior30 Fraction results, retained raw evidence only. No new solve/test or source/tolerance/release changes. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca. Next CODEX.

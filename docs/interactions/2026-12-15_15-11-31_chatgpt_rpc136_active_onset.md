@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-136 active onset
+
+Observed 2026-12-15T15:11:31+02:00. User: continue. RPC135 all 16 advances and six local accuracy gates pass, no further passive refinement. Prepared three active advances from exact ordinary pre-irradiation seed converted to grouped split coordinates, native nominal HV/flux, independent current checks and failure capture. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no native cold-start claim, repeated prior trajectory/tests, solver/tolerance or release changes. Next CODEX.

@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-130 shutdown to zero
+
+Observed 2026-12-15T14:09:50+02:00. User: continue. Reviewed RPC129 successful two dark advances and recovered HV jumps. Prepared five new coarse levels to zero HV and one subsequent dark step with independent current, impulse and zero-HV capacitor energy checks. Candidate 61dcf8912661022d3d372d4b8144c78b3df0ac3d; no repeat of prior calculations, product source, tolerance, release or production changes. Not a full-cycle, equilibrium or temporal validation. Next CODEX.

@@ -1,0 +1,3 @@
+# ChatGPT interaction — RPC-134 matched temporal refinement
+
+Observed 2026-12-15T14:52:50+02:00. User: continue. RPC133 completed controlled shutdown to zero HV, four events and five dark steps certified, passive energy decreased. Prepared matched zero-HV refinement, three dyadic step sizes, independent current/BE energy checks and predeclared field/energy/charge accuracy gates. Candidate b793cf902ee1912b6d97802aad8a3cd83a859eca; no product change, repeated prior trajectory, tolerance adjustment, native-cycle or equilibrium claim. Next CODEX.

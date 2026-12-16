@@ -5,11 +5,17 @@ CANDIDATE=6eba1ae9f83b1731032735b4de5e9120352a568e
 WT="$HOME/.local/state/rpc-eqs/audit-worktree"
 ROOT=$(git rev-parse --show-toplevel) || exit 2
 cd "$ROOT" || exit 2
-BASE=$(git rev-parse --verify origin/main) || exit 2
+BASE=$(git rev-parse --verify origin/develop) || exit 2
 HANDOVER=$(git show "$BASE:docs/audit/coordination/CONTINUATION.md") || exit 2
-printf '%s\n' "$HANDOVER" | grep -q '^# RPC-122 ' || exit 2
-printf '%s\n' "$HANDOVER" | grep -Fq 'Status: READY; owner LOCAL CODEX' || exit 2
-STAMP=$(date -u +%Y-%m-%d_%H-%M-%S)
+printf '%s\n' "$HANDOVER" | grep -Fx 'Status: READY' || exit 2
+printf '%s\n' "$HANDOVER" | grep -Fx 'Owner: CODEX' || exit 2
+printf '%s\n' "$HANDOVER" | grep -Fx 'Packet: [RPC-122](../reports/RPC-122-execution-packet.md)' || exit 2
+SEQ=$(printf '%s\n' "$HANDOVER" | sed -n 's/^Sequence: //p')
+[[ "$SEQ" =~ ^[1-9][0-9]*$ ]] || exit 2
+test "$(timeout 15s git ls-remote origin refs/heads/develop | cut -f1)" = "$BASE" || exit 2
+git merge-base --is-ancestor "$CANDIDATE" "$BASE" || exit 2
+if git cat-file -e "$BASE:docs/audit/reports/RPC-122-execution.md" 2>/dev/null; then exit 2; fi
+STAMP=$(TZ=Europe/Bucharest date +%Y-%m-%d_%H-%M-%S)
 ART="$HOME/rpc-eqs-audit-artifacts/rpc122-$STAMP"
 mkdir -p "$HOME/rpc-eqs-audit-artifacts" && mkdir "$ART" || exit 2
 START=$SECONDS
@@ -19,9 +25,10 @@ START=$SECONDS
  cd "$WT"
  if git symbolic-ref -q HEAD; then exit 2; fi
  test -z "$(git status --porcelain=v2 --untracked-files=all --ignored)"
- test "$(timeout 15s git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
+ test "$(timeout 15s git ls-remote origin refs/heads/develop | cut -f1)" = "$BASE"
  timeout 15s git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop
- test "$(git rev-parse origin/develop)" = "$CANDIDATE"
+ test "$(git rev-parse origin/develop)" = "$BASE"
+ git merge-base --is-ancestor "$CANDIDATE" "$BASE"
  git merge-base --is-ancestor HEAD "$CANDIDATE"
  git switch --detach "$CANDIDATE"
  test -z "$(git status --porcelain=v2 --untracked-files=all --ignored)"
@@ -46,8 +53,8 @@ START=$SECONDS
  test -z "$(git status --porcelain=v2 --untracked-files=all --ignored)"
 ) > "$ART/execution.log" 2>&1
 RC=$?
-STATE=PARTIAL/BLOCKED
-if [ "$RC" -eq 0 ]; then STATE=SHUTDOWN_DIAGNOSTIC_RECORDED; fi
+STATE=BLOCKED
+if [ "$RC" -eq 0 ]; then STATE=EXECUTED; fi
 git -C "$WT" status --porcelain=v2 --untracked-files=all --ignored > "$ART/final-status.txt" 2>&1
 printf 'state=%s; preflight_and_evidence_exit=%s; numerical_exit=%s; elapsed=%ss\n' "$STATE" "$RC" "$(cat "$ART/run-exit.txt" 2>/dev/null || echo not-run)" "$((SECONDS-START))" > "$ART/outcome.txt"
 cat "$ART/outcome.txt"
@@ -66,13 +73,14 @@ RECORD="docs/interactions/${STAMP}_codex_rpc122.md"
  printf '\nEvidence hashes (primary diagnostics):\n\n```text\n'; grep -E ' (\./)?(shutdown_summary.json|shutdown.py|run.log|run-exit.txt|ideal_increment.npz|combined.npz|rebased.npz|returned.npz|final-status.txt)$' "$ART/SHA256SUMS" || true; printf '```\n'
  printf '\nDiagnostic only; no native split cycle or independent spatial verification implied.\n'
 } > "$ART/report.md"
-printf '# RPC-122 | %s\n\nStatus: %s; owner ChatGPT. Candidate `%s`. [Baseline diagnostic](../reports/RPC-122-execution.md). Review single-event returned or failed state, exact stored-pair and extended-precision charge diagnostics. No physical changes, tolerance relaxation, retry, or further run.\n' "$(date -u +%F)" "$STATE" "$CANDIDATE" > "$ART/handover.md"
-printf 'Prepared UTC: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$ART/handover.md"
-printf '# RPC-122 interaction\n\nUTC: %s. User prompt: continue.\n\n' "$STAMP" > "$ART/interaction.md"
+HANDOFF_TIME=$(TZ=Europe/Bucharest date --iso-8601=seconds)
+NEXT_SEQ=$((SEQ+1))
+printf '# Current handover\nSequence: %s\nStatus: %s\nOwner: CHATGPT\nPacket: [RPC-122](../reports/RPC-122-execution-packet.md)\nBase: %s\nEvidence: [result](../reports/RPC-122-execution.md)\nSummary: Retained split shutdown diagnostic; see actual evidence.\nNext: Review exact stored-pair charge diagnostics.\nHandoff: %s | CODEX -> CHATGPT\n' "$NEXT_SEQ" "$STATE" "$BASE" "$HANDOFF_TIME" > "$ART/handover.md"
+printf '# RPC-122 interaction\n\nRecorded %s. User prompt: continue. Candidate %s. Control base %s.\n\n' "$HANDOFF_TIME" "$CANDIDATE" "$BASE" > "$ART/interaction.md"
 cat "$ART/outcome.txt" >> "$ART/interaction.md"
 (
  set -euo pipefail
- test "$(timeout 15s git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
+ test "$(timeout 15s git ls-remote origin refs/heads/develop | cut -f1)" = "$BASE"
  test "$(wc -w < "$ART/handover.md")" -le 100
  test "$(wc -c < "$ART/handover.md")" -le 2000
  export GIT_INDEX_FILE="$ART/publication.index"
@@ -85,18 +93,22 @@ cat "$ART/outcome.txt" >> "$ART/interaction.md"
  printf '%s\n' "$REPORT" "$HANDOVER_PATH" "$RECORD" | sort > "$ART/expected.txt"
  git diff --cached --name-only "$BASE" | sort > "$ART/actual.txt"
  cmp "$ART/expected.txt" "$ART/actual.txt"
- NEW_MAIN=$(printf '%s\n' 'RPC-122: publish finite-feed baseline diagnostic evidence' | git commit-tree "$(git write-tree)" -p "$BASE")
- test "$(timeout 15s git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
- timeout 20s git push origin "$NEW_MAIN:refs/heads/main"
- test "$(timeout 15s git ls-remote origin refs/heads/main | cut -f1)" = "$NEW_MAIN"
- echo "REMOTE HANDOVER VERIFIED $NEW_MAIN"
- HANDOVER_UTC=$(TZ=UTC git show -s --format=%cd --date=format-local:'%Y-%m-%d %H:%M:%S UTC' "$NEW_MAIN")
- printf 'NEXT: CHATGPT | Commit: %s | %s\n' "${NEW_MAIN:0:12}" "$HANDOVER_UTC"
+ TREE=$(git write-tree)
+ git show "$BASE:DOCUMENTATION/COLLABORATION/check_handoff.py" > "$ART/check_handoff.py"
+ git show "$BASE:$HANDOVER_PATH" > "$ART/previous_handover.md"
+ python3 -B "$ART/check_handoff.py" --file "$ART/handover.md" --handover-path "$HANDOVER_PATH" --repo-root "$ROOT" --tree "$TREE" --previous "$ART/previous_handover.md" --expected-base "$BASE"
+ NEW_HEAD=$(printf '%s\n' 'RPC-122: publish finite-feed baseline diagnostic evidence' | git commit-tree "$TREE" -p "$BASE")
+ test "$(timeout 15s git ls-remote origin refs/heads/develop | cut -f1)" = "$BASE"
+ timeout 20s git push origin "$NEW_HEAD:refs/heads/develop"
+ test "$(timeout 15s git ls-remote origin refs/heads/develop | cut -f1)" = "$NEW_HEAD"
+ echo "REMOTE HANDOVER VERIFIED $NEW_HEAD"
+ printf 'Next actor: ChatGPT | RPC Electroquasistatic Simulation | Handoff #%s | RPC-122 %s | Remote handoff verified: %s\n' "$NEXT_SEQ" "$STATE" "${NEW_HEAD:0:12}"
 ) > "$ART/publication.log" 2>&1
 PUB_RC=$?
 echo "Artifacts: $ART"
 cat "$ART/publication.log"
 if [ "$PUB_RC" -ne 0 ]; then
- printf 'NEXT: VERIFY REMOTE | Commit: UNVERIFIED | Observation: %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+ printf 'Next actor: Verify remote | RPC Electroquasistatic Simulation | RPC-122 | Handoff NOT published\n'
 fi
+date -u '+%Y-%m-%d %H:%M:%S UTC'
 exit "$PUB_RC"

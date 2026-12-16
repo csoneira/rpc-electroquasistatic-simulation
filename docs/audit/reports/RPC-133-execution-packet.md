@@ -1,0 +1,9 @@
+# RPC-133 — finish controlled shutdown to zero HV
+
+Owner CODEX. Scientific candidate `b793cf902ee1912b6d97802aad8a3cd83a859eca`, digest `bf0cd3e0eedbfadd71a67c5f5f93f80a39a234f6b72237e80445cee9c6fe3f58`. [RPC-132 acceptance](RPC-132-review.md). Continue exact corrected pair at 1900 V, not a native restart or historical replay. Execute once:
+
+```bash
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop && bash -n <(git show origin/develop:docs/audit/tools/run_rpc133.sh) && bash <(git show origin/develop:docs/audit/tools/run_rpc133.sh)
+```
+
+90 s driver timeout, 300 s aggregate active budget. Verify pinned source, four input hashes, axes/index identity, C/G equality, fixed voltages, zero flux and grouping. Four remaining levels 1600,1000,400,0 V, each preceded by one fixed 0.1 s dark split backward-Euler advance; one final 0.1 s dark step at zero HV. Unchanged strict split defaults and 1 S grouping. Independently certify exact local/terminal current and strict ideal/returned impulse; preserve intermediate trials (including inner transfer candidates), actual returned pairs and failure evidence. Check any recovered companion discrepancy independently for group membership, adjacent export, nearest residual and matching telemetry. Discarded intermediate may fail if validated recovery succeeds. Final step requires exact current and nonincreasing exact discrete capacitor energy; report energy and remaining max absolute rounded voltage. Gate completed=true, four certified returned jumps, five certified steps, zero fixed potentials, post_off energy nonincrease; exit alone not success. Stop first failure. No repeated tests or prior computations, extra solves, local repair, tolerance/physics change or release. No adaptive or equilibrium claim. Publish even blocked/partial via shared checker and expected parent on develop, UTC footer.

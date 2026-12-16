@@ -1,21 +1,19 @@
-# Historical branch redirect — no execution authority
+# ChatGPT START HERE
 
-**STOP: this file on main is not a live handover or agent protocol. Remote develop is the sole coordination authority under the shared ChatGPT–Codex protocol v2.0.0.** Main is a stable-release branch, not a task-dispatch or handover-publication branch. Do not execute historical packets, infer ownership from this branch, publish a handover to main, or repeat a completed computation.
+Repository: https://github.com/csoneira/rpc-electroquasistatic-simulation
 
-For every `continue`, even in a long-lived session or a checkout on main/test, discard stale coordination context and fetch the actual remote develop ref before deciding ownership. From the existing repository (read-only with respect to the checkout):
+Local checkout: `~/REPOSITORIES/rpc-electroquasistatic-simulation`.
 
-```bash
-git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop &&
-snapshot=$(git rev-parse --verify refs/remotes/origin/develop) &&
-git show "$snapshot:AGENTS.md" &&
-git show "$snapshot:DOCUMENTATION/COLLABORATION/PROJECT.md" &&
-git show "$snapshot:docs/audit/coordination/CONTINUATION.md"
-```
+Access the actual repository through the GitHub integration. Read current [AGENTS.md](AGENTS.md) and [CONTINUATION.md](CONTINUATION.md) from the same verified remote develop revision, then its single linked packet/result and the [project adapter](../../../DOCUMENTATION/COLLABORATION/PROJECT.md). Verify branch heads, ownership and relevant CI before changing anything. A user prompt of `continue` means resume the authorized remote handover; do not require a pasted Codex transcript. Wrong owner: stop and identify the current owner. If idle, follow the new user objective.
 
-Read the project-specific rules and single active packet identified by those files from the same snapshot. Check the shared protocol initially or on version change. If any fetch/read fails, stop and report remote verification failure; never fall back to main, test, a stale local copy or conversation memory. Follow the live Owner and Sequence fields. Preserve project constraints, local changes and production data; no checkout switch or scientific execution is authorized by this redirect. Publish only to develop under its live protocol. Use the common two-line response footer.
+Permanent branches: develop → test → main. ChatGPT leads diagnosis, design, corrections and independent acceptance; Codex executes prepared bounded local packets using the lowest-cost suitable model. Every outcome, including failure, is published remotely when possible; every exchange has a separate Europe/Bucharest archive record. Use only the registered detached audit worktree; never depend on the principal checkout being synchronized. Keep CONTINUATION under 100 words and 2000 bytes. Keep execution and context overhead small.
 
-ChatGPT via GitHub: explicitly select the remote develop revision, not the default branch. The current [bootstrap](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/AGENTS.md), [project adapter](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/DOCUMENTATION/COLLABORATION/PROJECT.md), [shared protocol](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/DOCUMENTATION/COLLABORATION/README.md) and [sole live handover](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/develop/docs/audit/coordination/CONTINUATION.md) are on develop.
+End every visible turn with the common two-line footer, including verified remote SHA, sequence and actual UTC completion time. Remote ownership is authoritative; never execute stale main instructions.
 
-This is a compatibility safety redirect, not a second handover or new release. No scientific source, data, tags, validation candidate or active task is changed by this file.
+[Development and SemVer policy](../../release/DEVELOPMENT.md) is normative. Consult [scientific limitations](../../research/SCIENTIFIC_LIMITATIONS.md), [readiness](../../release/READINESS.md), [proposal register](../../release/PROPOSALS.md) and [architecture](../../release/ARCHITECTURE.md) only as relevant. Preserve existing reference provenance, immutable release tags, verified scope and 14 open scientific limitations. No unsupported simulations, production-data changes, provenance bypass, unauthorized merges or releases.
 
-The superseded contents remain preserved at the immutable [previous revision](https://github.com/csoneira/rpc-electroquasistatic-simulation/blob/a157c85b435fc89dd5c33c3834e3d246f2180254/docs/audit/coordination/CHATGPT_START_HERE.md) for historical evidence only.
+For reuse in other projects, copy the [shared collaboration kit v2](../../../DOCUMENTATION/COLLABORATION/README.md). It is repository- and model-independent; do not copy this project's scientific configuration or active handover.
+
+This project is independent of mingo-computing.
+
+The last line of every ChatGPT and Codex response is exclusively the actual response-completion timestamp in UTC, exactly `YYYY-MM-DD HH:MM:SS UTC` (24-hour clock, seconds, no prefix, bullets, code fences, bold, local time or trailing text). Obtain it after remote verification; Codex uses `date -u '+%Y-%m-%d %H:%M:%S UTC'`; ChatGPT uses an actual clock and converts to UTC. If unavailable, use `Completion time unavailable` alone. This is a display rule: retain existing offset-aware Handoff fields and archive timestamp conventions; do not rewrite history.
