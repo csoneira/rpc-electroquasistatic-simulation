@@ -59,6 +59,15 @@ def _incidence(lower, upper, n):
     return B
 
 
+def _native_free_mapping(model):
+    """Use the actual native mapping, whose name differs between backends."""
+    if model.dimension == "2D":
+        return model.global_to_free
+    if model.dimension == "3D":
+        return model._global_to_free
+    raise DepositionError("unsupported native EQS dimension")
+
+
 class LocalEQSOutputBinding:
     """Bind the zero-spread convenience chain to one actual native model.
 
@@ -91,7 +100,7 @@ class LocalEQSOutputBinding:
             raise DepositionError("invalid native free-node order")
         expected = np.full(self._n,-1,dtype=int)
         expected[self._free] = np.arange(len(self._free))
-        if not np.array_equal(expected,model.global_to_free):
+        if not np.array_equal(expected,_native_free_mapping(model)):
             raise DepositionError("inconsistent native free-node mapping")
         self._mapping = _readonly(expected)
         self._B = _incidence(self._lower,self._upper,self._n)
@@ -117,7 +126,7 @@ class LocalEQSOutputBinding:
                 or not np.array_equal(self._area,g.patch_area_m2.ravel())
                 or not np.array_equal(self._blocked,g.blocked_columns.ravel())
                 or not np.array_equal(self._free,m.free_idx)
-                or not np.array_equal(self._mapping,m.global_to_free)):
+                or not np.array_equal(self._mapping,_native_free_mapping(m))):
             raise DepositionError("native local support changed; rebuild output binding")
 
     def evaluate(self, voltage, *, time_s, state_id, state_kind):

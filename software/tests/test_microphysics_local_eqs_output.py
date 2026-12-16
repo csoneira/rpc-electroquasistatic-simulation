@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import DepositionError
+from mrpc_sim.stage1_run.step_1_deposition.rate_loading import CHARGE_MODELS
 from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
     LocalEQSOutputBinding, _incidence,
 )
@@ -67,18 +68,36 @@ def test_native_local_current_kernel_and_jacobian(dimension,polarity):
 
 
 @pytest.mark.parametrize("dimension",["2D","3D"])
-def test_discontinuous_zero_field_preserves_newton_convention(dimension):
+@pytest.mark.parametrize("closure",["table","custom"])
+def test_discontinuous_zero_field_preserves_newton_convention(dimension,closure,monkeypatch):
     spec=planar_spec(dimension,2,active=True)
     spec.cfg["rate_loading"]["tabulated_absolute_field"]["q_pC"]=[1.,31.]
     m=build_model(spec)
+    slope=5e-18
+    if closure=="custom":
+        # Explicit nonzero magnitude slope at q(0)>0; the signed current
+        # is still discontinuous and must select a zero Newton slope.
+        name="rpc_test_discontinuous_local"
+        monkeypatch.setitem(CHARGE_MODELS,name,
+            lambda E,cfg:(1e-12+slope*E,np.full_like(E,slope)))
+        monkeypatch.setitem(m.cfg["rate_loading"],"deposited_charge_model",name)
     trial=np.zeros(m.N)
     trial[m.fixed_idx]=m.fixed_V
-    a=compare(m,LocalEQSOutputBinding(m),trial)
-    assert np.all(a.charge_C_per_event>0.)
-    assert np.all(a.dcharge_dfield_C_m_V>0.)
+    binding=LocalEQSOutputBinding(m)
+    a=compare(m,binding,trial)
+    np.testing.assert_allclose(a.charge_C_per_event,1e-12,rtol=1e-14,atol=0.)
+    expected_slope=0. if closure=="table" else slope
+    np.testing.assert_allclose(a.dcharge_dfield_C_m_V,expected_slope,rtol=1e-14,atol=0.)
     assert not np.any(a.current_A)
     assert not a.residual_jacobian_S.nnz
     assert not np.any(a.profiles.components[0].charge_C_per_event)
+    direction=np.zeros(m.N)
+    direction[m.deposition_geometry.upper_nodes.ravel()]=1e-3
+    assert not np.any(direction[m.fixed_idx])
+    plus=evaluate(binding,trial+direction,"positive")
+    minus=evaluate(binding,trial-direction,"negative")
+    assert np.any(plus.current_A)
+    np.testing.assert_allclose(plus.current_A,-minus.current_A,rtol=1e-13,atol=0.)
 
 
 @pytest.mark.parametrize("dimension",["2D","3D"])
@@ -101,7 +120,7 @@ def test_operation_flux_and_split_state_binding(dimension):
 def test_actual_disk_support_3d(rule):
     spec=planar_spec("3D",1,active=True)
     spec.cfg["geometry3d"].update(spacer_geometry="disk",
-        disk_spacer_diameter_mm=1.,disk_spacer_centers_xy_mm=[[3.,0.]])
+        disk_spacer_diameter_mm=1.,disk_spacer_centers_xy_mm=[[2.,0.]])
     spec.cfg["temporal3d"]["mesh"]["deposition_patch_rule"]=rule
     m=build_model(spec)
     a=compare(m,LocalEQSOutputBinding(m),m.initial_state())
@@ -114,8 +133,9 @@ def test_actual_disk_support_3d(rule):
     assert not np.any(a.kernel.K_sigma_C_m2_per_event[:,g.blocked_columns.ravel()].data)
 
 
-def test_native_binding_rejects_stale_geometry_and_backend():
-    m=planar_model("2D",2,active=True)
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_native_binding_rejects_stale_geometry_and_backend(dimension):
+    m=planar_model(dimension,2,active=True)
     binding=LocalEQSOutputBinding(m)
     v=m.initial_state()
     m.cfg["deposition"]={"backend":"local_gap_column_qE_gaussian_species_spread"}
@@ -131,3 +151,16 @@ def test_shared_node_accumulation():
     B=_incidence(np.array([0,1]),np.array([1,2]),3)
     np.testing.assert_array_equal(B@np.array([2.,3.]),[2.,1.,-3.])
     np.testing.assert_array_equal(B.toarray(),[[1.,0.],[-1.,1.],[0.,-1.]])
+
+@pytest.mark.parametrize("dimension",["2D","3D"])
+def test_native_binding_checks_actual_free_mapping(dimension):
+    m=planar_model(dimension,2,active=True)
+    mapping=m.global_to_free if dimension=="2D" else m._global_to_free
+    binding=LocalEQSOutputBinding(m)
+    v=m.initial_state()
+    i,j=m.free_idx[:2]
+    mapping[i],mapping[j]=mapping[j],mapping[i]
+    with pytest.raises(DepositionError,match="support changed"):
+        evaluate(binding,v)
+    with pytest.raises(DepositionError,match="inconsistent native free-node mapping"):
+        LocalEQSOutputBinding(m)
