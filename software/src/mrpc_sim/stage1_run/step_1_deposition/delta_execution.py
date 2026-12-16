@@ -1,7 +1,8 @@
 """Three realizations of one exact matched-support delta deposition law.
 
 Actual unobstructed rectangular gaps in 3D and native 2D represented strips;
-box and circular spacer shadows supported on native fractional 2D patches.
+box, circular and convex polygon spacer shadows and box side closures
+supported on native fractional 2D patches.
 Full executes F/E/D/C/B/A independently of the direct action.
 Structured executes F/analytic diagonal K/A; direct uses the existing
 lightweight local action. No solver advancement or default change.

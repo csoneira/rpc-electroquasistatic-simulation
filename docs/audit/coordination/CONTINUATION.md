@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 145
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-210](../reports/RPC-210-execution-packet.md)
-Base: 3b140526d665b14f3231c6c6d10d3e64a73ec0e0
-Evidence: [execution report](../reports/RPC-210-execution.md)
-Summary: Mesh correction and all RPC-209 regressions passed, 174 tests.
-Next: Independently accept RPC-210; review evidence and decide any promotion.
-Handoff: 2026-12-16T19:21:10+02:00 | CODEX -> CHATGPT
+Sequence: 146
+Status: READY
+Owner: CODEX
+Packet: [RPC-211](../reports/RPC-211-execution-packet.md)
+Base: 658fcc44e4c02f1cef040313d2c0a960ccfb97f1
+Evidence: [review](../reports/RPC-210-review.md)
+Summary: Mesh and circular trajectories accepted; fractional polygon and side-closure support prepared.
+Next: Verify clipped projections, union, native equivalence and split trajectories.
+Handoff: 2026-12-16T19:24:40+02:00 | CHATGPT -> CODEX

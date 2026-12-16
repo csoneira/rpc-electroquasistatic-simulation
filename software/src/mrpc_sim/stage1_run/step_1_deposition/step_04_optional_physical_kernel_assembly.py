@@ -117,8 +117,68 @@ def planar_gap_support(domain, gap_id):
     )
 
 
+def _clipped_convex_polygon_shadow_2d(geometry,bounds):
+    """Clip the actual convex x-z section to its resolved rectangle."""
+    try:
+        vertices=np.asarray(geometry["vertices_m"],dtype=float)
+    except (KeyError,TypeError,ValueError) as exc:
+        raise DepositionError("invalid convex spacer polygon") from exc
+    if (vertices.ndim!=2 or vertices.shape[1]!=2 or len(vertices)<3
+            or not np.all(np.isfinite(vertices))):
+        raise DepositionError("invalid convex spacer polygon")
+    # Certify convex boundary order, for either orientation. Normalize
+    # only for this sign check; the physical coordinates are not changed.
+    relative=vertices-vertices[0]
+    scale=float(np.max(np.abs(relative)))
+    if not np.isfinite(scale) or scale<=0.:
+        raise DepositionError("invalid convex spacer polygon")
+    normalized=relative/scale
+    edges=np.roll(normalized,-1,axis=0)-normalized
+    if np.any(np.all(edges==0.,axis=1)):
+        raise DepositionError("invalid convex spacer polygon")
+    rel=normalized[None,:,:]-normalized[:,None,:]
+    cross=edges[:,0,None]*rel[:,:,1]-edges[:,1,None]*rel[:,:,0]
+    # The two endpoints of each edge are exactly collinear by definition.
+    ii=np.arange(len(vertices))
+    cross[ii,ii]=0.
+    cross[ii,(ii+1)%len(vertices)]=0.
+    if not (np.all(cross>=0.) and np.any(cross>0.)
+            or np.all(cross<=0.) and np.any(cross<0.)):
+        raise DepositionError("invalid convex spacer polygon")
+    points=list(vertices)
+    lo,hi,zlo,zhi=bounds
+    for axis,limit,lower in ((0,lo,True),(0,hi,False),
+                             (1,zlo,True),(1,zhi,False)):
+        if not points:
+            return None
+        clipped=[]
+        previous=points[-1]
+        previous_inside=(previous[axis]>=limit if lower else previous[axis]<=limit)
+        for current in points:
+            inside=(current[axis]>=limit if lower else current[axis]<=limit)
+            if inside!=previous_inside:
+                fraction=(limit-previous[axis])/(current[axis]-previous[axis])
+                crossing=previous+fraction*(current-previous)
+                crossing[axis]=limit
+                clipped.append(crossing)
+            if inside:
+                clipped.append(current)
+            previous,previous_inside=current,inside
+        points=clipped
+    if len(points)<3:
+        return None
+    clipped=np.asarray(points)
+    shifted=clipped-clipped[0]
+    following=np.roll(shifted,-1,axis=0)
+    twice_area=fsum(shifted[:,0]*following[:,1]-shifted[:,1]*following[:,0])
+    if twice_area==0.:
+        return None
+    left,right=max(lo,float(np.min(clipped[:,0]))),min(hi,float(np.max(clipped[:,0])))
+    return (left,right) if left<right else None
+
+
 def projected_spacer_shadow_2d(region):
-    """Project a resolved box or circular section, restricted to its bounds.
+    """Project a resolved box, circle or convex polygon within its bounds.
 
     The interval is a trajectory shadow, not a rectangular material
     approximation. Tangency has zero projected measure.
@@ -130,8 +190,10 @@ def projected_spacer_shadow_2d(region):
         raise DepositionError("invalid projected spacer bounds")
     if geometry.get("type")=="box":
         return lo,hi
+    if geometry.get("type")=="convex_polygon":
+        return _clipped_convex_polygon_shadow_2d(geometry,(lo,hi,zlo,zhi))
     if geometry.get("type")!="circle":
-        raise DepositionError("fractional strip requires box or circular spacers")
+        raise DepositionError("unsupported fractional strip obstruction shape")
     try:
         cx,cz,radius = (float(geometry[name]) for name in
                         ("center_x_m","center_z_m","radius_m"))
@@ -172,14 +234,21 @@ def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False):
                       and _positive_overlap(b,tuple(r["bounds_uz_m"])))
     if obstacles and not fractional_strip:
         raise DepositionError("obstructed gas gap is outside represented delta scope")
-    # Only resolved box/circular spacers inside their own gas gap.
-    # No polygon, arbitrary competing solid or side-closure inference.
-    if any(r["role"]!="spacer" or r["geometry"].get("type") not in ("box","circle")
-           or r["object_id"]!=gap["object_id"]
-           or not _contains(b,tuple(r["bounds_uz_m"]))
-           or r["metadata"].get("gap_index")!=gap["metadata"].get("gap_index")
-           for r in obstacles):
-        raise DepositionError("fractional strip requires box or circular in-gap spacers")
+    # Only resolved in-gap spacers and full-height box side closures.
+    # Do not infer the role or geometry of arbitrary competing solids.
+    for r in obstacles:
+        rb=tuple(r["bounds_uz_m"])
+        kind=r["geometry"].get("type")
+        if (r["object_id"]!=gap["object_id"] or not _contains(b,rb)
+                or r["metadata"].get("gap_index")!=gap["metadata"].get("gap_index")):
+            raise DepositionError("fractional strip requires authenticated in-gap obstructions")
+        if r["role"]=="spacer" and kind in ("box","circle","convex_polygon"):
+            continue
+        if r["role"]=="side_closure" and kind=="box" and rb[2:]==b[2:]:
+            side=r["metadata"].get("side")
+            if (side=="left" and rb[0]==b[0] or side=="right" and rb[1]==b[1]):
+                continue
+        raise DepositionError("unsupported fractional strip obstruction")
     shadows = tuple(s for s in (projected_spacer_shadow_2d(r) for r in obstacles)
                     if s is not None)
     plates = []
