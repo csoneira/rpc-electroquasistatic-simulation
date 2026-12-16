@@ -1,11 +1,11 @@
-"""Independent checks for Tool F state, coordinates and split precision."""
+"""Independent checks for input interface state, coordinates and split precision."""
 from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition_contracts import DepositionError
-from mrpc_sim.stage1_run.step_1_deposition.step_00_f_state import (
+from mrpc_sim.stage1_run.step_1_deposition.step_00_state import (
     ElectricalCoordinateGrid, PotentialSnapshot, MicrophysicsState,
 )
 from mrpc_sim.stage1_run.step_2_eqs_evolution.split_eqs import SplitVoltageState

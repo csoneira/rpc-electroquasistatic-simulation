@@ -1,4 +1,4 @@
-"""Tool F numerical input contract, independent of microscopic closures.
+"""input interface numerical input contract, independent of microscopic closures.
 
 A snapshot records one actual accepted or trial state. DOMAIN and mesh
 identities are supplied by the future authoritative geometry/state adapter;
@@ -172,7 +172,7 @@ class PotentialSnapshot:
 
 @dataclass(frozen=True, eq=False)
 class MicrophysicsState:
-    """Tool F public numerical snapshot for one actual electrical state.
+    """input interface public numerical snapshot for one actual electrical state.
 
     HV_V holds named applied terminal commands, not realized gas voltage.
     flux_Hz_m2 is the prescribed incident density on the native lateral

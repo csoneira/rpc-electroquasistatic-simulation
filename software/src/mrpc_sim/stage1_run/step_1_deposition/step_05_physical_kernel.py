@@ -1,7 +1,7 @@
 """Mesh-independent finite-resolution K and first planar support adapter.
 
 Coordinates are metres in a named orthonormal physical surface chart. The
-geometry authority (future Tool F adapter) must issue the DOMAIN identity
+geometry authority (future input interface adapter) must issue the DOMAIN identity
 and charts. This module checks mutual consistency and full geometric overlap;
 it does not certify caller-supplied charts against the actual detector.
 Rectangles are the first supported tessellation, not a required interchange
@@ -17,7 +17,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, csc_matrix
 
 from .deposition_contracts import DepositionError
-from .step_50_a_kernel_projection import (
+from .step_05_kernel_projection import (
     ConservativeSurfaceOverlap, _matrix, _real_array, _finite,
     project_kernel_density,
 )

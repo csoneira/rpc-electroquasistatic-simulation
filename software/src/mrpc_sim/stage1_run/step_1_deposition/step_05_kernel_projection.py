@@ -1,4 +1,4 @@
-"""Numerical primitives for conservative physical K projection (Tool A).
+"""Numerical primitives for conservative physical K projection (output interface).
 
 Overlap construction and validation against actual DOMAIN geometry belong to
 the future geometry adapter. These routines operate on explicitly supplied
