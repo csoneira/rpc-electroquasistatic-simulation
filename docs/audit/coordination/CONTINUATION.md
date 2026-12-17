@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 182
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-228](../reports/RPC-228-execution-packet.md)
-Base: c2d5392badf5ad9cc2e3e421918959d03f194859
-Evidence: [RPC-228 execution](../reports/RPC-228-execution.md)
-Summary: v0.5.0 Example 01 regenerated; numerical bounds and strict relocated regression passed.
-Next: Independently accept G2/G3, then authorize final-version full regression and release gates.
-Handoff: 2026-12-17T13:40:02+02:00 | CODEX -> CHATGPT
+Sequence: 183
+Status: READY
+Owner: CODEX
+Packet: [RPC-229](../reports/RPC-229-execution-packet.md)
+Base: 42e89a20f63f5b0056b86350cee82b0c1e14adad
+Evidence: [review](../reports/RPC-228-review.md)
+Summary: v0.5.0 genuine reference accepted; final promotion preflight prepared.
+Next: Verify published bytes, resolved plans and complete final-version regression.
+Handoff: 2026-12-17T13:48:09+02:00 | CHATGPT -> CODEX
