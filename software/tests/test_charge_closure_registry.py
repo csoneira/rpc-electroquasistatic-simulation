@@ -10,6 +10,8 @@ def test_builtin_charge_closures_have_controlled_metadata():
     assert "lippmann_riegler_qEg_lut" in registry
     assert "alice_250um_empirical" in registry
     assert "normalized_logistic" not in registry
+    assert "tabulated" not in registry
+    assert registry["tabulated_absolute_field"].field_coordinate == "absolute |E| in V/m"
 
     riegler = registry["lippmann_riegler_qEg_lut"]
     assert riegler.category == "literature_simulation_digitization"

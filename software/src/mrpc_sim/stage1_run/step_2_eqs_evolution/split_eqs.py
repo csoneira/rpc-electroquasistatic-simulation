@@ -8,6 +8,7 @@ API, not an automatic replacement for the adaptive campaign driver.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from uuid import uuid4
 
 import numpy as np
 from scipy.sparse import coo_matrix, triu
@@ -303,10 +304,41 @@ class SplitEQSSolver:
     nearly equipotential high-conductivity regions already constant.
     Keep the returned split state between steps. Fixed HV is required;
     ideal HV jumps and adaptive driver/persistence are not supported here.
+
+    experimental_local_action opts this solver instance into native matched
+    zero-spread F–A evaluation for Newton iterations and line searches.
+    Structural kernels and the independent stationary residual diagnostic
+    retain the historical evaluator. Alternatively, experimental_delta_mode
+    selects one of the three matched planar 3D delta execution paths.
+    This comparison interface requires an explicit deposition_time_s on
+    each step/stationary solve, and unique per-evaluation trial IDs.
+    No persisted configuration is changed.
     """
 
-    def __init__(self, model):
+    def __init__(self, model, *, experimental_local_action=False,
+                 experimental_delta_mode=None):
+        if not isinstance(experimental_local_action, bool):
+            raise ValueError("experimental_local_action must be boolean")
+        if experimental_local_action and experimental_delta_mode is not None:
+            raise ValueError("choose either local action or delta execution mode")
         self.model = model
+        self._local_action = None
+        self._delta_execution = None
+        self._delta_mode = experimental_delta_mode
+        if experimental_delta_mode is not None:
+            from mrpc_sim.stage1_run.step_1_deposition.delta_execution import (
+                DeltaExecution, MODES,
+            )
+            if experimental_delta_mode not in MODES:
+                raise ValueError("unknown experimental delta mode")
+            self._delta_execution = DeltaExecution(model)
+            self._delta_id = uuid4().hex
+            self._delta_evaluations = 0
+        if experimental_local_action:
+            from mrpc_sim.stage1_run.step_1_deposition.step_05_mandatory_local_eqs_output import (
+                LocalEQSOutputBinding,
+            )
+            self._local_action = LocalEQSOutputBinding(model)
         self.g = _EdgeGraph(model.G)
         self.c = _EdgeGraph(model.C)
         self.fixed = np.asarray(model.fixed_idx, dtype=int)
@@ -350,6 +382,8 @@ class SplitEQSSolver:
         introduced. A stationary Newton solve with a current certificate is
         still required at the end. This does not prove a unique global root.
         """
+        if self._delta_execution is not None:
+            raise ValueError("three-mode delta continuation is not yet supported; use explicit timed steps")
         dt_s = float(dt_s)
         if (not np.isfinite(dt_s) or dt_s <= 0 or isinstance(max_steps, bool)
                 or not isinstance(max_steps, (int, np.integer)) or max_steps < 1):
@@ -409,8 +443,16 @@ class SplitEQSSolver:
         return self._solve(old, dt=float(dt), **kwargs)
 
     def _solve(self, old, *, dt, current_atol_A=1e-18, current_rtol=1e-8,
-               voltage_atol_V=1e-8, max_iter=40, max_line_search=16, linear_solver=None):
+               voltage_atol_V=1e-8, max_iter=40, max_line_search=16, linear_solver=None,
+               deposition_time_s=None):
         self._validate(old)
+        if self._delta_execution is not None:
+            if (deposition_time_s is None or isinstance(deposition_time_s,(bool,np.bool_))
+                    or not np.isscalar(deposition_time_s)):
+                raise ValueError("delta execution requires explicit deposition_time_s")
+            deposition_time_s = float(deposition_time_s)
+            if not np.isfinite(deposition_time_s) or deposition_time_s<0:
+                raise ValueError("deposition_time_s must be finite and nonnegative")
         linear_controls = split_linear_controls(linear_solver)
         if (not np.isfinite(current_atol_A) or current_atol_A <= 0
                 or not np.isfinite(current_rtol) or not 0 < current_rtol < 1
@@ -432,8 +474,19 @@ class SplitEQSSolver:
         else:
             base = base + model.Cff / dt
 
-        def evaluate(state):
-            dep = self._deposition(state)
+        def evaluate(state, *, with_jacobian):
+            if self._delta_execution is not None:
+                self._validate(state)
+                self._delta_evaluations += 1
+                dep = self._delta_execution.evaluate(
+                    state, mode=self._delta_mode, time_s=deposition_time_s,
+                    state_id=f"split-{self._delta_id}-{self._delta_evaluations}",
+                    state_kind="trial", with_jacobian=with_jacobian)
+            elif self._local_action is None:
+                dep = self._deposition(state)
+            else:
+                self._validate(state)
+                dep = self._local_action.evaluate_action(state, with_jacobian=with_jacobian)
             cond, scale = self.g.balance(self.g.drops(state))
             disp = np.zeros_like(cond)
             if dt is not None:
@@ -464,8 +517,10 @@ class SplitEQSSolver:
         linear_fallbacks = 0
         max_linear_residual = None
         for iteration in range(1, max_iter + 1):
-            dep, cond, disp, residual, error = evaluate(state)
-            jac = model.deposition_residual_jacobian(dep)
+            dep, cond, disp, residual, error = evaluate(state, with_jacobian=True)
+            jac = (model.deposition_residual_jacobian(dep)
+                   if self._local_action is None and self._delta_execution is None
+                   else dep.residual_jacobian_S)
             _check_local_stationary_modes(membership, jac, residual[free], iteration)
             rhs = -np.asarray(residual[free], dtype=float)
             matrix = base + jac
@@ -496,7 +551,7 @@ class SplitEQSSolver:
                 correction = state.correction_V.copy()
                 correction[free] += (0.5**k) * delta
                 trial = SplitVoltageState(state.reference_V, correction)
-                trial_eval = evaluate(trial)
+                trial_eval = evaluate(trial, with_jacobian=False)
                 trial_merit = np.max(np.abs(trial_eval[3][free]), initial=0.0)
                 if (trial_merit <= merit
                         and np.max(np.abs(charge_error(trial)), initial=0.0)

@@ -14,8 +14,8 @@ from mrpc_sim.stage1_run.step_1_deposition.spacer_idep import assemble_spacer_id
 def _cfg(*, tabulated=False):
     rate_loading = (
         {
-            "deposited_charge_model": "tabulated",
-            "tabulated": {"E_over_E0": [0.0, 2.0], "q_pC": [1.0, 3.0]},
+            "deposited_charge_model": "tabulated_absolute_field",
+            "tabulated_absolute_field": {"E_abs_V_m": [0.0, 2e5], "q_pC": [1.0, 3.0]},
         }
         if tabulated
         else {
@@ -64,7 +64,6 @@ def _evaluate_and_assemble(E, *, spacer_shape="disk", tabulated=False):
     flux = np.array([10.0, 0.0, 0.0, 0.0, 0.0])
     raw = evaluate_gaussian_species_spread_deposition(
         E_V_m=E,
-        E0_V_m=1.0e5,
         local_flux_Hz_cm2=flux,
         geometry=geometry,
         cfg=_cfg(tabulated=tabulated),
@@ -128,7 +127,7 @@ def test_spacer_idep_qe_derivative_matches_finite_difference():
     E0 = 1.0e5
     E = np.full((1, 5), E0)
     _, result = _evaluate_and_assemble(E, tabulated=True)
-    analytic = result.dcurrent_dratio_A_per_source[:, 0].toarray().reshape(-1)
+    analytic = result.dcurrent_dfield_A_m_V_per_source[:, 0].toarray().reshape(-1)
 
     eps = 1.0e-6
     Ep = E.copy()
@@ -137,9 +136,9 @@ def test_spacer_idep_qe_derivative_matches_finite_difference():
     Em[0, 0] = E0 * (1.0 - eps)
     _, plus = _evaluate_and_assemble(Ep, tabulated=True)
     _, minus = _evaluate_and_assemble(Em, tabulated=True)
-    numeric = (plus.current_A - minus.current_A) / (2.0 * eps)
+    numeric = (plus.current_A - minus.current_A) / (2.0 * eps * E0)
 
-    assert np.allclose(analytic, numeric, rtol=2e-5, atol=1e-16)
+    assert np.allclose(analytic, numeric, rtol=2e-5, atol=1e-16/E0)
 
 
 def test_canonical_model_dispatches_gaussian_k_and_injects_spacer_idep():

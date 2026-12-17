@@ -1,0 +1,3 @@
+# RPC-158 | ChatGPT microphysics architecture | 2026-12-16T10:28:20+02:00
+
+User confirmed A/B geometry-aware, C/D generic, D owns q(E) closures, E extracts fields and irradiation masks, V unified read-only inspection; strictly DOMAIN. User requests historical MC remain historical, not active. Checked actual backend, archived model description and prior CI. Recorded approved architecture and roadmap; removed embedded MC code and its exclusive tests, preserved immutable v0.4.0 history and deterministic tests. Corrected arithmetic assertion for floating roundoff; strict reference-digest failure remains explicitly tracked. No reference regeneration, version edit or production changes. Handoff #70 retains ChatGPT.

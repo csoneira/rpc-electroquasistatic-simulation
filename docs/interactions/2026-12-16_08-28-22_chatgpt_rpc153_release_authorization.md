@@ -1,0 +1,3 @@
+# ChatGPT interaction: RPC-153 release authorization
+
+Observed 2026-12-16T08:28:22+02:00. User: yes, i aprove. Explicit approval for v0.4.0 main integration and tag subject to gates. Verified all PR46 jobs and exact merge-preview tree, squash promoted test 65031569ca80f53f4f26185afa72a25d9efb4521, exact reviewed tree. Test push CI pending. Recorded approval and remote-only release review; main and tags unchanged. No additional science or local execution. Next CHATGPT.

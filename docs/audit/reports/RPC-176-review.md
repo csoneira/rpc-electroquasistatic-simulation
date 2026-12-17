@@ -1,0 +1,13 @@
+# RPC-176 — verified initial preprocessing; remove nominal-field dependence
+
+Reviewed exact develop d44d64c350ca648ce7ebdbcc20051d6ce67d12ac, no open PRs; main/test unchanged at 590f34362e1714c8fc4c6d3914689ab5237ec5ae. Exact push CI 49774249364, Python 3.10 job 153340559690: 841 passed, 1 failed, 4 warnings in 56.32 s; Python 3.11 job 153340560198: same counts in 47.60 s. Both logs inspected. Sole failure existing strict Example 01 reference digest check. All 119 microphysics cases, including all 18 initial Stage 01 cases, passed.
+
+## User-directed replacement
+
+The user explicitly requests removal of dependence on E0 after clarification of its meaning. Both native models set E0=nominal voltage per gap / gap length; operation scales alter prescribed terminal voltages, not this reference. Existing normalized tabulated closures use E/E0 directly, while absolute-field q(E,p,g) tables reconstruct E by multiplying the ratio by E0. This latter round trip is unnecessary and normalized empirical models are not generally invariant under changes of nominal reference.
+
+The new unreleased Stage 01 evaluator no longer accepts E0_V_m and no longer returns E_over_E0. It returns signed E_eff_V_m=(V_upper-V_lower)/d, E_abs_V_m=abs(E_eff_V_m), polarity and global lateral coordinates; SI, immutable arrays and precision-safe division retained. Source activity unchanged. Replace obsolete invalid-reference tests with invalid negative/nonfinite gap lengths and adapt all field assertions to physical magnitude. Add two actual-model tests comparing identical prescribed voltages and identical synthetic trial potentials in different nominal operating configurations (2D/3D). These are input binding invariance tests, not converged solutions or proof of historical closure invariance. Twenty Stage 01 cases prepared; 121 microphysics cases in total, 119 passed on the superseded candidate. New CI pending.
+
+## Scope and next action
+
+No production solver, existing charge-law parameterization, stored references or releases changed. The new general Stage 02 must consume physical field in V/m and expose dq/d|E|; absolute-field LUTs evaluate directly, legacy normalized empirical laws may require an explicitly scoped reference inside their adapter, with correct derivative conversion and unchanged historical calibration. Do not silently eliminate a reference from empirical models by changing physical predictions. No Codex needed for this bounded regression. Verify new CI, then implement the physical-field Stage 02 and test invariance for absolute-field laws and exact legacy compatibility separately. Keep receiver authentication, hot-path integration, remaining finite-feed checks and strict reference provenance open.

@@ -273,12 +273,12 @@ def assemble_spacer_idep_to_eqs(
             components=(),
             backend_id=derivative.backend_id,
         )
-        dcurrent_dratio = resolved_derivative.nodal_current_operator_A_per_source(flux_Hz_m2)
+        dcurrent_dfield = resolved_derivative.nodal_current_operator_A_per_source(flux_Hz_m2)
     else:
         # Compatibility for external/legacy result providers that do not
         # supply physical derivative rows. Never divide by zero.
         q = np.asarray(result.charge_C_per_event, dtype=float).reshape(-1)
-        dq = np.asarray(result.dcharge_dratio_C, dtype=float).reshape(-1)
+        dq = np.asarray(result.dcharge_dfield_C_m_V, dtype=float).reshape(-1)
         scale = np.zeros_like(q)
         positive = np.abs(q) > 0.0
         scale[positive] = dq[positive] / q[positive]
@@ -290,14 +290,14 @@ def assemble_spacer_idep_to_eqs(
         source_current_operator = resolved_kernel.nodal_current_operator_A_per_source(
             flux_Hz_m2
         )
-        dcurrent_dratio = (
+        dcurrent_dfield = (
             source_current_operator @ diags(scale, offsets=0, format="csc")
         ).tocsc()
 
     return replace(
         result,
         current_A=current_A,
-        dcurrent_dratio_A_per_source=csc_matrix(dcurrent_dratio),
+        dcurrent_dfield_A_m_V_per_source=csc_matrix(dcurrent_dfield),
         kernel=resolved_kernel,
         receiver_current_A=receiver_current_A,
         derivative_kernel=resolved_derivative,

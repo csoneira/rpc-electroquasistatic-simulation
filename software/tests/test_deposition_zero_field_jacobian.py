@@ -4,11 +4,10 @@ import pytest
 
 from mrpc_sim.stage1_run.step_1_deposition.deposition import (
     GAUSSIAN_SPECIES_SPREAD_BACKEND,
-    LIGHTWEIGHT_MONTE_CARLO_BACKEND,
     deposition_residual_jacobian,
     evaluate_gap_column_deposition,
 )
-from test_deposition_step1 import _five_column_geometry, _spread_cfg, _mc_cfg
+from test_deposition_step1 import _five_column_geometry, _spread_cfg
 
 
 def _case(backend, electron, ion, *, q0=0.):
@@ -18,11 +17,10 @@ def _case(backend, electron, ion, *, q0=0.):
         cfg = _spread_cfg(electron_sigma_mm=electron, ion_sigma_mm=ion)
         assert cfg["deposition"]["backend"] == GAUSSIAN_SPECIES_SPREAD_BACKEND
     else:
-        cfg = _mc_cfg(electron_sigma_mm=electron, ion_sigma_mm=ion)
-        assert cfg["deposition"]["backend"] == LIGHTWEIGHT_MONTE_CARLO_BACKEND
+        raise AssertionError(f"unexpected backend {backend!r}")
     cfg["rate_loading"] = {
-        "deposited_charge_model": "tabulated",
-        "tabulated": {"E_over_E0": [0., 1.], "q_pC": [q0, q0 + 2.]},
+        "deposited_charge_model": "tabulated_absolute_field",
+        "tabulated_absolute_field": {"E_abs_V_m": [0., 1e5], "q_pC": [q0, q0 + 2.]},
     }
     return cfg
 
@@ -35,7 +33,7 @@ def _operators(cfg, geometry):
     def residual(v):
         fields = (v[geometry.upper_nodes] - v[geometry.lower_nodes]) / gap
         return evaluate_gap_column_deposition(
-            E_V_m=fields, E0_V_m=E0, local_flux_Hz_cm2=flux,
+            E_V_m=fields, local_flux_Hz_cm2=flux,
             geometry=geometry, cfg=cfg,
         )
 
@@ -43,7 +41,7 @@ def _operators(cfg, geometry):
     assert not np.any(zero.current_A)
     assert not np.any(zero.field_sign)
     J = deposition_residual_jacobian(
-        result=zero, geometry=geometry, E0_V_m=E0, gap_m=gap,
+        result=zero, geometry=geometry, gap_m=gap,
         global_to_free=np.arange(n),
     ).toarray()
     h = 1e-3
@@ -55,7 +53,6 @@ def _operators(cfg, geometry):
 @pytest.mark.parametrize("backend,electron,ion", [
     ("local", 0., 0.),
     ("gaussian", 0., 0.),
-    ("mc", 0., 0.),
     ("gaussian", 1.2, 1.2),
 ])
 def test_symmetric_transport_has_common_zero_field_jacobian(backend, electron, ion):
@@ -75,7 +72,6 @@ def test_symmetric_transport_has_common_zero_field_jacobian(backend, electron, i
 
 @pytest.mark.parametrize("backend,electron,ion", [
     ("gaussian", 1.5, 0.5),
-    ("mc", 1.5, 0.5),
 ])
 def test_asymmetric_transport_retains_nonsmooth_zero_linearization(backend, electron, ion):
     J, plus, minus = _operators(_case(backend, electron, ion), _five_column_geometry())

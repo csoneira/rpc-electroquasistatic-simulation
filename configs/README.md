@@ -50,6 +50,9 @@ back to `rate_loading.tabulated_qEg_lut.pressure_mbar`. It is linear in field,
 pressure and gap, returns zero below the first field point, and clamps above
 the last field point and outside the tabulated pressure and gap ranges. The
 catalog entry records the table's provenance and physical validity range.
+The generic `tabulated_absolute_field` closure accepts `E_abs_V_m` (V/m) and
+`q_pC` under `rate_loading.tabulated_absolute_field`. Normalized-field charge
+laws are not supported. No nominal voltage is required for charge evaluation.
 
 `shared/physical/` contains reusable physical defaults, including passive
 materials used by reusable WORLD regions, such as exterior air and HV-feed

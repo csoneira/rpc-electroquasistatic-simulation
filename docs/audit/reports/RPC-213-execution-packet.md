@@ -1,0 +1,11 @@
+# RPC-213 — verify corrected WORLD priority fixture
+
+Owner CODEX. Dispatch only from live handover #150 READY. Candidate is exact fetched develop publishing this packet, parent b8c69d83ebb1f68e01dfaf9bae7fa2a1c66afab9. [Review](RPC-212-review.md). Only authorized changes relative to parent: test fixture import and registered WORLD object, this packet, review, handover and exchange. No production source changes. Prior [RPC-212 report](RPC-212-execution.md) records 172 passing cases on candidate 410c2a42e93b5d284abb64f66888baa83877c774. Confirm identical production sources and unchanged other tests since that candidate, and matching simulation_code_digest() f83a4d4651fcd5d25eb5be8b630197afa83d27a9059214da9339994640e794fc; if not, report BLOCKED. No repeat of prior successful tests.
+
+Use existing registered detached audit worktree, same /usr/bin/python3 3.10.12; verify remote owner/sequence, expected parent, authorized ancestry and clean tracked/untracked/ignored state. Fetch without pruning; switch only detached worktree to exact candidate. Preserve principal checkout/stashes. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute worktree software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Verify interpreter/import origin; record simulation_code_digest() from mrpc_sim.storage.timing_log. Fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc213-<Bucharest timestamp>. From exact root execute once:
+
+```sh
+"$PY" -B -m pytest -q -p no:cacheprovider software/tests/test_world_polygon_rasterization.py::test_native_polygon_assigns_constitutive_properties_and_priority > "$ART/pytest.log" 2>&1
+```
+
+Require one test collected and passed, all original six assertions preserved. Record exit, measured command duration, exact candidate, digest and evidence hashes; no retry, repair, install, benchmark, hosted dispatch, promotion or extra tests. Target short single invocation, review/stop by five minutes; do not kill active writer. Publish RPC-213-execution.md, unique exchange and sequence 151 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp. Combined evidence is 172 previous passes plus one new pass if successful, not a fresh 173-test run.

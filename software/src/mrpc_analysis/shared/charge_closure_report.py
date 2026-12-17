@@ -107,7 +107,6 @@ def build_point_charge_closure_product(
     voltage_per_gap_V = float(cfg["electrical"]["voltage_per_gap_V"])
     if gap_mm <= 0.0 or voltage_per_gap_V <= 0.0:
         raise ValueError("charge-closure report requires positive gap and voltage")
-    nominal_field_V_m = voltage_per_gap_V / (gap_mm * 1.0e-3)
     environment = cfg.get("environment", {})
     pressure_mbar = environment.get("internal_pressure_mbar")
     if pressure_mbar is None:
@@ -208,7 +207,7 @@ def build_point_charge_closure_product(
         # Bound the PDF payload independently of mesh size.
         stride = max(1, int(np.ceil(fields_kV_cm.size / 600)))
         sampled_fields = fields_kV_cm[::stride]
-        q_C, _ = evaluate_charge_closure(sampled_fields * 1.0e5 / nominal_field_V_m, cfg)
+        q_C, _ = evaluate_charge_closure(sampled_fields * 1.0e5, cfg)
         plotted_field.append(sampled_fields)
         plotted_charge.append(np.asarray(q_C, dtype=float) * 1.0e12)
         plotted_time.append(
@@ -227,7 +226,7 @@ def build_point_charge_closure_product(
     plot_high = table_high if table_high is not None else 1.05 * field_max
     runtime_field = np.linspace(0.0, plot_high, 600)
     runtime_q_C, _ = evaluate_charge_closure(
-        runtime_field * 1.0e5 / nominal_field_V_m, cfg
+        runtime_field * 1.0e5, cfg
     )
 
     gap_outside = bool(

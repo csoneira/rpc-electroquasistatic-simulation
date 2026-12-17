@@ -5,15 +5,15 @@ from mrpc_sim.stage1_run.step_1_deposition.rate_loading import deposited_charge_
 
 def _cfg(low_policy=None):
     tab = {
-        "E_over_E0": [0.6, 1.0],
+        "E_abs_V_m": [0.6, 1.0],
         "q_pC": [0.1, 1.0],
     }
     if low_policy is not None:
         tab["low_field_extrapolation"] = low_policy
     return {
         "rate_loading": {
-            "deposited_charge_model": "tabulated",
-            "tabulated": tab,
+            "deposited_charge_model": "tabulated_absolute_field",
+            "tabulated_absolute_field": tab,
         }
     }
 
