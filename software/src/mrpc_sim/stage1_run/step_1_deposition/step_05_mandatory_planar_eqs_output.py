@@ -19,7 +19,7 @@ from .step_04_optional_physical_kernel_assembly import (
     planar_gap_support, represented_delta_gap_support, clear_x_intervals,
 )
 from .step_05_mandatory_physical_kernel import (
-    PhysicalPlanarKernel, PlanarPatchLayout, RectangularPatch,
+    PhysicalPlanarKernel, PlanarPatchLayout, RectangularPatch, DiskExcludedPatch,
     planar_surface_overlap,
 )
 from .step_05_mandatory_matched_delta import MatchedDeltaKernel
@@ -86,7 +86,8 @@ class PlanarEQSOutputBinding:
     and declarations are checked, not the scientific validity of K.
     """
     def __init__(self, model, *, represented_strip=False, multigap_delta=False,
-                 fractional_strip=False,node_mask_strip=False,disk_node_mask=False):
+                 fractional_strip=False,node_mask_strip=False,disk_node_mask=False,
+                 fractional_disk=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
         if not isinstance(represented_strip,bool) or not isinstance(multigap_delta,bool):
@@ -103,6 +104,11 @@ class PlanarEQSOutputBinding:
                 (represented_strip or model.dimension!="3D" or
                  model.deposition_geometry.fractional_patch_area_m2 is not None))):
             raise DepositionError("disk node mask requires native binary 3D support")
+        if (not isinstance(fractional_disk,bool) or (fractional_disk and
+                (represented_strip or disk_node_mask or model.dimension!="3D" or
+                 model.deposition_geometry.fractional_patch_area_m2 is None))):
+            raise DepositionError("fractional disk requires native fractional 3D support")
+        self._fractional_disk = fractional_disk
         self._disk_node_mask = disk_node_mask
         self._fractional_strip = fractional_strip
         self._node_mask_strip = node_mask_strip
@@ -188,11 +194,33 @@ class PlanarEQSOutputBinding:
                 raise DepositionError("native disk node mask or nominal areas differ from resolved DOMAIN")
             self._disk_mask_by_gap = MappingProxyType(blocked_by_gap)
             self._disk_active_by_gap = MappingProxyType(active_by_gap)
+        if fractional_disk:
+            if (model.cfg.get("geometry3d",{}).get("spacer_geometry")!="disk"
+                    or model.cfg.get("temporal3d",{}).get("mesh",{}).get(
+                        "deposition_patch_rule","node_mask")!="fractional"):
+                raise DepositionError("fractional disk requires native disk fractional rule")
+            from mrpc_sim.stage1_run.step_2_eqs_evolution.projected_area import active_patch_areas
+            active_by_gap,areas = {},[]
+            for gap in gaps:
+                support = planar_gap_support(domain,gap["region_id"],fractional_disk=True)
+                x0,x1,y0,y1 = support.footprint_xy_m
+                xe = np.clip(_dual_edges(model.x),x0,x1)
+                ye = np.clip(_dual_edges(model.y),y0,y1)
+                area = active_patch_areas(xe,ye,disks=support.disks_uvr_m)
+                areas.append(area.ravel())
+                active_by_gap[support.gap_id] = tuple(
+                    (xe[i],xe[i+1],ye[j],ye[j+1]) for j,i in zip(*np.nonzero(area>0.)))
+            g = model.deposition_geometry
+            if (not np.allclose(np.asarray(areas),g.patch_area_m2,rtol=1e-12,atol=0.)
+                    or not np.array_equal(np.asarray(areas)==0.,g.blocked_columns)):
+                raise DepositionError("native fractional disk areas or mask differ from resolved DOMAIN")
+            self._disk_active_by_gap = MappingProxyType(active_by_gap)
         def derive(domain,gap_id):
             return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
                         node_mask_intervals=None if self._node_mask_by_gap is None else self._node_mask_by_gap[gap_id])
                     if represented_strip else planar_gap_support(domain,gap_id,
-                        disk_node_mask_rectangles=None if self._disk_mask_by_gap is None else self._disk_mask_by_gap[gap_id]))
+                        disk_node_mask_rectangles=None if self._disk_mask_by_gap is None else self._disk_mask_by_gap[gap_id],
+                        fractional_disk=fractional_disk))
         supports = tuple(derive(domain,g["region_id"]) for g in gaps)
         self._supports = supports
         self._support = supports[0]  # retained single-gap compatibility
@@ -235,7 +263,13 @@ class PlanarEQSOutputBinding:
                               max(y0,ye[j]),min(y1,ye[j+1]))
                     if bounds[0]<bounds[1] and bounds[2]<bounds[3]:
                         slot = g*plane+j*nx+i
-                        if disk_node_mask and self._blocked[slot]:
+                        if (disk_node_mask or fractional_disk) and self._blocked[slot]:
+                            continue
+                        if fractional_disk:
+                            p = DiskExcludedPatch("measure",support.source_chart,bounds,support.disks_uvr_m)
+                            reconstructed[slot] = p.area_m2
+                            entries.append((support,slot,bounds))
+                            indices.append(slot)
                             continue
                         for lo,hi in clear_x_intervals(bounds[0],bounds[1],
                                                        support.blocked_x_intervals_m):
@@ -252,11 +286,15 @@ class PlanarEQSOutputBinding:
             raise DepositionError("native active areas differ from certified rectangular support")
         self._gap_slices = tuple(gap_slices)
         self._slots = _readonly(np.asarray(indices,dtype=int))
+        def physical_patch(pid,support,side,bounds):
+            chart = getattr(support,side+"_chart")
+            return (DiskExcludedPatch(pid,chart,bounds,support.disks_uvr_m)
+                    if fractional_disk else RectangularPatch(pid,chart,bounds))
         self._source = PlanarPatchLayout(domain.geometry_id,"source",tuple(
-            RectangularPatch(f"eqs:source:{i}:{piece}",support.source_chart,bounds)
+            physical_patch(f"eqs:source:{i}:{piece}",support,"source",bounds)
             for piece,(support,i,bounds) in enumerate(entries)))
         self._receiver = PlanarPatchLayout(domain.geometry_id,"receiver",tuple(
-            RectangularPatch(f"eqs:{side}:{i}:{piece}",getattr(support,side+"_chart"),bounds)
+            physical_patch(f"eqs:{side}:{i}:{piece}",support,side,bounds)
             for side in ("lower","upper")
             for piece,(support,i,bounds) in enumerate(entries)))
         self._nodes = _readonly(np.r_[self._lower[self._slots],self._upper[self._slots]])
@@ -264,12 +302,12 @@ class PlanarEQSOutputBinding:
         for layout,sides in ((self._source,("source",)),
                              (self._receiver,("lower","upper"))):
             def expected_rectangles(support):
-                if disk_node_mask:
+                if disk_node_mask or fractional_disk:
                     return self._disk_active_by_gap[support.gap_id]
                 return tuple((lo,hi,*support.footprint_xy_m[2:]) for lo,hi in
                     clear_x_intervals(*support.footprint_xy_m[:2],support.blocked_x_intervals_m))
             full = PlanarPatchLayout(domain.geometry_id,layout.role,tuple(
-                RectangularPatch(f"full:{g}:{side}:{piece}",getattr(support,side+"_chart"),rect)
+                physical_patch(f"full:{g}:{side}:{piece}",support,side,rect)
                 for side in sides for g,support in enumerate(supports)
                 for piece,rect in enumerate(expected_rectangles(support))))
             planar_surface_overlap(full,layout)
@@ -333,7 +371,7 @@ class PlanarEQSOutputBinding:
             raise DepositionError("kernel state identity differs from actual input")
         if kernel.event_basis!="incident_per_gap":
             raise DepositionError("planar EQS output requires per-gap incident event basis")
-        if self._represented_strip or self._multigap_delta or self._disk_node_mask:
+        if self._represented_strip or self._multigap_delta or self._disk_node_mask or self._fractional_disk:
             # This opt-in is the internal exact-delta reference, not an
             # arbitrary external finite-spread or independent-mesh 2D API.
             if kernel.source is not self._source or kernel.receiver is not self._receiver:

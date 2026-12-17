@@ -66,10 +66,12 @@ class DeltaExecution:
         self._represented_strip = model.dimension=="2D"
         self._fractional_strip = (self._represented_strip and
             model.deposition_geometry.fractional_patch_area_m2 is not None)
+        disk = model.dimension=="3D" and model.cfg.get("geometry3d",{}).get("spacer_geometry")=="disk"
+        fractional_disk = disk and model.deposition_geometry.fractional_patch_area_m2 is not None
         self._planar = PlanarEQSOutputBinding(model,represented_strip=self._represented_strip,
             multigap_delta=model.n_gaps>1,fractional_strip=self._fractional_strip,
             node_mask_strip=self._represented_strip and not self._fractional_strip,
-            disk_node_mask=model.dimension=="3D" and model.cfg.get("geometry3d",{}).get("spacer_geometry")=="disk")
+            disk_node_mask=disk and not fractional_disk,fractional_disk=fractional_disk)
         self._direct = LocalEQSOutputBinding(model)
         self._slots = self._planar._slots
         self._free = _readonly(np.asarray(model.free_idx,dtype=int))
@@ -158,12 +160,13 @@ class DeltaExecution:
                     sides_by_gap.append({"positive_ion":ion,"electron":electron})
                 common = dict(domain=domain,source=source,receiver=receiver,
                     provenance="independent full delta reference",
-                    validity=("matched native 3D disk node-mask support" if self._planar._disk_node_mask
+                    validity=("matched native fractional 3D disk support" if self._planar._fractional_disk
+                              else "matched native 3D disk node-mask support" if self._planar._disk_node_mask
                               else "matched native node-mask represented strip" if self._planar._node_mask_strip
                               else "matched native represented strip" if self._represented_strip
                               else "matched native planar support"),
                     state_id=inp.state.state_id,represented_strip=self._represented_strip,
-                    fractional_strip=self._fractional_strip)
+                    fractional_strip=self._fractional_strip,fractional_disk=self._planar._fractional_disk)
                 if len(profiles_by_gap)==1:
                     assembly = assemble_planar_profiles(
                         gap_id=profiles_by_gap[0].gap_ids[0],profiles=profiles_by_gap[0],

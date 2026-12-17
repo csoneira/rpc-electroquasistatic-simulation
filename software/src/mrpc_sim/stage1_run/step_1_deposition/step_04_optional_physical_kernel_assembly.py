@@ -64,9 +64,11 @@ class PlanarGapSupport:
     upper_chart: PlanarSurfaceChart
     blocked_x_intervals_m: tuple = ()
     blocked_xy_rectangles_m: tuple = ()
+    disks_uvr_m: tuple = ()
 
 
-def planar_gap_support(domain, gap_id, *, disk_node_mask_rectangles=None):
+def planar_gap_support(domain, gap_id, *, disk_node_mask_rectangles=None,
+                       fractional_disk=False):
     """Derive a single unobstructed rectangular gas gap and its two plates.
 
     Conservative rejection of overlapping region bounds, including any
@@ -86,7 +88,10 @@ def planar_gap_support(domain, gap_id, *, disk_node_mask_rectangles=None):
         raise DepositionError("gap and both interfaces must lie inside DOMAIN")
     obstacles = tuple(r for r in domain.regions if r is not gap
                       and _positive_overlap(b, tuple(r["bounds_xyz_m"])))
-    if disk_node_mask_rectangles is None:
+    if not isinstance(fractional_disk,bool) or (fractional_disk and disk_node_mask_rectangles is not None):
+        raise DepositionError("fractional disk and binary disk support are mutually exclusive")
+    disks = ()
+    if disk_node_mask_rectangles is None and not fractional_disk:
         if obstacles:
             raise DepositionError("obstructed gas gap is outside planar assembly scope")
         rectangles = ()
@@ -107,7 +112,10 @@ def planar_gap_support(domain, gap_id, *, disk_node_mask_rectangles=None):
             radius = float(geom["radius_m"])
             if center.shape != (2,) or not np.all(np.isfinite(center)) or not np.isfinite(radius) or radius <= 0.:
                 raise DepositionError("invalid native disk descriptor")
-        rectangles = tuple(tuple(v) for v in disk_node_mask_rectangles)
+        if fractional_disk:
+            disks = tuple(sorted(set((*r["geometry"]["center_xy_m"],r["geometry"]["radius_m"])
+                                     for r in obstacles)))
+        rectangles = () if fractional_disk else tuple(tuple(v) for v in disk_node_mask_rectangles)
         if any(len(v)!=4 or not np.all(np.isfinite(v)) or not _contains(b[:4], v)
                for v in rectangles):
             raise DepositionError("invalid disk node-mask rectangles")
@@ -140,7 +148,7 @@ def planar_gap_support(domain, gap_id, *, disk_node_mask_rectangles=None):
         chart(gap_id+":incident", b[4]+.5*(b[5]-b[4])),
         chart(gap_id+":"+plates[0]["region_id"]+":lower", b[4]),
         chart(gap_id+":"+plates[1]["region_id"]+":upper", b[5]),
-        blocked_xy_rectangles_m=rectangles,
+        blocked_xy_rectangles_m=rectangles,disks_uvr_m=disks,
     )
 
 
@@ -451,7 +459,8 @@ class PlanarProfileAssembly:
 def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
                              receiver_sides, provenance, validity, state_id,
                              represented_strip=False,fractional_strip=False,
-                             node_mask_intervals=None,disk_node_mask_rectangles=None):
+                             node_mask_intervals=None,disk_node_mask_rectangles=None,
+                             fractional_disk=False):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
@@ -467,17 +476,18 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
         raise DepositionError("fractional strip requires represented 2D support")
     if node_mask_intervals is not None and not represented_strip:
         raise DepositionError("node mask requires represented 2D support")
-    if disk_node_mask_rectangles is not None and represented_strip:
-        raise DepositionError("disk node mask requires native 3D support")
+    if (disk_node_mask_rectangles is not None or fractional_disk) and represented_strip:
+        raise DepositionError("disk support requires native 3D support")
     support = (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
                                              node_mask_intervals=node_mask_intervals)
                if represented_strip else planar_gap_support(domain,gap_id,
-                    disk_node_mask_rectangles=disk_node_mask_rectangles))
+                    disk_node_mask_rectangles=disk_node_mask_rectangles,
+                    fractional_disk=fractional_disk))
     if (not isinstance(profiles, SourceDepositionProfiles)
             or profiles.gap_ids != (gap_id,)
             or profiles.event_basis != "incident_per_gap"):
         raise DepositionError("require matching single-gap per-gap event profiles")
-    if (represented_strip or disk_node_mask_rectangles is not None) and any(
+    if (represented_strip or disk_node_mask_rectangles is not None or fractional_disk) and any(
             not isinstance(shape,ZeroSpreadProfile)
             for c in profiles.components
             for shape in (c.shapes if isinstance(c.shapes,tuple) else (c.shapes,))):
@@ -489,8 +499,11 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
         charts = ((support.source_chart,) if role == "source"
                   else (support.lower_chart, support.upper_chart))
         for patch in layout.patches:
-            if isinstance(patch,DiskExcludedPatch):
-                raise DepositionError("disk-excluded profile assembly is not yet supported")
+            if fractional_disk:
+                if not isinstance(patch,DiskExcludedPatch) or patch.disks_uvr_m!=support.disks_uvr_m:
+                    raise DepositionError("disk-excluded layout differs from resolved disk support")
+            elif isinstance(patch,DiskExcludedPatch):
+                raise DepositionError("disk-excluded profile assembly is not yet supported without fractional disk opt-in")
             if patch.chart not in charts or not _contains(
                     support.footprint_xy_m, patch.bounds_uv_m):
                 raise DepositionError("patch outside derived physical support")
@@ -500,6 +513,19 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             if any(_positive_overlap(patch.bounds_uv_m,s)
                    for s in support.blocked_xy_rectangles_m):
                 raise DepositionError("patch intersects blocked native disk rectangle")
+    if fractional_disk:
+        # Exact Dirac action on the same curved partition only. Nominal
+        # bounds identify a patch; the charge density uses active area.
+        n = len(source.patches)
+        if len(receiver.patches)!=2*n or any(
+                receiver.patches[j].chart!=support.lower_chart
+                or receiver.patches[j+n].chart!=support.upper_chart
+                or receiver.patches[j].bounds_uv_m!=p.bounds_uv_m
+                or receiver.patches[j+n].bounds_uv_m!=p.bounds_uv_m
+                or receiver.patches[j].area_m2!=p.area_m2
+                or receiver.patches[j+n].area_m2!=p.area_m2
+                for j,p in enumerate(source.patches)):
+            raise DepositionError("fractional disk delta requires ordered matched layouts")
     xy = profiles.lateral_xy_m.reshape(-1, 2)
     if len(source.patches) != len(xy):
         raise DepositionError("source count must match profile coordinates")
@@ -532,12 +558,13 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             shape = c.profile_at(index).shape
             b = patch.bounds_uv_m
             chart = support.lower_chart if side=="lower" else support.upper_chart
-            mass_in = averaged_profile_mass(shape,b,support.domain_xy_m)
+            mass_in = 1. if fractional_disk else averaged_profile_mass(shape,b,support.domain_xy_m)
             fractions = []
-            for i, target in enumerate(receiver.patches):
+            targets = ((j if side=="lower" else j+n,receiver.patches[j if side=="lower" else j+n]),) if fractional_disk else enumerate(receiver.patches)
+            for i, target in targets:
                 if target.chart != chart:
                     continue
-                frac = averaged_profile_mass(shape,b,target.bounds_uv_m)
+                frac = 1. if fractional_disk else averaged_profile_mass(shape,b,target.bounds_uv_m)
                 if frac < 0.:
                     raise DepositionError("negative receiver fraction")
                 if frac:
@@ -584,7 +611,8 @@ class MultigapDeltaAssembly:
 def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
                                     gap_receiver_sides,provenance,validity,
                                     state_id,represented_strip=False,fractional_strip=False,
-                                    node_mask_by_gap=None,disk_mask_by_gap=None):
+                                    node_mask_by_gap=None,disk_mask_by_gap=None,
+                                    fractional_disk=False):
     """Assemble each actual gas gap independently, then embed its sparse K.
 
     The combined source order is gap-major; receiving order is all lower
@@ -603,11 +631,14 @@ def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
         raise DepositionError("node-mask gap identities differ from represented DOMAIN")
     if disk_mask_by_gap is not None and (represented_strip or set(disk_mask_by_gap)!=set(ids)):
         raise DepositionError("disk node-mask gap identities differ from native DOMAIN")
+    if fractional_disk and (represented_strip or disk_mask_by_gap is not None):
+        raise DepositionError("fractional disk requires native 3D disk support")
     def derive(domain,gap_id):
         return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
                     node_mask_intervals=None if node_mask_by_gap is None else node_mask_by_gap[gap_id])
                 if represented_strip else planar_gap_support(domain,gap_id,
-                    disk_node_mask_rectangles=None if disk_mask_by_gap is None else disk_mask_by_gap[gap_id]))
+                    disk_node_mask_rectangles=None if disk_mask_by_gap is None else disk_mask_by_gap[gap_id],
+                    fractional_disk=fractional_disk))
     n,m=len(source.patches),len(receiver.patches)
     if m!=2*n:
         raise DepositionError("multigap delta requires matched receiver blocks")
@@ -639,7 +670,8 @@ def assemble_multigap_delta_profiles(*,domain,source,receiver,gap_profiles,
             provenance=provenance,validity=validity,state_id=state_id,
             represented_strip=represented_strip,fractional_strip=fractional_strip,
             node_mask_intervals=None if node_mask_by_gap is None else node_mask_by_gap[gap_id],
-            disk_node_mask_rectangles=None if disk_mask_by_gap is None else disk_mask_by_gap[gap_id])
+            disk_node_mask_rectangles=None if disk_mask_by_gap is None else disk_mask_by_gap[gap_id],
+            fractional_disk=fractional_disk)
         pieces.append(part)
         covered.extend(cols.tolist())
         if component_entries and set(part.kernel.component_ids)!=set(component_entries):

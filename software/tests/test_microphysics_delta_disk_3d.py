@@ -73,8 +73,13 @@ def test_disk_scope_and_mask_authentication():
 
 
 def test_disk_fractional_not_silently_binary():
-    with pytest.raises(DepositionError,match="native binary 3D support"):
-        DeltaExecution(model(rule="fractional"))
+    m = model(rule="fractional")
+    b = DeltaExecution(m)
+    assert b._planar._fractional_disk and not b._planar._disk_node_mask
+    assert m.deposition_geometry.fractional_patch_area_m2 is not None
+    np.testing.assert_allclose(np.bincount(b._slots,weights=b._planar.source.area_m2,
+        minlength=m.deposition_geometry.patch_area_m2.size),
+        m.deposition_geometry.patch_area_m2.ravel(),rtol=1e-12,atol=0.)
 
 
 @pytest.mark.parametrize("mode",MODES)

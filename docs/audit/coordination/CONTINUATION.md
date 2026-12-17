@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 162
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-218](../reports/RPC-218-execution-packet.md)
-Base: 146e1aca2d16c9d23be43adb0edd617264454b52
-Evidence: [execution report](../reports/RPC-218-execution.md)
-Summary: Disk-excluded patch measure and kernel contract checks passed, 66 tests.
-Next: Independently accept RPC-218 before any fractional 3D extension.
-Handoff: 2026-12-17T10:43:02+02:00 | CODEX -> CHATGPT
+Sequence: 163
+Status: READY
+Owner: CODEX
+Packet: [RPC-219](../reports/RPC-219-execution-packet.md)
+Base: 0d6c37f4266f47fd6f7a5293db255cdc62e94260
+Evidence: [review](../reports/RPC-218-review.md)
+Summary: Patch measure accepted; matched fractional 3D disk integration prepared.
+Next: Verify all three deposition paths, active measure and focused regressions.
+Handoff: 2026-12-17T10:47:25+02:00 | CHATGPT -> CODEX
