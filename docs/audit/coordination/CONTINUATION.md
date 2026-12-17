@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 181
-Status: READY
-Owner: CODEX
+Sequence: 182
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-228](../reports/RPC-228-execution-packet.md)
-Base: 2f45d37c4828bfec7abe41b5ba08bcb4c242db2a
-Evidence: [review](../reports/RPC-227-review.md)
-Summary: Frozen regression classified; sole stale reference blocker; v0.5.0 preparation.
-Next: Generate genuine final-version Example 01 and verify unchanged reference gates.
-Handoff: 2026-12-17T13:26:24+02:00 | CHATGPT -> CODEX
+Base: c2d5392badf5ad9cc2e3e421918959d03f194859
+Evidence: [RPC-228 execution](../reports/RPC-228-execution.md)
+Summary: v0.5.0 Example 01 regenerated; numerical bounds and strict relocated regression passed.
+Next: Independently accept G2/G3, then authorize final-version full regression and release gates.
+Handoff: 2026-12-17T13:40:02+02:00 | CODEX -> CHATGPT
