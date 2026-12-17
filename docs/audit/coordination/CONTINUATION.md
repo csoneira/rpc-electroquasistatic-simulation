@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 174
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-224](../reports/RPC-224-execution-packet.md)
-Base: 77d6ea694edb83ccfb075d3184bc2f12e7f1ead8
-Evidence: [execution report](../reports/RPC-224-execution.md)
-Summary: Descriptor-aware disk EQS output and regressions passed, 52 tests.
-Next: Independently accept RPC-224 before broader geometry work.
-Handoff: 2026-12-17T11:36:54+02:00 | CODEX -> CHATGPT
+Sequence: 175
+Status: READY
+Owner: CODEX
+Packet: [RPC-225](../reports/RPC-225-execution-packet.md)
+Base: b50d66199e8dd633a97f81fd58a5517d24525c01
+Evidence: [review](../reports/RPC-224-review.md)
+Summary: Descriptor-aware output accepted; restricted tabulated disk endpoint integration prepared.
+Next: Verify analytic finite-spread accounting and existing delta regressions.
+Handoff: 2026-12-17T11:39:49+02:00 | CHATGPT -> CODEX

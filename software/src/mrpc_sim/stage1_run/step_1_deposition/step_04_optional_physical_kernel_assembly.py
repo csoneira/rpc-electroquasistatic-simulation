@@ -439,6 +439,41 @@ def averaged_profile_mass(shape, source_bounds_xy_m, receiver_bounds_xy_m):
     return float(val)
 
 
+def _disk_tabulated_mass(shape, source, receiver_bounds, receiver_area, receiver_disks=()):
+    """Exact restricted tabulated integral, or reject unresolved transitions.
+
+    On clear rectangles use the existing exact table integral. Otherwise
+    require a constant intrinsic density throughout the nominal displacement
+    envelope (including zero outside the table). Active source averaging
+    then cancels its own measure, leaving density times active receiver area.
+    This is endpoint accounting, not transport through solid material.
+    """
+    def clear(bounds, disks):
+        x0,x1,y0,y1 = bounds
+        return not any(cx-r<x1 and cx+r>x0 and cy-r<y1 and cy+r>y0
+                       for cx,cy,r in disks)
+    b = source.bounds_uv_m
+    if clear(b,source.disks_uvr_m) and clear(receiver_bounds,receiver_disks):
+        return averaged_profile_mass(shape,b,receiver_bounds)
+    x0,x1,y0,y1 = receiver_bounds
+    lo_x,hi_x,lo_y,hi_y = x0-b[1],x1-b[0],y0-b[3],y1-b[2]
+    xe,ye = shape.x_edges_m,shape.y_edges_m
+    ix = np.flatnonzero((xe[:-1]<hi_x)&(xe[1:]>lo_x))
+    iy = np.flatnonzero((ye[:-1]<hi_y)&(ye[1:]>lo_y))
+    if not len(ix) or not len(iy):
+        return 0.
+    density = shape.cell_density_per_m2[np.ix_(iy,ix)]
+    if not np.any(density):
+        return 0.
+    if (lo_x<xe[0] or hi_x>xe[-1] or lo_y<ye[0] or hi_y>ye[-1]
+            or not np.all(density==density[0,0])):
+        raise DepositionError("tabulated disk displacement envelope crosses a density transition")
+    fraction = float(density[0,0]*receiver_area)
+    if not np.isfinite(fraction) or not 0.<=fraction<=1.+_TOL:
+        raise DepositionError("invalid tabulated disk profile fraction")
+    return fraction
+
+
 @dataclass(frozen=True, eq=False)
 class ComponentChargeAccounting:
     input_C_per_event: np.ndarray
@@ -461,7 +496,8 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
                              receiver_sides, provenance, validity, state_id,
                              represented_strip=False,fractional_strip=False,
                              node_mask_intervals=None,disk_node_mask_rectangles=None,
-                             fractional_disk=False,allow_nonmatching_disk=False):
+                             fractional_disk=False,allow_nonmatching_disk=False,
+                             allow_tabulated_disk=False):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
@@ -472,7 +508,12 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
     unassigned, outside-DOMAIN fractions escaped. No silent redistribution.
     Independent disk-excluded delta is an explicit single-gap opt-in:
     both receiving roles must cover exactly the declared source support.
+    A further tabulated-disk opt-in accepts only exactly integrable pairs
+    under the restricted displacement-envelope contract.
     """
+    if (not isinstance(allow_tabulated_disk,bool) or (allow_tabulated_disk and
+            (not fractional_disk or not allow_nonmatching_disk))):
+        raise DepositionError("tabulated disk profiles require independent fractional disk support")
     if not isinstance(allow_nonmatching_disk,bool) or (allow_nonmatching_disk and not fractional_disk):
         raise DepositionError("independent disk delta requires fractional disk support")
     if not isinstance(represented_strip,bool):
@@ -492,11 +533,14 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             or profiles.gap_ids != (gap_id,)
             or profiles.event_basis != "incident_per_gap"):
         raise DepositionError("require matching single-gap per-gap event profiles")
+    allowed_shapes = ((ZeroSpreadProfile,TabulatedOffsetProfile) if allow_tabulated_disk
+                      else (ZeroSpreadProfile,))
     if (represented_strip or disk_node_mask_rectangles is not None or fractional_disk) and any(
-            not isinstance(shape,ZeroSpreadProfile)
+            not isinstance(shape,allowed_shapes)
             for c in profiles.components
             for shape in (c.shapes if isinstance(c.shapes,tuple) else (c.shapes,))):
-        raise DepositionError("represented strip supports exact zero spread only")
+        raise DepositionError("tabulated disk supports only zero spread and tabulated offsets" if allow_tabulated_disk
+                              else "represented strip supports exact zero spread only")
     for layout, role in ((source, "source"), (receiver, "receiver")):
         if (not isinstance(layout, PlanarPatchLayout) or layout.role != role
                 or layout.geometry_id != support.geometry_id):
@@ -586,9 +630,18 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             shape = c.profile_at(index).shape
             b = patch.bounds_uv_m
             chart = support.lower_chart if side=="lower" else support.upper_chart
-            mass_in = 1. if fractional_disk else averaged_profile_mass(shape,b,support.domain_xy_m)
+            finite_disk = allow_tabulated_disk and isinstance(shape,TabulatedOffsetProfile)
+            if finite_disk:
+                db = support.domain_xy_m
+                mass_in = _disk_tabulated_mass(shape,patch,db,(db[1]-db[0])*(db[3]-db[2]))
+            else:
+                mass_in = 1. if fractional_disk else averaged_profile_mass(shape,b,support.domain_xy_m)
             fractions = []
-            if allow_nonmatching_disk:
+            if finite_disk:
+                candidates = ((i,_disk_tabulated_mass(shape,patch,target.bounds_uv_m,
+                                target.area_m2,target.disks_uvr_m))
+                              for i,target in enumerate(receiver.patches) if target.chart==chart)
+            elif allow_nonmatching_disk:
                 candidates = disk_fractions[side][j]
             else:
                 targets = ((j if side=="lower" else j+n,receiver.patches[j if side=="lower" else j+n]),) if fractional_disk else enumerate(receiver.patches)
