@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 190
-Status: SUPERSEDED
-Owner: CHATGPT
-Packet: [main integration](../reports/RPC-234-main-integration.md)
-Base: 26fb44496d8e7a26e1a38e9c562d5af78bc44c2d
-Evidence: [review](../reports/RPC-234-main-integration.md)
-Summary: Approved v0.5.0 merged to main 81a47fd; exact tree identity verified.
-Next: Verify main push CI, then tag and publish approved release.
-Handoff: 2026-12-17T14:30:50+02:00 | CHATGPT -> CHATGPT
+Sequence: 191
+Status: READY
+Owner: CODEX
+Packet: [RPC-235](../reports/RPC-235-execution-packet.md)
+Base: a21c74e5e51509986af72e8e949e018cc68aace1
+Evidence: [main integration](../reports/RPC-234-main-integration.md)
+Summary: Main CI passed all gates; annotated tag and release publication authorized.
+Next: Publish exact verified v0.5.0 tag and release notes; report remote identity.
+Handoff: 2026-12-17T14:48:35+02:00 | CHATGPT -> CODEX

@@ -1,0 +1,23 @@
+# RPC-235: publish verified annotated v0.5.0 and GitHub release
+
+Owner CODEX. Dispatch only from live handover #191 READY. Exact develop dispatch commit, parent a21c74e5e51509986af72e8e949e018cc68aace1. User explicitly approved exact test 806cd2d47fec11a5ae34ab79da98f6926c5b3861 in [RPC-233](RPC-233-release-authorization.md). Main 81a47fd3420cfa8342553c51ef53949b21fc1766, tree 36eb80bfe6acd486ad1737f1194b4381acaa497d, two parents stable 590f34362e1714c8fc4c6d3914689ab5237ec5ae and approved test. [Main integration](RPC-234-main-integration.md). All G0-G4 and main post-merge gates passed. Regression 50053280754: 3.10 job 154304950441 1296 passed/4 warnings/82.17 s, 3.11 job 154304933500 1296 passed/4 warnings/100.28 s. Distribution 50053280814 both jobs passed (154304933760,154304934245); documentation 50053280382 build and deploy passed (154304932136,154305270306). Actual job logs reviewed by ChatGPT. At dispatch tag lookup returned 404. GitHub connector cannot create annotated tags or releases; this is a bounded administrative publication only. No scientific execution, tests, builds, installations, source repair or branch promotion by Codex. User approval already covers publication.
+
+## Preconditions
+Use existing registered clean detached audit worktree, preserve principal checkout/stashes and ignored inputs. Fetch without pruning or tags; require live dispatch HEAD/owner/sequence, actual remote main/test exact SHAs above, matching complete trees, producer and package 0.5.0. Require authenticated Git and gh access to this repository; no credential disclosure, install or auth modification. Verify via gh api the three main push runs above have exact main head SHA, event push, status completed and conclusion success. Require local and remote v0.5.0 tag absent and GitHub release absent (explicit 404 from API, not auth/network error). Any unexpected existing ref or release, stop and report actual identity; never overwrite. Verify remote tag v0.4.0 remains historical. Create fresh external ART directory, record actual commands, exits, timing and evidence hashes. Extract exact reviewed notes with git show from dispatch into ART/release-notes.md. Notes are dated 2026-12-17; if actual publication date differs, stop before mutation and report, no silent edit. No changes to product bytes.
+
+## One bounded publication
+Using exact verified main SHA and actual authenticated origin, create local annotated tag with release notes as annotation (not signed unless established signing is configured; do not modify signing settings):
+```sh
+git tag -a v0.5.0 81a47fd3420cfa8342553c51ef53949b21fc1766 -F "$ART/release-notes.md"
+test "$(git cat-file -t refs/tags/v0.5.0)" = tag
+test "$(git rev-parse 'v0.5.0^{commit}')" = 81a47fd3420cfa8342553c51ef53949b21fc1766
+git push origin refs/tags/v0.5.0:refs/tags/v0.5.0
+```
+Only after confirming actual remote annotated object type and peeled commit (git ls-remote origin refs/tags/v0.5.0 'refs/tags/v0.5.0^{}'; gh api repos/csoneira/rpc-electroquasistatic-simulation/git/ref/tags/v0.5.0 then gh api repos/csoneira/rpc-electroquasistatic-simulation/git/tags/<actual object SHA>), and confirming main still exact, publish once:
+```sh
+gh release create v0.5.0 --repo csoneira/rpc-electroquasistatic-simulation --verify-tag --title "RPC Electroquasistatic Simulation v0.5.0: Modular Microphysics and Conservative Deposition Architecture" --notes-file "$ART/release-notes.md"
+```
+Verify via gh api repos/csoneira/rpc-electroquasistatic-simulation/releases/tags/v0.5.0: release id, tag_name, draft false, prerelease false, actual published_at, html_url, complete notes content (allow only trailing newline normalization); confirm tag object and peeled commit unchanged and all branch refs unchanged. Save sanitized tag/ref/release JSON and command evidence SHA-256. No additional assets required. Do not claim PyPI upload. If tag creation succeeds but release creation fails, preserve tag, report PARTIAL; do not delete, move, recreate or retry. If preflight fails, BLOCKED; preserve exact failure. No tag mutation after publication. Default 300 s aggregate, one batch. Never force-push.
+
+## Report
+Publish report-only expected-parent commit RPC-235-execution.md with actual tag object and peeled SHA, verified release id/url/date, notes identity, exit codes, hashes and branch refs, or exact blocker/partial state. Shared checker, unique exchange, sequence 192 EXECUTED/PARTIAL/BLOCKED as appropriate, CHATGPT owner. Verify actual remote develop. ChatGPT will independently verify release and reconcile test/develop with main without history rewriting; do not reconcile branches in this packet. Preserve all fourteen limitations. No new scientific work.
