@@ -237,7 +237,7 @@ def projected_spacer_shadow_2d(region):
 
 
 def represented_delta_gap_support(domain, gap_id, *, fractional_strip=False,
-                                  node_mask_intervals=None,disk_node_mask_rectangles=None):
+                                  node_mask_intervals=None):
     """Exact zero-spread support for a native x-z reduction.
 
     The second chart coordinate is an integration measure of represented
@@ -451,7 +451,7 @@ class PlanarProfileAssembly:
 def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
                              receiver_sides, provenance, validity, state_id,
                              represented_strip=False,fractional_strip=False,
-                             node_mask_intervals=None):
+                             node_mask_intervals=None,disk_node_mask_rectangles=None):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
