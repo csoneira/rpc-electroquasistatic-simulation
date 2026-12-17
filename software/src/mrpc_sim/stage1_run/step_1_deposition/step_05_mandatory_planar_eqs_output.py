@@ -17,6 +17,7 @@ from .step_00_mandatory_input import MicrophysicsInputAdapter, BoundMicrophysics
 from .step_01_optional_electric_field import _readonly
 from .step_04_optional_physical_kernel_assembly import (
     planar_gap_support, represented_delta_gap_support, clear_x_intervals,
+    PlanarProfileAssembly, assemble_planar_profiles,
 )
 from .step_05_mandatory_physical_kernel import (
     PhysicalPlanarKernel, PlanarPatchLayout, RectangularPatch, DiskExcludedPatch,
@@ -361,6 +362,54 @@ class PlanarEQSOutputBinding:
             raise DepositionError("electrical input changed during external provider evaluation")
         return inp,kernel
 
+    def _validate_external_disk_layouts(self,kernel):
+        support = self._support
+        b = support.footprint_xy_m
+        for layout in (kernel.source,kernel.receiver):
+            for patch in layout.patches:
+                if (not isinstance(patch,DiskExcludedPatch)
+                        or patch.disks_uvr_m!=support.disks_uvr_m):
+                    raise DepositionError("external disk kernel differs from resolved disk support")
+                v = patch.bounds_uv_m
+                if not all(b[i]<=v[i]<v[i+1]<=b[i+1] for i in (0,2)):
+                    raise DepositionError("external disk kernel patch outside gap bounds")
+
+    def evaluate_disk_delta_profiles(self, voltage, *, time_s, state_id, state_kind, provider):
+        """Reassemble retained zero-spread profiles directly on EQS receivers.
+
+        Single-gap external fractional disk opt-in, uniform native flux only.
+        The provider returns a PlanarProfileAssembly for the captured state.
+        Its retained profiles and explicit sides are authoritative; its coarse
+        numerical K and accounting are not used to compute the new current.
+        Both original layouts must completely cover native active support.
+        Output K retains the provider source order and uses native receivers.
+        No implicit advance, field resampling or finite-cell delta projection.
+        """
+        if not self._external_fractional_disk_kernel:
+            raise DepositionError("descriptor-aware output requires external fractional disk opt-in")
+        inp,assembly = self._capture_provider(voltage,time_s=time_s,state_id=state_id,
+                                             state_kind=state_kind,provider=provider)
+        if not isinstance(assembly,PlanarProfileAssembly):
+            raise DepositionError("descriptor-aware output requires retained profile assembly")
+        old = assembly.kernel
+        if not isinstance(old,PhysicalPlanarKernel) or old.state_id!=inp.state.state_id:
+            raise DepositionError("profile assembly state identity differs from actual input")
+        if old.event_basis!="incident_per_gap":
+            raise DepositionError("profile assembly requires per-gap incident event basis")
+        flux = inp.state.flux_Hz_m2.ravel()
+        if not np.all(flux==flux[0]):
+            raise DepositionError("descriptor-aware disk output requires uniform native flux")
+        self._validate_external_disk_layouts(old)
+        planar_surface_overlap(old.source,self._source,allow_nonmatching_disk=True)
+        planar_surface_overlap(old.receiver,self._receiver,allow_nonmatching_disk=True)
+        rebuilt = assemble_planar_profiles(
+            domain=inp.domain_geometry,gap_id=self._support.gap_id,
+            profiles=assembly.profiles,source=old.source,receiver=self._receiver,
+            receiver_sides=assembly.receiver_sides,provenance=old.provenance,
+            validity=old.validity,state_id=inp.state.state_id,
+            fractional_disk=True,allow_nonmatching_disk=True)
+        return self._evaluate_kernel(inp,rebuilt.kernel)
+
     def evaluate(self, voltage, *, time_s, state_id, state_kind, provider):
         """One external provider evaluation and conservative nodal assembly.
 
@@ -373,6 +422,9 @@ class PlanarEQSOutputBinding:
         """
         inp,kernel = self._capture_provider(voltage,time_s=time_s,state_id=state_id,
                                             state_kind=state_kind,provider=provider)
+        return self._evaluate_kernel(inp,kernel)
+
+    def _evaluate_kernel(self,inp,kernel):
         a = inp.state
         if not isinstance(kernel,PhysicalPlanarKernel):
             raise DepositionError("external provider must return a physical planar kernel")
@@ -384,16 +436,7 @@ class PlanarEQSOutputBinding:
             # Both charts and exclusion measures are authenticated again
             # by overlap. Also forbid nominal bounds outside the gap,
             # even if a hypothetical exterior piece has zero active area.
-            support = self._support
-            b = support.footprint_xy_m
-            for layout in (kernel.source,kernel.receiver):
-                for patch in layout.patches:
-                    if (not isinstance(patch,DiskExcludedPatch)
-                            or patch.disks_uvr_m!=support.disks_uvr_m):
-                        raise DepositionError("external disk kernel differs from resolved disk support")
-                    v = patch.bounds_uv_m
-                    if not all(b[i]<=v[i]<v[i+1]<=b[i+1] for i in (0,2)):
-                        raise DepositionError("external disk kernel patch outside gap bounds")
+            self._validate_external_disk_layouts(kernel)
         elif self._represented_strip or self._multigap_delta or self._disk_node_mask or self._fractional_disk:
             # This opt-in is the internal exact-delta reference, not an
             # arbitrary external finite-spread or independent-mesh 2D API.
