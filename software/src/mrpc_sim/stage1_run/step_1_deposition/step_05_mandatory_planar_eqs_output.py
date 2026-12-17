@@ -87,7 +87,7 @@ class PlanarEQSOutputBinding:
     """
     def __init__(self, model, *, represented_strip=False, multigap_delta=False,
                  fractional_strip=False,node_mask_strip=False,disk_node_mask=False,
-                 fractional_disk=False):
+                 fractional_disk=False,external_fractional_disk_kernel=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
         if not isinstance(represented_strip,bool) or not isinstance(multigap_delta,bool):
@@ -108,6 +108,12 @@ class PlanarEQSOutputBinding:
                 (represented_strip or disk_node_mask or model.dimension!="3D" or
                  model.deposition_geometry.fractional_patch_area_m2 is None))):
             raise DepositionError("fractional disk requires native fractional 3D support")
+        if (not isinstance(external_fractional_disk_kernel,bool)
+                or (external_fractional_disk_kernel and
+                    (not fractional_disk or represented_strip or multigap_delta
+                     or disk_node_mask or model.n_gaps!=1))):
+            raise DepositionError("external fractional disk kernel requires single-gap native fractional disk support")
+        self._external_fractional_disk_kernel = external_fractional_disk_kernel
         self._fractional_disk = fractional_disk
         self._disk_node_mask = disk_node_mask
         self._fractional_strip = fractional_strip
@@ -361,6 +367,9 @@ class PlanarEQSOutputBinding:
         No implicit advance, solver derivative, normalization or exterior
         transport. Provider K must use the single-gap incident event basis
         and cover both complete physical receiving surfaces and the source.
+        The external fractional disk opt-in interprets K as a finite-cell
+        constant density, not an analytic Dirac descriptor. Independent
+        provider layouts are checked against the actual active DOMAIN.
         """
         inp,kernel = self._capture_provider(voltage,time_s=time_s,state_id=state_id,
                                             state_kind=state_kind,provider=provider)
@@ -371,7 +380,21 @@ class PlanarEQSOutputBinding:
             raise DepositionError("kernel state identity differs from actual input")
         if kernel.event_basis!="incident_per_gap":
             raise DepositionError("planar EQS output requires per-gap incident event basis")
-        if self._represented_strip or self._multigap_delta or self._disk_node_mask or self._fractional_disk:
+        if self._external_fractional_disk_kernel:
+            # Both charts and exclusion measures are authenticated again
+            # by overlap. Also forbid nominal bounds outside the gap,
+            # even if a hypothetical exterior piece has zero active area.
+            support = self._support
+            b = support.footprint_xy_m
+            for layout in (kernel.source,kernel.receiver):
+                for patch in layout.patches:
+                    if (not isinstance(patch,DiskExcludedPatch)
+                            or patch.disks_uvr_m!=support.disks_uvr_m):
+                        raise DepositionError("external disk kernel differs from resolved disk support")
+                    v = patch.bounds_uv_m
+                    if not all(b[i]<=v[i]<v[i+1]<=b[i+1] for i in (0,2)):
+                        raise DepositionError("external disk kernel patch outside gap bounds")
+        elif self._represented_strip or self._multigap_delta or self._disk_node_mask or self._fractional_disk:
             # This opt-in is the internal exact-delta reference, not an
             # arbitrary external finite-spread or independent-mesh 2D API.
             if kernel.source is not self._source or kernel.receiver is not self._receiver:
@@ -382,8 +405,10 @@ class PlanarEQSOutputBinding:
                 row,col = k.nonzero()
                 if np.any(row % n != col):
                     raise DepositionError("local delta supports exact zero spread only")
-        sr = planar_surface_overlap(kernel.source,self._source)
-        rr = planar_surface_overlap(kernel.receiver,self._receiver)
+        sr = planar_surface_overlap(kernel.source,self._source,
+                                    allow_nonmatching_disk=self._external_fractional_disk_kernel)
+        rr = planar_surface_overlap(kernel.receiver,self._receiver,
+                                    allow_nonmatching_disk=self._external_fractional_disk_kernel)
         flux = a.flux_Hz_m2.ravel()[self._slots % self._plane_size]
         rates = sr.input_event_rates_Hz(flux)
         total_events = _finite(self._source.area_m2@flux,"native event rate")

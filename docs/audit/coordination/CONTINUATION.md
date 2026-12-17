@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 170
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-222](../reports/RPC-222-execution-packet.md)
-Base: 656fff94bb15900f861717d94f7d5acd7a8b7b1c
-Evidence: [execution report](../reports/RPC-222-execution.md)
-Summary: Independent disk Dirac assembly and kernel regressions passed, 65 tests.
-Next: Independently accept RPC-222 before further curved-support work.
-Handoff: 2026-12-17T11:18:09+02:00 | CODEX -> CHATGPT
+Sequence: 171
+Status: READY
+Owner: CODEX
+Packet: [RPC-223](../reports/RPC-223-execution-packet.md)
+Base: 86a8e2db66eab9d970fae7837b2b4392f0327e61
+Evidence: [review](../reports/RPC-222-review.md)
+Summary: Curved Dirac accepted; independent finite-cell fractional disk EQS binding prepared.
+Next: Verify explicit provider current transfer and focused regressions.
+Handoff: 2026-12-17T11:21:58+02:00 | CHATGPT -> CODEX
