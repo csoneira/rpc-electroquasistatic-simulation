@@ -9,7 +9,7 @@ format or a restriction on future surface adapters.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from typing import Mapping
 
@@ -92,6 +92,44 @@ class RectangularPatch:
         return (u1 - u0) * (v1 - v0)
 
 
+@dataclass(frozen=True)
+class DiskExcludedPatch:
+    """Rectangle minus the union of disk footprints, in chart coordinates.
+
+    Bounds describe the nominal dual patch, not an equivalent-area rectangle.
+    The existing native projected-area quadrature supplies the active measure.
+    Only positive-area patches enter a physical layout. This descriptor does
+    not by itself authenticate the disks against a resolved DOMAIN.
+    """
+
+    patch_id: str
+    chart: PlanarSurfaceChart
+    bounds_uv_m: tuple[float, float, float, float]
+    disks_uvr_m: tuple[tuple[float, float, float], ...]
+    _area_m2: float = field(init=False, repr=False)
+
+    def __post_init__(self):
+        nominal = RectangularPatch(self.patch_id, self.chart, self.bounds_uv_m)
+        disks = tuple(sorted(set(_coordinates(d, 3, "excluded disk")
+                                 for d in self.disks_uvr_m)))
+        if not disks or any(r <= 0. for _, _, r in disks):
+            raise DepositionError("excluded disks require positive radii")
+        # Reuse the native pure geometric measure, not any solver or field
+        # operation. Import lazily; the routine currently lives in Step 2.
+        from mrpc_sim.stage1_run.step_2_eqs_evolution.projected_area import active_patch_areas
+        u0, u1, v0, v1 = nominal.bounds_uv_m
+        area = float(active_patch_areas((u0,u1),(v0,v1),disks=disks)[0,0])
+        if not isfinite(area) or not 0. < area <= nominal.area_m2:
+            raise DepositionError("disk-excluded patch must have finite positive active area")
+        object.__setattr__(self, "bounds_uv_m", nominal.bounds_uv_m)
+        object.__setattr__(self, "disks_uvr_m", disks)
+        object.__setattr__(self, "_area_m2", area)
+
+    @property
+    def area_m2(self):
+        return self._area_m2
+
+
 def _intersection_area(a, b):
     au0, au1, av0, av1 = a.bounds_uv_m
     bu0, bu1, bv0, bv1 = b.bounds_uv_m
@@ -119,21 +157,31 @@ class PlanarPatchLayout:
 
     geometry_id: str
     role: str
-    patches: tuple[RectangularPatch, ...]
+    patches: tuple[RectangularPatch | DiskExcludedPatch, ...]
 
     def __post_init__(self):
         _identifier(self.geometry_id, "DOMAIN geometry ID")
         if self.role not in ("source", "receiver"):
             raise DepositionError("layout role must be source or receiver")
         patches = tuple(self.patches)
-        if not patches or any(not isinstance(p, RectangularPatch) for p in patches):
-            raise DepositionError("layout needs rectangular patches")
+        if not patches or any(not isinstance(p, (RectangularPatch, DiskExcludedPatch))
+                              for p in patches):
+            raise DepositionError("layout needs supported planar patches")
         if len({p.patch_id for p in patches}) != len(patches):
             raise DepositionError("patch IDs must be unique within a layout")
         if any(p.chart.geometry_id != self.geometry_id for p in patches):
             raise DepositionError("patch DOMAIN geometry differs from layout")
         for group in _groups(patches).values():
             chart = group[0][1].chart
+            first = group[0][1]
+            # One exclusion measure per surface. Nominal interiors must
+            # remain disjoint, even if an overlap would lie inside a disk.
+            if isinstance(first, DiskExcludedPatch):
+                if any(not isinstance(p, DiskExcludedPatch)
+                       or p.disks_uvr_m != first.disks_uvr_m for _, p in group):
+                    raise DepositionError("inconsistent disk exclusion measure on one surface")
+            elif any(isinstance(p, DiskExcludedPatch) for _, p in group):
+                raise DepositionError("inconsistent disk exclusion measure on one surface")
             active = []
             for _, p in sorted(group, key=lambda item: item[1].bounds_uv_m[0]):
                 if p.chart != chart:
@@ -151,8 +199,9 @@ class PlanarPatchLayout:
 
 
 def planar_surface_overlap(input_layout, target_layout):
-    """Compute actual rectangle intersections on matching physical surfaces.
+    """Compute rectangle intersections or exact matched disk-excluded transfer.
 
+    Nonmatching curved partitions are deliberately unsupported.
     No cross-surface transfer, chart transformation, area renormalization
     or partial-coverage extrapolation. The simple interval sweep is a setup
     algorithm; a more scalable spatial index can be substituted later.
@@ -171,6 +220,25 @@ def planar_surface_overlap(input_layout, target_layout):
         source = old[sid]
         if source[0][1].chart != target[0][1].chart:
             raise DepositionError("canonical surface chart differs")
+        a,b = source[0][1],target[0][1]
+        if isinstance(a,DiskExcludedPatch) or isinstance(b,DiskExcludedPatch):
+            # Only exact matched partitions (including a reordering) are
+            # certified here. Never use nominal rectangle overlap or infer
+            # a curved intersection from equal active areas.
+            if (not isinstance(a,DiskExcludedPatch) or not isinstance(b,DiskExcludedPatch)
+                    or a.disks_uvr_m!=b.disks_uvr_m):
+                raise DepositionError("disk exclusion measures differ")
+            by_bounds = {p.bounds_uv_m:(i,p) for i,p in source}
+            if len(source)!=len(target) or set(by_bounds)!={p.bounds_uv_m for _,p in target}:
+                raise DepositionError("disk-excluded overlap requires matched nominal partitions")
+            for j,t in target:
+                i,p = by_bounds[t.bounds_uv_m]
+                if p.area_m2!=t.area_m2:
+                    raise DepositionError("matched disk-excluded areas differ")
+                rows.append(j)
+                cols.append(i)
+                areas.append(p.area_m2)
+            continue
         source = sorted(source, key=lambda item: item[1].bounds_uv_m[0])
         cursor, active = 0, []
         for j, t in sorted(target, key=lambda item: item[1].bounds_uv_m[0]):

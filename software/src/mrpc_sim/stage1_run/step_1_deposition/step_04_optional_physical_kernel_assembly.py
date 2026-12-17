@@ -23,7 +23,7 @@ from .step_03_optional_deposition_profiles import (
     SeparableOffsetProfile,
 )
 from .step_05_mandatory_physical_kernel import (
-    PlanarSurfaceChart, RectangularPatch, PlanarPatchLayout, PhysicalPlanarKernel,
+    PlanarSurfaceChart, RectangularPatch, DiskExcludedPatch, PlanarPatchLayout, PhysicalPlanarKernel,
 )
 from .step_01_optional_electric_field import _readonly
 
@@ -489,6 +489,8 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
         charts = ((support.source_chart,) if role == "source"
                   else (support.lower_chart, support.upper_chart))
         for patch in layout.patches:
+            if isinstance(patch,DiskExcludedPatch):
+                raise DepositionError("disk-excluded profile assembly is not yet supported")
             if patch.chart not in charts or not _contains(
                     support.footprint_xy_m, patch.bounds_uv_m):
                 raise DepositionError("patch outside derived physical support")

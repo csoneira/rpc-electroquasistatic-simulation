@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 160
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-217](../reports/RPC-217-execution-packet.md)
-Base: b27f0d5f5661b169b4602d4c300990a9ebda1c0b
-Evidence: [execution report](../reports/RPC-217-execution.md)
-Summary: Assembly signature correction passed all 73 focused cases.
-Next: Independently accept RPC-217; review binary 3D disk evidence.
-Handoff: 2026-12-17T10:33:10+02:00 | CODEX -> CHATGPT
+Sequence: 161
+Status: READY
+Owner: CODEX
+Packet: [RPC-218](../reports/RPC-218-execution-packet.md)
+Base: 146e1aca2d16c9d23be43adb0edd617264454b52
+Evidence: [review](../reports/RPC-217-review.md)
+Summary: Binary 3D accepted; disk-excluded physical patch measure prepared.
+Next: Verify analytic areas, matched transfer and existing kernel contracts.
+Handoff: 2026-12-17T10:36:40+02:00 | CHATGPT -> CODEX
