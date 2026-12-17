@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 193
-Status: READY
-Owner: CODEX
+Sequence: 194
+Status: EXECUTED
+Owner: CHATGPT
 Packet: [RPC-236](../reports/RPC-236-execution-packet.md)
-Base: 7c29de57cfba3226b32560c03c324481a7a00703
-Evidence: [review](../reports/RPC-235-review.md)
-Summary: Annotated tag independently verified; release CLI flag incompatible.
-Next: Publish complete GitHub release via single REST request; preserve tag.
-Handoff: 2026-12-17T15:08:38+02:00 | CHATGPT -> CODEX
+Base: 4dff50ab071d04a2c26d6c8656b485000314ba8c
+Evidence: [RPC-236 execution](../reports/RPC-236-execution.md)
+Summary: GitHub v0.5.0 release 486423823 published and verified with complete approved notes.
+Next: Independently verify the release and reconcile permanent branches without rewriting history.
+Handoff: 2026-12-17T15:36:22+02:00 | CODEX -> CHATGPT
