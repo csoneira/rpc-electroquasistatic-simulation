@@ -7,7 +7,7 @@ correlation. Only exported 3D rectangular gas/plate supports are accepted.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import fsum, sqrt
 from types import MappingProxyType
 import warnings
@@ -24,6 +24,7 @@ from .step_03_optional_deposition_profiles import (
 )
 from .step_05_mandatory_physical_kernel import (
     PlanarSurfaceChart, RectangularPatch, DiskExcludedPatch, PlanarPatchLayout, PhysicalPlanarKernel,
+    planar_surface_overlap,
 )
 from .step_01_optional_electric_field import _readonly
 
@@ -460,7 +461,7 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
                              receiver_sides, provenance, validity, state_id,
                              represented_strip=False,fractional_strip=False,
                              node_mask_intervals=None,disk_node_mask_rectangles=None,
-                             fractional_disk=False):
+                             fractional_disk=False,allow_nonmatching_disk=False):
     """Assemble a single-gap offline K with signed per-component accounting.
 
     Caller explicitly maps each component/source to lower or upper receiver
@@ -469,7 +470,11 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
     match centroids. Only per-gap incident normalization is supported here.
     Receiver patches may omit coverage; within-DOMAIN omissions are
     unassigned, outside-DOMAIN fractions escaped. No silent redistribution.
+    Independent disk-excluded delta is an explicit single-gap opt-in:
+    both receiving roles must cover exactly the declared source support.
     """
+    if not isinstance(allow_nonmatching_disk,bool) or (allow_nonmatching_disk and not fractional_disk):
+        raise DepositionError("independent disk delta requires fractional disk support")
     if not isinstance(represented_strip,bool):
         raise DepositionError("represented_strip must be boolean")
     if not isinstance(fractional_strip,bool) or (fractional_strip and not represented_strip):
@@ -513,7 +518,30 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             if any(_positive_overlap(patch.bounds_uv_m,s)
                    for s in support.blocked_xy_rectangles_m):
                 raise DepositionError("patch intersects blocked native disk rectangle")
-    if fractional_disk:
+    disk_fractions = {}
+    if allow_nonmatching_disk:
+        # Relabel only the already authenticated planar lateral chart onto
+        # each parallel receiving interface. No physical frame inference.
+        # Both marginals must close; no renormalization or omitted coverage.
+        for side,chart in (("lower",support.lower_chart),("upper",support.upper_chart)):
+            indices = [i for i,p in enumerate(receiver.patches) if p.chart==chart]
+            if not indices:
+                raise DepositionError("independent disk delta requires both receiving roles")
+            incident = PlanarPatchLayout(source.geometry_id,"receiver",tuple(
+                replace(p,chart=chart) for p in source.patches))
+            receiving = PlanarPatchLayout(receiver.geometry_id,"receiver",tuple(
+                receiver.patches[i] for i in indices))
+            overlap = planar_surface_overlap(incident,receiving,allow_nonmatching_disk=True)
+            T = overlap.density_transfer().tocoo()
+            As,Ar = incident.area_m2,receiving.area_m2
+            columns = [[] for _ in incident.patches]
+            for i,j,w in zip(T.row,T.col,T.data):
+                frac = w*Ar[i]/As[j]
+                if not np.isfinite(frac) or frac<=0.:
+                    raise DepositionError("invalid active disk overlap fraction")
+                columns[j].append((indices[i],frac))
+            disk_fractions[side] = columns
+    elif fractional_disk:
         # Exact Dirac action on the same curved partition only. Nominal
         # bounds identify a patch; the charge density uses active area.
         n = len(source.patches)
@@ -560,11 +588,13 @@ def assemble_planar_profiles(*, domain, gap_id, profiles, source, receiver,
             chart = support.lower_chart if side=="lower" else support.upper_chart
             mass_in = 1. if fractional_disk else averaged_profile_mass(shape,b,support.domain_xy_m)
             fractions = []
-            targets = ((j if side=="lower" else j+n,receiver.patches[j if side=="lower" else j+n]),) if fractional_disk else enumerate(receiver.patches)
-            for i, target in targets:
-                if target.chart != chart:
-                    continue
-                frac = 1. if fractional_disk else averaged_profile_mass(shape,b,target.bounds_uv_m)
+            if allow_nonmatching_disk:
+                candidates = disk_fractions[side][j]
+            else:
+                targets = ((j if side=="lower" else j+n,receiver.patches[j if side=="lower" else j+n]),) if fractional_disk else enumerate(receiver.patches)
+                candidates = ((i,1. if fractional_disk else averaged_profile_mass(shape,b,target.bounds_uv_m))
+                              for i,target in targets if target.chart==chart)
+            for i,frac in candidates:
                 if frac < 0.:
                     raise DepositionError("negative receiver fraction")
                 if frac:
