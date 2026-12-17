@@ -70,7 +70,7 @@ For the open scientific research and validation backlog, see [Scientific limitat
 
 Development coordination and audit records are indexed in [docs/audit/](docs/audit/README.md). Agents must explicitly read the [protocol](docs/audit/coordination/AGENTS.md) and [current handover](docs/audit/coordination/CONTINUATION.md); no root-level agent instructions are required by the simulator.
 
-## Modular microphysics workflow (v0.5.0 development)
+## Modular microphysics workflow (v0.5.0 release candidate)
 
 The mandatory input interface exposes the electrical state and resolved DOMAIN
 geometry. The mandatory output interface accepts a signed physical surface
@@ -162,7 +162,7 @@ The adapter is currently an explicit snapshot/export path, not an
 automatic solver callback. The 3D exporter uses the model's actual resolved
 region extents, disk cylinders and clipped y bounds. Finite-thickness copper and paint films, and supported silver frame and
 frame_cross patterns, are exported as clipped physical regions using the
-existing geometry helpers. Overlay regression verification is pending.
+existing geometry helpers. Supported overlay regression cases have been verified.
 3D irradiation remains uniform as in the current production solver.
 
 ### Ordered implementation modules
@@ -176,18 +176,16 @@ Names explicitly identify mandatory interfaces and optional intermediate impleme
 
 | Prefix | Stage | Interface status | Implementation |
 | --- | --- | --- | --- |
-| `step_00_mandatory_` | Input interface | Mandatory | `step_00_mandatory_state.py` and `step_00_mandatory_domain_geometry.py`: numerical snapshot and resolved 2D/supported 3D DOMAIN export; `step_00_mandatory_fields.py`: common coordinate sampler; `step_00_mandatory_input.py`: shared actual-model state capture; 3D electrode overlay export verified; finite-feed metadata and centered/off-center actual-model equivalence verified; automatic solver callback pending |
-| `step_01_optional_` | Electrical preprocessing | Optional, replaceable | `step_01_optional_electric_field.py`, `step_01_optional_source_activity.py`: signed numerical gap field and absolute magnitude (V/m), polarity and separate current/Jacobian work masks; no nominal-field dependency (verified); runtime integration pending |
-| `step_02_optional_` | Charge response | Optional, replaceable | Physical-field SI interface and derivative dq/d(abs(E)); normalized charge models removed and verified; deposition/Jacobian physical-coordinate migration implemented (CI pending) |
-| `step_03_optional_` | Deposition profiles | Optional, replaceable | Planned |
-| `step_04_optional_` | Physical kernel assembly | Optional, replaceable | Planned |
-| `step_05_mandatory_` | Output interface | Mandatory | `step_05_mandatory_physical_kernel.py` and `step_05_mandatory_kernel_projection.py`: physical planar K contract and transfer primitives; final geometry/solver binding pending |
-| `visualize_optional_` | Visualization | Optional, read-only | Planned unified inspection |
+| `step_00_mandatory_` | Input interface | Mandatory | Actual-model DOMAIN/state/field access, numerical gap geometry, ordinary/split snapshots and lightweight local sampling for supported cases |
+| `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Signed gap field, physical magnitude (V/m), polarity and source-work masks |
+| `step_02_optional_` | Charge response | Optional, replaceable | Absolute-field response and physical derivative; normalized charge models retired |
+| `step_03_optional_` | Deposition profiles | Optional, replaceable | Signed source-indexed Dirac, tabulated and separable continuous intrinsic profiles |
+| `step_04_optional_` | Physical kernel assembly | Optional, replaceable | Scoped rectangular integration, exact obstructed Dirac assembly, restricted offline tabulated disk integration |
+| `step_05_mandatory_` | Output interface | Mandatory | Physical K, conservative overlap, matched full/structured/direct evaluations, explicit independent finite-cell and descriptor-aware disk EQS binding |
+| `visualize_optional_` | Visualization | Optional, read-only | Unified inspection remains planned |
 
-The shared physical K contract can also be constructed by physical kernel
-assembly or an external user. Existing deposition modules remain the active
-runtime until their migration is verified; this is the approved development
-architecture, not a claim that the full new pipeline is operational.
+The new numerical interfaces are implemented and covered by scoped regression tests. Existing production execution and its supported physical configurations remain distinct from explicit reference and experimental microphysics paths. Independent external kernels are explicit evaluations, not automatically selected implicit solver callbacks. Arbitrary curved finite-spread integration, independent multigap external providers, additional extruded/clipped adapters and runtime selection are deferred. The pre-version full suite passed 1,295 tests; the sole reference-provenance failure is being resolved through genuine release-specific regeneration. See the [release convergence plan](docs/release/V050_CONVERGENCE.md).
+
 See the [scientific and numerical specification](docs/research/MICROPHYSICS_ARCHITECTURE.md)
 and [development roadmap](docs/research/DEVELOPMENT_ROADMAP.md).
 

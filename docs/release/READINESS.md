@@ -1,6 +1,10 @@
 # Production readiness and release decision
 
-## Current development decision (2026-12-16)
+## Current development decision (2026-12-17)
+
+Proposed v0.5.0: feature freeze after RPC-225. [RPC-227 consolidated regression](../audit/reports/RPC-227-execution.md) independently certified the frozen simulation digest and reported 1,295 passes and one strict Example 01 provenance failure. The [release convergence plan](V050_CONVERGENCE.md) is authoritative for the outstanding gates. Reference regeneration under final version metadata, exact final cross-version verification, distribution checks and explicit release approval remain required. All fourteen scientific limitations retain their open broader scope. The historical ledger and the previous numerical campaign below are retained; they are not current release gates.
+
+## Previous development decision (2026-12-16)
 
 Proposed v0.4.0: the bounded finite-feed 2D numerical reliability campaign is accepted at scientific revision `b793cf902ee1912b6d97802aad8a3cd83a859eca`, digest `bf0cd3e0eedbfadd71a67c5f5f93f80a39a234f6b72237e80445cee9c6fe3f58`. See [RPC-149 consolidated acceptance](../audit/reports/RPC-149-review.md) and [current scientific limitations](../research/SCIENTIFIC_LIMITATIONS.md). R1/R2 and R3 have new scoped evidence: complete unseeded 11,000 s experimental grouped split cycle, controlled shutdown correction, 6,210 exact current/energy certificates, 170 matched accuracy gates and nine observed-order gates passed. Broader finite-feed/3D operation, product-store split histories, physical equilibrium and experimental validation remain restricted. No default-policy change. Versioned candidate preparation and final-version reference/CI, test promotion and explicit user-approved release integration/tagging remain required. The ledger below records historical decisions and evidence, not the current development gate dispositions.
 

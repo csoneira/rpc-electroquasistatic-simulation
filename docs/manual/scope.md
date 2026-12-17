@@ -12,6 +12,10 @@ where the deposition term depends on irradiation and a phenomenological charge-d
 
 Representative direct-electrode 2D and bounded passive 2D/3D reference workflows have been verified. The software regression and representative numerical-equivalence checks establish preservation of the tested implementation behavior, not experimental validity of every available study.
 
+## Modular microphysics (v0.5.0 candidate)
+
+The physical charge response now uses absolute electric field, with SI field knots and physical derivatives. Normalized-field charge configurations are not supported; migrate only with an explicitly justified physical calibration. The modular input, deposition-profile, physical-kernel and output interfaces have scoped numerical verification, including independent planar/disk-excluded supports. External kernel and descriptor evaluations are explicit, not general implicit solver callbacks or new default runtime modes. Restricted tabulated disk endpoint integration is offline; excluded receiving mass is unassigned, not a validated spacer transport or sidewall-deposition law. Consult the [release plan](../release/V050_CONVERGENCE.md) and [full scientific limitations](../research/SCIENTIFIC_LIMITATIONS.md) for the exact scope.
+
 ## Important limitations
 
 - One compact native finite-feed 2D cycle has passed independent discrete conservation and matched three-level temporal verification using experimental grouped split storage and growth settings. General finite-feed operation, other switching waveforms and default-policy accuracy remain experimental.
