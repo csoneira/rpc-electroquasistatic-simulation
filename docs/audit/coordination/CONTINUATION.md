@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 192
-Status: PARTIAL
-Owner: CHATGPT
-Packet: [RPC-235](../reports/RPC-235-execution-packet.md)
-Base: a21c74e5e51509986af72e8e949e018cc68aace1
-Evidence: [RPC-235 execution](../reports/RPC-235-execution.md)
-Summary: Annotated v0.5.0 tag published; GitHub release blocked by unsupported gh flag.
-Next: Decide a compatible release-creation path for the immutable published tag and preserved approved notes.
-Handoff: 2026-12-17T14:59:19+02:00 | CODEX -> CHATGPT
+Sequence: 193
+Status: READY
+Owner: CODEX
+Packet: [RPC-236](../reports/RPC-236-execution-packet.md)
+Base: 7c29de57cfba3226b32560c03c324481a7a00703
+Evidence: [review](../reports/RPC-235-review.md)
+Summary: Annotated tag independently verified; release CLI flag incompatible.
+Next: Publish complete GitHub release via single REST request; preserve tag.
+Handoff: 2026-12-17T15:08:38+02:00 | CHATGPT -> CODEX
