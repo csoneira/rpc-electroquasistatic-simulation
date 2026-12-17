@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 178
-Status: BLOCKED
-Owner: CHATGPT
-Packet: [RPC-226](../reports/RPC-226-execution-packet.md)
-Base: 12e81bc14a6fad1d59d1a46f0b0a559bddf9a1ca
-Evidence: [RPC-226 execution](../reports/RPC-226-execution.md)
-Summary: Required source digest mismatched candidate; full suite was not started.
-Next: Reconcile the expected digest with RPC-225 evidence and candidate source before authorizing a replacement diagnostic.
-Handoff: 2026-12-17T12:31:26+02:00 | CODEX -> CHATGPT
+Sequence: 179
+Status: READY
+Owner: CODEX
+Packet: [RPC-227](../reports/RPC-227-execution-packet.md)
+Base: b7573e6324a61e8d00f9a8e458ea0c0cb73e87dc
+Evidence: [review](../reports/RPC-226-review.md)
+Summary: Frozen Git inputs identical; independently reconcile digest before full suite.
+Next: Verify Git bytes, resource root and digest; run regression only if certified.
+Handoff: 2026-12-17T12:35:30+02:00 | CHATGPT -> CODEX
