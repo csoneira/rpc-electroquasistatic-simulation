@@ -26,25 +26,25 @@ def test_avalanche_charge_positive():
 def test_rate_loading_is_explicitly_flux_times_deposited_charge():
     cfg = load_shared_default_config()
     flux = 1234.5
-    ratio = np.array([0.8, 1.0, 1.1])
-    q = deposited_charge_per_event_C(ratio, cfg)
-    j = current_density_A_cm2(flux, ratio, cfg)
+    field = np.array([8e6, 1e7, 1.1e7])
+    q = deposited_charge_per_event_C(field, cfg)
+    j = current_density_A_cm2(flux, field, cfg)
     assert np.allclose(j, flux * q)
 
 
 def test_constant_charge_model_has_no_field_dependence():
     cfg = deepcopy(load_shared_default_config())
     cfg["rate_loading"]["deposited_charge_model"] = "constant"
-    ratio = np.array([0.1, 0.7, 1.0, 1.5])
-    q = deposited_charge_per_event_C(ratio, cfg)
+    field = np.array([1e6, 7e6, 1e7, 1.5e7])
+    q = deposited_charge_per_event_C(field, cfg)
     assert np.allclose(q, q[0])
 
 
 def test_tabulated_charge_model_interpolates_empirical_q_values():
     cfg = deepcopy(load_shared_default_config())
-    cfg["rate_loading"]["deposited_charge_model"] = "tabulated"
-    cfg["rate_loading"]["tabulated"] = {
-        "E_over_E0": [0.5, 1.0, 1.5],
+    cfg["rate_loading"]["deposited_charge_model"] = "tabulated_absolute_field"
+    cfg["rate_loading"]["tabulated_absolute_field"] = {
+        "E_abs_V_m": [0.5, 1.0, 1.5],
         "q_pC": [1.0, 3.0, 5.0],
     }
     q = deposited_charge_per_event_C(np.array([0.75, 1.25]), cfg)
@@ -55,14 +55,14 @@ def test_alice_250um_empirical_charge_is_tabulated_in_absolute_field():
     cfg = deepcopy(load_config("software/tests/fixtures/configs/validation/physics/test_physics_charge_models.json"))
     cfg["rate_loading"]["deposited_charge_model"] = "alice_250um_empirical"
 
-    # At 2.4 kV across one 0.25 mm gap, E0 = 96 kV/cm.
+    # 96 kV/cm actual field, independent of the configured voltage.
     cfg["electrical"]["voltage_per_gap_V"] = 2400
-    q_96 = deposited_charge_per_event_C(np.array([1.0]), cfg)[0]
+    q_96 = deposited_charge_per_event_C(np.array([9.6e6]), cfg)[0]
 
-    # The same absolute 96 kV/cm field at a 2.8 kV nominal point has E/E0 = 96/112.
+    # The same actual field at a different nominal operating point.
     cfg["electrical"]["voltage_per_gap_V"] = 2800
     q_same_absolute_field = deposited_charge_per_event_C(
-        np.array([96.0 / 112.0]),
+        np.array([9.6e6]),
         cfg,
     )[0]
 
@@ -70,21 +70,21 @@ def test_alice_250um_empirical_charge_is_tabulated_in_absolute_field():
     assert np.isclose(q_same_absolute_field, q_96)
 
 
-def test_alice_250um_empirical_derivative_is_with_respect_to_field_ratio():
+def test_alice_250um_empirical_derivative_is_with_respect_to_physical_field():
     cfg = deepcopy(load_config("software/tests/fixtures/configs/validation/physics/test_physics_charge_models.json"))
     cfg["rate_loading"]["deposited_charge_model"] = "alice_250um_empirical"
     cfg["electrical"]["voltage_per_gap_V"] = 2400
 
     # 98 kV/cm lies halfway between the 96 and 100 kV/cm table entries.
-    ratio = np.array([98.0 / 96.0])
-    q, dq_dratio = deposited_charge_and_derivative_C(ratio, cfg)
+    field = np.array([9.8e6])
+    q, dq_dfield = deposited_charge_and_derivative_C(field, cfg)
     q96 = 0.19819410680415672
     q100 = 0.21475703256484904
     expected_q_pC = 0.5 * (q96 + q100)
-    expected_dq_dratio_pC = (q100 - q96) / 4.0 * 96.0
+    expected_dq_dfield_pC = (q100 - q96) / 4e5
 
     assert np.isclose(q[0] / 1e-12, expected_q_pC)
-    assert np.isclose(dq_dratio[0] / 1e-12, expected_dq_dratio_pC)
+    np.testing.assert_allclose(dq_dfield[0] / 1e-12, expected_dq_dfield_pC, rtol=1e-12, atol=0.)
 
 
 def test_alice_250um_empirical_uses_shared_field_endpoint_rules():
@@ -94,7 +94,7 @@ def test_alice_250um_empirical_uses_shared_field_endpoint_rules():
 
     from mrpc_sim.stage1_run.step_1_deposition.rate_loading import ChargeClosureDomainWarning
     with pytest.warns(ChargeClosureDomainWarning, match="112 kV/cm"):
-        q, dq = deposited_charge_and_derivative_C(np.array([0.5, 1.5]), cfg)
+        q, dq = deposited_charge_and_derivative_C(np.array([4.8e6, 1.44e7]), cfg)
     assert np.allclose(q / 1e-12, [0.0, 0.5030107124729517])
     assert np.allclose(dq, 0.0)
 
@@ -103,10 +103,10 @@ def test_tabulated_charge_models_preserve_multidimensional_field_shape():
     cfg = deepcopy(load_config("software/tests/fixtures/configs/validation/physics/test_physics_charge_models.json"))
     cfg["rate_loading"]["deposited_charge_model"] = "alice_250um_empirical"
     cfg["electrical"]["voltage_per_gap_V"] = 2400
-    ratio = np.array([[92.0 / 96.0, 1.0], [104.0 / 96.0, 112.0 / 96.0]])
-    q, dq = deposited_charge_and_derivative_C(ratio, cfg)
-    assert q.shape == ratio.shape
-    assert dq.shape == ratio.shape
+    field = np.array([[9.2e6, 9.6e6], [1.04e7, 1.12e7]])
+    q, dq = deposited_charge_and_derivative_C(field, cfg)
+    assert q.shape == field.shape
+    assert dq.shape == field.shape
     assert np.allclose(
         q / 1e-12,
         [

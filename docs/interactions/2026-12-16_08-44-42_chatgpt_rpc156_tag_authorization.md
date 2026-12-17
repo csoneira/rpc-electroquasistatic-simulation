@@ -1,0 +1,3 @@
+# RPC-156 | ChatGPT -> Codex | 2026-12-16T08:44:42+02:00
+
+User selected project 2 and requested continuation from the remote handover. Read pinned develop bootstrap, adapter, rules, live #65, RPC-155 packet/review and release approval; verified shared protocol v2.0.1 matches MINGO. Main CI all green including Pages deployment. Accepted exact numerical and distribution logs, main/test tree equality, product identity against develop, zero open PRs and absent exact tag ref. Published [review](../audit/reports/RPC-156-review.md) and [bounded tag packet](../audit/reports/RPC-156-execution-packet.md). Tag only; ChatGPT retains subsequent branch reconciliation. No scientific changes or additional execution. Handoff #66 READY.

@@ -1,0 +1,3 @@
+# RPC-184 — verify repaired native binding before lightweight integration
+
+Owner CHATGPT. Review [RPC-183](RPC-183-review.md). Verify exact push CI for repaired native binding (19 native cases, 208 microphysics expected). Inspect both logs, repair demonstrated defects without weakening tests. Only after acceptance separate lightweight exact local action from diagnostic kernel materialization and bind trusted trial state without extra dense copies. Retain existing solver paths until measured equivalence, all charge/derivative and support conventions, provenance, reference hashes and limitations. No unsupported nonlocal 3D runtime, new science claims, release or production data mutation. Publish handover.

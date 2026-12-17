@@ -2,7 +2,33 @@
 
 All official releases follow [Semantic Versioning 2.0.0](https://semver.org/). The authoritative released revision is the immutable Git tag; scientific provenance is recorded independently in the result manifests.
 
-## 0.4.0 (proposed, unreleased)
+## 0.5.0 (proposed, unreleased)
+
+Modular microphysics and conservative deposition architecture. Feature freeze established after RPC-225; [release gates](docs/release/V050_CONVERGENCE.md) remain pending until final acceptance.
+
+### Added and changed
+
+- Unified DOMAIN-scoped numerical input, actual operation and ordinary/split state snapshots, SI coordinate access and native gap descriptors for supported 2D and 3D models.
+- Physical absolute-field charge response and derivatives, with separation of per-event response, profiles, physical K and irradiation. Retired normalized-field charge laws, including compatibility adapters.
+- Signed species-aware planar kernels, independent source and receiver overlaps, conservative event/current transfer and exact Dirac descriptor reassembly.
+- Explicit matched full, structured and direct native deposition evaluations, multigap and supported binary/fractional 2D and disk 3D support, including focused current/Jacobian/trajectory comparisons. These do not imply arbitrary geometry coverage or a new production runtime mode.
+- Explicit single-gap external finite-cell and descriptor-aware Dirac output for fractional disk geometries, plus restricted offline tabulated curved endpoint integration. General curved finite-spread integration, spacer-side transport and external implicit derivatives remain unsupported.
+- Polygon WORLD rasterization and critical mesh roundoff corrections; local-first bounded verification with hosted cross-version and distribution release gates.
+
+### Compatibility
+
+- Incompatible pre-1.0 change: configurations using the former rate_loading.deposited_charge_model = "tabulated" and normalized E/E0 knots must use a reviewed physical-field table with model "tabulated_absolute_field", E_abs_V_m (V/m) and q_pC. Choose a physically justified absolute field calibration; no implicit normalization or reinterpretation of measured tables. Physical derivative API fields now use derivatives with respect to actual field magnitude, not normalized field.
+- Existing named proposals, physical/computational setups, empirical closure CSVs, Make/CLI and GUI files are unchanged versus v0.4.0; resolved-plan equivalence and final integration checks remain required. New developer interfaces are scoped; no generic external interchange format or automatic implicit integration is promised.
+- Historical stores retain their producing revision and digest. Use compatible source for strict analysis or resume. Example 01 must be genuinely regenerated under final 0.5.0 package metadata; do not rewrite old provenance.
+
+### Verification and limitations
+
+- [RPC-227](docs/audit/reports/RPC-227-execution.md): independently certified frozen input digest, 1,295 passes, one known strict Example 01 reference digest failure, five warnings. This is a pre-version diagnostic checkpoint, not final release acceptance. [RPC-228](docs/audit/reports/RPC-228-execution.md) genuinely regenerated Example 01 under version 0.5.0; exact producing revision `e110d13dd5cb80e5c2ac69d73ce4bd1333992079`, simulation-input digest `6ca925c1df807e7a3758d6186887079d731f81790687edd7c01265bed2839bcd`. All previously approved numerical comparison bounds passed, including maximum history-potential difference 4.239e-10 V, central-field difference 4.245e-13 kV/cm, exact times and all ten displayed values; unchanged strict relocated analysis passed. [RPC-229](docs/audit/reports/RPC-229-execution.md) verified all six published reference hashes, exact resolved plans (30 proposals / 546 points) and 1,296/1,296 final-version local tests (five warnings). Hosted cross-version, distribution and promotion gates remain required.
+- Preserve all fourteen [scientific limitations](docs/research/SCIENTIFIC_LIMITATIONS.md). No experimental validation, general active 3D certification, continuum peak convergence, new calibration or solver-default change is implied. Final exact producer/reference hashes and release acceptance will be recorded before publication.
+
+## 0.4.0
+
+Released at the immutable tag v0.4.0 (commit `590f34362e1714c8fc4c6d3914689ab5237ec5ae`). Earlier preparatory evidence below remains historical.
 
 ### Fixed
 

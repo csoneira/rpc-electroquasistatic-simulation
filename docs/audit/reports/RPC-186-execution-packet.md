@@ -1,0 +1,3 @@
+# RPC-186 — review measured local action performance
+
+Owner CHATGPT. Review [RPC-185](RPC-185-review.md). Verify exact push CI including benchmark test (221 microphysics expected); inspect both logs and all 16 JSON cases per interpreter. Record numerical errors, timing medians/ranges, allocation peaks and setup cost by baseline, dimension, state, flux and resolution. No speed claim from suite time or tracemalloc as RSS. Correct demonstrated defects; if overhead relative to optimized 3D warrants, optimize bounded structural/numerical work before considering runtime integration. Retain all verified conventions, existing solver paths, provenance, references and limitations. No release or production data mutation. Publish handover.

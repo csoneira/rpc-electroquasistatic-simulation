@@ -1,0 +1,12 @@
+# RPC-190 — executable coverage reconciliation
+
+Owner CODEX. Dispatch only from live handover #104 READY. Exact numerical candidate 17d7461544e7949cfbec5ae439158c6de1aeb9ea; [review](RPC-189-review.md). One bounded local execution, correcting invocation only. No scientific source edits, installs, benchmark rerun, hosted dispatch, production changes or promotion.
+
+Use registered detached audit worktree, same /usr/bin/python3 environment, actual READY owner/sequence and current remote develop, expected parent 70cbc7fd92e2b589ffbcb9feb3922624a6bdf161, candidate ancestry and unchanged protected software/src, software/tests, software/benchmarks, configs and pyproject.toml between candidate and control. Verify registration and clean tracked/untracked/ignored state, preserve principal checkout/stashes. Require exact detached candidate already present. Fetch without pruning. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute candidate software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Use fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc190-<Bucharest timestamp>. Set BASE to verified remote control SHA, ART to fresh absolute external directory, PY=/usr/bin/python3. From worktree root export committed driver, then execute once:
+
+```sh
+git show "$BASE:docs/audit/tools/rpc190_coverage.py" > "$ART/rpc190_coverage.py"
+"$PY" -B "$ART/rpc190_coverage.py" --art "$ART" > "$ART/driver.log" 2>&1
+```
+
+No shell expansion needed inside driver. It checks prior hashes, exact candidate/import/digest, explicit collection counts and node difference, runs only 31 omitted tests, summarizes retained 16 benchmark cases without executing benchmark, checks worktree cleanliness. Record exit, monotonic elapsed and hashes of driver/logs/status/coverage/summary. If any failure, preserve partial evidence, stop; no retry or repair. A successful driver must report 229 combined non-benchmark tests and 31 newly passed. Report per-case native/action ratios (particularly ordinary 3D), prior/new action medians/peaks/setup; no RSS or campaign claim. Target 3 min, review/stop by 5 min, do not terminate active writer. Recheck exact remote head. Publish RPC-190-execution.md, unique exchange and sequence 105 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp. Return for review.

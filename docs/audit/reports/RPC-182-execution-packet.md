@@ -1,0 +1,3 @@
+# RPC-182 — verify descriptor-aware output and advance actual binding
+
+Owner CHATGPT. Review [RPC-181](RPC-181-review.md). Verify exact push CI for 12 Stage 05 cases (189 microphysics expected); inspect both logs and correct demonstrated defects without weakening tests. Then advance one bounded missing actual-model binding: exact local physical receiver-to-EQS-node mapping, with actual source support and flux, or explicit 2D represented-strip reduction preserving historical Gaussian/interception. Preserve descriptor correlation, species accounting, signed current and zero-field/Jacobian conventions. No unsupported 3D nonlocal runtime, obstacle approximation, production data change, new transport claims, reference bypass or release. Publish handover.

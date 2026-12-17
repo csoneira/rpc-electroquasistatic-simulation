@@ -201,10 +201,10 @@ def _effective_qeg_parameters(cfg, spec):
 
 
 def evaluate_charge_closure(
-    E_over_E0,
+    E_abs_V_m,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Evaluate q_dep and dq_dep/d(E/E0) for the configured closure.
+    """Evaluate q_dep and dq_dep/d|E| (C m/V) for the configured closure.
 
     Built-in repository closures are checked against the controlled provenance
     registry. Runtime models registered through ``register_deposited_charge_model``
@@ -233,7 +233,7 @@ def evaluate_charge_closure(
         if spec.table_file:
             rate_loading[implementation_model] = _effective_qeg_parameters(cfg, spec)
         evaluation_cfg = {**cfg, "rate_loading": rate_loading}
-    return deposited_charge_and_derivative_C(E_over_E0, evaluation_cfg)
+    return deposited_charge_and_derivative_C(E_abs_V_m, evaluation_cfg)
 
 
 def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
@@ -250,7 +250,11 @@ def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
         **cfg.get("rate_loading", {}), "tabulated_qEg_lut": table_config,
     }}
     context = _qeg_table_context(evaluation_cfg, closure_id)
-    gaps, pressures, _, gap_mm, pressure, nominal_field = context
+    gaps, pressures, _, gap_mm, pressure = context
+    voltage = float(cfg["electrical"]["voltage_per_gap_V"])
+    nominal_field = voltage / gap_mm / 100.
+    if not np.isfinite(nominal_field) or nominal_field <= 0.:
+        raise ValueError("nominal field must be finite and positive for scope diagnostics")
     messages = []
     if _qeg_axis_outside(gap_mm, gaps):
         mode = policy.get("gap_outside", "clamp")
@@ -286,17 +290,17 @@ def charge_closure_scope_warnings(cfg: dict) -> tuple[str, ...]:
     return tuple(messages)
 
 
-def evaluate_active_charge_closure(E_over_E0, cfg: dict, blocked_columns):
+def evaluate_active_charge_closure(E_abs_V_m, cfg: dict, blocked_columns):
     """Evaluate the physical closure only at active source locations."""
-    ratio = np.asarray(E_over_E0, dtype=float)
+    field = np.asarray(E_abs_V_m, dtype=float)
     blocked = np.asarray(blocked_columns, dtype=bool)
-    if ratio.shape != blocked.shape:
+    if field.shape != blocked.shape:
         raise ValueError("charge-closure field and blocked mask must share shape")
-    charge = np.zeros_like(ratio)
-    derivative = np.zeros_like(ratio)
+    charge = np.zeros_like(field)
+    derivative = np.zeros_like(field)
     active = ~blocked
     if np.any(active):
-        charge[active], derivative[active] = evaluate_charge_closure(ratio[active], cfg)
+        charge[active], derivative[active] = evaluate_charge_closure(field[active], cfg)
     return charge, derivative
 
 

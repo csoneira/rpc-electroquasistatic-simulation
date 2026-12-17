@@ -93,8 +93,8 @@ def test_below_threshold_receiver_is_not_classified_as_charge_conserving(dimensi
     )
 
     model = planar_model(dimension, 2, active=True)
-    model.cfg["rate_loading"]["tabulated"] = {
-        "E_over_E0": [0.0, 0.8, 1.0], "q_pC": [0.0, 0.0, 30.0],
+    model.cfg["rate_loading"]["tabulated_absolute_field"] = {
+        "E_abs_V_m": [0.0, 4.8e6, 6e6], "q_pC": [0.0, 0.0, 30.0],
     }
     seed = model.initial_state()
     assert model.deposition_result(seed).kernel.K_sigma_C_m2_per_event.nnz == 0

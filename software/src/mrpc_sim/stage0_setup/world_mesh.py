@@ -178,6 +178,33 @@ def _region_mask(region: WorldRegion2D, X: np.ndarray, Z: np.ndarray) -> np.ndar
                 f"circle region {region.region_id!r} requires positive radius_m"
             )
         return (X - cx) ** 2 + (Z - cz) ** 2 <= radius**2
+    if geometry_type == "convex_polygon":
+        vertices = np.asarray(region.geometry.get("vertices_m"), dtype=float)
+        if (vertices.ndim != 2 or vertices.shape[0] < 3 or vertices.shape[1] != 2
+                or np.any(~np.isfinite(vertices))):
+            raise WorldDefinitionError(
+                f"convex polygon region {region.region_id!r} requires finite Nx2 vertices_m"
+            )
+        # Match WorldRegion2D.contains_point's orientation-independent
+        # half-plane test and its edge-scaled cross-product tolerance.
+        # Apply the resolved bounds too: a clipped region is not the
+        # entire original polygon. Use O(mesh size) temporary storage.
+        edges = np.roll(vertices, -1, axis=0) - vertices
+        edge_scale = max(float(np.max(np.linalg.norm(edges, axis=1))), 1e-30)
+        atol_m = 1e-15
+        tol = atol_m * edge_scale
+        b = region.bounds
+        bounds_mask = (
+            (X >= b.x_min_m - atol_m) & (X <= b.x_max_m + atol_m)
+            & (Z >= b.z_min_m - atol_m) & (Z <= b.z_max_m + atol_m)
+        )
+        positive = bounds_mask.copy()
+        negative = bounds_mask.copy()
+        for (vx, vz), (ex, ez) in zip(vertices, edges):
+            cross = ex * (Z - vz) - ez * (X - vx)
+            positive &= cross >= -tol
+            negative &= cross <= tol
+        return positive | negative
     raise WorldDefinitionError(
         f"unsupported WORLD geometry type {geometry_type!r} "
         f"for region {region.region_id!r}"

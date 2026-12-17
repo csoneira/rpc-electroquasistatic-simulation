@@ -264,8 +264,8 @@ def test_invalid_gap_field_error_controls(setting):
 
 def test_masked_charge_closure_never_evaluates_inactive_fields():
     from mrpc_sim.stage1_run.step_1_deposition.charge_closures import evaluate_active_charge_closure
-    cfg = {"rate_loading": {"deposited_charge_model": "tabulated",
-                            "tabulated": {"E_over_E0": [0.0, 1.0], "q_pC": [0.0, 20.0]}}}
+    cfg = {"rate_loading": {"deposited_charge_model": "tabulated_absolute_field",
+                            "tabulated_absolute_field": {"E_abs_V_m": [0.0, 1.0], "q_pC": [0.0, 20.0]}}}
     charge, derivative = evaluate_active_charge_closure(
         np.array([[0.5, np.nan, np.inf]]), cfg, np.array([[False, True, True]])
     )
@@ -619,8 +619,8 @@ def test_stationary_locally_unanchored_modes_are_not_silently_accepted(dimension
     spec = planar_spec(dimension, 2, active=True)
     spec.cfg[f"temporal{dimension.lower()}"]["stationary"] = {"linear_solver": linear_solver}
     if closure == "threshold":
-        spec.cfg["rate_loading"]["tabulated"] = {
-            "E_over_E0": [0.0, 0.8, 1.0], "q_pC": [0.0, 0.0, 30.0],
+        spec.cfg["rate_loading"]["tabulated_absolute_field"] = {
+            "E_abs_V_m": [0.0, 4.8e6, 6e6], "q_pC": [0.0, 0.0, 30.0],
         }
     elif closure == "constant":
         spec.cfg["rate_loading"].update(
@@ -628,8 +628,8 @@ def test_stationary_locally_unanchored_modes_are_not_silently_accepted(dimension
             reference_charge={"source": "fixed_pC", "value_pC": 20.0},
         )
     else:
-        spec.cfg["rate_loading"]["tabulated"] = {
-            "E_over_E0": [0.0, 0.1], "q_pC": [0.0, 20.0],
+        spec.cfg["rate_loading"]["tabulated_absolute_field"] = {
+            "E_abs_V_m": [0.0, 6e5], "q_pC": [0.0, 20.0],
         }
     model = simulation.build_model(spec)
     seed = model.initial_state()

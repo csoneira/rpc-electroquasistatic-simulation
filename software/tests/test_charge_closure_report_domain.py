@@ -59,10 +59,10 @@ def test_unequal_contributing_curve_support_uses_intersection(monkeypatch):
               ("field_kV_cm", float), ("q_pC_per_gap", float)])
     monkeypatch.setattr(report, "_table_for_spec", lambda *args: table)
 
-    def evaluate(ratio, cfg):
-        fields = ratio * cfg["electrical"]["voltage_per_gap_V"] / cfg["geometry"]["gap_mm"] / 100.
+    def evaluate(field, cfg):
+        fields = field / 1e5
         assert np.max(fields) <= 150. + 1e-10
-        return np.zeros_like(ratio), np.zeros_like(ratio)
+        return np.zeros_like(field), np.zeros_like(field)
 
     monkeypatch.setattr(report, "evaluate_charge_closure", evaluate)
     metadata, arrays = _product(cfg, [100.0])

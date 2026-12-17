@@ -70,6 +70,125 @@ For the open scientific research and validation backlog, see [Scientific limitat
 
 Development coordination and audit records are indexed in [docs/audit/](docs/audit/README.md). Agents must explicitly read the [protocol](docs/audit/coordination/AGENTS.md) and [current handover](docs/audit/coordination/CONTINUATION.md); no root-level agent instructions are required by the simulator.
 
+## Modular microphysics workflow (v0.5.0 release candidate)
+
+The mandatory input interface exposes the electrical state and resolved DOMAIN
+geometry. The mandatory output interface accepts a signed physical surface
+deposition kernel K in C/(event m²). Every intermediate physics operation is
+independently replaceable.
+
+```text
+        EQS: accepted or trial electrical state, resolved DOMAIN
+                              |
+                              v
+     +-------------------------------------------------------+
+     | 00  INPUT INTERFACE                       MANDATORY   |
+     | HV(t), Phi(t,x,y), V(t,x,y,z), DOMAIN geometry          |
+     +------------------------+------------------------------+
+                              |
+                              v
+     .-------------------------------------------------------.
+     | REPLACEABLE MICROPHYSICS (strictly inside DOMAIN)      |
+     |                                                       |
+     | 01  Electrical preprocessing                          |
+     |     x,y,z coordinates; geometry-independent           |
+     |                         |  E(x,y), local conditions   |
+     | User fields ----------->+                             |
+     |                         v                             |
+     | 02  Charge response / q(E) LUT                        |
+     |     x,y coordinates; geometry-independent             |
+     |                         |  q(x,y), profile parameters |
+     | Custom q(E) or q(x,y) -->+                             |
+     |                         v                             |
+     | 03  Deposition profiles                               |
+     |     f_g(delta x,delta y; x,y); geometry-independent    |
+     |                         |  local signed profiles      |
+     | User profiles/tables -->+                             |
+     |                         v                             |
+     | 04  Physical kernel assembly                          |
+     |     distributes profiles over DOMAIN surfaces         |
+     |                         |                             |
+     '-------------------------|-----------------------------'
+                               v
+     External microscopic ---> physical K on any valid mesh
+     simulator or fixed K      |
+                               v
+     +-------------------------------------------------------+
+     | 05  OUTPUT INTERFACE                      MANDATORY   |
+     | Validate physical K; conservative transfer; accounting |
+     | Exact zero-spread fast path; final EQS node assembly    |
+     +------------------------+------------------------------+
+                              |
+                              v
+                   deposition current -> EQS -> updated V
+
+     VISUALIZATION: optional read-only inspection of all stages
+                    and final current; not a computation stage.
+```
+
+User entry points: provide local physical conditions to charge response,
+replace the charge law alone, provide charge/profile parameters to profile
+generation, arbitrary profiles to physical kernel assembly, or a full
+geometry-resolved kernel directly to the output interface. Both interfaces
+are always present, including for a precomputed K and identity mesh transfer.
+An exact zero-spread descriptor bypasses unnecessary profile discretization
+and matrix materialization; it still obeys both interfaces. Irradiation is
+separate from the per-event kernel; source masking never removes receivers.
+
+### Common 2D and 3D interface
+
+The same public quantities are used in both dimensions: HV(t), Phi(x,y,t)
+and V(x,y,z,t), in SI. The development accessor provides `fields.HV(t)`,
+`fields.Phi(x,y,t)`, `fields.V(x,y,z,t)` and
+`fields.delta_V(upper_xyz,lower_xyz,t)` on a bound electrical snapshot.
+Coordinates can be broadcast arrays; time must be the snapshot time.
+Native 2D section coordinates map to global coordinates through the resolved
+section transform; off-section sampling is rejected, not silently extruded.
+Native 3D uses its x,y,z grid. No redundant 3D arrays are required in 2D.
+The sampler uses piecewise multilinear reconstruction; use the precise
+difference operation and native numerical descriptors for physical coupling,
+not subtraction of rounded absolute voltages. Numerical access does not yet constitute automatic solver integration.
+
+For an existing resolved 2D or supported 3D EQS model, the development adapter
+`MicrophysicsInputAdapter(model)` caches its geometry and numerical gap
+sampling descriptors. Explicitly capture a matching ordinary or split
+voltage state with `adapter.capture(voltage, time_s=..., state_id=...,
+state_kind="accepted")` (or `"trial"`). The result provides the same
+coordinate methods, the actual incident flux and applied commands,
+`domain_geometry`, and precise `gap_voltage_drop_V` with numerical
+`gap_geometry` descriptors. Time and state identity are supplied by the
+caller; the model must already be at the corresponding operation.
+The adapter is currently an explicit snapshot/export path, not an
+automatic solver callback. The 3D exporter uses the model's actual resolved
+region extents, disk cylinders and clipped y bounds. Finite-thickness copper and paint films, and supported silver frame and
+frame_cross patterns, are exported as clipped physical regions using the
+existing geometry helpers. Supported overlay regression cases have been verified.
+3D irradiation remains uniform as in the current production solver.
+
+### Ordered implementation modules
+
+All new microphysics modules live in
+[`step_1_deposition/`](software/src/mrpc_sim/stage1_run/step_1_deposition/).
+Consecutive numeric prefixes indicate the default data flow, not mandatory
+execution of intermediate stages. Multiple helpers in one stage share its
+prefix. Visualization is not numbered because it is an optional observer.
+Names explicitly identify mandatory interfaces and optional intermediate implementations, as well as their responsibilities. Optional means replaceable or bypassable by supplying a compatible intermediate result, not that the physical output contract can be omitted. Provisional letter labels are retired.
+
+| Prefix | Stage | Interface status | Implementation |
+| --- | --- | --- | --- |
+| `step_00_mandatory_` | Input interface | Mandatory | Actual-model DOMAIN/state/field access, numerical gap geometry, ordinary/split snapshots and lightweight local sampling for supported cases |
+| `step_01_optional_` | Electrical preprocessing | Optional, replaceable | Signed gap field, physical magnitude (V/m), polarity and source-work masks |
+| `step_02_optional_` | Charge response | Optional, replaceable | Absolute-field response and physical derivative; normalized charge models retired |
+| `step_03_optional_` | Deposition profiles | Optional, replaceable | Signed source-indexed Dirac, tabulated and separable continuous intrinsic profiles |
+| `step_04_optional_` | Physical kernel assembly | Optional, replaceable | Scoped rectangular integration, exact obstructed Dirac assembly, restricted offline tabulated disk integration |
+| `step_05_mandatory_` | Output interface | Mandatory | Physical K, conservative overlap, matched full/structured/direct evaluations, explicit independent finite-cell and descriptor-aware disk EQS binding |
+| `visualize_optional_` | Visualization | Optional, read-only | Unified inspection remains planned |
+
+The new numerical interfaces are implemented and covered by scoped regression tests. Existing production execution and its supported physical configurations remain distinct from explicit reference and experimental microphysics paths. Independent external kernels are explicit evaluations, not automatically selected implicit solver callbacks. Arbitrary curved finite-spread integration, independent multigap external providers, additional extruded/clipped adapters and runtime selection are deferred. The final-version local suite passed all 1,296 tests, including the genuinely regenerated Example 01 reference; complete resolved plans match v0.4.0 (30 proposals, 546 points). Hosted promotion checks remain pending. See the [release convergence plan](docs/release/V050_CONVERGENCE.md).
+
+See the [scientific and numerical specification](docs/research/MICROPHYSICS_ARCHITECTURE.md)
+and [development roadmap](docs/research/DEVELOPMENT_ROADMAP.md).
+
 ## Development and versioning
 
 The permanent branches are `develop` (implementation), `test` (consolidated verification), and `main` (accepted releases). Releases follow [Semantic Versioning 2.0.0](https://semver.org/). See the [development and release policy](docs/release/DEVELOPMENT.md) for promotion, scientific regression gates and version compatibility. The official released snapshots are identified by immutable version tags; development copies are not releases.

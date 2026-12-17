@@ -45,8 +45,8 @@ def planar_spec(dimension, gap_cells, *, active=False):
         "dz_solid_mm": 1.0, "refine_local_features": False,
     }}
     cfg["rate_loading"] = {
-        "deposited_charge_model": "tabulated" if active else "zero",
-        "tabulated": {"E_over_E0": [0.0, 1.0], "q_pC": [0.0, 30.0]},
+        "deposited_charge_model": "tabulated_absolute_field" if active else "zero",
+        "tabulated_absolute_field": {"E_abs_V_m": [0.0, 6e6], "q_pC": [0.0, 30.0]},
     }
     return WorldRPCSpec(
         cfg, "planar_benchmark", "Planar benchmark", RHO_OHM_CM,

@@ -1,0 +1,15 @@
+# RPC-203 — verify stationary binding / Newton increment separation
+
+Owner CODEX. Dispatch only from live handover #130 READY. Exact candidate is fetched develop publishing packet, parent 93e10c430479cbb97ebcd5949e6b2520a293d524. Verify only expected numerical change to eqs_solver.py (rename experimental binding delta to delta_execution at its five logical uses; numerical Newton delta unchanged), README/architecture/coordination/review/packet/exchange docs. Tests unchanged from RPC-201. [Review](RPC-202-review.md). One local verification batch; no repair, retry, install, benchmark, full suite, hosted dispatch, production campaign or promotion.
+
+Use existing registered detached audit worktree, same /usr/bin/python3 environment, verify actual remote owner/sequence, expected parent, authorized ancestry, registration and clean tracked/untracked/ignored state. Fetch without pruning; switch only detached worktree to exact candidate. Preserve principal checkout/stashes. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute worktree software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Verify interpreter/import origin; record simulation_code_digest() from mrpc_sim.storage.timing_log. Fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc203-<Bucharest timestamp>.
+
+Before pytest verify eqs_solver.py bytes equal git show HEAD:<path>; record imported module/function origin, file SHA-256 and numerical digest. Inspect loaded solve_stationary_eqs source: delta_execution initialized and assigned binding, closure dispatch calls delta_execution.evaluate, structural and Jacobian predicates use delta_execution; delta = linear_report.solution[:vf.size] and numeric increment uses unchanged. No delta.evaluate or delta is None predicate in this function. Record preflight and hash. If preflight fails, BLOCKED, no pytest.
+
+From exact root execute once with explicit argv:
+
+```sh
+"$PY" -B -m pytest -q -p no:cacheprovider software/tests/test_microphysics_delta_stationary.py software/tests/test_microphysics_ordinary_stationary_integration.py software/tests/test_microphysics_delta_execution.py software/tests/test_microphysics_delta_trajectory.py software/tests/test_planar_eqs_verification.py software/tests/test_collective_floating_charge.py software/tests/test_newton_contract.py > "$ART/pytest.log" 2>&1
+```
+
+Expected 88 cases. Require all 25 previously failing IDs and all 15 new stationary cases pass for acceptance. Record actual collection/pass/fail, exact failures/tracebacks if any, native and three-mode stationary equivalence, structural routing, unique trial identities, independent current certificates and Newton/collective contracts. No tolerance changes. Record command/exit/monotonic elapsed and hashes, clean worktree and exact remote head. Target 3 min, review/stop by 5 min, do not kill active writer. Publish RPC-203-execution.md, unique exchange and sequence 131 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp. Return for review.

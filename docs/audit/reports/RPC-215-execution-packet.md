@@ -1,0 +1,11 @@
+# RPC-215 — verify native binary 2D node-mask delta support
+
+Owner CODEX. Dispatch only from live handover #155 READY. Candidate exact fetched develop publishing packet, parent 5f511b0e5d61aec49cff11a47bb72829a22c7ac1. [Design and RPC-214 acceptance](RPC-214-review.md). Authorized changes only three Step 1 modules (step_04_optional_physical_kernel_assembly.py, step_05_mandatory_planar_eqs_output.py, delta_execution.py), Step 1 README, two updated rejection tests (fractional/circular node mask now assert area distinction), new test_microphysics_delta_node_mask_2d.py and review/packet/handover/exchange docs. No native solver, physical model, production configuration or tolerance change.
+
+Use registered detached audit worktree, same /usr/bin/python3 3.10.12; verify remote owner/sequence, parent, authorized ancestry and clean tracked/untracked/ignored state. Fetch without pruning; switch only detached worktree, preserve principal checkout/stashes. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute worktree software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Verify interpreter/import origin; record simulation_code_digest() from mrpc_sim.storage.timing_log. Fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc215-<Bucharest timestamp>. From exact root execute once:
+
+```sh
+"$PY" -B -m pytest -q -p no:cacheprovider software/tests/test_microphysics_delta_node_mask_2d.py software/tests/test_microphysics_delta_fractional_2d.py software/tests/test_microphysics_delta_circular_2d.py software/tests/test_microphysics_delta_execution.py > "$ART/pytest.log" 2>&1
+```
+
+Require all collected cases pass, including 12 new tests, revised two binary scope tests, unchanged fractional/circular and ordinary delta regressions. Record exact count, exit, duration, failures/traces, candidate and evidence hashes. No repair, retry, extra tests, install, benchmark, hosted dispatch, promotion or geometry campaign. Target one short invocation; review/stop by five minutes; do not kill active writer. Publish RPC-215-execution.md, unique exchange and sequence 156 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp.

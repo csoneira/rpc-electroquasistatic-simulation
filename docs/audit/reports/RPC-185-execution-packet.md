@@ -1,0 +1,3 @@
+# RPC-185 — verify lightweight action and prepare runtime equivalence
+
+Owner CHATGPT. Review [RPC-184](RPC-184-review.md). Verify exact push CI for 12 lightweight action cases (220 microphysics expected); inspect both logs and correct demonstrated defects without weakening tests. Then prepare bounded runtime equivalence and timing/memory benchmark comparing actual native 2D/3D current/Jacobian paths with lightweight action, including ordinary/split trials and operation changes. No production callback replacement before measured equivalence. Preserve Gaussian/interception, zero-field conventions, strict provenance, reference hashes and all limitations. No unsupported 3D nonlocal runtime, new science claims, release or production data mutation. Publish handover.

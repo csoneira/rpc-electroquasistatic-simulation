@@ -1,0 +1,20 @@
+# RPC-189 — close focused regression coverage gap; summarize retained local benchmark
+
+Owner CODEX. Dispatch only from live handover #102 READY. One objective: complete acceptance evidence for exact numerical candidate 17d7461544e7949cfbec5ae439158c6de1aeb9ea, already checked out in registered detached audit worktree in RPC-188. [Review](RPC-188-review.md). Prior 199 passing tests and standalone benchmark accepted as evidence within reported scope. No full-suite rerun, repeated benchmark, source change, installation, hosted workflow dispatch, production execution or promotion.
+
+Use the same registered detached audit worktree and /usr/bin/python3 environment as RPC-188. Fetch origin develop without pruning, verify actual READY owner/packet/sequence, parent 7ce11a462caa01792f86b9448448f1f3c00ea75c, remote head, candidate ancestry, worktree registration and clean tracked/untracked/ignored state. Require exact detached candidate and unchanged software/src, software/tests, software/benchmarks, configs and pyproject.toml between candidate and control. Preserve principal checkout and stashes. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute candidate software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Verify Python/import origin and simulation digest 1f4bc5ed2fa20593dd6df6e2ada8860efc25c49cd01c4eef188b677fc3ccaf80 via mrpc_sim.storage.timing_log. Fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc189-<Bucharest timestamp>. Record commands/exits/monotonic elapsed.
+
+Verify RPC-188 evidence at $HOME/rpc-eqs-audit-artifacts/rpc188-2026-12-16_14-27-51: pytest.log SHA256 6c664577d8eb9b330e528e01288e4ee886e69117efa2e4169c2f08ff525b9454, benchmark.json SHA256 880c853a874187f0fe0633c8dc407f8c37fd179ab2307b0706eae1158b42a9fb. Confirm 199 passed and benchmark metadata marker in prior pytest log. Collect only, no execution, from exact candidate root (PY, ART are verified absolute paths):
+
+```sh
+"$PY" -B -m pytest --collect-only -q -p no:cacheprovider software/tests/test_microphysics_*.py > "$ART/prior-collection.log" 2>&1
+"$PY" -B -m pytest --collect-only -q -p no:cacheprovider software/tests/test_microphysics_*.py software/tests/test_kernel_projection.py software/tests/test_physical_kernel.py -k 'not test_local_action_benchmark_equivalence_and_evidence' > "$ART/complete-collection.log" 2>&1
+```
+
+Require 199 prior nodes including benchmark, 229 selected complete non-benchmark nodes, and set difference exactly 31 nodes from two omitted files (14 projection, 17 physical kernel); verify no other non-benchmark node disappeared. If discrepancy or prior evidence incomplete, publish partial and stop rather than rerun tests. If confirmed execute only:
+
+```sh
+"$PY" -B -m pytest -q -p no:cacheprovider software/tests/test_kernel_projection.py software/tests/test_physical_kernel.py > "$ART/pytest.log" 2>&1
+```
+
+Expected 31 passed, no skips/failures. Combined 198 previously passed non-benchmark plus 31 newly passed =229. Separately extract from retained verified benchmark.json the 16 case rows with dimension/state/flux/spacing, native/action current and pair ratios, prior/new action medians if baseline JSON is available with previously verified hash, traced peaks and setup. No new numerical or timing execution. Specifically summarize ordinary 3D residual overhead and ordinary 2D/split improvements; no RSS, campaign or performance threshold claims. Retain raw collection and result files externally, record hashes. Stop at first failure; no retries or discretionary repair. Target 3 minutes, review/stop by 5, no termination of active writers. Recheck clean audit worktree and exact remote head. Publish compact RPC-189-execution.md with counts and benchmark summary, one unique exchange, sequence 103 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp. Return for solver integration design review.

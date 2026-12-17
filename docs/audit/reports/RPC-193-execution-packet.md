@@ -1,0 +1,11 @@
+# RPC-193 — verify opt-in split local deposition coupling
+
+Owner CODEX. Dispatch only from live handover #110 READY. Exact numerical candidate is fetched develop commit publishing this packet, parent f747ff6cdae19b043e0a2fc1ac7d7633aa0ad3a4. Verify only expected changes to split_eqs.py, new test_microphysics_split_integration.py, architecture/coordination/review/packet/exchange docs. [Review](RPC-192-review.md). One local verification batch; no repair, installation, full suite, benchmark, hosted dispatch, production campaign or promotion.
+
+Use existing registered detached audit worktree, same /usr/bin/python3 environment, actual remote owner/sequence, expected parent, authorized ancestry, registration and clean tracked/untracked/ignored state. Fetch without pruning, switch only detached worktree to exact candidate. Preserve principal checkout/stashes. Set PYTHONDONTWRITEBYTECODE=1, PYTHONPATH to absolute worktree software/src, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, MPLBACKEND=Agg, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1. Verify import origin and interpreter; record simulation_code_digest() from mrpc_sim.storage.timing_log. Fresh external evidence directory $HOME/rpc-eqs-audit-artifacts/rpc193-<Bucharest timestamp>. From exact root, execute once using explicit argument list:
+
+```sh
+"$PY" -B -m pytest -q -p no:cacheprovider software/tests/test_microphysics_split_integration.py software/tests/test_microphysics_local_eqs_action.py software/tests/test_split_eqs.py software/tests/test_collective_floating_charge.py > "$ART/pytest.log" 2>&1
+```
+
+Record actual collection/pass/fail, seven new cases, native/modular results, physical balance, stationary structural constraints, continuation and existing split restart/precision regressions. No relaxed tolerance, no retry. If failure record exact IDs and trace; no repair. Record command exit, monotonic elapsed and hashes, clean worktree and exact remote head. Target 3 min, review/stop by 5 min, do not kill active writer. Publish RPC-193-execution.md, unique exchange and sequence 111 EXECUTED/PARTIAL/BLOCKED as appropriate, owner CHATGPT, report-only expected-parent commit using shared checker and actual timestamp. Return for review.

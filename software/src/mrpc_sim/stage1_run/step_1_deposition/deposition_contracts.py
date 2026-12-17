@@ -71,12 +71,19 @@ class SurfaceDepositionKernel:
         if np.any(~np.isfinite(matrix.data)):
             raise DepositionError("K contains non-finite entries")
 
-        receiver_nodes = np.asarray(self.receiver_nodes, dtype=int)
+        # Validate before converting: truncation could silently move charge
+        # to a different EQS node or convert a fractional negative to zero.
+        raw_nodes = np.asarray(self.receiver_nodes)
+        if (raw_nodes.dtype.kind not in "iuf"
+                or np.any(~np.isfinite(raw_nodes))
+                or (raw_nodes.dtype.kind == "f"
+                    and np.any(raw_nodes != np.floor(raw_nodes)))):
+            raise DepositionError("receiver node indices must be finite integers")
         receiver_area = np.asarray(self.receiver_area_m2, dtype=float)
         source_area = np.asarray(self.source_area_m2, dtype=float)
         n_receivers, n_sources = matrix.shape
 
-        if receiver_nodes.shape != (n_receivers,):
+        if raw_nodes.shape != (n_receivers,):
             raise DepositionError("receiver_nodes shape must match K receiver rows")
         if receiver_area.shape != (n_receivers,):
             raise DepositionError("receiver_area_m2 shape must match K receiver rows")
@@ -86,10 +93,13 @@ class SurfaceDepositionKernel:
             raise DepositionError("source_shape is inconsistent with K source columns")
         if self.n_eqs_nodes <= 0:
             raise DepositionError("n_eqs_nodes must be positive")
-        if np.any(receiver_nodes < -1) or np.any(receiver_nodes >= self.n_eqs_nodes):
+        if np.any(raw_nodes < -1) or np.any(raw_nodes >= self.n_eqs_nodes):
             raise DepositionError(
                 "receiver node index must be -1 (unassembled) or lie inside the EQS vector"
             )
+        receiver_nodes = raw_nodes.astype(int)
+        if np.any(receiver_nodes != raw_nodes):
+            raise DepositionError("receiver node indices exceed the supported integer range")
         if np.any(~np.isfinite(receiver_area)) or np.any(receiver_area < 0.0):
             raise DepositionError("receiver areas must be finite and non-negative")
         if np.any(~np.isfinite(source_area)) or np.any(source_area < 0.0):
@@ -115,6 +125,18 @@ class SurfaceDepositionKernel:
                 if component.K_sigma_C_m2_per_event.shape != matrix.shape:
                     raise DepositionError(
                         f"component {component.component_id!r} shape must match total K"
+                    )
+                # Total K can hide invalid species deposition by cancellation.
+                # Apply the same geometric support restriction to each component.
+                if (len(zero_receiver_rows)
+                        and component.K_sigma_C_m2_per_event[zero_receiver_rows, :].nnz):
+                    raise DepositionError(
+                        f"component {component.component_id!r}: zero-area receiver rows must have zero K entries"
+                    )
+                if (len(zero_source_cols)
+                        and component.K_sigma_C_m2_per_event[:, zero_source_cols].nnz):
+                    raise DepositionError(
+                        f"component {component.component_id!r}: zero-area source columns must have zero K entries"
                     )
                 component_sum = component_sum + component.K_sigma_C_m2_per_event
             diff = (component_sum - matrix).tocsc()
@@ -454,10 +476,11 @@ class LocalGapColumnGeometry:
 class DepositionResult:
     """Complete Step-1 result used by the current EQS coupling.
 
-    At nonzero field, dcurrent_dratio_A_per_source is the current derivative
-    with respect to the unsigned field ratio at fixed polarity. At zero field
+    At nonzero field, dcurrent_dfield_A_m_V_per_source is the current derivative
+    with respect to the magnitude of the physical field (A m/V per source)
+    at fixed polarity. At zero field
     with zero charge and nonzero closure slope, its column encodes the common
-    signed-ratio derivative (positive orientation), if established by the
+    signed-field derivative (positive orientation), if established by the
     transport backend. Otherwise that column is zero, a numerical
     linearization convention rather than a claim of differentiability.
     """
@@ -465,15 +488,16 @@ class DepositionResult:
     current_A: np.ndarray
     gap_current_density_A_cm2: np.ndarray
     charge_C_per_event: np.ndarray
-    dcharge_dratio_C: np.ndarray
-    dcurrent_density_dratio_A_cm2: np.ndarray
-    dcurrent_dratio_A_per_source: csc_matrix
+    dcharge_dfield_C_m_V: np.ndarray
+    dcurrent_density_dfield_A_cm2_m_V: np.ndarray
+    dcurrent_dfield_A_m_V_per_source: csc_matrix
     field_sign: np.ndarray
     kernel: SurfaceDepositionKernel
     closure_id: str
     receiver_current_A: np.ndarray
     # Retain physical derivative rows when some receivers still need EQS
-    # assembly. This is a derivative operator, not deposited charge.
+    # assembly. This is a derivative operator, not deposited charge:
+    # its coefficients are K slopes with respect to the physical field.
     derivative_kernel: SurfaceDepositionKernel | None = None
 
     @property

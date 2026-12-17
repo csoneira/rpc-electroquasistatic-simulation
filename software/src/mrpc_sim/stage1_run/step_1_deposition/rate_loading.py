@@ -38,8 +38,8 @@ ChargeValueFunction = Callable[[np.ndarray, dict], np.ndarray]
 ChargeDerivativeFunction = Callable[[np.ndarray, dict], np.ndarray]
 
 
-def _as_array(E_over_E0):
-    return np.asarray(E_over_E0, dtype=float)
+def _as_array(E_abs_V_m):
+    return np.asarray(E_abs_V_m, dtype=float)
 
 
 def _reference_charge_C(cfg: dict) -> float:
@@ -61,64 +61,64 @@ def _reference_charge_C(cfg: dict) -> float:
 
 
 def _zero_charge(
-    E_over_E0: np.ndarray,
+    E_abs_V_m: np.ndarray,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Explicit passive/no-avalanche limit q_dep(E)=0."""
 
     del cfg
-    q = np.zeros_like(E_over_E0, dtype=float)
-    dq = np.zeros_like(E_over_E0, dtype=float)
+    q = np.zeros_like(E_abs_V_m, dtype=float)
+    dq = np.zeros_like(E_abs_V_m, dtype=float)
     return q, dq
 
 
 def _constant_charge(
-    E_over_E0: np.ndarray,
+    E_abs_V_m: np.ndarray,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
     q0 = _reference_charge_C(cfg)
-    q = np.full_like(E_over_E0, q0, dtype=float)
-    dq = np.zeros_like(E_over_E0, dtype=float)
+    q = np.full_like(E_abs_V_m, q0, dtype=float)
+    dq = np.zeros_like(E_abs_V_m, dtype=float)
     return q, dq
 
 
-def _tabulated_charge(
-    E_over_E0: np.ndarray,
+def _tabulated_absolute_field_charge(
+    E_abs_V_m: np.ndarray,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Piecewise-linear empirical q_dep(E/E0) table."""
+    """Piecewise-linear empirical q_dep(|E| (V/m)) table."""
 
-    table = cfg.get("rate_loading", {}).get("tabulated", {})
-    x = np.asarray(table.get("E_over_E0", []), dtype=float)
+    table = cfg.get("rate_loading", {}).get("tabulated_absolute_field", {})
+    x = np.asarray(table.get("E_abs_V_m", []), dtype=float)
     q = np.asarray(table.get("q_pC", []), dtype=float) * 1e-12
     low_policy = str(table.get("low_field_extrapolation", "clamp"))
 
     if x.ndim != 1 or q.ndim != 1 or len(x) != len(q) or len(x) < 2:
         raise ValueError(
-            "rate_loading.tabulated requires equally sized E_over_E0 and "
+            "rate_loading.tabulated_absolute_field requires equally sized E_abs_V_m and "
             "q_pC arrays with at least two points"
         )
     if not np.all(np.isfinite(x)) or not np.all(np.isfinite(q)):
         raise ValueError("rate_loading.tabulated coordinates and charges must be finite")
     if np.any(x < 0.0) or np.any(np.diff(x) <= 0.0):
-        raise ValueError("rate_loading.tabulated.E_over_E0 must be non-negative and increase strictly")
+        raise ValueError("rate_loading.tabulated_absolute_field.E_abs_V_m must be non-negative and increase strictly")
     if np.any(q < 0.0):
-        raise ValueError("rate_loading.tabulated.q_pC must be non-negative")
+        raise ValueError("rate_loading.tabulated_absolute_field.q_pC must be non-negative")
     if low_policy not in {"clamp", "zero"}:
         raise ValueError(
-            "rate_loading.tabulated.low_field_extrapolation must be "
+            "rate_loading.tabulated_absolute_field.low_field_extrapolation must be "
             "'clamp' or 'zero'"
         )
 
     left_value = 0.0 if low_policy == "zero" else float(q[0])
-    values = np.interp(E_over_E0, x, q, left=left_value, right=q[-1])
+    values = np.interp(E_abs_V_m, x, q, left=left_value, right=q[-1])
 
     slopes = np.diff(q) / np.diff(x)
-    idx = np.searchsorted(x, E_over_E0, side="right") - 1
+    idx = np.searchsorted(x, E_abs_V_m, side="right") - 1
     idx = np.clip(idx, 0, len(slopes) - 1)
     deriv = slopes[idx]
     deriv = np.where(
-        (E_over_E0 <= x[0]) | (E_over_E0 >= x[-1]),
+        (E_abs_V_m <= x[0]) | (E_abs_V_m >= x[-1]),
         0.0,
         deriv,
     )
@@ -126,7 +126,7 @@ def _tabulated_charge(
     # When q(0)=0 this is also the derivative of the signed zero-spread law
     # at E=0. Preserve legacy endpoint conventions at all other boundaries.
     if x[0] == 0.0 and q[0] == 0.0:
-        deriv = np.where(E_over_E0 == 0.0, slopes[0], deriv)
+        deriv = np.where(E_abs_V_m == 0.0, slopes[0], deriv)
     return values, deriv
 
 
@@ -181,13 +181,8 @@ def _qeg_table_context(cfg, closure_id):
 
 
     gap_mm = float(cfg["geometry"]["gap_mm"])
-    voltage_per_gap_V = float(cfg["electrical"]["voltage_per_gap_V"])
-    if (not np.isfinite(gap_mm) or not np.isfinite(voltage_per_gap_V)
-            or gap_mm <= 0.0 or voltage_per_gap_V <= 0.0):
-        raise ValueError("gap_mm and voltage_per_gap_V must be finite and positive")
-    nominal_field_kV_cm = voltage_per_gap_V / gap_mm / 100.0
-    if not np.isfinite(nominal_field_kV_cm) or nominal_field_kV_cm <= 0.0:
-        raise ValueError("nominal field must be finite and positive")
+    if not np.isfinite(gap_mm) or gap_mm <= 0.0:
+        raise ValueError("gap_mm must be finite and positive")
     environment = cfg.get("environment", {})
     pressure_requested = environment.get("internal_pressure_mbar")
     if pressure_requested is None:
@@ -196,7 +191,7 @@ def _qeg_table_context(cfg, closure_id):
     if not np.isfinite(pressure_requested) or pressure_requested <= 0.0:
         raise ValueError("q(E,P,g) pressure_mbar must be finite and positive")
 
-    return gap_values, pressure_values, curves, gap_mm, pressure_requested, nominal_field_kV_cm
+    return gap_values, pressure_values, curves, gap_mm, pressure_requested
 
 
 def _qeg_interpolate_axis(value, axis):
@@ -220,7 +215,7 @@ def _qeg_weighted_coordinates(value, axis):
 
 
 def _qeg_contributing_curves(context):
-    gaps, pressures, curves, gap, pressure, _ = context
+    gaps, pressures, curves, gap, pressure = context
     return tuple(
         (curves[(p, g)], wp * wg)
         for p, wp in _qeg_weighted_coordinates(pressure, pressures)
@@ -236,7 +231,7 @@ def _qeg_field_support(context):
 
 
 def _tabulated_qeg_lut_charge(
-    E_over_E0: np.ndarray,
+    E_abs_V_m: np.ndarray,
     cfg: dict,
     *,
     closure_id: str = "tabulated_qEg_lut",
@@ -252,7 +247,7 @@ def _tabulated_qeg_lut_charge(
     (default), error, or allow. It controls diagnostics, not the numerical
     clamping rule. Low-field zero is the declared turnoff convention, including
     during HV startup, and is not rejected by this policy. The returned
-    derivative is with respect to E/E0 and is used by the nonlinear solver.
+    derivative is with respect to |E| (V/m) and is used by the nonlinear solver.
     """
 
     table = cfg.get("rate_loading", {}).get("tabulated_qEg_lut", {})
@@ -267,9 +262,9 @@ def _tabulated_qeg_lut_charge(
             warnings.warn(message, ChargeClosureDomainWarning, stacklevel=2)
 
     context = _qeg_table_context(cfg, closure_id)
-    gap_values, pressure_values, curves, gap_mm, pressure_requested, nominal_field_kV_cm = context
+    gap_values, pressure_values, curves, gap_mm, pressure_requested = context
     with np.errstate(over="ignore", invalid="ignore"):
-        field_requested = np.maximum(np.asarray(E_over_E0, dtype=float), 0.0).reshape(-1) * nominal_field_kV_cm
+        field_requested = np.asarray(E_abs_V_m, dtype=float).reshape(-1) / 1e5
     if not np.all(np.isfinite(field_requested)):
         raise ValueError("requested absolute field must be finite")
 
@@ -302,7 +297,7 @@ def _tabulated_qeg_lut_charge(
         )
         if curve_field[0] == 0.0 and curve_charge[0] == 0.0:
             derivative = np.where(field_requested == 0.0, slopes[0], derivative)
-        return values, derivative * nominal_field_kV_cm
+        return values, derivative / 1e5
 
     def evaluate_pressure(pressure):
         gap_lo, gap_hi, weight = _qeg_interpolate_axis(gap_mm, gap_values)
@@ -328,13 +323,13 @@ def _tabulated_qeg_lut_charge(
             q = (1.0 - pressure_weight) * q_lo + pressure_weight * q_hi
             dq = (1.0 - pressure_weight) * dq_lo + pressure_weight * dq_hi
 
-    shape = np.asarray(E_over_E0).shape
+    shape = np.asarray(E_abs_V_m).shape
     return (q * 1e-12).reshape(shape), (dq * 1e-12).reshape(shape)
 
 
 def _closure_table_alias(closure_id: str):
-    def evaluate(E_over_E0: np.ndarray, cfg: dict):
-        return _tabulated_qeg_lut_charge(E_over_E0, cfg, closure_id=closure_id)
+    def evaluate(E_abs_V_m: np.ndarray, cfg: dict):
+        return _tabulated_qeg_lut_charge(E_abs_V_m, cfg, closure_id=closure_id)
 
     return evaluate
 
@@ -342,7 +337,7 @@ def _closure_table_alias(closure_id: str):
 CHARGE_MODELS: dict[str, ChargeModel] = {
     "zero": _zero_charge,
     "constant": _constant_charge,
-    "tabulated": _tabulated_charge,
+    "tabulated_absolute_field": _tabulated_absolute_field_charge,
     "tabulated_qEg_lut": _tabulated_qeg_lut_charge,
     # Provenance-named closures share exactly the same q(E,P,g) evaluator.
     "alice_250um_empirical": _closure_table_alias("alice_250um_empirical"),
@@ -360,24 +355,26 @@ def register_deposited_charge_model(
 ) -> None:
     """Register a custom deposited-charge closure without changing the solver.
 
-    ``function`` receives ``(E_over_E0, cfg)`` and returns charge in coulombs per
+    ``function`` receives ``(E_abs_V_m, cfg)`` and returns charge in coulombs per
     incident event and modeled gap. ``derivative``, when supplied, returns
-    ``dq/d(E/E0)``. When omitted, a centered finite-difference derivative is
+    ``dq/d(|E| (V/m))``. When omitted, a centered finite-difference derivative is
     constructed for the Newton Jacobian.
     """
 
     if not name:
         raise ValueError("Deposited-charge model name must be non-empty")
+    if name == "tabulated":
+        raise ValueError("normalized-field charge models are not supported")
     if name in CHARGE_MODELS:
         raise ValueError(f"Deposited-charge model {name!r} is already registered")
 
-    def wrapped(ratio: np.ndarray, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
-        x = np.asarray(ratio, dtype=float)
+    def wrapped(field: np.ndarray, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
+        x = np.asarray(field, dtype=float)
         q = np.asarray(function(x, cfg), dtype=float)
         if derivative is not None:
             dq = np.asarray(derivative(x, cfg), dtype=float)
         else:
-            h = 1e-6
+            h = 1e-6 * np.maximum(np.abs(x), 1.)
             lo = np.maximum(x - h, 0.0)
             hi = x + h
             q_lo = np.asarray(function(lo, cfg), dtype=float)
@@ -389,14 +386,14 @@ def register_deposited_charge_model(
 
 
 def deposited_charge_and_derivative_C(
-    E_over_E0,
+    E_abs_V_m,
     cfg: dict,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return q_dep and dq_dep/d(E/E0) for the configured charge closure."""
+    """Return q_dep and dq_dep/d(|E| (V/m)) for the configured charge closure."""
 
-    ratio = _as_array(E_over_E0)
-    if np.any(~np.isfinite(ratio)):
-        raise ValueError("charge-closure field ratios must be finite")
+    field = _as_array(E_abs_V_m)
+    if np.any(~np.isfinite(field)) or np.any(field < 0.):
+        raise ValueError("charge-closure absolute field must be finite and nonnegative")
     model_name = cfg.get("rate_loading", {}).get(
         "deposited_charge_model",
         "constant",
@@ -408,10 +405,10 @@ def deposited_charge_and_derivative_C(
         raise ValueError(
             f"unknown deposited-charge model {model_name!r}; choose {choices}"
         ) from exc
-    q, dq = model(ratio, cfg)
+    q, dq = model(field, cfg)
     q = np.asarray(q, dtype=float)
     dq = np.asarray(dq, dtype=float)
-    if q.shape != ratio.shape or dq.shape != ratio.shape:
+    if q.shape != field.shape or dq.shape != field.shape:
         raise ValueError(
             f"deposited-charge model {model_name!r} must preserve the input shape"
         )
@@ -426,38 +423,38 @@ def deposited_charge_and_derivative_C(
     return q, dq
 
 
-def deposited_charge_per_event_C(E_over_E0, cfg: dict):
+def deposited_charge_per_event_C(E_abs_V_m, cfg: dict):
     """Mean charge deposited/transferred to gas-facing glass per event."""
 
-    q, _ = deposited_charge_and_derivative_C(E_over_E0, cfg)
+    q, _ = deposited_charge_and_derivative_C(E_abs_V_m, cfg)
     return q
 
 
-def deposited_charge_derivative_C_per_ratio(E_over_E0, cfg: dict):
-    """Derivative dq_dep/d(E/E0), used only by nonlinear Newton linearization."""
+def deposited_charge_derivative_C_per_field(E_abs_V_m, cfg: dict):
+    """Derivative dq_dep/d(|E| (V/m)), used only by nonlinear Newton linearization."""
 
-    _, dq = deposited_charge_and_derivative_C(E_over_E0, cfg)
+    _, dq = deposited_charge_and_derivative_C(E_abs_V_m, cfg)
     return dq
 
 
 def current_density_A_cm2(
     flux_Hz_cm2: float,
-    E_over_E0,
+    E_abs_V_m,
     cfg: dict,
 ):
     """Average loading current density from j = Phi * q_dep(E)."""
 
-    return float(flux_Hz_cm2) * deposited_charge_per_event_C(E_over_E0, cfg)
+    return float(flux_Hz_cm2) * deposited_charge_per_event_C(E_abs_V_m, cfg)
 
 
-def current_density_derivative_A_cm2_per_ratio(
+def current_density_derivative_A_cm2_per_field(
     flux_Hz_cm2: float,
-    E_over_E0,
+    E_abs_V_m,
     cfg: dict,
 ):
-    """Derivative dj/d(E/E0) implied by j = Phi*q_dep(E)."""
+    """Derivative dj/d(|E| (V/m)) implied by j = Phi*q_dep(E)."""
 
     return (
         float(flux_Hz_cm2)
-        * deposited_charge_derivative_C_per_ratio(E_over_E0, cfg)
+        * deposited_charge_derivative_C_per_field(E_abs_V_m, cfg)
     )

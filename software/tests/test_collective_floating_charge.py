@@ -22,18 +22,18 @@ def _model(flat=False):
     g = csc_matrix((4, 4))
     geometry = LocalGapColumnGeometry(np.array([[2]]), np.array([[1]]),
                                      np.array([1.]), 1., np.array([[False]]), 4)
-    cfg = {"rate_loading": {"deposited_charge_model": "tabulated",
-                            "tabulated": {"E_over_E0": [0., 0.8, 1.] if flat else [0., 1.],
+    cfg = {"rate_loading": {"deposited_charge_model": "tabulated_absolute_field",
+                            "tabulated_absolute_field": {"E_abs_V_m": [0., 8., 10.] if flat else [0., 10.],
                                           "q_pC": [0., 0., 20.] if flat else [0., 20.]}}}
     def dep(fields, structural_polarity=None):
         return evaluate_local_gap_column_deposition(
-            E_V_m=fields, E0_V_m=10., local_flux_Hz_cm2=np.array([1.]),
+            E_V_m=fields, local_flux_Hz_cm2=np.array([1.]),
             geometry=geometry, cfg=cfg, structural_polarity=structural_polarity)
     def result(v, structural_polarity=None):
         return dep(np.array([[v[1]-v[2]]]), structural_polarity)
     def jac(deposition):
         return deposition_residual_jacobian(
-            result=deposition, geometry=geometry, E0_V_m=10., gap_m=1.,
+            result=deposition, geometry=geometry, gap_m=1.,
             global_to_free=np.array([-1, 0, 1, -1]))
     return SimpleNamespace(
         cfg=cfg, N=4, fixed_idx=fixed, free_idx=free, fixed_V=np.array([10., 0.]),

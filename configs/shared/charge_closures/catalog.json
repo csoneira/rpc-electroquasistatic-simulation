@@ -20,16 +20,6 @@
       "source": "software/src/mrpc_sim/step_1_deposition/rate_loading.py",
       "notes": "Useful for analytic limits and controlled validation; not a detector-response prediction by itself."
     },
-    "tabulated": {
-      "implementation_model": "tabulated",
-      "category": "generic_empirical_table",
-      "status": "supported",
-      "provenance": "user-supplied table",
-      "quantity": "mean deposited charge per incident event and modeled gap",
-      "field_coordinate": "E/E0",
-      "source": "rate_loading.tabulated configuration",
-      "notes": "The physical meaning, gas, gap, environment and provenance are supplied by the case using the table."
-    },
     "alice_250um_empirical": {
       "implementation_model": "tabulated_qEg_lut",
       "category": "experimental_empirical",
@@ -108,6 +98,16 @@
         "pressure_mbar": 1013,
         "pressure_status": "repository reference assumption"
       }
+    },
+    "tabulated_absolute_field": {
+      "implementation_model": "tabulated_absolute_field",
+      "category": "generic_empirical_table",
+      "status": "supported",
+      "provenance": "user-supplied table",
+      "quantity": "mean deposited charge per incident event and modeled gap",
+      "field_coordinate": "absolute |E| in V/m",
+      "source": "rate_loading.tabulated_absolute_field configuration",
+      "notes": "User-supplied physical-field table with explicit SI field knots; no nominal field normalization."
     }
   }
 }
