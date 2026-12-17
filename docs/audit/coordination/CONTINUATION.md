@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 188
-Status: IDLE
-Owner: USER
-Packet: NONE
-Base: 33fa35940c824b9bed9f3c6a43c762bd1d0913df
-Evidence: [release acceptance](../reports/RPC-232-release-acceptance.md)
-Summary: G0-G4 accepted; exact test candidate 806cd2d ready for v0.5.0.
-Next: Obtain explicit release approval for the tested candidate before main integration.
-Handoff: 2026-12-17T14:16:15+02:00 | CHATGPT -> USER
+Sequence: 189
+Status: SUPERSEDED
+Owner: CHATGPT
+Packet: [release integration](../reports/RPC-233-release-authorization.md)
+Base: a0b6668eac76a767f59e26c0e5076c6e56b552ab
+Evidence: [acceptance](../reports/RPC-232-release-acceptance.md)
+Summary: User approved exact test 806cd2d for v0.5.0 publication.
+Next: Review exact test-to-main PR checks before history-preserving integration.
+Handoff: 2026-12-17T14:20:50+02:00 | CHATGPT -> CHATGPT
