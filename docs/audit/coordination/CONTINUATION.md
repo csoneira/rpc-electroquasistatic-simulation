@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 186
+Sequence: 187
 Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [promotion correction](../reports/RPC-230-promotion-review.md)
-Base: d0b1d9d338bfaf4864dcbaf15ee492f83efafa05
-Evidence: [review](../reports/RPC-230-promotion-review.md)
-Summary: Strict docs failed on two external-to-manual links; corrected URLs only.
-Next: Verify PR 48 synchronized exact-head hosted checks before squash promotion.
-Handoff: 2026-12-17T14:08:27+02:00 | CHATGPT -> CHATGPT
+Packet: [test promotion review](../reports/RPC-231-test-promotion.md)
+Base: 3d038ee8e454d526a9b35c47b9193ad1459ed4f6
+Evidence: [review](../reports/RPC-231-test-promotion.md)
+Summary: PR 48 accepted and squash-promoted to test; exact tree identity verified.
+Next: Verify exact test push CI before requesting explicit v0.5.0 release approval.
+Handoff: 2026-12-17T14:13:46+02:00 | CHATGPT -> CHATGPT
