@@ -69,8 +69,14 @@ def test_fractional_disk_assembly_guards(problem):
     domain=b._input.domain_geometry
     shape=SeparableOffsetProfile("gaussian",(.0001,.0001)) if problem=="nonlocal" else ZeroSpreadProfile()
     if problem=="wrong_disks":
+        # Shrink the actual exclusion concentrically. Every originally
+        # active patch remains positive-area, but the DOMAIN descriptor
+        # is wrong. Exercise the assembly guard, not the constructor.
+        disks=tuple((cx,cy,radius/2.) for cx,cy,radius in b._support.disks_uvr_m)
         s=PlanarPatchLayout(s.geometry_id,"source",tuple(
-            replace(p,disks_uvr_m=((.003,0.,.0005),)) for p in s.patches))
+            replace(p,disks_uvr_m=disks) for p in s.patches))
+        assert disks!=b._support.disks_uvr_m
+        assert np.all(s.area_m2>0.)
     if problem=="nonmatching_receiver":
         r=PlanarPatchLayout(r.geometry_id,"receiver",r.patches[1:])
     xy=[[x0+.5*(x1-x0),y0+.5*(y1-y0)] for x0,x1,y0,y1 in
@@ -78,7 +84,9 @@ def test_fractional_disk_assembly_guards(problem):
     profiles=paired_charge_profiles(lateral_xy_m=xy,gap_ids=(b._support.gap_id,),
         event_basis="incident_per_gap",charge_C_per_event=np.full((1,len(xy)),1e-12),
         ion_shape=shape,electron_shape=ZeroSpreadProfile())
-    with pytest.raises(DepositionError,match="zero spread|resolved disk support|ordered matched layouts"):
+    expected=("resolved disk support" if problem=="wrong_disks"
+              else "zero spread|resolved disk support|ordered matched layouts")
+    with pytest.raises(DepositionError,match=expected):
         assemble_planar_profiles(domain=domain,gap_id=b._support.gap_id,profiles=profiles,
             source=s,receiver=r,receiver_sides={"positive_ion":"lower","electron":"upper"},
             provenance="test",validity="test",state_id="trial",fractional_disk=True)
