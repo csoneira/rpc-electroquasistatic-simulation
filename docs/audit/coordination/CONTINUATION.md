@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 156
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-215](../reports/RPC-215-execution-packet.md)
-Base: 5f511b0e5d61aec49cff11a47bb72829a22c7ac1
-Evidence: [execution report](../reports/RPC-215-execution.md)
-Summary: Native binary 2D node-mask delta checks passed, 67 tests.
-Next: Independently accept RPC-215 before further geometry development.
-Handoff: 2026-12-16T21:09:57+02:00 | CODEX -> CHATGPT
+Sequence: 157
+Status: READY
+Owner: CODEX
+Packet: [RPC-216](../reports/RPC-216-execution-packet.md)
+Base: c5beef30f84a9baad4eb1eb3630a3bb2b3ae5232
+Evidence: [review](../reports/RPC-215-review.md)
+Summary: Binary 2D accepted; native binary 3D disk delta support prepared.
+Next: Verify disk mask, current/Jacobian and focused trajectory regressions.
+Handoff: 2026-12-17T09:35:35+02:00 | CHATGPT -> CODEX

@@ -86,7 +86,7 @@ class PlanarEQSOutputBinding:
     and declarations are checked, not the scientific validity of K.
     """
     def __init__(self, model, *, represented_strip=False, multigap_delta=False,
-                 fractional_strip=False,node_mask_strip=False):
+                 fractional_strip=False,node_mask_strip=False,disk_node_mask=False):
         self._input = MicrophysicsInputAdapter(model)
         self._model = model
         if not isinstance(represented_strip,bool) or not isinstance(multigap_delta,bool):
@@ -99,6 +99,11 @@ class PlanarEQSOutputBinding:
                 (not represented_strip or fractional_strip or
                  model.deposition_geometry.fractional_patch_area_m2 is not None))):
             raise DepositionError("node mask requires native binary represented 2D support")
+        if (not isinstance(disk_node_mask,bool) or (disk_node_mask and
+                (represented_strip or model.dimension!="3D" or
+                 model.deposition_geometry.fractional_patch_area_m2 is not None))):
+            raise DepositionError("disk node mask requires native binary 3D support")
+        self._disk_node_mask = disk_node_mask
         self._fractional_strip = fractional_strip
         self._node_mask_strip = node_mask_strip
         self._represented_strip = represented_strip
@@ -117,6 +122,8 @@ class PlanarEQSOutputBinding:
         key = "bounds_uz_m" if represented_strip else "bounds_xyz_m"
         gaps = sorted(domain.gas_gaps,key=lambda g:g[key][-2])
         self._node_mask_by_gap = None
+        self._disk_mask_by_gap = None
+        self._disk_active_by_gap = None
         if node_mask_strip:
             # Independently reproduce the native raster-to-node mask. The
             # dual intervals are numerical support, not physical shadows.
@@ -141,10 +148,51 @@ class PlanarEQSOutputBinding:
                 for i in np.flatnonzero(mask)
                 if max(gap["bounds_uz_m"][0],xe[i])<min(gap["bounds_uz_m"][1],xe[i+1]))
                 for gap,mask in zip(gaps,masks)})
+        if disk_node_mask:
+            if (model.cfg.get("geometry3d",{}).get("spacer_geometry")!="disk"
+                    or model.cfg.get("temporal3d",{}).get("mesh",{}).get(
+                        "deposition_patch_rule","node_mask")!="node_mask"):
+                raise DepositionError("disk node mask requires native disk node_mask rule")
+            xe,ye = _dual_edges(model.x),_dual_edges(model.y)
+            X,Y = np.meshgrid(model.x,model.y,indexing="xy")
+            masks,areas,blocked_by_gap,active_by_gap = [],[],{},{}
+            for gap in gaps:
+                gid = gap["region_id"]
+                support = planar_gap_support(domain,gid,disk_node_mask_rectangles=())
+                x0,x1,y0,y1 = support.footprint_xy_m
+                wx = np.maximum(0.,np.minimum(xe[1:],x1)-np.maximum(xe[:-1],x0))
+                wy = np.maximum(0.,np.minimum(ye[1:],y1)-np.maximum(ye[:-1],y0))
+                nominal = wy[:,None]*wx[None,:]
+                mask = nominal==0.
+                for disk in domain.spacers:
+                    if disk["metadata"].get("gap_index")!=gap["metadata"].get("gap_index"):
+                        continue
+                    geom = disk["geometry"]
+                    if geom.get("type")!="cylinder_z":
+                        raise DepositionError("unsupported non-cylinder in native disk gap")
+                    cx,cy = geom["center_xy_m"]
+                    radius = geom["radius_m"]
+                    mask |= (X-cx)**2+(Y-cy)**2<=radius**2+1e-18
+                blocked_rects,active_rects = [],[]
+                for j,i in zip(*np.nonzero(nominal>0.)):
+                    rect = (max(x0,xe[i]),min(x1,xe[i+1]),
+                            max(y0,ye[j]),min(y1,ye[j+1]))
+                    (blocked_rects if mask[j,i] else active_rects).append(rect)
+                masks.append(mask.ravel())
+                areas.append(nominal.ravel())
+                blocked_by_gap[gid] = tuple(blocked_rects)
+                active_by_gap[gid] = tuple(active_rects)
+            g = model.deposition_geometry
+            if (not np.array_equal(np.asarray(masks),g.blocked_columns)
+                    or not np.allclose(np.asarray(areas),g.patch_area_m2,rtol=1e-12,atol=0.)):
+                raise DepositionError("native disk node mask or nominal areas differ from resolved DOMAIN")
+            self._disk_mask_by_gap = MappingProxyType(blocked_by_gap)
+            self._disk_active_by_gap = MappingProxyType(active_by_gap)
         def derive(domain,gap_id):
             return (represented_delta_gap_support(domain,gap_id,fractional_strip=fractional_strip,
                         node_mask_intervals=None if self._node_mask_by_gap is None else self._node_mask_by_gap[gap_id])
-                    if represented_strip else planar_gap_support(domain,gap_id))
+                    if represented_strip else planar_gap_support(domain,gap_id,
+                        disk_node_mask_rectangles=None if self._disk_mask_by_gap is None else self._disk_mask_by_gap[gap_id]))
         supports = tuple(derive(domain,g["region_id"]) for g in gaps)
         self._supports = supports
         self._support = supports[0]  # retained single-gap compatibility
@@ -187,6 +235,8 @@ class PlanarEQSOutputBinding:
                               max(y0,ye[j]),min(y1,ye[j+1]))
                     if bounds[0]<bounds[1] and bounds[2]<bounds[3]:
                         slot = g*plane+j*nx+i
+                        if disk_node_mask and self._blocked[slot]:
+                            continue
                         for lo,hi in clear_x_intervals(bounds[0],bounds[1],
                                                        support.blocked_x_intervals_m):
                             piece=(lo,hi,*bounds[2:])
@@ -196,7 +246,7 @@ class PlanarEQSOutputBinding:
             if len(indices)==first:
                 raise DepositionError("gas gap has no native receiving support")
             gap_slices.append(slice(first,len(indices)))
-        expected_area = np.where(self._blocked,0.,self._area) if node_mask_strip else self._area
+        expected_area = np.where(self._blocked,0.,self._area) if (node_mask_strip or disk_node_mask) else self._area
         if (not np.allclose(reconstructed,expected_area,rtol=1e-12,atol=0.)
                 or not np.array_equal(self._blocked,reconstructed==0.)):
             raise DepositionError("native active areas differ from certified rectangular support")
@@ -213,12 +263,15 @@ class PlanarEQSOutputBinding:
         # Independent coverage certification on every distinct gap chart.
         for layout,sides in ((self._source,("source",)),
                              (self._receiver,("lower","upper"))):
+            def expected_rectangles(support):
+                if disk_node_mask:
+                    return self._disk_active_by_gap[support.gap_id]
+                return tuple((lo,hi,*support.footprint_xy_m[2:]) for lo,hi in
+                    clear_x_intervals(*support.footprint_xy_m[:2],support.blocked_x_intervals_m))
             full = PlanarPatchLayout(domain.geometry_id,layout.role,tuple(
-                RectangularPatch(f"full:{g}:{side}:{piece}",getattr(support,side+"_chart"),
-                                 (lo,hi,*support.footprint_xy_m[2:]))
+                RectangularPatch(f"full:{g}:{side}:{piece}",getattr(support,side+"_chart"),rect)
                 for side in sides for g,support in enumerate(supports)
-                for piece,(lo,hi) in enumerate(clear_x_intervals(
-                    *support.footprint_xy_m[:2],support.blocked_x_intervals_m))))
+                for piece,rect in enumerate(expected_rectangles(support))))
             planar_surface_overlap(full,layout)
         self._matched_area = _readonly(self._source.area_m2)
         if not np.array_equal(self._receiver.area_m2,np.tile(self._matched_area,2)):
@@ -280,7 +333,7 @@ class PlanarEQSOutputBinding:
             raise DepositionError("kernel state identity differs from actual input")
         if kernel.event_basis!="incident_per_gap":
             raise DepositionError("planar EQS output requires per-gap incident event basis")
-        if self._represented_strip or self._multigap_delta:
+        if self._represented_strip or self._multigap_delta or self._disk_node_mask:
             # This opt-in is the internal exact-delta reference, not an
             # arbitrary external finite-spread or independent-mesh 2D API.
             if kernel.source is not self._source or kernel.receiver is not self._receiver:
