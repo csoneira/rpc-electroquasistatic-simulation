@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 166
-Status: EXECUTED
-Owner: CHATGPT
-Packet: [RPC-220](../reports/RPC-220-execution-packet.md)
-Base: e2fe138dfe2019ed97ce27e798db63e71076b83d
-Evidence: [execution report](../reports/RPC-220-execution.md)
-Summary: Corrected wrong-disk guard case passed; combined prior and targeted evidence is 106.
-Next: Independently accept RPC-220 and review fractional 3D disk evidence.
-Handoff: 2026-12-17T11:04:19+02:00 | CODEX -> CHATGPT
+Sequence: 167
+Status: READY
+Owner: CODEX
+Packet: [RPC-221](../reports/RPC-221-execution-packet.md)
+Base: d80a8059cf10781ed1f6e9c323777c3ee1aa5436
+Evidence: [review](../reports/RPC-220-review.md)
+Summary: Fractional 3D accepted; opt-in independent disk-excluded overlap prepared.
+Next: Verify analytic overlap, conservation and existing kernel contracts.
+Handoff: 2026-12-17T11:07:27+02:00 | CHATGPT -> CODEX

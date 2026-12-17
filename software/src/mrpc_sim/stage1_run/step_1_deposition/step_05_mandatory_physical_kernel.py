@@ -114,11 +114,7 @@ class DiskExcludedPatch:
                                  for d in self.disks_uvr_m)))
         if not disks or any(r <= 0. for _, _, r in disks):
             raise DepositionError("excluded disks require positive radii")
-        # Reuse the native pure geometric measure, not any solver or field
-        # operation. Import lazily; the routine currently lives in Step 2.
-        from mrpc_sim.stage1_run.step_2_eqs_evolution.projected_area import active_patch_areas
-        u0, u1, v0, v1 = nominal.bounds_uv_m
-        area = float(active_patch_areas((u0,u1),(v0,v1),disks=disks)[0,0])
+        area = _disk_active_area(nominal.bounds_uv_m,disks)
         if not isfinite(area) or not 0. < area <= nominal.area_m2:
             raise DepositionError("disk-excluded patch must have finite positive active area")
         object.__setattr__(self, "bounds_uv_m", nominal.bounds_uv_m)
@@ -128,6 +124,24 @@ class DiskExcludedPatch:
     @property
     def area_m2(self):
         return self._area_m2
+
+
+def _disk_active_area(bounds, disks):
+    # Reuse the native pure geometrical measure, not a solver operation.
+    # A fully excluded intersection has zero area, unlike a physical patch.
+    from mrpc_sim.stage1_run.step_2_eqs_evolution.projected_area import active_patch_areas
+    u0,u1,v0,v1 = bounds
+    return float(active_patch_areas((u0,u1),(v0,v1),disks=disks)[0,0])
+
+
+def _disk_intersection_area(a,b):
+    # Caller certifies a common chart and identical disk exclusion measure.
+    au0,au1,av0,av1 = a.bounds_uv_m
+    bu0,bu1,bv0,bv1 = b.bounds_uv_m
+    u0,u1,v0,v1 = max(au0,bu0),min(au1,bu1),max(av0,bv0),min(av1,bv1)
+    if u1<=u0 or v1<=v0:
+        return 0.
+    return _disk_active_area((u0,u1,v0,v1),a.disks_uvr_m)
 
 
 def _intersection_area(a, b):
@@ -198,14 +212,18 @@ class PlanarPatchLayout:
         return np.array([p.area_m2 for p in self.patches])
 
 
-def planar_surface_overlap(input_layout, target_layout):
-    """Compute rectangle intersections or exact matched disk-excluded transfer.
+def planar_surface_overlap(input_layout, target_layout, *, allow_nonmatching_disk=False):
+    """Compute physical overlap on common planar charts and measures.
 
-    Nonmatching curved partitions are deliberately unsupported.
+    Disk-excluded partitions default to exact matched transfer. Explicit
+    opt-in integrates nonmatching intersections minus the shared disk union.
+    The existing strict marginal coverage check applies without rescaling.
     No cross-surface transfer, chart transformation, area renormalization
     or partial-coverage extrapolation. The simple interval sweep is a setup
     algorithm; a more scalable spatial index can be substituted later.
     """
+    if not isinstance(allow_nonmatching_disk,bool):
+        raise DepositionError("allow_nonmatching_disk must be boolean")
     if not isinstance(input_layout, PlanarPatchLayout) or not isinstance(
             target_layout, PlanarPatchLayout):
         raise DepositionError("planar overlap requires planar patch layouts")
@@ -221,24 +239,25 @@ def planar_surface_overlap(input_layout, target_layout):
         if source[0][1].chart != target[0][1].chart:
             raise DepositionError("canonical surface chart differs")
         a,b = source[0][1],target[0][1]
-        if isinstance(a,DiskExcludedPatch) or isinstance(b,DiskExcludedPatch):
-            # Only exact matched partitions (including a reordering) are
-            # certified here. Never use nominal rectangle overlap or infer
-            # a curved intersection from equal active areas.
+        disk_support = isinstance(a,DiskExcludedPatch) or isinstance(b,DiskExcludedPatch)
+        if disk_support:
             if (not isinstance(a,DiskExcludedPatch) or not isinstance(b,DiskExcludedPatch)
                     or a.disks_uvr_m!=b.disks_uvr_m):
                 raise DepositionError("disk exclusion measures differ")
             by_bounds = {p.bounds_uv_m:(i,p) for i,p in source}
-            if len(source)!=len(target) or set(by_bounds)!={p.bounds_uv_m for _,p in target}:
+            matched = (len(source)==len(target)
+                       and set(by_bounds)=={p.bounds_uv_m for _,p in target})
+            if matched:
+                for j,t in target:
+                    i,p = by_bounds[t.bounds_uv_m]
+                    if p.area_m2!=t.area_m2:
+                        raise DepositionError("matched disk-excluded areas differ")
+                    rows.append(j)
+                    cols.append(i)
+                    areas.append(p.area_m2)
+                continue
+            if not allow_nonmatching_disk:
                 raise DepositionError("disk-excluded overlap requires matched nominal partitions")
-            for j,t in target:
-                i,p = by_bounds[t.bounds_uv_m]
-                if p.area_m2!=t.area_m2:
-                    raise DepositionError("matched disk-excluded areas differ")
-                rows.append(j)
-                cols.append(i)
-                areas.append(p.area_m2)
-            continue
         source = sorted(source, key=lambda item: item[1].bounds_uv_m[0])
         cursor, active = 0, []
         for j, t in sorted(target, key=lambda item: item[1].bounds_uv_m[0]):
@@ -251,7 +270,10 @@ def planar_surface_overlap(input_layout, target_layout):
                 cursor += 1
             active = [(i, s) for i, s in active if s.bounds_uv_m[1] > lo]
             for i, s in active:
-                area = _intersection_area(s, t)
+                area = (_disk_intersection_area(s,t) if disk_support
+                        else _intersection_area(s,t))
+                if not isfinite(area) or area<0.:
+                    raise DepositionError("invalid physical overlap area")
                 if area > 0:
                     rows.append(j)
                     cols.append(i)
@@ -356,7 +378,7 @@ class PhysicalPlanarKernel:
                        "integrated column charge")
 
 
-def project_physical_planar_kernel(kernel, *, source, receiver):
+def project_physical_planar_kernel(kernel, *, source, receiver, allow_nonmatching_disk=False):
     """Transfer finite-resolution K between verified matching planar layouts.
 
     The output retains the original event, state and validity declarations.
@@ -365,8 +387,10 @@ def project_physical_planar_kernel(kernel, *, source, receiver):
     """
     if not isinstance(kernel, PhysicalPlanarKernel):
         raise DepositionError("projection requires a physical planar kernel")
-    sr = planar_surface_overlap(kernel.source, source)
-    rr = planar_surface_overlap(kernel.receiver, receiver)
+    sr = planar_surface_overlap(kernel.source, source,
+                                allow_nonmatching_disk=allow_nonmatching_disk)
+    rr = planar_surface_overlap(kernel.receiver, receiver,
+                                allow_nonmatching_disk=allow_nonmatching_disk)
     def project(k):
         return project_kernel_density(k, source=sr, receiver=rr)
     return PhysicalPlanarKernel(
