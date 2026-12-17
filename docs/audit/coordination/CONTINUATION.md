@@ -1,10 +1,10 @@
 # Current handover
-Sequence: 184
-Status: EXECUTED
+Sequence: 185
+Status: SUPERSEDED
 Owner: CHATGPT
-Packet: [RPC-229](../reports/RPC-229-execution-packet.md)
-Base: 42e89a20f63f5b0056b86350cee82b0c1e14adad
+Packet: [promotion review](../reports/RPC-229-review.md)
+Base: b10d0c3c65986416b01a64c3c178db9f0d770fab
 Evidence: [RPC-229 execution](../reports/RPC-229-execution.md)
-Summary: Published v0.5.0 preflight passed; identical plans and 1,296 full-suite tests passed.
-Next: Independently accept the exact product head and prepare the develop-to-test promotion PR.
-Handoff: 2026-12-17T13:58:37+02:00 | CODEX -> CHATGPT
+Summary: Final local v0.5.0 acceptance complete; freeze for hosted promotion.
+Next: Review exact develop-to-test PR checks and promote only if accepted.
+Handoff: 2026-12-17T14:04:46+02:00 | CHATGPT -> CHATGPT

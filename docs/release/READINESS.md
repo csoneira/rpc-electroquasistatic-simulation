@@ -2,7 +2,7 @@
 
 ## Current development decision (2026-12-17)
 
-Proposed v0.5.0: feature freeze after RPC-225. [RPC-227 consolidated regression](../audit/reports/RPC-227-execution.md) independently certified the frozen simulation digest and reported 1,295 passes and one strict Example 01 provenance failure. The [release convergence plan](V050_CONVERGENCE.md) is authoritative for the outstanding gates. Reference regeneration under final version metadata, exact final cross-version verification, distribution checks and explicit release approval remain required. All fourteen scientific limitations retain their open broader scope. The historical ledger and the previous numerical campaign below are retained; they are not current release gates.
+Proposed v0.5.0: feature freeze after RPC-225. [RPC-227 consolidated regression](../audit/reports/RPC-227-execution.md) independently certified the frozen simulation digest and reported 1,295 passes and one strict Example 01 provenance failure. The [release convergence plan](V050_CONVERGENCE.md) is authoritative for the outstanding gates. RPC-228 genuinely regenerated the reference under final version metadata. RPC-229 verified all six published reference hashes, exact resolved plans (30 proposals, 546 points), and all 1,296 final-version local tests. Exact hosted cross-version verification, distribution checks, promotion and explicit release approval remain required. All fourteen scientific limitations retain their open broader scope. The historical ledger and the previous numerical campaign below are retained; they are not current release gates.
 
 ## Previous development decision (2026-12-16)
 
